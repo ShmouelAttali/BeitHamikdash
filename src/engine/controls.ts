@@ -10,8 +10,8 @@ const PLAYER_RADIUS = 0.6;
 const PLAYER_HEIGHT = 3.2;
 const LOOK_SPEED_MOUSE = 0.0022;
 const LOOK_SPEED_TOUCH = 0.004;
-const ACCEL = 7; // how quickly walking reaches full speed (1/s)
-const DECEL = 9;
+const ACCEL = 16; // how quickly walking reaches full speed (1/s)
+const DECEL = 14;
 const MAX_STEP_UP = 1.2; // can climb stairs up to this rise per step
 const MAX_DROP = 1.3; // won't walk off a higher edge (keeps kids on the Mizbeach and the steps)
 const STRIDE_WALK = 1.5; // amot between footsteps
@@ -292,8 +292,9 @@ export class PlayerController {
         if (mag > 0.15) {
           side = dx / mag;
           fwd = -dy / mag;
-          const t = Math.min(1, (mag - 0.15) / 0.85);
-          speed = mag > 1.35 ? RUN_SPEED : WALK_SPEED * (0.35 + 0.65 * t * t);
+          // Full walking speed from about half a push; only a tiny nudge walks slower.
+          const t = Math.min(1, (mag - 0.15) / 0.4);
+          speed = mag > 1.2 ? RUN_SPEED : WALK_SPEED * (0.6 + 0.4 * t);
         }
       }
       if (this.lookStick) {
