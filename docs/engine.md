@@ -68,7 +68,7 @@ replaced by a recording with `life.audio.loadSample(name, url)` (`fire`,
 - Acoustics follow the space: open mount, walled courtyard, or a roofed hall (Ulam, Heichal).
 - Levi'im: kinnor and nevel placeholder melody; at the end of each section the
   cymbal and two silver trumpets blow tekiah–teruah–tekiah (Tamid 7:3).
-- Sound button in the toolbar, and M to mute.
+- Sound button in the toolbar.
 
 ## Interaction
 

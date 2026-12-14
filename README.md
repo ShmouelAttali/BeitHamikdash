@@ -14,7 +14,7 @@ Open the printed URL. Add `?fps` to show the frame-rate meter.
 
 ## Controls
 
-- **Computer:** click to start, W A S D / arrows to walk, mouse to look, Shift to run, E (or click) to use what you look at, M to mute, R or the 🏠 button to go back to the start, Esc to pause.
+- **Computer:** click to start, W A S D / arrows to walk, mouse to look, Shift to run, E (or click) to use what you look at, M for the map, R or the 🏠 button to go back to the start, Esc to pause.
 - **Tablet / phone:** left stick (or drag on the left half) to walk, right stick to turn or swipe on the right half to look, tap the button at the bottom to use things.
 
 Add `?sandbox` to open a small test yard for walking, effects and sound. Engine hooks for the world model are in [docs/engine.md](docs/engine.md).

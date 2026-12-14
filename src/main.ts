@@ -7,6 +7,7 @@ import { Experience } from './engine/experience';
 import { Hud } from './ui/hud';
 import { addInteractPrompt, addRescueUi, addSoundButton } from './ui/sound-ui';
 import { addTouchSticks } from './ui/touch-sticks';
+import { Explorer } from './ui/explore';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
 import { buildVessels } from './world/vessels';
@@ -95,6 +96,8 @@ requestAnimationFrame(async () => {
     const h = temple.ground(x, z);
     return Number.isNaN(h) ? site.ground(x, z) : h;
   };
+  const explorer = new Explorer(stage.camera, player, temple.layout, vessels.items, temple.points, stage.renderer.domElement, touch);
+  Object.assign(window, { explorer });
   const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? sandboxSpawn ?? site.spawn;
   player.home = start;
   player.setPose(start.x, start.z, start.yaw);
@@ -109,6 +112,7 @@ requestAnimationFrame(async () => {
     const dt = timer.getDelta();
     player.update(dt);
     life.update(dt);
+    explorer.update();
     stage.followSun(player.position);
     stage.render();
     adaptive.update(dt);

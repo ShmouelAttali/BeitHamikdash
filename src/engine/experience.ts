@@ -80,7 +80,6 @@ export class Experience {
 
     addEventListener('keydown', (e) => {
       if (e.code === 'KeyE' && this.player.enabled) this.interactions.use();
-      if (e.code === 'KeyM') this.audio.setMuted(!this.audio.isMuted);
     });
     document.addEventListener('mousedown', (e) => {
       if (e.button === 0 && document.pointerLockElement && this.player.enabled) this.interactions.use();
