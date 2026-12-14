@@ -71,6 +71,10 @@ export function buildVessels(L: Layout): Vessels {
     for (const [size, a, c] of levels) {
       b.box(cx - size / 2, cx + size / 2, y0 + a, y0 + c, cz - size / 2, cz + size / 2, plaster, 6, false);
     }
+    // walkable ledges: the yesod (outer amah) and the sovev (next amah in); the top zone below overrides the middle
+    for (const [size, , c] of levels.slice(0, 2)) {
+      b.zone(cx - size / 2, cx + size / 2, cz - size / 2, cz + size / 2, y0 + c);
+    }
     // chut hasikra – red line around the middle
     const s = M.base - 2 + 0.04;
     b.box(cx - s / 2, cx + s / 2, y0 + M.redLineHeight - 0.15, y0 + M.redLineHeight + 0.15, cz - s / 2, cz + s / 2, red, 4, false);
@@ -89,15 +93,8 @@ export function buildVessels(L: Layout): Vessels {
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth - 2, zSouth, topY);
     // the top (walkable), surrounded by the karnot
     b.zone(cx - (M.base - 4) / 2, cx + (M.base - 4) / 2, cz - (M.base - 4) / 2, cz + (M.base - 4) / 2, topY);
-    // walls of the Mizbeach as colliders on three sides (open to the kevesh)
-    const half = M.base / 2;
-    b.colliders.push(
-      boxCollider(cx - half, cx + half, y0, topY, cz - half, cz - half + 1),
-      boxCollider(cx - half, cx - half + 1, y0, topY, cz - half, cz + half),
-      boxCollider(cx + half - 1, cx + half, y0, topY, cz - half, cz + half),
-      boxCollider(cx - half, cx - M.kevesh.width / 2, y0, topY, cz + half - 1, cz + half),
-      boxCollider(cx + M.kevesh.width / 2, cx + half, y0, topY, cz + half - 1, cz + half),
-    );
+    // no wall colliders: the stepped ground zones (1, then 5, then 3 amot up) already stop
+    // a player from climbing anywhere except the yesod ledge and the kevesh
     // the wood of the ma'arachah
     const logs = new Group();
     const logGeo = new CylinderGeometry(0.25, 0.28, 5, 10);
