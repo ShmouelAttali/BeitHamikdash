@@ -7,6 +7,7 @@ import { Builder } from './builder';
 import { KIYOR, MIZBEACH as M, SLAUGHTER, VESSELS as V } from './measurements';
 import type { Layout } from './temple';
 import { clonePbr, marbleTexture, pavingTexture } from './textures';
+import { photo } from './photoTextures';
 
 /**
  * The Mizbeach, Kiyor, slaughter area and the vessels inside the Heichal.
@@ -46,12 +47,25 @@ export function buildVessels(L: Layout): Vessels {
     b.group.add(g);
   };
 
-  const plasterSet = clonePbr(pavingTexture(512));
-  const plaster = new MeshStandardMaterial({ color: 0xf1ebe0, map: plasterSet.map, normalMap: plasterSet.normalMap, roughness: 0.95 });
+  // whole stones, whitewashed (Middot 3:4)
+  const plasterPhoto = photo('castle_wall_varriation');
+  const plasterSet = plasterPhoto ?? clonePbr(pavingTexture(512));
+  const plaster = new MeshStandardMaterial({
+    color: plasterPhoto ? 0xeee6d8 : 0xf1ebe0, map: plasterSet.map, normalMap: plasterSet.normalMap,
+    roughnessMap: plasterPhoto?.roughnessMap, roughness: 0.95,
+  });
   const ms = clonePbr(marbleTexture(512));
   const marble = new MeshPhysicalMaterial({ map: ms.map, roughnessMap: ms.roughnessMap, normalMap: ms.normalMap, clearcoat: 0.3 });
   const bronze = new MeshStandardMaterial({ color: 0xb6834a, metalness: 1, roughness: 0.3, envMapIntensity: 2.5 });
-  const cedar = new MeshStandardMaterial({ color: 0x7a4b2a, roughness: 0.75 });
+  const cedarPhoto = photo('japanese_cedar_planks');
+  const cedar = new MeshStandardMaterial({
+    color: cedarPhoto ? 0xc9a27e : 0x7a4b2a, map: cedarPhoto?.map, normalMap: cedarPhoto?.normalMap,
+    roughnessMap: cedarPhoto?.roughnessMap, roughness: 0.75,
+  });
+  const woodPhoto = photo('rough_wood');
+  const firewood = woodPhoto
+    ? new MeshStandardMaterial({ map: woodPhoto.map, normalMap: woodPhoto.normalMap, roughnessMap: woodPhoto.roughnessMap })
+    : cedar;
   const red = new MeshStandardMaterial({ color: 0xa3121a, roughness: 0.6 });
   const GOLD = gold();
   const y0 = L.azaraFloor;
@@ -62,19 +76,29 @@ export function buildVessels(L: Layout): Vessels {
     const zSouth = L.ZS - M.fromSouthWall - (M.keveshAndMizbeach - M.base); // south face of the Mizbeach
     const cz = zSouth - M.base / 2;
     const cx = L.xYisrael - 11 - M.base / 2;
-    const levels: [number, number, number][] = [
-      [M.base, 0, M.yesodHeight],
-      [M.base - 2, M.yesodHeight, M.yesodHeight + M.sovevHeight],
-      [M.base - 4, M.yesodHeight + M.sovevHeight, M.yesodHeight + M.sovevHeight + M.topHeight],
-    ];
     const topY = y0 + M.yesodHeight + M.sovevHeight + M.topHeight;
-    for (const [size, a, c] of levels) {
-      b.box(cx - size / 2, cx + size / 2, y0 + a, y0 + c, cz - size / 2, cz + size / 2, plaster, 6, false);
+    const sovevSize = M.base - 2;
+    const topSize = M.base - 4;
+    // the body up to the sovev (30 x 30) and the top tier (28 x 28)
+    b.box(cx - sovevSize / 2, cx + sovevSize / 2, y0, y0 + M.yesodHeight + M.sovevHeight, cz - sovevSize / 2, cz + sovevSize / 2, plaster, 6, false);
+    b.box(cx - topSize / 2, cx + topSize / 2, y0 + M.yesodHeight + M.sovevHeight, topY, cz - topSize / 2, cz + topSize / 2, plaster, 6, false);
+    // the yesod (Middot 3:1): along the whole north and west sides, and only one amah
+    // into the south side and one amah into the east side
+    const yesodY = y0 + M.yesodHeight;
+    const o = M.base / 2; // 16
+    const i = sovevSize / 2; // 15
+    const yesodParts: [number, number, number, number][] = [
+      [cx - o, cx + o, cz - o, cz - i], // north
+      [cx - o, cx - i, cz - i, cz + o], // west
+      [cx + i, cx + o, cz - i, cz - i + 1], // one amah on the east, at the north end
+      [cx - i, cx - i + 1, cz + i, cz + o], // one amah on the south, at the west end
+    ];
+    for (const [x0, x1, z0, z1] of yesodParts) {
+      b.box(x0, x1, y0, yesodY, z0, z1, plaster, 6, false);
+      b.zone(x0, x1, z0, z1, yesodY);
     }
-    // walkable ledges: the yesod (outer amah) and the sovev (next amah in); the top zone below overrides the middle
-    for (const [size, , c] of levels.slice(0, 2)) {
-      b.zone(cx - size / 2, cx + size / 2, cz - size / 2, cz + size / 2, y0 + c);
-    }
+    // the sovev: a one-amah walkway around the top tier
+    b.zone(cx - sovevSize / 2, cx + sovevSize / 2, cz - sovevSize / 2, cz + sovevSize / 2, y0 + M.yesodHeight + M.sovevHeight);
     // chut hasikra – red line around the middle
     const s = M.base - 2 + 0.04;
     b.box(cx - s / 2, cx + s / 2, y0 + M.redLineHeight - 0.15, y0 + M.redLineHeight + 0.15, cz - s / 2, cz + s / 2, red, 4, false);
@@ -89,7 +113,9 @@ export function buildVessels(L: Layout): Vessels {
     ramp.position.set(cx, y0, zSouth + kLen / 2);
     b.group.add(ramp);
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth, zSouth + kLen, (_x, z) => y0 + ((zSouth + kLen - z) / kLen) * (topY - y0));
-    // bridge the 2 amot between the top of the kevesh and the walkway inside the karnot
+    // the kevesh is 32 long (Middot 3:3) but only 30 stand outside the Mizbeach:
+    // its last 2 amot pass over the yesod and the sovev, up to the top
+    b.box(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, y0, topY, zSouth - 2, zSouth, plaster, 6, false);
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth - 2, zSouth, topY);
     // the top (walkable), surrounded by the karnot
     b.zone(cx - (M.base - 4) / 2, cx + (M.base - 4) / 2, cz - (M.base - 4) / 2, cz + (M.base - 4) / 2, topY);
@@ -99,7 +125,6 @@ export function buildVessels(L: Layout): Vessels {
       const w = M.smallKevesh.width;
       const kw = M.kevesh.width / 2;
       const sovevY = y0 + M.yesodHeight + M.sovevHeight;
-      const yesodY = y0 + M.yesodHeight;
       // where the main kevesh reaches each height (it rises northward from zSouth + kLen)
       const zAt = (h: number) => zSouth + kLen - ((h - y0) / (topY - y0)) * kLen;
       const path = (x0: number, x1: number, z0: number, z1: number, h: number) => {
@@ -122,7 +147,7 @@ export function buildVessels(L: Layout): Vessels {
     logGeo.rotateZ(Math.PI / 2);
     for (let layer = 0; layer < 4; layer++) {
       for (let i = 0; i < 6; i++) {
-        const log = shadowed(new Mesh(logGeo, cedar));
+        const log = shadowed(new Mesh(logGeo, firewood));
         log.position.set(0, 0.25 + layer * 0.5, (i - 2.5) * 0.6);
         if (layer % 2) {
           log.rotation.y = Math.PI / 2;

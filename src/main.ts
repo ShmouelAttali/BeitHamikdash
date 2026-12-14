@@ -16,6 +16,8 @@ import { Explorer } from './ui/explore';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
 import { buildVessels } from './world/vessels';
+import { buildLishkot } from './world/lishkot';
+import { loadPhotos } from './world/photoTextures';
 
 const container = document.getElementById('app')!;
 const probe = document.createElement('canvas').getContext('webgl2');
@@ -69,12 +71,16 @@ document.addEventListener('pointerlockchange', () => {
 
 // Build the world on the next frame so the title screen paints first.
 requestAnimationFrame(async () => {
+  await loadPhotos();
   const site = buildSite();
   const temple = buildTemple();
   Object.assign(window, { temple });
   const vessels = buildVessels(temple.layout);
   Object.assign(window, { vessels });
-  stage.scene.add(site.group, temple.group, vessels.group);
+  const lishkot = buildLishkot(temple.layout);
+  // only the two biggest get a pin on the map, to keep it readable
+  Object.assign(temple.points, { 'lishkat-hagazit': lishkot.points['lishkat-hagazit'], 'beit-hamoked': lishkot.points['beit-hamoked'] });
+  stage.scene.add(site.group, temple.group, vessels.group, lishkot.group);
   let sandboxSpawn: { x: number; z: number; yaw: number } | null = null;
   if (new URLSearchParams(location.search).has('sandbox')) {
     const { buildSandbox } = await import('./sandbox/sandbox');
@@ -83,7 +89,7 @@ requestAnimationFrame(async () => {
     life.attachWorld(sandbox.group);
     sandboxSpawn = sandbox.spawn;
   }
-  for (const g of [site.group, temple.group, vessels.group]) life.attachWorld(g);
+  for (const g of [site.group, temple.group, vessels.group, lishkot.group]) life.attachWorld(g);
   if (!life.music) {
     // Until the model has a Duchan: the Levi'im stood between Ezrat Yisrael and Ezrat Kohanim (Middot 2:6).
     const L = temple.layout;
@@ -94,7 +100,7 @@ requestAnimationFrame(async () => {
     life.addMusic(duchan);
   }
   player.physics.setBounds([[-250, -250, 250, 250]]);
-  player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders];
+  player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders];
   player.ground = (x, z) => {
     const v = vessels.builder.ground(x, z);
     if (!Number.isNaN(v)) return v;
@@ -114,7 +120,7 @@ requestAnimationFrame(async () => {
   addHeldBadge(life.tools);
   addHuntUi(hunt, say);
   Object.assign(window, { guide, hunt, __Box3: Box3 });
-  const explorer = new Explorer(stage.camera, player, temple.layout, vessels.items, temple.points, stage.renderer.domElement, touch);
+  const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items }, temple.points, stage.renderer.domElement, touch);
   Object.assign(window, { explorer });
   const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? sandboxSpawn ?? site.spawn;
   player.home = start;

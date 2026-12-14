@@ -1,5 +1,6 @@
 import { Box3, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three';
 import { ashlarTexture, pavingTexture, terrainTexture } from './textures';
+import { photo, photoRepeated } from './photoTextures';
 import { worldBox } from './geometry';
 import type { GroundFn } from '../engine/controls';
 
@@ -32,8 +33,12 @@ export function buildSite(): Site {
   group.name = 'site';
 
   // --- Surrounding landscape ---
-  const terr = terrainTexture();
-  for (const t of [terr.map, terr.roughnessMap, terr.normalMap]) t.repeat.set(120, 120);
+  let terr = photoRepeated('dry_ground_rocks', 8000);
+  if (!terr) {
+    const t0 = terrainTexture();
+    for (const t of [t0.map, t0.roughnessMap, t0.normalMap]) t.repeat.set(120, 120);
+    terr = { ...t0, size: 8000 / 120 };
+  }
   const terrainGeo = new PlaneGeometry(8000, 8000, 256, 256);
   terrainGeo.rotateX(-Math.PI / 2);
   const p = terrainGeo.getAttribute('position');
@@ -47,9 +52,13 @@ export function buildSite(): Site {
   group.add(terrain);
 
   // --- Paved surface of the mount ---
-  const pave = pavingTexture();
-  const tile = 14; // one texture tile = 14 amot
-  for (const t of [pave.map, pave.roughnessMap, pave.normalMap]) t.repeat.set(MOUNT_SIZE / tile, MOUNT_SIZE / tile);
+  let pave = photoRepeated('rock_tile_floor', MOUNT_SIZE);
+  if (!pave) {
+    const p0 = pavingTexture();
+    const tile = 14; // one texture tile = 14 amot
+    for (const t of [p0.map, p0.roughnessMap, p0.normalMap]) t.repeat.set(MOUNT_SIZE / tile, MOUNT_SIZE / tile);
+    pave = { ...p0, size: tile };
+  }
   const floor = new Mesh(
     new PlaneGeometry(MOUNT_SIZE, MOUNT_SIZE).rotateX(-Math.PI / 2),
     new MeshStandardMaterial({ map: pave.map, roughnessMap: pave.roughnessMap, normalMap: pave.normalMap }),
@@ -58,7 +67,7 @@ export function buildSite(): Site {
   group.add(floor);
 
   // --- Retaining walls (Herodian ashlar) with a low parapet ---
-  const ash = ashlarTexture();
+  const ash = photo('large_sandstone_blocks') ?? { ...ashlarTexture(), size: 24 };
   const wallMat = new MeshStandardMaterial({ map: ash.map, roughnessMap: ash.roughnessMap, normalMap: ash.normalMap });
   const colliders: Box3[] = [];
   const thick = 6;
@@ -70,7 +79,7 @@ export function buildSite(): Site {
     [-HALF - thick / 2, 0, thick, MOUNT_SIZE], // west
   ];
   for (const [x, z, w, d] of walls) {
-    const m = new Mesh(worldBox(w, h, d, 24), wallMat);
+    const m = new Mesh(worldBox(w, h, d, ash.size), wallMat);
     m.position.set(x, PARAPET - h / 2, z);
     m.castShadow = m.receiveShadow = true;
     group.add(m);
