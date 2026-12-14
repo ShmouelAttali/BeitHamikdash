@@ -1,4 +1,4 @@
-import { Box3, Group, InstancedMesh, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, Vector3 } from 'three';
+import { Box3, Group, Object3D, InstancedMesh, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, Vector3 } from 'three';
 import { Builder } from './builder';
 import { AZARA, CHEIL, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, PLACEMENT } from './measurements';
 import { ashlarTexture, clonePbr, marbleTexture, pavingTexture, type PbrSet } from './textures';
@@ -129,6 +129,11 @@ export function buildTemple(): Temple {
   b.zone(AW, xYisrael, ZN, ZS, L.ezratKohanim);
   // the Duchan: steps from Ezrat Yisrael up to Ezrat Kohanim (Middot 2:6)
   b.steps(xYisrael, xYisrael + 2.5, ZN, ZS, L.ezratYisrael, 5, 0.5, '-x', marble, MARBLE_TILE);
+  // where the Levi'im stood to sing (Middot 2:6)
+  const duchan = new Object3D();
+  duchan.name = 'anchor:duchan';
+  duchan.position.set(xYisrael + 1.25, L.ezratKohanim, C);
+  b.group.add(duchan);
 
   // Azara walls, with 3 gates each on north and south (closed), and Sha'ar Nikanor on the east
   const gateXs = [xYisrael - 20, (AW + xUlamFront) / 2 - 10, AW + 30];
@@ -168,8 +173,8 @@ export function buildTemple(): Temple {
   const west = e(H.length);
 
   // foundation
-  b.box(ulamBack, xUlamFront, base, fl, C - fw, C + fw, marble, MARBLE_TILE, false);
-  b.box(west, ulamBack, base, fl, C - bw, C + bw, marble, MARBLE_TILE, false);
+  b.box(ulamBack, xUlamFront, base, fl, C - fw, C + fw, marble, MARBLE_TILE, false).userData.surface = 'marble';
+  b.box(west, ulamBack, base, fl, C - bw, C + bw, marble, MARBLE_TILE, false).userData.surface = 'marble';
   b.zone(ulamBack, xUlamFront, C - fw, C + fw, fl);
   b.zone(west, ulamBack, C - bw, C + bw, fl);
 
