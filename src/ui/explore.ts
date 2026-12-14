@@ -1,0 +1,308 @@
+import { Raycaster, Vector2, type Camera, type Object3D } from 'three';
+import type { PlayerController } from '../engine/controls';
+import { areaAt, type AreaId } from '../world/areas';
+import type { Layout } from '../world/temple';
+import { HEICHAL as H, MIZBEACH as M } from '../world/measurements';
+import { lang, onLangChange, type Lang } from './i18n';
+import { AREAS, ITEMS, PLACES } from './info-content';
+
+const UI: Record<string, Record<Lang, string>> = {
+  hintClick: { he: 'לחצו לפרטים', en: 'Click for info' },
+  hintTap: { he: 'געו לפרטים', en: 'Tap for info' },
+  map: { he: 'מפה', en: 'Map' },
+  goTo: { he: 'לאן ללכת?', en: 'Where to?' },
+  close: { he: 'סגירה', en: 'Close' },
+  source: { he: 'מקור', en: 'Source' },
+};
+const tr = (k: string) => UI[k][lang()];
+
+const MAX_DIST = 30;
+
+/**
+ * Info cards for the vessels, the current-area label, a mini-map
+ * and a big map with places to jump to.
+ */
+export class Explorer {
+  private ray = new Raycaster();
+  private targets: Object3D[];
+  private hovered: string | null = null;
+  private openId: string | null = null;
+  private area: AreaId | null = null;
+  private frame = 0;
+
+  private card = div('info-card hidden');
+  private hint = div('info-hint hidden');
+  private areaEl = div('area-label');
+  private mini = document.createElement('canvas');
+  private bigMap = div('map-modal hidden');
+  private plan = document.createElement('canvas');
+
+  constructor(
+    private camera: Camera,
+    private player: PlayerController,
+    private layout: Layout,
+    items: Record<string, Object3D>,
+    private points: Record<string, { x: number; z: number; yaw: number }>,
+    dom: HTMLElement,
+    private touch: boolean,
+  ) {
+    this.targets = Object.values(items);
+    this.ray.far = MAX_DIST;
+    this.mini.className = 'minimap';
+    document.body.append(this.card, this.hint, this.areaEl, this.mini, this.bigMap);
+    this.drawPlan();
+
+    // map button in the toolbar
+    const btn = document.createElement('button');
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleMap(true);
+    });
+    document.querySelector('.toolbar')?.prepend(btn);
+    addEventListener('keydown', (e) => {
+      if (e.code === 'KeyE' && this.player.enabled) this.openFromCentre();
+      if (e.code === 'KeyM') {
+        if (document.pointerLockElement) document.exitPointerLock();
+        this.toggleMap(this.bigMap.classList.contains('hidden'));
+      }
+    });
+    dom.addEventListener('mousedown', () => {
+      if (document.pointerLockElement === dom && this.player.enabled) this.openFromCentre();
+    });
+    // short tap (not a drag) opens the item under the finger
+    let tapStart: { x: number; y: number; t: number } | null = null;
+    dom.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0];
+      tapStart = { x: t.clientX, y: t.clientY, t: performance.now() };
+    }, { passive: true });
+    dom.addEventListener('touchend', (e) => {
+      const t = e.changedTouches[0];
+      if (!tapStart || !this.player.enabled) return;
+      const moved = Math.hypot(t.clientX - tapStart.x, t.clientY - tapStart.y);
+      if (moved < 12 && performance.now() - tapStart.t < 350) {
+        const id = this.pick((t.clientX / innerWidth) * 2 - 1, -(t.clientY / innerHeight) * 2 + 1);
+        if (id) this.open(id);
+      }
+      tapStart = null;
+    });
+    this.mini.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleMap(true);
+    });
+
+    const render = () => {
+      btn.textContent = `🗺 ${tr('map')}`;
+      if (this.openId) this.open(this.openId);
+      if (this.area) this.areaEl.textContent = AREAS[this.area][lang()];
+      this.renderMap();
+      this.hint.textContent = tr(this.touch ? 'hintTap' : 'hintClick');
+    };
+    onLangChange(render);
+    render();
+  }
+
+  private pick(nx: number, ny: number): string | null {
+    this.ray.setFromCamera(new Vector2(nx, ny), this.camera);
+    const hit = this.ray.intersectObjects(this.targets, true)[0];
+    let o: Object3D | null = hit?.object ?? null;
+    while (o && !o.name.startsWith('item:')) o = o.parent;
+    return o ? o.name.slice(5) : null;
+  }
+
+  private openFromCentre(): void {
+    const id = this.pick(0, 0);
+    if (id) this.open(id);
+    else this.close();
+  }
+
+  open(id: string): void {
+    const info = ITEMS[id];
+    if (!info) return;
+    this.openId = id;
+    const l = lang();
+    this.card.innerHTML = `
+      <button class="close" aria-label="${tr('close')}">✕</button>
+      <h2>${info.name[l]}</h2>
+      <p>${info.text[l]}</p>
+      <div class="src">${tr('source')}: ${info.source}</div>`;
+    this.card.querySelector('.close')!.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.close();
+    });
+    this.card.classList.remove('hidden');
+  }
+
+  close(): void {
+    this.openId = null;
+    this.card.classList.add('hidden');
+  }
+
+  private toggleMap(show: boolean): void {
+    this.bigMap.classList.toggle('hidden', !show);
+    if (show) this.renderMap();
+  }
+
+  teleport(id: string): void {
+    const p = this.points[id];
+    if (!p) return;
+    this.player.setPose(p.x, p.z, p.yaw);
+    this.toggleMap(false);
+  }
+
+  /** Call every frame. */
+  update(): void {
+    if (++this.frame % 6) return;
+    const pos = this.player.position;
+    // area label
+    const a = areaAt(this.layout, pos.x, pos.z);
+    if (a !== this.area) {
+      this.area = a;
+      this.areaEl.textContent = AREAS[a][lang()];
+      this.areaEl.classList.remove('pulse');
+      void this.areaEl.offsetWidth;
+      this.areaEl.classList.add('pulse');
+    }
+    // hover hint (desktop: what's under the crosshair)
+    if (!this.touch && this.player.enabled) {
+      const id = this.pick(0, 0);
+      if (id !== this.hovered) {
+        this.hovered = id;
+        this.hint.classList.toggle('hidden', !id);
+        if (id) this.hint.textContent = `${ITEMS[id]?.name[lang()] ?? ''} · ${tr('hintClick')}`;
+      }
+    }
+    // close the card when walking away from it
+    if (this.openId) {
+      const g = this.targets.find((t) => t.name === `item:${this.openId}`);
+      if (g) {
+        const wp = g.getWorldPosition(g.position.clone());
+        const c = g.children.length ? g.children[0].getWorldPosition(wp.clone()) : wp;
+        if (Math.hypot(c.x - pos.x, c.z - pos.z) > MAX_DIST * 1.5) this.close();
+      }
+    }
+    this.drawMini();
+  }
+
+  // ---------- maps ----------
+  private toMap(x: number, z: number, size: number): [number, number] {
+    const s = size / 500;
+    return [(x + 250) * s, (z + 250) * s];
+  }
+
+  /** Static top-down plan drawn once at high resolution. */
+  private drawPlan(): void {
+    const size = 1000;
+    this.plan.width = this.plan.height = size;
+    const c = this.plan.getContext('2d')!;
+    const L = this.layout;
+    const r = (x0: number, z0: number, x1: number, z1: number, fill: string, stroke?: string) => {
+      const [a, b] = this.toMap(x0, z0, size);
+      const [cc, d] = this.toMap(x1, z1, size);
+      c.fillStyle = fill;
+      c.fillRect(a, b, cc - a, d - b);
+      if (stroke) {
+        c.strokeStyle = stroke;
+        c.lineWidth = 3;
+        c.strokeRect(a, b, cc - a, d - b);
+      }
+    };
+    r(-250, -250, 250, 250, '#e8dcc4', '#8b7355');
+    const s = L.soreg;
+    c.setLineDash([8, 6]);
+    r(s.x0, s.z0, s.x1, s.z1, '#e2d5ba', '#8a6a48');
+    c.setLineDash([]);
+    r(L.AE + 5, L.ZN, L.ENE, L.ZS, '#d9cbb0', '#7a6a50'); // Ezrat Nashim
+    r(L.AW, L.ZN, L.AE, L.ZS, '#d2c3a5', '#6a5a40'); // Azara
+    r(L.xYisrael, L.ZN, L.AE, L.ZS, '#cdbd9c'); // Ezrat Yisrael
+    // Heichal building
+    r(L.xUlamFront - H.ulamSectionDepth, L.C - H.frontWidth / 2, L.xUlamFront, L.C + H.frontWidth / 2, '#f4f1ea', '#9aa0a8');
+    r(L.xUlamFront - H.length, L.C - H.bodyWidth / 2, L.xUlamFront - H.ulamSectionDepth + 1, L.C + H.bodyWidth / 2, '#f4f1ea', '#9aa0a8');
+    r(L.kkWest, L.C - L.innerHalf, L.hallEast, L.C + L.innerHalf, '#e9dfc9');
+    r(L.kkWest, L.C - L.innerHalf, L.kkEast, L.C + L.innerHalf, '#d9c79a');
+    // Mizbeach and kevesh
+    const mzS = L.ZS - M.fromSouthWall - (M.keveshAndMizbeach - M.base);
+    const mzX = L.xYisrael - 11;
+    r(mzX - M.base, mzS - M.base, mzX, mzS, '#b9aa90', '#6b5b45');
+    r(mzX - M.base / 2 - 8, mzS, mzX - M.base / 2 + 8, mzS + 30, '#c9bba3', '#6b5b45');
+  }
+
+  private drawMini(): void {
+    const css = 170;
+    const px = Math.round(css * Math.min(2, devicePixelRatio));
+    if (this.mini.width !== px) this.mini.width = this.mini.height = px;
+    const c = this.mini.getContext('2d')!;
+    // zoomed view of ~260 amot around the Temple, following the player
+    const span = 260;
+    const pos = this.player.position;
+    const cx = Math.max(-250 + span / 2, Math.min(250 - span / 2, pos.x));
+    const cz = Math.max(-250 + span / 2, Math.min(250 - span / 2, pos.z));
+    const k = this.plan.width / 500;
+    c.clearRect(0, 0, px, px);
+    c.drawImage(this.plan, (cx - span / 2 + 250) * k, (cz - span / 2 + 250) * k, span * k, span * k, 0, 0, px, px);
+    const sx = ((pos.x - cx) / span + 0.5) * px;
+    const sz = ((pos.z - cz) / span + 0.5) * px;
+    const f = this.player.forward();
+    c.save();
+    c.translate(sx, sz);
+    c.rotate(Math.atan2(f.z, f.x));
+    c.fillStyle = '#c0392b';
+    c.strokeStyle = '#fff';
+    c.lineWidth = px / 120;
+    c.beginPath();
+    const u = px / 28;
+    c.moveTo(u * 1.4, 0);
+    c.lineTo(-u, u * 0.8);
+    c.lineTo(-u * 0.5, 0);
+    c.lineTo(-u, -u * 0.8);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+
+  private renderMap(): void {
+    const l = lang();
+    this.bigMap.innerHTML = `
+      <div class="map-box">
+        <button class="close" aria-label="${tr('close')}">✕</button>
+        <h2>${tr('goTo')}</h2>
+        <div class="map-wrap"></div>
+      </div>`;
+    const wrap = this.bigMap.querySelector('.map-wrap') as HTMLDivElement;
+    // crop to the Temple and the eastern approach
+    const V = { x0: -215, x1: 250, z0: -190, z1: 15 };
+    wrap.style.aspectRatio = `${V.x1 - V.x0} / ${V.z1 - V.z0}`;
+    const img = document.createElement('canvas');
+    const k = this.plan.width / 500;
+    img.width = (V.x1 - V.x0) * k;
+    img.height = (V.z1 - V.z0) * k;
+    img.getContext('2d')!.drawImage(this.plan, (V.x0 + 250) * k, (V.z0 + 250) * k, img.width, img.height, 0, 0, img.width, img.height);
+    wrap.appendChild(img);
+    Object.entries(this.points).forEach(([id, p], i) => {
+      const b = document.createElement('button');
+      b.className = `map-pin ${i % 2 ? 'below' : 'above'}`;
+      b.innerHTML = `<span>${PLACES[id]?.[l] ?? id}</span>`;
+      b.style.left = `${((p.x - V.x0) / (V.x1 - V.x0)) * 100}%`;
+      b.style.top = `${((p.z - V.z0) / (V.z1 - V.z0)) * 100}%`;
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.teleport(id);
+      });
+      wrap.appendChild(b);
+    });
+    this.bigMap.querySelector('.close')!.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleMap(false);
+    });
+    this.bigMap.onclick = (e) => {
+      if (e.target === this.bigMap) this.toggleMap(false);
+      e.stopPropagation();
+    };
+  }
+}
+
+function div(cls: string): HTMLDivElement {
+  const d = document.createElement('div');
+  d.className = cls;
+  return d;
+}

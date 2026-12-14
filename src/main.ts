@@ -4,6 +4,7 @@ import { Stage } from './engine/stage';
 import { PlayerController } from './engine/controls';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
 import { Hud } from './ui/hud';
+import { Explorer } from './ui/explore';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
 import { buildVessels } from './world/vessels';
@@ -67,6 +68,8 @@ requestAnimationFrame(() => {
     const h = temple.ground(x, z);
     return Number.isNaN(h) ? site.ground(x, z) : h;
   };
+  const explorer = new Explorer(stage.camera, player, temple.layout, vessels.items, temple.points, stage.renderer.domElement, touch);
+  Object.assign(window, { explorer });
   const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? site.spawn;
   player.setPose(start.x, start.z, start.yaw);
   stage.applyQuality(stage.tier); // apply anisotropy to new textures
@@ -79,6 +82,7 @@ requestAnimationFrame(() => {
     timer.update();
     const dt = timer.getDelta();
     player.update(dt);
+    explorer.update();
     stage.followSun(player.position);
     stage.render();
     adaptive.update(dt);

@@ -29,6 +29,10 @@ export interface Layout {
   kkEast: number; kkWest: number;
   /** half inner width of Heichal */
   innerHalf: number;
+  /** Ezrat Nashim west and east inner faces */
+  ENW: number; ENE: number;
+  /** Soreg rectangle */
+  soreg: { x0: number; x1: number; z0: number; z1: number };
   azaraFloor: number; heichalFloor: number;
 }
 
@@ -231,6 +235,7 @@ export function buildTemple(): Temple {
     hallEast: ulamBack, hallWest: ulamBack - H.heichalHall,
     kkEast: ulamBack - H.heichalHall - H.amahTraksin, kkWest: hallEnd,
     innerHalf: iw, azaraFloor: L.ezratKohanim, heichalFloor: fl,
+    ENW, ENE, soreg: { x0: sx0, x1: sx1, z0: sz0, z1: sz1 },
   };
 
   return {
@@ -245,6 +250,7 @@ export function buildTemple(): Temple {
       ezratYisrael: { x: AE - 5, z: C, yaw: 90 },
       heichalSteps: { x: xUlamFront + 18, z: C, yaw: 90 },
       heichal: { x: ulamBack - 5, z: C, yaw: 90 },
+      mizbeach: { x: xYisrael - 27, z: ZS - 18, yaw: 0 },
       kodeshHaKodashim: { x: hallEnd + 10, z: C, yaw: 90 },
     },
   };
