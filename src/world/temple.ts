@@ -225,6 +225,11 @@ export function buildTemple(): Temple {
   // the 12 steps up to the Ulam (Middot 3:6)
   const sw = H.stepsWidth / 2;
   b.steps(xUlamFront, xUlamFront + 12 * L.stepDepth, C - sw, C + sw, L.ezratKohanim, 12, L.stepRise, '-x', marble, MARBLE_TILE);
+  // the top of the Ulam steps, where the kohanim stood for Birkat Kohanim (Tamid 7:2)
+  const stepsTop = new Object3D();
+  stepsTop.name = 'anchor:ulam-steps-top';
+  stepsTop.position.set(xUlamFront + 1, L.ezratKohanim + 12 * L.stepRise, C);
+  b.group.add(stepsTop);
 
   // ============ The Soreg (low lattice fence) around the Cheil ============
   const sx0 = AW - t - CHEIL.width;

@@ -64,6 +64,22 @@ export const ITEMS: Record<string, InfoEntry> = {
     },
     source: 'יומא ה, א',
   },
+  tapuach: {
+    name: { he: 'התפוח', en: 'The Tapuach (ash heap)' },
+    text: {
+      he: 'ערמת האפר באמצע המזבח. כשהיה גדול מאוד, היו מפנים ממנו, ולא היו מפנים את כולו, כי נוי הוא למזבח.',
+      en: 'The heap of ashes in the middle of the Mizbeach. When it grew very large it was cleared, but never completely, because it was an honour for the Mizbeach.',
+    },
+    source: 'תמיד ב, ב',
+  },
+  magrefah: {
+    name: { he: 'המגרפה', en: 'The Magrefah' },
+    text: {
+      he: 'מגרפה גדולה שהייתה מונחת בין האולם ולמזבח. כשזרקו אותה, קולה נשמע עד יריחו, והכהנים והלויים ידעו שהגיע זמנם לעבודה.',
+      en: 'A large rake that lay between the Ulam and the Mizbeach. When it was thrown down, its sound was heard as far as Yericho, and the kohanim and levi\'im knew it was time for their service.',
+    },
+    source: 'תמיד ה, ו; ג, ח',
+  },
   'even-hashetiya': {
     name: { he: 'אבן השתייה', en: 'The Even HaShetiya (Foundation Stone)' },
     text: {

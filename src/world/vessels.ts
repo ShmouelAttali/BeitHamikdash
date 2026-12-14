@@ -139,6 +139,28 @@ export function buildVessels(L: Layout): Vessels {
       path(cx - M.base / 2, cx - kw, zy - w, zy, yesodY);
       path(cx - M.base / 2, cx - M.base / 2 + w, zSouth - 1, zy - w, yesodY);
     }
+    // the silver machta waits on a stone block east of the kevesh foot (ASSUMPTION: its place)
+    {
+      const mx = cx + M.kevesh.width / 2 + 3;
+      const mz = zSouth + kLen - 3;
+      b.box(mx - 0.6, mx + 0.6, y0, y0 + 1.1, mz - 0.6, mz + 0.6, plaster, 2).userData.surface = 'stone';
+      g.add(anchor('tool-machta', mx, y0 + 1.1, mz));
+    }
+    // west of the kevesh: a marble table for the limbs and a silver one for the vessels (Shekalim 6:4).
+    // The two trumpets rest on the silver table; kohanim stood with them by the table of fats (Tamid 7:3).
+    {
+      const tx = cx - M.kevesh.width / 2 - 4;
+      const silver = new MeshStandardMaterial({ color: 0xd9dde2, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
+      const table = (z: number, top: Material, legs: Material) => {
+        b.box(tx - 1, tx + 1, y0 + 1.2, y0 + 1.35, z - 0.75, z + 0.75, top, 2);
+        for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          b.box(tx + dx * 0.85 - 0.08, tx + dx * 0.85 + 0.08, y0, y0 + 1.2, z + dz * 0.6 - 0.08, z + dz * 0.6 + 0.08, legs, 2, false);
+        }
+      };
+      table(zSouth + 12, marble, marble);
+      table(zSouth + 17, silver, silver);
+      g.add(anchor('tool-chatzotzrah', tx, y0 + 1.35, zSouth + 17));
+    }
     // no wall colliders: the stepped ground zones (1, then 5, then 3 amot up) already stop
     // a player from climbing anywhere except the yesod ledge and the kevesh
     // the wood of the ma'arachah
@@ -156,9 +178,69 @@ export function buildVessels(L: Layout): Vessels {
         logs.add(log);
       }
     }
-    logs.position.set(cx - 3, topY, cz);
-    g.add(logs, anchor('mizbeach-fire', cx - 3, topY + 2, cz));
+    // the great ma'arachah stood on the east side of the top (Tamid 2:4)
+    const fireX = cx + 6;
+    logs.position.set(fireX, topY, cz);
+    g.add(logs, anchor('mizbeach-fire', fireX, topY + 2, cz));
+    // the second ma'arachah, for the coals of the ketoret, at the south-west corner, about
+    // 4 amot in from the corner (Tamid 2:5)
+    const small = new Group();
+    const smallGeo = new CylinderGeometry(0.15, 0.17, 2.2, 8);
+    smallGeo.rotateZ(Math.PI / 2);
+    for (let layer = 0; layer < 3; layer++) {
+      for (let i = 0; i < 4; i++) {
+        const log = shadowed(new Mesh(smallGeo, firewood));
+        log.position.set(layer % 2 ? (i - 1.5) * 0.45 : 0, 0.15 + layer * 0.3, layer % 2 ? 0 : (i - 1.5) * 0.45);
+        if (layer % 2) log.rotation.y = Math.PI / 2;
+        small.add(log);
+      }
+    }
+    small.position.set(cx - topSize / 2 + 4, topY, cz + topSize / 2 - 4);
+    g.add(small);
     add(g);
+
+    // the tapuach: the heap of ashes in the middle of the Mizbeach (Tamid 2:2)
+    {
+      const t = item('tapuach');
+      const geo = new SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+      const pos = geo.getAttribute('position');
+      const v = new Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const n = 1 + 0.08 * Math.sin(v.x * 9) * Math.cos(v.z * 7);
+        pos.setXYZ(i, v.x * n, v.y * n, v.z * n);
+      }
+      geo.computeVertexNormals();
+      const ash = shadowed(new Mesh(geo, new MeshStandardMaterial({ color: 0x8d8a85, roughness: 1 })));
+      ash.scale.set(2.6, 1.4, 2.6);
+      ash.position.set(cx - 2, topY, cz);
+      t.add(ash);
+      add(t);
+    }
+    // where the terumat hadeshen is put down: on the floor east of the kevesh,
+    // three tefachim from it (Tamid 1:4; Rambam, Temidin uMusafin 2:12)
+    g.add(anchor('deshen-spot', cx + M.kevesh.width / 2 + 0.5, y0, zSouth + 10));
+    // the magrefah lay between the Ulam and the Mizbeach (Tamid 5:6)
+    {
+      const mg = item('magrefah');
+      const mx = (L.xUlamFront + (cx - M.base / 2)) / 2;
+      const mz = cz + 8;
+      const handle = shadowed(new Mesh(new CylinderGeometry(0.05, 0.05, 3.2, 8), cedar));
+      handle.rotation.z = Math.PI / 2;
+      handle.position.set(0.3, 0.06, 0);
+      const blade = shadowed(new Mesh(new BoxGeometry(0.06, 0.12, 1.1), bronze));
+      blade.position.set(-1.35, 0.08, 0);
+      for (let i = 0; i < 8; i++) {
+        const tooth = shadowed(new Mesh(new BoxGeometry(0.25, 0.04, 0.05), bronze));
+        tooth.position.set(-1.5, 0.03, -0.5 + i * (1 / 7));
+        mg.add(tooth);
+      }
+      mg.add(handle, blade);
+      mg.add(anchor('tool-magrefah', 0, 0, 0));
+      mg.position.set(mx, y0, mz);
+      mg.rotation.y = 0.4;
+      add(mg);
+    }
   }
 
   // ================= Kiyor =================
@@ -189,6 +271,8 @@ export function buildVessels(L: Layout): Vessels {
     const mzNorth = L.ZS - M.fromSouthWall - M.keveshAndMizbeach;
     const cx = L.xYisrael - 11 - M.base / 2;
     const ringsZ0 = mzNorth - SLAUGHTER.toRings;
+    // the middle of the rings, where the Tamid lamb was slaughtered (Middot 3:5; Tamid 4:1)
+    g.add(anchor("taba'ot", cx, y0, ringsZ0 - 12));
     // rings: 4 rows of 6 in the floor
     const ringGeo = new TorusGeometry(0.35, 0.06, 8, 24);
     ringGeo.rotateX(Math.PI / 2);
@@ -247,6 +331,35 @@ export function buildVessels(L: Layout): Vessels {
         }
       }
     }
+    // the doors of the Heichal (Middot 4:1). The two outer leaves, gold-covered, fold back into
+    // the thickness of the doorway. They start open; the engine swings them (pair 'heichal').
+    {
+      const H2 = 20;
+      const W2 = 5;
+      const x = L.hallEast + 6 - 0.2;
+      for (const s of [-1, 1]) {
+        const leaf = new Group();
+        leaf.name = `heichal-door-${s < 0 ? 'north' : 'south'}`;
+        const plate = shadowed(new Mesh(new BoxGeometry(W2, H2, 0.3), GOLD));
+        leaf.add(plate);
+        // raised panels on the face
+        for (let k = 0; k < 4; k++) {
+          const p = shadowed(new Mesh(new BoxGeometry(W2 - 1.2, H2 / 4 - 1.2, 0.08), GOLD));
+          p.position.set(0, -H2 / 2 + H2 / 8 + (k * H2) / 4, 0.17);
+          leaf.add(p);
+        }
+        // the leaf sits unturned inside a frame that is turned so local +X runs south and +Z
+        // faces west, into the Heichal (the door effect swings the leaf in its parent's space)
+        const frame = new Group();
+        frame.rotation.y = -Math.PI / 2;
+        frame.position.set(x, fl0 + H2 / 2, L.C);
+        leaf.position.set(s * (W2 / 2), 0, 0);
+        leaf.userData.fx = { type: 'door', hinge: s < 0 ? 'left' : 'right', angle: -90, pair: 'heichal', gate: true, open: true };
+        leaf.userData.surface = 'metal';
+        frame.add(leaf);
+        g.add(frame);
+      }
+    }
     // gold frame around the great Ulam opening
     const front = L.xUlamFront + 0.15;
     g.add(boxMesh(front - 0.1, front + 0.2, fl0, fl0 + 41, L.C - 11, L.C - 10, GOLD));
@@ -302,6 +415,15 @@ export function buildVessels(L: Layout): Vessels {
     g.position.set(x, fl, z);
     // light comes from the flame effects attached to anchor:menorah-flame-*
     b.colliders.push(boxCollider(x - 0.6, x + 0.6, fl, fl + H, z - 1.2, z + 1.2));
+    // "A stone stood before the Menorah with three steps, on which the kohen stood to clean the
+    // lamps; he put the oil jug on the second step" (Tamid 3:9). It faces the entrance (east).
+    for (let i = 0; i < 3; i++) {
+      const sx0 = 0.9 + (2 - i) * 0.6;
+      const top = 0.4 * (i + 1);
+      g.add(boxMesh(sx0, sx0 + 0.6, 0, top, -0.8, 0.8, marble));
+      b.zone(x + sx0, x + sx0 + 0.6, z - 0.8, z + 0.8, fl + top);
+    }
+    g.add(anchor('tool-kuz', 1.8, 0.8, 0.55));
     add(g);
   }
 
@@ -355,6 +477,18 @@ export function buildVessels(L: Layout): Vessels {
     g.position.set(x, fl, z);
     b.colliders.push(boxCollider(x - size / 2, x + size / 2, fl, fl + height, z - size / 2, z + size / 2));
     add(g);
+    // a small gold table to the south, where the kaf of ketoret waits (ASSUMPTION: its place)
+    const t = new Group();
+    t.name = 'kaf-table';
+    const tz = 2;
+    t.add(boxMesh(-0.45, 0.45, 1.15, 1.25, tz - 0.35, tz + 0.35, GOLD));
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      t.add(boxMesh(dx * 0.38 - 0.04, dx * 0.38 + 0.04, 0, 1.15, tz + dz * 0.28 - 0.04, tz + dz * 0.28 + 0.04, GOLD));
+    }
+    t.add(anchor('tool-kaf', 0, 1.25, tz));
+    t.position.set(x, fl, z);
+    b.colliders.push(boxCollider(x - 0.45, x + 0.45, fl, fl + 1.25, z + tz - 0.35, z + tz + 0.35));
+    b.group.add(t);
   }
 
   // The two Parochot at the amah traksin

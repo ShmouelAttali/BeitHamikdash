@@ -2,6 +2,7 @@ import {
   BoxGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
   Object3D, SphereGeometry, TorusGeometry, Vector2, type Material,
 } from 'three';
+import { lambModel } from './animals';
 import { Builder } from './builder';
 import { BIG_LISHKOT as BIG, EZRAT_NASHIM as EN, LEVELS } from './measurements';
 import { photo } from './photoTextures';
@@ -128,6 +129,11 @@ export function buildLishkot(L: Layout): Lishkot {
     }
     // the Nasi's raised seat at the head of the half circle
     seat(cx, ac + 9, cx, ac, 1.5);
+    // the open floor inside the half circle, where the kohanim stood in a circle for the payis (Yoma 25a)
+    const payis = new Object3D();
+    payis.name = 'anchor:payis-circle';
+    payis.position.set(cx, fl, ac + 4);
+    g.add(payis);
     // two scribes before them, one writing the words of those who acquit and one of those who convict
     for (const sx of [-3, 3]) {
       g.add(mesh(new BoxGeometry(1.6, 1.1, 0.9), wood, cx + sx, fl + 0.55, ac - 1));
@@ -269,7 +275,17 @@ export function buildLishkot(L: Layout): Lishkot {
       const sx = rx + rw / 2;
       const sz = rz + rw / 2;
       if (id === 'moked-tlaim') {
-        for (let i = 0; i < 6; i++) sub.add(sheep(sx - 3 + (i % 3) * 3, fl, sz - 2 + Math.floor(i / 3) * 3.5, i * 0.9, white, dark));
+        for (let i = 0; i < 6; i++) {
+          const lamb = lambModel();
+          lamb.position.set(sx - 3 + (i % 3) * 3, fl, sz - 2 + Math.floor(i / 3) * 3.5);
+          lamb.rotation.y = i * 0.9;
+          sub.add(lamb);
+        }
+        // the doorway into the hall, where the lamb for the Tamid is brought out (Tamid 3:3)
+        const door = new Object3D();
+        door.name = 'anchor:lamb-room';
+        door.position.set(sx, fl, wz + 0.5);
+        sub.add(door);
       } else if (id === 'moked-lechem') {
         sub.add(mesh(new CylinderGeometry(1.4, 1.6, 2.2, 24), clay, sx - 2, fl + 1.1, sz)); // oven
         sub.add(mesh(new BoxGeometry(3, 1.1, 1.6), wood, sx + 2, fl + 0.55, sz));
@@ -352,21 +368,3 @@ export function buildLishkot(L: Layout): Lishkot {
 }
 
 /** A simple, friendly lamb. */
-function sheep(x: number, y: number, z: number, yaw: number, wool: Material, face: Material): Group {
-  const g = new Group();
-  const body = new Mesh(new SphereGeometry(0.7, 16, 12), wool);
-  body.scale.set(1.3, 0.9, 0.9);
-  body.position.y = 1;
-  const head = new Mesh(new SphereGeometry(0.32, 12, 10), face);
-  head.position.set(0.95, 1.25, 0);
-  g.add(body, head);
-  for (const [lx, lz] of [[0.5, 0.35], [0.5, -0.35], [-0.5, 0.35], [-0.5, -0.35]]) {
-    const leg = new Mesh(new CylinderGeometry(0.08, 0.08, 0.6, 6), face);
-    leg.position.set(lx, 0.3, lz);
-    g.add(leg);
-  }
-  g.traverse((o) => ((o as Mesh).castShadow = true));
-  g.position.set(x, y, z);
-  g.rotation.y = yaw;
-  return g;
-}
