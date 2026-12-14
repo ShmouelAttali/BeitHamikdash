@@ -101,7 +101,7 @@ export class AudioEngine {
     const c = this.ctx;
     this.reverbYard.buffer = impulse(c, 1.4, 3.2, 0.03);
     this.reverbHall.buffer = impulse(c, 3.8, 2.2, 0.04);
-    for (const s of ['stone', 'marble', 'wood', 'dirt', 'metal'] as StepSurface[]) this.steps.set(s, footsteps(c, s));
+    for (const s of ['stone', 'marble', 'wood', 'dirt', 'metal'] as StepSurface[]) this.steps.set(s, footsteps(c, s, 8));
     this.buffers.set('fire', fireLoop(c));
     this.buffers.set('gate', gateSound(c, 4, true));
     this.buffers.set('door', gateSound(c, 2, false));
@@ -152,16 +152,33 @@ export class AudioEngine {
     return this.buffers.get(name);
   }
 
-  /** One footstep on the given surface. */
+  /** Softer and quieter = 0..1; footsteps are kept in the background so they don't nag. */
+  footstepVolume = 0.5;
+  private lastStep = -1;
+  private stepSide = 1;
+
+  /** One footstep on the given surface. Varies each time so it never sounds like a loop. */
   footstep(surface: StepSurface, running: boolean): void {
-    if (!this.unlocked) return;
+    if (!this.unlocked || this.footstepVolume <= 0) return;
     const set = this.steps.get(surface) ?? this.steps.get('stone')!;
-    const src = this.ctx.createBufferSource();
-    src.buffer = set[Math.floor(Math.random() * set.length)];
-    src.playbackRate.value = 0.9 + Math.random() * 0.2;
-    const g = this.ctx.createGain();
-    g.gain.value = (running ? 0.5 : 0.32) * (0.85 + Math.random() * 0.3);
-    src.connect(g).connect(this.sfx);
+    let i = Math.floor(Math.random() * set.length);
+    if (i === this.lastStep) i = (i + 1 + Math.floor(Math.random() * (set.length - 1))) % set.length;
+    this.lastStep = i;
+    const c = this.ctx;
+    const src = c.createBufferSource();
+    src.buffer = set[i];
+    src.playbackRate.value = 0.88 + Math.random() * 0.16;
+    // Take the edge off: a gentle low-pass that wanders a little from step to step.
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = (running ? 1800 : 1200) * (0.8 + Math.random() * 0.4);
+    const g = c.createGain();
+    g.gain.value = (running ? 0.09 : 0.05) * this.footstepVolume * 2 * (0.75 + Math.random() * 0.4);
+    // Left foot, right foot: a slight alternating pan.
+    this.stepSide = -this.stepSide;
+    const pan = c.createStereoPanner();
+    pan.pan.value = this.stepSide * 0.12;
+    src.connect(lp).connect(g).connect(pan).connect(this.master);
     src.start();
   }
 
