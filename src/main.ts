@@ -6,6 +6,7 @@ import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality'
 import { Hud } from './ui/hud';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
+import { buildVessels } from './world/vessels';
 
 const container = document.getElementById('app')!;
 const probe = document.createElement('canvas').getContext('webgl2');
@@ -56,9 +57,13 @@ requestAnimationFrame(() => {
   const site = buildSite();
   const temple = buildTemple();
   Object.assign(window, { temple });
-  stage.scene.add(site.group, temple.group);
-  player.colliders = [...site.colliders, ...temple.colliders];
+  const vessels = buildVessels(temple.layout);
+  Object.assign(window, { vessels });
+  stage.scene.add(site.group, temple.group, vessels.group);
+  player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders];
   player.ground = (x, z) => {
+    const v = vessels.builder.ground(x, z);
+    if (!Number.isNaN(v)) return v;
     const h = temple.ground(x, z);
     return Number.isNaN(h) ? site.ground(x, z) : h;
   };

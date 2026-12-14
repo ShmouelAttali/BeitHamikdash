@@ -10,6 +10,26 @@ export interface Temple {
   ground: (x: number, z: number) => number;
   /** handy reference points for spawning and the mini-map */
   points: Record<string, { x: number; z: number; yaw: number }>;
+  /** key coordinates, for placing the vessels */
+  layout: Layout;
+}
+
+export interface Layout {
+  /** centre line z of the Temple */
+  C: number;
+  /** Azara inner faces */
+  AW: number; AE: number; ZN: number; ZS: number;
+  /** boundary between Ezrat Yisrael and Ezrat Kohanim */
+  xYisrael: number;
+  /** east face of the Ulam */
+  xUlamFront: number;
+  /** Heichal hall: east (inner face of the Ulam/Heichal wall) and west (start of amah traksin) */
+  hallEast: number; hallWest: number;
+  /** Kodesh HaKodashim: east and west inner faces */
+  kkEast: number; kkWest: number;
+  /** half inner width of Heichal */
+  innerHalf: number;
+  azaraFloor: number; heichalFloor: number;
 }
 
 function pbrMat(set: PbrSet, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial {
@@ -206,7 +226,15 @@ export function buildTemple(): Temple {
     b.box(x0, x1, railH * 0.45, railH * 0.45 + 0.12, z0, z1, soregMat, 2, false);
   }
 
+  const layout: Layout = {
+    C, AW, AE, ZN, ZS, xYisrael, xUlamFront,
+    hallEast: ulamBack, hallWest: ulamBack - H.heichalHall,
+    kkEast: ulamBack - H.heichalHall - H.amahTraksin, kkWest: hallEnd,
+    innerHalf: iw, azaraFloor: L.ezratKohanim, heichalFloor: fl,
+  };
+
   return {
+    layout,
     group: b.group,
     colliders: b.colliders,
     ground: b.ground,

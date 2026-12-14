@@ -107,3 +107,46 @@ export const HEICHAL = {
   /** ASSUMPTION: width of the 12 steps in front of the Ulam. */
   stepsWidth: 80,
 };
+
+/**
+ * The outer Mizbeach (Middot 3:1–3). Built of whole, unhewn stones and plastered white.
+ * 32 × 32 at the base; up 1 (yesod) and in 1; up 5 (sovev) and in 1; up 3 and in 1 for the karnot,
+ * and 1 more for the kohanim's walkway, leaving the 24 × 24 ma'arachah area.
+ */
+export const MIZBEACH = {
+  base: 32,
+  yesodHeight: 1,
+  sovevHeight: 5,
+  topHeight: 3,
+  keren: 1,
+  /** The chut hasikra (red line) ran around the middle of its height. (Middot 3:1) */
+  redLineHeight: 5,
+  /** Kevesh (ramp) on the south: 32 long, 16 wide. (Middot 3:3) */
+  kevesh: { length: 32, width: 16 },
+  /**
+   * North–south position (Middot 5:2): from the south wall, the space beside the kevesh (25),
+   * then the kevesh and mizbeach together (62).
+   */
+  fromSouthWall: 25,
+  keveshAndMizbeach: 62,
+};
+
+/** The Kiyor stood between the Ulam and the Mizbeach, drawn to the south. (Middot 3:6) Ben Katin made it 12 spouts. (Yoma 3:10) */
+export const KIYOR = { spouts: 12, southOffset: 12 };
+
+/** Slaughter area north of the Mizbeach (Middot 3:5, 5:2): rings, 8 marble tables, 8 short pillars. */
+export const SLAUGHTER = { toRings: 8, rings: 24, toTables: 4, tables: 8, pillars: 8 };
+
+/** Vessels of the Heichal. */
+export const VESSELS = {
+  /** Menorah: 18 tefachim = 3 amot high. (Menachot 28b) ASSUMPTION: branches spread north–south, facing the entrance. */
+  menorahHeight: 3,
+  /** Shulchan: 2 long, 1 wide, 1.5 high. (Shemot 25:23) Stands on the north side. */
+  shulchan: { length: 2, width: 1, height: 1.5 },
+  /** Lechem HaPanim: 12 loaves in two stacks of six; each 10 × 5 tefachim, 7 fingers high. (Menachot 11:4) */
+  loaf: { length: 10 / 6, width: 5 / 6, height: 7 / 24 },
+  /** Mizbeach HaZahav: 1 × 1 × 2. (Shemot 30:2) */
+  mizbeachHaZahav: { size: 1, height: 2 },
+  /** Even HaShetiya rose three fingerbreadths above the floor. (Yoma 5:2) */
+  evenHaShetiyaHeight: 3 / 24,
+};
