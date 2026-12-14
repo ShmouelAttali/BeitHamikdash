@@ -1,34 +1,69 @@
 import { Box3, Camera, Euler, Vector3 } from 'three';
+import { PhysicsWorld, type CharacterOptions, type CharacterState, type GroundFn } from './physics/world';
+import type { Surface } from './physics/tags';
 
 /** World units are amot (1 amah ≈ 48 cm). */
 export const EYE_HEIGHT = 2.8; // a child's eye level, ~1.35 m
 const WALK_SPEED = 4; // amot per second (~2 m/s)
 const RUN_SPEED = 9;
 const PLAYER_RADIUS = 0.6;
+const PLAYER_HEIGHT = 3.2;
 const LOOK_SPEED_MOUSE = 0.0022;
 const LOOK_SPEED_TOUCH = 0.005;
 const MAX_STEP_UP = 1.2; // can climb stairs up to this rise per step
+const MAX_DROP = 1.3; // won't walk off a higher edge (keeps kids on the Mizbeach and the steps)
+const STRIDE_WALK = 1.5; // amot between footsteps
+const STRIDE_RUN = 2.3;
 
-export type GroundFn = (x: number, z: number) => number;
+export type { GroundFn };
 
 /**
  * First-person walking for keyboard+mouse (pointer lock) and touch
  * (left half = virtual joystick, right half = look).
+ * Movement itself is done by the PhysicsWorld (walls, steps, ramps, ledges, bounds).
  */
 export class PlayerController {
   readonly position = new Vector3(0, 0, 0);
+  readonly physics: PhysicsWorld;
+  readonly character: CharacterState;
+  readonly options: CharacterOptions = {
+    radius: PLAYER_RADIUS, height: PLAYER_HEIGHT, maxStep: MAX_STEP_UP, maxDrop: MAX_DROP,
+  };
+  /** Called on each footfall, with the surface under the player. */
+  onStep?: (surface: Surface, running: boolean) => void;
+  /** Gentle head bob while walking (0 turns it off). */
+  bobAmount = 0.05;
+  enabled = false;
+  onJoystick?: (active: boolean, ox: number, oy: number, dx: number, dy: number) => void;
+
   private yaw = 0;
   private pitch = 0;
   private keys = new Set<string>();
   private moveTouch: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   private lookTouch: { id: number; x: number; y: number } | null = null;
   private euler = new Euler(0, 0, 0, 'YXZ');
-  colliders: Box3[] = [];
-  ground: GroundFn = () => 0;
-  enabled = false;
-  onJoystick?: (active: boolean, ox: number, oy: number, dx: number, dy: number) => void;
+  private eyeY = 0;
+  private strideAcc = 0;
+  private bobPhase = 0;
+  private running = false;
 
-  constructor(private camera: Camera, private dom: HTMLElement) {
+  /** Plain world-space boxes that block walking (kept for the site builder). */
+  set colliders(boxes: Box3[]) {
+    this.physics.setBoxes(boxes);
+  }
+
+  /** Height of the open ground at (x, z). */
+  set ground(fn: GroundFn) {
+    this.physics.baseGround = fn;
+  }
+
+  get ground(): GroundFn {
+    return this.physics.baseGround;
+  }
+
+  constructor(private camera: Camera, private dom: HTMLElement, physics?: PhysicsWorld) {
+    this.physics = physics ?? new PhysicsWorld();
+    this.character = { position: this.position, vy: 0, grounded: true, surface: 'stone' };
     addEventListener('keydown', (e) => {
       this.keys.add(e.code);
     });
@@ -48,10 +83,23 @@ export class PlayerController {
     this.dom.requestPointerLock?.();
   }
 
-  setPose(x: number, z: number, yawDeg: number): void {
-    this.position.set(x, this.ground(x, z), z);
+  /**
+   * Place the player at (x, z), standing on the floor there. Pass `y` to start
+   * on something higher, such as the top of the Mizbeach.
+   */
+  setPose(x: number, z: number, yawDeg: number, y?: number): void {
+    const from = y ?? this.physics.baseGround(x, z);
+    const g = this.physics.groundAt(x, z, from + MAX_STEP_UP);
+    this.position.set(x, g === -Infinity ? from : g, z);
+    this.eyeY = this.position.y + EYE_HEIGHT;
+    this.character.vy = 0;
+    this.character.grounded = true;
     this.yaw = (yawDeg * Math.PI) / 180;
     this.pitch = 0;
+  }
+
+  get yawRadians(): number {
+    return this.yaw;
   }
 
   private look(dx: number, dy: number): void {
@@ -102,6 +150,8 @@ export class PlayerController {
 
   update(dt: number): void {
     dt = Math.min(dt, 0.1);
+    let mx = 0;
+    let mz = 0;
     if (this.enabled) {
       let fwd = 0;
       let side = 0;
@@ -122,39 +172,45 @@ export class PlayerController {
           speed = mag > 1.2 ? RUN_SPEED : WALK_SPEED;
         }
       }
+      this.running = speed === RUN_SPEED;
       const len = Math.hypot(fwd, side);
       if (len > 0) {
         const s = (speed * dt) / Math.max(1, len);
         const sin = Math.sin(this.yaw);
         const cos = Math.cos(this.yaw);
-        const mx = (-sin * fwd + cos * side) * s;
-        const mz = (-cos * fwd - sin * side) * s;
-        this.tryMove(mx, 0);
-        this.tryMove(0, mz);
+        mx = (-sin * fwd + cos * side) * s;
+        mz = (-cos * fwd - sin * side) * s;
       }
     }
-    // Smoothly follow the ground (stairs, ramps).
-    const gy = this.ground(this.position.x, this.position.z);
-    this.position.y += (gy - this.position.y) * Math.min(1, dt * 12);
+    this.physics.update();
+    const bx = this.position.x;
+    const bz = this.position.z;
+    this.physics.move(this.character, mx, mz, dt, this.options);
+    const moved = Math.hypot(this.position.x - bx, this.position.z - bz);
 
-    this.camera.position.set(this.position.x, this.position.y + EYE_HEIGHT, this.position.z);
+    // Footsteps and head bob follow the distance actually walked (not pushing into a wall).
+    if (moved > 0.001 && this.character.grounded) {
+      const stride = this.running ? STRIDE_RUN : STRIDE_WALK;
+      this.strideAcc += moved;
+      this.bobPhase += (moved / stride) * Math.PI;
+      if (this.strideAcc >= stride) {
+        this.strideAcc -= stride;
+        this.onStep?.(this.character.surface, this.running);
+      }
+    } else {
+      this.strideAcc = Math.min(this.strideAcc, STRIDE_WALK * 0.6);
+      this.bobPhase *= 0.9;
+    }
+
+    // The eye follows the feet smoothly, so stairs feel like stairs and not a lift.
+    const targetEye = this.position.y + EYE_HEIGHT;
+    this.eyeY += (targetEye - this.eyeY) * (1 - Math.exp(-dt * 14));
+    if (Math.abs(targetEye - this.eyeY) > 3) this.eyeY = targetEye;
+    const bob = Math.abs(Math.sin(this.bobPhase)) * this.bobAmount * (this.running ? 1.6 : 1);
+
+    this.camera.position.set(this.position.x, this.eyeY + bob, this.position.z);
     this.euler.set(this.pitch, this.yaw, 0);
     this.camera.quaternion.setFromEuler(this.euler);
-  }
-
-  private tryMove(dx: number, dz: number): void {
-    const nx = this.position.x + dx;
-    const nz = this.position.z + dz;
-    const footY = this.position.y;
-    if (this.ground(nx, nz) - footY > MAX_STEP_UP) return;
-    for (const b of this.colliders) {
-      if (b.max.y < footY + MAX_STEP_UP * 0.5 || b.min.y > footY + EYE_HEIGHT) continue;
-      if (nx + PLAYER_RADIUS > b.min.x && nx - PLAYER_RADIUS < b.max.x && nz + PLAYER_RADIUS > b.min.z && nz - PLAYER_RADIUS < b.max.z) {
-        return;
-      }
-    }
-    this.position.x = nx;
-    this.position.z = nz;
   }
 
   forward(out = new Vector3()): Vector3 {

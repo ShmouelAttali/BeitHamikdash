@@ -1,9 +1,11 @@
 import './style.css';
-import { Timer } from 'three';
+import { Object3D, Timer } from 'three';
 import { Stage } from './engine/stage';
 import { PlayerController } from './engine/controls';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
+import { Experience } from './engine/experience';
 import { Hud } from './ui/hud';
+import { addInteractPrompt, addSoundButton } from './ui/sound-ui';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
 import { buildVessels } from './world/vessels';
@@ -27,11 +29,13 @@ const adaptive = new AdaptiveResolution((s) => {
 
 const player = new PlayerController(stage.camera, stage.renderer.domElement);
 const touch = isTouchDevice();
+const life = new Experience(stage.scene, stage.camera, player);
 
 const hud = new Hud(
   {
     onStart: () => {
       hud.showOverlay(false);
+      life.start();
       player.enabled = true;
       if (!touch) player.lockPointer();
     },
@@ -44,6 +48,8 @@ const hud = new Hud(
   tier,
 );
 player.onJoystick = (a, ox, oy, dx, dy) => hud.joystick(a, ox, oy, dx, dy);
+addSoundButton(life.audio);
+addInteractPrompt(life.interactions);
 
 document.addEventListener('pointerlockchange', () => {
   if (!touch && document.pointerLockElement !== stage.renderer.domElement) {
@@ -53,13 +59,32 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 // Build the world on the next frame so the title screen paints first.
-requestAnimationFrame(() => {
+requestAnimationFrame(async () => {
   const site = buildSite();
   const temple = buildTemple();
   Object.assign(window, { temple });
   const vessels = buildVessels(temple.layout);
   Object.assign(window, { vessels });
   stage.scene.add(site.group, temple.group, vessels.group);
+  let sandboxSpawn: { x: number; z: number; yaw: number } | null = null;
+  if (new URLSearchParams(location.search).has('sandbox')) {
+    const { buildSandbox } = await import('./sandbox/sandbox');
+    const sandbox = buildSandbox();
+    stage.scene.add(sandbox.group);
+    life.attachWorld(sandbox.group);
+    sandboxSpawn = sandbox.spawn;
+  }
+  for (const g of [site.group, temple.group, vessels.group]) life.attachWorld(g);
+  if (!life.music) {
+    // Until the model has a Duchan: the Levi'im stood between Ezrat Yisrael and Ezrat Kohanim (Middot 2:6).
+    const L = temple.layout;
+    const duchan = new Object3D();
+    duchan.name = 'anchor:duchan';
+    duchan.position.set(L.xYisrael, temple.ground(L.xYisrael, L.C) + 1.5, L.C);
+    stage.scene.add(duchan);
+    life.addMusic(duchan);
+  }
+  player.physics.setBounds([[-250, -250, 250, 250]]);
   player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders];
   player.ground = (x, z) => {
     const v = vessels.builder.ground(x, z);
@@ -67,7 +92,7 @@ requestAnimationFrame(() => {
     const h = temple.ground(x, z);
     return Number.isNaN(h) ? site.ground(x, z) : h;
   };
-  const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? site.spawn;
+  const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? sandboxSpawn ?? site.spawn;
   player.setPose(start.x, start.z, start.yaw);
   stage.applyQuality(stage.tier); // apply anisotropy to new textures
   hud.setReady();
@@ -79,6 +104,7 @@ requestAnimationFrame(() => {
     timer.update();
     const dt = timer.getDelta();
     player.update(dt);
+    life.update(dt);
     stage.followSun(player.position);
     stage.render();
     adaptive.update(dt);
@@ -93,5 +119,5 @@ requestAnimationFrame(() => {
 });
 
 // Handy for debugging in the browser console.
-Object.assign(window, { stage, player });
+Object.assign(window, { stage, player, life });
 export {};
