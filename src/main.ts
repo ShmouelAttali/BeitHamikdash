@@ -104,6 +104,8 @@ requestAnimationFrame(async () => {
   player.ground = (x, z) => {
     const v = vessels.builder.ground(x, z);
     if (!Number.isNaN(v)) return v;
+    const k = lishkot.builder.ground(x, z);
+    if (!Number.isNaN(k)) return k;
     const h = temple.ground(x, z);
     return Number.isNaN(h) ? site.ground(x, z) : h;
   };

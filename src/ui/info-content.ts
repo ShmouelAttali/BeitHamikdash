@@ -83,10 +83,10 @@ export const ITEMS: Record<string, InfoEntry> = {
   'lishkat-hagazit': {
     name: { he: 'לשכת הגזית', en: 'Lishkat HaGazit (Hall of Hewn Stone)' },
     text: {
-      he: 'כאן ישבה הסנהדרין הגדולה, שבעים ואחד חכמים, בחצי גורן עגולה כדי שיראו זה את זה, ופסקה את דיני התורה לכל ישראל. חציה היה בקודש וחציה בחול.',
-      en: 'The Great Sanhedrin of 71 sages sat here in a half circle, so they could all see each other, and decided Torah law for all of Israel. Half the hall was in the holy area and half outside it.',
+      he: 'כאן ישבה הסנהדרין הגדולה, שבעים ואחד חכמים, בחצי גורן עגולה כדי שיראו זה את זה, ופסקה את דיני התורה לכל ישראל. לפניהם ישבו שני סופרי הדיינים ושלוש שורות של עשרים ושלושה תלמידים. הלשכה הייתה גדולה כמו בסילקי, חציה בתוך העזרה וחציה מחוצה לה.',
+      en: 'The Great Sanhedrin of 71 sages sat here in a half circle, so they could all see each other, and decided Torah law for all of Israel. Before them sat two scribes and three rows of 23 students. The hall was as big as a basilica, half inside the Azara and half outside it.',
     },
-    source: 'מידות ה, ד; סנהדרין ד, ג; יומא כה ע"א',
+    source: 'מידות ה, ד; סנהדרין ד, ג-ד; יומא כה ע"א',
   },
   'lishkat-hagolah': {
     name: { he: 'לשכת הגולה', en: 'Lishkat HaGolah (the Well Chamber)' },
@@ -139,8 +139,8 @@ export const ITEMS: Record<string, InfoEntry> = {
   'beit-hamoked': {
     name: { he: 'בית המוקד', en: 'Beit HaMoked (the Fire House)' },
     text: {
-      he: 'בית גדול עם כיפה ואש דולקת. כאן ישנו הכהנים ששמרו בלילה, הזקנים על ספסלי אבן והצעירים על הרצפה. בארבע פינותיו היו ארבע לשכות קטנות.',
-      en: 'A large domed hall with a fire. Kohanim on night watch slept here, the elders on stone benches and the young ones on the floor. Four small chambers stood in its corners.',
+      he: 'בית גדול עם כיפה ואש דולקת, חציו בקודש וחציו בחול. כאן ישנו הכהנים ששמרו בלילה, הזקנים על ספסלי אבן והצעירים על הרצפה. בארבע פינותיו היו ארבע לשכות קטנות.',
+      en: 'A large domed hall with a fire, half inside the holy area and half outside it. Kohanim on night watch slept here, the elders on stone benches and the young ones on the floor. Four small chambers stood in its corners.',
     },
     source: 'מידות א, ו-ח; תמיד א, א',
   },

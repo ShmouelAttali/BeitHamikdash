@@ -40,6 +40,19 @@ export const AZARA = {
   /** ASSUMPTION: 3 gates on the south and 3 on the north, as commonly counted (Middot 1:4–5). */
 };
 
+/**
+ * The two chambers that stood half in the Azara and half outside it, built through its wall.
+ * Lishkat HaGazit was "like a great basilica" (Yoma 25a) and held the 71 of the Sanhedrin,
+ * with three rows of 23 students before them (Sanhedrin 4:3–4). Beit HaMoked was a large
+ * domed hall, half in kodesh and half in chol (Middot 1:6).
+ * ASSUMPTION: the sizes; the outer half reaches across the Cheil to just inside the Soreg.
+ */
+export const BIG_LISHKOT = {
+  gazit: { width: 40, inside: 16, height: 16 },
+  moked: { width: 50, inside: 14, height: 14 },
+  outside: 9.5,
+};
+
 /** Ezrat Nashim: 135 × 135, with an unroofed 40 × 40 chamber in each corner. (Middot 2:5) */
 export const EZRAT_NASHIM = {
   size: 135,
