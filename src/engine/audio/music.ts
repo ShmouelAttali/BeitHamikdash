@@ -124,53 +124,56 @@ export class LeviimMusic {
       src.connect(g).connect(this.source.gain);
       src.start(t);
     }
-    let at = t + 1.2;
-    at = this.blast(at, 2.2); // tekiah
-    at += 0.35;
-    for (let i = 0; i < 9; i++) at = this.blast(at, 0.14) + 0.07; // teruah
-    at += 0.3;
-    this.blast(at, 2.2); // tekiah
+    trumpetCall(c, this.source.gain, t + 1.2);
   }
 
-  /** One trumpet blast; returns the end time. Two silver trumpets, slightly out of tune with each other. */
-  private blast(t: number, dur: number): number {
-    const c = this.audio.ctx;
-    const out = this.source!.gain;
-    for (const detune of [-6, 7]) {
-      const lp = c.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.Q.value = 2;
-      lp.frequency.setValueAtTime(400, t);
-      lp.frequency.linearRampToValueAtTime(2600, t + Math.min(0.08, dur * 0.4));
-      lp.frequency.setTargetAtTime(1700, t + 0.1, 0.2);
-      const g = c.createGain();
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.16, t + Math.min(0.05, dur * 0.3));
-      g.gain.setValueAtTime(0.16, t + dur - Math.min(0.08, dur * 0.3));
-      g.gain.linearRampToValueAtTime(0, t + dur);
-      lp.connect(g).connect(out);
-      for (const mult of [1, 2.003]) {
-        const o = c.createOscillator();
-        o.type = mult === 1 ? 'sawtooth' : 'square';
-        o.frequency.value = 293.66 * mult;
-        o.detune.value = detune;
-        // a little lip vibrato on long notes
-        if (dur > 1) {
-          const lfo = c.createOscillator();
-          const lg = c.createGain();
-          lfo.frequency.value = 5.2;
-          lg.gain.value = 6;
-          lfo.connect(lg).connect(o.detune);
-          lfo.start(t + 0.4);
-          lfo.stop(t + dur);
-        }
-        const og = c.createGain();
-        og.gain.value = mult === 1 ? 1 : 0.25;
-        o.connect(og).connect(lp);
-        o.start(t);
-        o.stop(t + dur + 0.05);
+}
+
+/** One trumpet blast; returns the end time. Two silver trumpets, slightly out of tune with each other. */
+export function blast(c: BaseAudioContext, out: AudioNode, t: number, dur: number): number {
+  for (const detune of [-6, 7]) {
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 2;
+    lp.frequency.setValueAtTime(400, t);
+    lp.frequency.linearRampToValueAtTime(2600, t + Math.min(0.08, dur * 0.4));
+    lp.frequency.setTargetAtTime(1700, t + 0.1, 0.2);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.16, t + Math.min(0.05, dur * 0.3));
+    g.gain.setValueAtTime(0.16, t + dur - Math.min(0.08, dur * 0.3));
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    lp.connect(g).connect(out);
+    for (const mult of [1, 2.003]) {
+      const o = c.createOscillator();
+      o.type = mult === 1 ? 'sawtooth' : 'square';
+      o.frequency.value = 293.66 * mult;
+      o.detune.value = detune;
+      // a little lip vibrato on long notes
+      if (dur > 1) {
+        const lfo = c.createOscillator();
+        const lg = c.createGain();
+        lfo.frequency.value = 5.2;
+        lg.gain.value = 6;
+        lfo.connect(lg).connect(o.detune);
+        lfo.start(t + 0.4);
+        lfo.stop(t + dur);
       }
+      const og = c.createGain();
+      og.gain.value = mult === 1 ? 1 : 0.25;
+      o.connect(og).connect(lp);
+      o.start(t);
+      o.stop(t + dur + 0.05);
     }
-    return t + dur;
   }
+  return t + dur;
+}
+
+/** Tekiah – teruah – tekiah on two silver trumpets, starting at time `t`. Returns the end time. */
+export function trumpetCall(c: BaseAudioContext, out: AudioNode, t: number): number {
+  let at = blast(c, out, t, 2.2); // tekiah
+  at += 0.35;
+  for (let i = 0; i < 9; i++) at = blast(c, out, at, 0.14) + 0.07; // teruah
+  at += 0.3;
+  return blast(c, out, at, 2.2); // tekiah
 }

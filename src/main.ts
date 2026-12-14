@@ -1,5 +1,5 @@
 import './style.css';
-import { Object3D, Timer } from 'three';
+import { Box3, Object3D, Timer } from 'three';
 import { Stage } from './engine/stage';
 import { PlayerController } from './engine/controls';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
@@ -7,6 +7,11 @@ import { Experience } from './engine/experience';
 import { Hud } from './ui/hud';
 import { addInteractPrompt, addRescueUi, addSoundButton } from './ui/sound-ui';
 import { addTouchSticks } from './ui/touch-sticks';
+import { addGuideUi, addHeldBadge, addHuntUi } from './ui/activity-ui';
+import { ITEMS } from './ui/info-content';
+import { setupActivities } from './engine/activities';
+import { setupParochetPassage } from './engine/passage';
+import { TreasureHunt } from './engine/hunt';
 import { Explorer } from './ui/explore';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
@@ -102,6 +107,19 @@ requestAnimationFrame(async () => {
     const h = temple.ground(x, z);
     return Number.isNaN(h) ? site.ground(x, z) : h;
   };
+  // Things to do: tools, activities, the way into the Kodesh HaKodashim, and the treasure hunt.
+  const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });
+  setupParochetPassage(life, player, guide, temple.layout);
+  const hunt = new TreasureHunt();
+  for (const [id, obj] of Object.entries(vessels.items)) if (ITEMS[id]) hunt.add({ id, name: ITEMS[id].name, object: obj });
+  for (let i = 0; i < 13; i++) {
+    const chest = stage.scene.getObjectByName(`anchor:shofar-${i}`);
+    if (chest) hunt.add({ id: `shofar-${i}`, name: { he: `שופר ${i + 1}`, en: `Collection chest ${i + 1}` }, object: chest });
+  }
+  const say = addGuideUi(guide, () => life.audio.play('chime', 0.3));
+  addHeldBadge(life.tools);
+  addHuntUi(hunt, say);
+  Object.assign(window, { guide, hunt, __Box3: Box3 });
   const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items }, temple.points, stage.renderer.domElement, touch);
   Object.assign(window, { explorer });
   const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? sandboxSpawn ?? site.spawn;
@@ -118,6 +136,7 @@ requestAnimationFrame(async () => {
     const dt = timer.getDelta();
     player.update(dt);
     life.update(dt);
+    hunt.update(dt, stage.camera);
     explorer.update();
     stage.followSun(player.position);
     stage.render();
