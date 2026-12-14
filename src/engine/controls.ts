@@ -1,4 +1,4 @@
-import { Box3, Camera, Euler, Vector3 } from 'three';
+import { Box3, Camera, Euler, Vector2, Vector3 } from 'three';
 import { PhysicsWorld, type CharacterOptions, type CharacterState, type GroundFn } from './physics/world';
 import type { Surface } from './physics/tags';
 
@@ -9,14 +9,16 @@ const RUN_SPEED = 9;
 const PLAYER_RADIUS = 0.6;
 const PLAYER_HEIGHT = 3.2;
 const LOOK_SPEED_MOUSE = 0.0022;
-const LOOK_SPEED_TOUCH = 0.005;
+const LOOK_SPEED_TOUCH = 0.004;
+const ACCEL = 7; // how quickly walking reaches full speed (1/s)
+const DECEL = 9;
 const MAX_STEP_UP = 1.2; // can climb stairs up to this rise per step
 const MAX_DROP = 1.3; // won't walk off a higher edge (keeps kids on the Mizbeach and the steps)
 const STRIDE_WALK = 1.5; // amot between footsteps
 const STRIDE_RUN = 2.3;
 
 const STICK_RADIUS = 60; // px
-const LOOK_STICK_RATE = 2.4; // radians per second at full tilt
+const LOOK_STICK_RATE = 1.9; // radians per second at full tilt
 
 export type { GroundFn };
 export interface StickState {
@@ -46,7 +48,7 @@ export class PlayerController {
   /** Where "back to start" goes. */
   home = { x: 0, z: 0, yaw: 0 };
   /** Gentle head bob while walking (0 turns it off). */
-  bobAmount = 0.05;
+  bobAmount = 0.018;
   enabled = false;
   /** Touch sticks changed (for drawing them). */
   onSticks?: (s: { move: StickState; look: StickState }) => void;
@@ -62,6 +64,9 @@ export class PlayerController {
   private strideAcc = 0;
   private bobPhase = 0;
   private running = false;
+  private vel = new Vector2();
+  private turn = new Vector2();
+  private bobWeight = 0;
   // Recent safe places to stand, newest last, for rescuing a stuck player.
   private crumbs: { x: number; y: number; z: number; yaw: number }[] = [];
   private fallStartY: number | null = null;
@@ -119,6 +124,7 @@ export class PlayerController {
     this.pitch = 0;
     this.fallStartY = null;
     this.stuckTime = 0;
+    this.vel.set(0, 0);
   }
 
   /** Go back to the starting point. */
@@ -258,8 +264,11 @@ export class PlayerController {
 
   update(dt: number): void {
     dt = Math.min(dt, 0.1);
-    let mx = 0;
-    let mz = 0;
+    // Desired velocity (world XZ, amot/s) and turn rate from the inputs.
+    let wantX = 0;
+    let wantZ = 0;
+    let turnX = 0;
+    let turnY = 0;
     if (this.enabled) {
       let fwd = 0;
       let side = 0;
@@ -269,15 +278,22 @@ export class PlayerController {
       if (k.has('KeyD') || k.has('ArrowRight')) side += 1;
       if (k.has('KeyA') || k.has('ArrowLeft')) side -= 1;
       let speed = k.has('ShiftLeft') || k.has('ShiftRight') ? RUN_SPEED : WALK_SPEED;
+      const len = Math.hypot(fwd, side);
+      if (len > 0) {
+        fwd /= len;
+        side /= len;
+      }
       if (this.moveTouch) {
+        // The stick is analog: a small push walks slowly, a full push walks, pushing past the edge runs.
         const m = this.moveTouch;
         const dx = (m.x - m.ox) / STICK_RADIUS;
         const dy = (m.y - m.oy) / STICK_RADIUS;
-        const mag = Math.min(1.6, Math.hypot(dx, dy));
-        if (mag > 0.1) {
-          side = dx / Math.max(1, Math.hypot(dx, dy));
-          fwd = -dy / Math.max(1, Math.hypot(dx, dy));
-          speed = mag > 1.2 ? RUN_SPEED : WALK_SPEED;
+        const mag = Math.hypot(dx, dy);
+        if (mag > 0.15) {
+          side = dx / mag;
+          fwd = -dy / mag;
+          const t = Math.min(1, (mag - 0.15) / 0.85);
+          speed = mag > 1.35 ? RUN_SPEED : WALK_SPEED * (0.35 + 0.65 * t * t);
         }
       }
       if (this.lookStick) {
@@ -285,27 +301,43 @@ export class PlayerController {
         const lx = Math.max(-1, Math.min(1, (l.x - l.ox) / STICK_RADIUS));
         const ly = Math.max(-1, Math.min(1, (l.y - l.oy) / STICK_RADIUS));
         // dead zone and a gentle curve, so small tilts turn slowly
-        const curve = (v: number) => (Math.abs(v) < 0.12 ? 0 : Math.sign(v) * ((Math.abs(v) - 0.12) / 0.88) ** 1.6);
-        this.look(curve(lx) * LOOK_STICK_RATE * dt, curve(ly) * LOOK_STICK_RATE * 0.6 * dt);
+        const curve = (v: number) => (Math.abs(v) < 0.15 ? 0 : Math.sign(v) * ((Math.abs(v) - 0.15) / 0.85) ** 1.8);
+        turnX = curve(lx) * LOOK_STICK_RATE;
+        turnY = curve(ly) * LOOK_STICK_RATE * 0.5;
       }
-      this.running = speed === RUN_SPEED;
-      const len = Math.hypot(fwd, side);
-      if (len > 0) {
-        const s = (speed * dt) / Math.max(1, len);
+      this.running = speed > WALK_SPEED;
+      if (fwd || side) {
         const sin = Math.sin(this.yaw);
         const cos = Math.cos(this.yaw);
-        mx = (-sin * fwd + cos * side) * s;
-        mz = (-cos * fwd - sin * side) * s;
+        wantX = (-sin * fwd + cos * side) * speed;
+        wantZ = (-cos * fwd - sin * side) * speed;
       }
     }
+    // Ease into and out of walking and turning, instead of starting and stopping at once.
+    const accel = 1 - Math.exp(-dt * (wantX || wantZ ? ACCEL : DECEL));
+    this.vel.x += (wantX - this.vel.x) * accel;
+    this.vel.y += (wantZ - this.vel.y) * accel;
+    if (Math.hypot(this.vel.x, this.vel.y) < 0.02 && !wantX && !wantZ) this.vel.set(0, 0);
+    const ta = 1 - Math.exp(-dt * 8);
+    this.turn.x += (turnX - this.turn.x) * ta;
+    this.turn.y += (turnY - this.turn.y) * ta;
+    if (this.turn.x || this.turn.y) this.look(this.turn.x * dt, this.turn.y * dt);
+
+    const mx = this.vel.x * dt;
+    const mz = this.vel.y * dt;
     this.physics.update();
     const bx = this.position.x;
     const bz = this.position.z;
     this.physics.move(this.character, mx, mz, dt, this.options);
     const moved = Math.hypot(this.position.x - bx, this.position.z - bz);
-    this.keepSafe(dt, moved, Math.hypot(mx, mz));
+    // Sliding along a wall shouldn't keep the full speed pointed into the wall.
+    if (dt > 0 && moved < Math.hypot(mx, mz) * 0.95) {
+      this.vel.set((this.position.x - bx) / dt, (this.position.z - bz) / dt).lerp(this.vel, 0.5);
+    }
+    this.keepSafe(dt, moved, Math.hypot(wantX, wantZ) * dt);
 
     // Footsteps and head bob follow the distance actually walked (not pushing into a wall).
+    const pace = Math.min(1.5, moved / Math.max(1e-4, dt) / WALK_SPEED); // 1 = normal walk
     if (moved > 0.001 && this.character.grounded) {
       const stride = this.running ? STRIDE_RUN : STRIDE_WALK;
       this.strideAcc += moved;
@@ -316,14 +348,15 @@ export class PlayerController {
       }
     } else {
       this.strideAcc = Math.min(this.strideAcc, STRIDE_WALK * 0.6);
-      this.bobPhase *= 0.9;
     }
+    this.bobWeight += (pace - this.bobWeight) * (1 - Math.exp(-dt * 5));
 
-    // The eye follows the feet smoothly, so stairs feel like stairs and not a lift.
+    // The eye follows the feet smoothly, so stairs feel like a gentle climb.
     const targetEye = this.position.y + EYE_HEIGHT;
-    this.eyeY += (targetEye - this.eyeY) * (1 - Math.exp(-dt * 14));
+    this.eyeY += (targetEye - this.eyeY) * (1 - Math.exp(-dt * 9));
     if (Math.abs(targetEye - this.eyeY) > 3) this.eyeY = targetEye;
-    const bob = Math.abs(Math.sin(this.bobPhase)) * this.bobAmount * (this.running ? 1.6 : 1);
+    // A soft, round bob (no sharp bounce at each step), fading in and out with speed.
+    const bob = (1 - Math.cos(this.bobPhase * 2)) * 0.5 * this.bobAmount * this.bobWeight;
 
     this.camera.position.set(this.position.x, this.eyeY + bob, this.position.z);
     this.euler.set(this.pitch, this.yaw, 0);
