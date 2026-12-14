@@ -1,0 +1,276 @@
+import { BoxGeometry, BufferGeometry, Mesh, MeshBasicMaterial, Object3D, PointLight, Raycaster, Vector3, type Camera, type Scene } from 'three';
+import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
+import { AudioEngine, type PositionalSound, type Space } from './audio/engine';
+import { Ambience } from './audio/ambience';
+import { LeviimMusic } from './audio/music';
+import type { PlayerController } from './controls';
+import { Cloth, type ClothOptions } from './fx/cloth';
+import { HingedDoor, type DoorOptions } from './fx/door';
+import { FireEffect, SmokeColumn, type FireOptions } from './fx/fire';
+import { FlameField, type FlameHandle } from './fx/flames';
+import { Interactions, type Label } from './interact';
+import type { PhysicsWorld } from './physics/world';
+
+/**
+ * Everything that makes the world feel alive, in one place: physics, effects,
+ * sound and interaction. The world builders only place and tag objects; this
+ * class finds the tags and brings them to life.
+ *
+ * How the modeling code hooks in (either way works):
+ *
+ * 1. Named anchors (empty Object3Ds) that are found automatically:
+ *      anchor:mizbeach-fire      fire, embers, smoke column and crackling
+ *      anchor:menorah-flame-N    one lamp flame each (one shared light per Menorah)
+ *      anchor:ketoret-smoke      a thin column of incense smoke
+ *      anchor:duchan             where the Levi'im's music comes from
+ *    and groups: item:parochet (its plane meshes sway), item:menorah (look + E lights it).
+ *
+ * 2. userData tags on any object:
+ *      fx: { type: 'fire', width, depth, height, smoke }
+ *      fx: { type: 'smoke', width, depth, height }
+ *      fx: { type: 'flame', size }
+ *      fx: { type: 'cloth', amplitude, folds }
+ *      fx: { type: 'door', hinge: 'left'|'right', angle, duration, gate: true }
+ *      fx: { type: 'music' }
+ *      collision / surface — see physics/tags.ts
+ */
+
+// Use BVH-accelerated raycasting everywhere.
+BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+Mesh.prototype.raycast = acceleratedRaycast;
+
+const L = {
+  openGate: { he: 'פתיחת השער', en: 'Open the gate' },
+  closeGate: { he: 'סגירת השער', en: 'Close the gate' },
+  openDoor: { he: 'פתיחת הדלת', en: 'Open the door' },
+  closeDoor: { he: 'סגירת הדלת', en: 'Close the door' },
+  musicOn: { he: 'שירת הלויים', en: "Hear the Levi'im" },
+  musicOff: { he: 'הפסקת השירה', en: 'Stop the music' },
+  lightMenorah: { he: 'הדלקת המנורה', en: 'Light the Menorah' },
+  cleanMenorah: { he: 'כיבוי הנרות (לפני הטבת הנרות)', en: 'Put out the lamps (before cleaning them)' },
+} satisfies Record<string, Label>;
+
+type Updatable = { update(dt: number): void };
+
+export class Experience {
+  readonly physics: PhysicsWorld;
+  readonly audio = new AudioEngine();
+  readonly ambience: Ambience;
+  readonly interactions = new Interactions();
+  readonly flames = new FlameField();
+  readonly fires: FireEffect[] = [];
+  readonly doors: HingedDoor[] = [];
+  readonly cloths: Cloth[] = [];
+  readonly smoke: SmokeColumn[] = [];
+  music: LeviimMusic | null = null;
+  private updatables: Updatable[] = [];
+  private fireSounds = new Map<FireEffect, PositionalSound | null>();
+  private spaceRay = Object.assign(new Raycaster(), { firstHitOnly: true });
+  private spaceTimer = 0;
+  private worlds: Object3D[] = [];
+  private started = false;
+
+  constructor(scene: Scene, private camera: Camera, private player: PlayerController) {
+    this.physics = player.physics;
+    this.ambience = new Ambience(this.audio);
+    scene.add(this.flames);
+    this.updatables.push(this.flames);
+    player.onStep = (surface, running) => this.audio.footstep(surface, running);
+
+    addEventListener('keydown', (e) => {
+      if (e.code === 'KeyE' && this.player.enabled) this.interactions.use();
+    });
+    document.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && document.pointerLockElement && this.player.enabled) this.interactions.use();
+    });
+    this.interactions.onUse = () => this.audio.play('chime', 0.15);
+  }
+
+  /** Call from the Start click: browsers only allow sound after a user gesture. */
+  start(): void {
+    this.audio.unlock();
+    if (this.started) return;
+    this.started = true;
+    this.ambience.start();
+    for (const f of this.fires) this.startFireSound(f);
+  }
+
+  /**
+   * Bring a built world to life: find anchors and tags, create the effects,
+   * then register colliders. Call once per world group after adding it to the scene.
+   */
+  attachWorld(root: Object3D): void {
+    root.updateMatrixWorld(true);
+    // Fast ray tests (interaction, acoustics) on every mesh.
+    root.traverse((m) => {
+      const g = (m as Mesh).isMesh ? (m as Mesh).geometry : null;
+      if (g && g.getAttribute('position') && !g.boundsTree && !(g as { isInstancedBufferGeometry?: boolean }).isInstancedBufferGeometry) g.computeBoundsTree();
+    });
+    this.worlds.push(root);
+    this.interactions.occluders = this.worlds;
+    const found: Object3D[] = [];
+    root.traverse((o) => found.push(o));
+    for (const o of found) {
+      const name = o.name;
+      const fx = (typeof o.userData.fx === 'string' ? { type: o.userData.fx } : o.userData.fx) as
+        | ({ type: string } & Record<string, unknown>)
+        | undefined;
+      if (name === 'anchor:mizbeach-fire') this.addFire(o, { width: 3.6, depth: 3.6, height: 4, smoke: 90 });
+      else if (name.startsWith('anchor:menorah-flame')) this.addFlame(o);
+      else if (name === 'anchor:ketoret-smoke') this.addSmoke(o, 0.2, 0.2, 18, true);
+      else if (name === 'anchor:duchan') this.addMusic(o);
+      else if (name === 'item:parochet') {
+        o.traverse((m) => {
+          if ((m as Mesh).isMesh && (m as Mesh).geometry.type === 'PlaneGeometry') this.addCloth(m as Mesh, { amplitude: 0.1 });
+        });
+      } else if (name === 'item:menorah') this.addMenorahInteraction(o);
+      if (!fx) continue;
+      if (fx.type === 'fire') this.addFire(o, fx as FireOptions);
+      else if (fx.type === 'smoke') this.addSmoke(o, (fx.width as number) ?? 1, (fx.depth as number) ?? 1, (fx.height as number) ?? 40, !!fx.thin);
+      else if (fx.type === 'flame') this.addFlame(o, fx.size as number | undefined);
+      else if (fx.type === 'cloth' && (o as Mesh).isMesh) this.addCloth(o as Mesh, fx as ClothOptions);
+      else if (fx.type === 'door') this.addDoor(o, fx as DoorOptions & { gate?: boolean; pair?: string });
+      else if (fx.type === 'music') this.addMusic(o);
+    }
+    this.physics.scan(root);
+  }
+
+  addFire(at: Object3D, o: FireOptions = {}): FireEffect {
+    const fire = new FireEffect(o);
+    at.add(fire);
+    this.fires.push(fire);
+    this.updatables.push(fire);
+    if (this.started) this.startFireSound(fire);
+    return fire;
+  }
+
+  private startFireSound(fire: FireEffect): void {
+    if (this.fireSounds.has(fire)) return;
+    this.fireSounds.set(fire, null);
+    this.audio.whenReady(() => {
+      const size = Math.sqrt(fire.width * fire.depth);
+      this.fireSounds.set(fire, this.audio.playAt(fire, 'fire', { loop: true, volume: 0.5 + size * 0.12, refDistance: 3 + size }));
+    });
+  }
+
+  addSmoke(at: Object3D, width: number, depth: number, height: number, thin = false): SmokeColumn {
+    const s = new SmokeColumn(width, depth, height, thin);
+    at.add(s);
+    this.smoke.push(s);
+    this.updatables.push(s);
+    return s;
+  }
+
+  addFlame(at: Object3D, size?: number): FlameHandle {
+    return this.flames.addFlame(at, size);
+  }
+
+  addCloth(mesh: Mesh, o?: ClothOptions): Cloth {
+    const c = new Cloth(mesh, o);
+    this.cloths.push(c);
+    this.updatables.push(c);
+    return c;
+  }
+
+  /**
+   * Make a door leaf swing, with sound and "press E" to open it.
+   * Call before attachWorld/scan, or call physics.remove + scan again after.
+   */
+  addDoor(leaf: Object3D, o: DoorOptions & { gate?: boolean; interactive?: boolean; pair?: string } = {}): HingedDoor {
+    const gate = o.gate ?? true;
+    const door = new HingedDoor(leaf, { duration: gate ? 4 : 1.6, ...o });
+    door.pair = o.pair;
+    door.onMove = () => {
+      // One sound for a pair of leaves.
+      if (o.pair && this.doors.find((x) => x.pair === o.pair) !== door) return;
+      this.audio.playAt(leaf, gate ? 'gate' : 'door', { volume: gate ? 1.2 : 0.7, refDistance: gate ? 10 : 4 });
+    };
+    this.doors.push(door);
+    this.updatables.push(door);
+    if (o.interactive ?? true) {
+      this.interactions.register({
+        object: leaf,
+        range: 10,
+        label: () => (door.isOpen ? (gate ? L.closeGate : L.closeDoor) : gate ? L.openGate : L.openDoor),
+        use: () => {
+          // Leaves that share a `pair` name open together (the two halves of a gate).
+          const pair = o.pair;
+          const open = !door.isOpen;
+          for (const d of pair ? this.doors.filter((x) => x.pair === pair) : [door]) d.set(open);
+        },
+      });
+    }
+    return door;
+  }
+
+  addMusic(at: Object3D): LeviimMusic {
+    this.music = new LeviimMusic(this.audio, at);
+    const m = this.music;
+    // An invisible box around the spot, so there is something to look at.
+    const hit = new Mesh(new BoxGeometry(10, 5, 4), new MeshBasicMaterial());
+    hit.visible = false;
+    hit.position.y = 1.5;
+    hit.userData.collision = 'none';
+    at.add(hit);
+    this.interactions.register({
+      object: hit,
+      range: 14,
+      label: () => (m.isPlaying ? L.musicOff : L.musicOn),
+      use: () => m.toggle(),
+    });
+    return m;
+  }
+
+  private addMenorahInteraction(menorah: Object3D): void {
+    // The anchors may not be flames yet (they're processed in the same pass), so look them up when used.
+    const handles = (): FlameHandle[] => this.menorahFlames.get(menorah) ?? [];
+    // The flames bring their own flickering light, which goes out with them.
+    menorah.traverse((o) => {
+      if ((o as PointLight).isPointLight) o.visible = false;
+    });
+    this.interactions.register({
+      object: menorah,
+      range: 8,
+      label: () => (handles().some((h) => h.lit) ? L.cleanMenorah : L.lightMenorah),
+      use: () => {
+        const hs = handles();
+        const lit = hs.some((h) => h.lit);
+        hs.forEach((h, i) => window.setTimeout(() => (h.lit = !lit), lit ? 0 : i * 350));
+      },
+    });
+  }
+
+  private get menorahFlames(): Map<Object3D, FlameHandle[]> {
+    return this.flames.byParent;
+  }
+
+  /** Every frame, after the player moved. */
+  update(dt: number): void {
+    for (const u of this.updatables) u.update(dt);
+    this.interactions.update(this.camera);
+    this.audio.update(this.camera);
+    this.spaceTimer -= dt;
+    if (this.spaceTimer <= 0) {
+      this.spaceTimer = 0.3;
+      this.audio.setSpace(this.detectSpace());
+    }
+  }
+
+  /** Indoors if there's a roof overhead; a courtyard if walled in on most sides. */
+  private detectSpace(): Space {
+    if (!this.worlds.length) return 'open';
+    const p = this.camera.position;
+    const r = this.spaceRay;
+    r.far = 120;
+    r.set(p, new Vector3(0, 1, 0));
+    if (r.intersectObjects(this.worlds, true).length) return 'hall';
+    r.far = 70;
+    let walls = 0;
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      r.set(p, new Vector3(x, 0.15, z).normalize());
+      if (r.intersectObjects(this.worlds, true).length) walls++;
+    }
+    return walls >= 3 ? 'courtyard' : 'open';
+  }
+}

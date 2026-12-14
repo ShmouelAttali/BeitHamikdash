@@ -39,6 +39,45 @@ html[dir="rtl"] .toolbar label { padding: 0 10px 0 0; }
 
 .fps { position: fixed; bottom: 8px; inset-inline-start: 8px; font: 12px monospace; background: var(--panel); padding: 4px 8px; border-radius: 6px; }
 
+.interact-prompt {
+  position: fixed; bottom: 12%; left: 50%; transform: translateX(-50%); z-index: 4;
+  background: var(--panel); color: var(--ink); border: 1px solid rgba(231,185,90,.6); border-radius: 999px;
+  padding: 10px 20px; font: inherit; font-size: 18px; pointer-events: none; white-space: nowrap;
+  box-shadow: 0 4px 18px rgba(0,0,0,.35);
+}
+button.interact-prompt { pointer-events: auto; padding: 14px 26px; font-size: 20px; }
+.interact-prompt[hidden] { display: none; }
+.interact-prompt kbd {
+  display: inline-block; min-width: 1.6em; margin-inline-end: 8px; padding: 1px 6px; border-radius: 6px;
+  background: var(--gold); color: #2a1c0c; font: 700 15px/1.4 inherit; text-align: center;
+}
+
+.toast {
+  position: fixed; top: 22%; left: 50%; transform: translateX(-50%); z-index: 6; pointer-events: none;
+  background: var(--panel); color: var(--ink); border: 1px solid rgba(231,185,90,.6); border-radius: 14px;
+  padding: 12px 22px; font-size: 20px; box-shadow: 0 4px 18px rgba(0,0,0,.35);
+}
+.toast[hidden] { display: none; }
+@media (max-width: 600px) {
+  .toolbar { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 24px); }
+  .toolbar button, .toolbar select { padding: 7px 10px; font-size: 14px; }
+}
+
+.stick {
+  position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; pointer-events: none; z-index: 3;
+  border: 2px solid rgba(255,255,255,.45); background: rgba(0,0,0,.18); display: none;
+}
+.stick.active { border-color: rgba(231,185,90,.9); background: rgba(0,0,0,.28); }
+.stick-knob {
+  position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; border-radius: 50%;
+  transform: translate(-50%, -50%); background: rgba(231,185,90,.85); box-shadow: 0 2px 8px rgba(0,0,0,.4);
+}
+.stick-look .stick-knob { background: rgba(170,200,255,.85); }
+.stick-label {
+  position: absolute; top: -26px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font-size: 13px; color: var(--ink); text-shadow: 0 1px 3px rgba(0,0,0,.8);
+}
+.interact-prompt { bottom: calc(12% + 70px); }
 /* ---------- info cards, area label, maps ---------- */
 .hidden { display: none !important; }
 .info-card {
@@ -84,3 +123,10 @@ html[dir="rtl"] .toolbar label { padding: 0 10px 0 0; }
 .map-pin.below span { top: 18px; }
 .map-pin:hover span { background: #fff3c4; }
 @media (max-width: 600px) { .minimap { width: 120px; height: 120px; } .area-label { font-size: 18px; top: 60px; } }
+/* Phones and tablets: keep the bottom corners free for the walk and look sticks. */
+@media (pointer: coarse) {
+  .minimap { bottom: auto; top: 150px; width: 110px; height: 110px; }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  .area-label { top: 112px; }
+}
