@@ -15,7 +15,17 @@ const MAX_DROP = 1.3; // won't walk off a higher edge (keeps kids on the Mizbeac
 const STRIDE_WALK = 1.5; // amot between footsteps
 const STRIDE_RUN = 2.3;
 
+const STICK_RADIUS = 60; // px
+const LOOK_STICK_RATE = 2.4; // radians per second at full tilt
+
 export type { GroundFn };
+export interface StickState {
+  active: boolean;
+  ox: number;
+  oy: number;
+  dx: number;
+  dy: number;
+}
 
 /**
  * First-person walking for keyboard+mouse (pointer lock) and touch
@@ -31,21 +41,32 @@ export class PlayerController {
   };
   /** Called on each footfall, with the surface under the player. */
   onStep?: (surface: Surface, running: boolean) => void;
+  /** Called when the player was moved back to a safe spot ('fall', 'trapped' or 'button'). */
+  onRescue?: (reason: 'fall' | 'trapped' | 'button') => void;
+  /** Where "back to start" goes. */
+  home = { x: 0, z: 0, yaw: 0 };
   /** Gentle head bob while walking (0 turns it off). */
   bobAmount = 0.05;
   enabled = false;
-  onJoystick?: (active: boolean, ox: number, oy: number, dx: number, dy: number) => void;
+  /** Touch sticks changed (for drawing them). */
+  onSticks?: (s: { move: StickState; look: StickState }) => void;
 
   private yaw = 0;
   private pitch = 0;
   private keys = new Set<string>();
   private moveTouch: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   private lookTouch: { id: number; x: number; y: number } | null = null;
+  private lookStick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   private euler = new Euler(0, 0, 0, 'YXZ');
   private eyeY = 0;
   private strideAcc = 0;
   private bobPhase = 0;
   private running = false;
+  // Recent safe places to stand, newest last, for rescuing a stuck player.
+  private crumbs: { x: number; y: number; z: number; yaw: number }[] = [];
+  private fallStartY: number | null = null;
+  private stuckTime = 0;
+  private trapCheck = 0;
 
   /** Plain world-space boxes that block walking (kept for the site builder). */
   set colliders(boxes: Box3[]) {
@@ -96,6 +117,65 @@ export class PlayerController {
     this.character.grounded = true;
     this.yaw = (yawDeg * Math.PI) / 180;
     this.pitch = 0;
+    this.fallStartY = null;
+    this.stuckTime = 0;
+  }
+
+  /** Go back to the starting point. */
+  goHome(): void {
+    this.crumbs = [];
+    this.setPose(this.home.x, this.home.z, this.home.yaw);
+    this.onRescue?.('button');
+  }
+
+  /** Move back to the most recent safe spot (or home if there is none). */
+  rescue(reason: 'fall' | 'trapped'): void {
+    const here = this.position;
+    let c = this.crumbs.pop();
+    // Skip spots right where we are stuck now.
+    while (c && Math.hypot(c.x - here.x, c.z - here.z) < 2 && Math.abs(c.y - here.y) < 1) c = this.crumbs.pop();
+    if (c) this.setPose(c.x, c.z, (c.yaw * 180) / Math.PI, c.y);
+    else this.setPose(this.home.x, this.home.z, this.home.yaw);
+    if (this.physics.isTrapped(this.position, this.options)) this.setPose(this.home.x, this.home.z, this.home.yaw);
+    this.onRescue?.(reason);
+  }
+
+  private keepSafe(dt: number, moved: number, wanted: number): void {
+    const st = this.character;
+    // A real fall only happens if something went wrong (the ledge guard prevents it): undo it.
+    if (!st.grounded) {
+      this.fallStartY ??= this.position.y;
+      if (this.fallStartY - this.position.y > 6) this.rescue('fall'); // falling far: don't wait to land
+      return;
+    }
+    if (this.fallStartY !== null) {
+      const drop = this.fallStartY - this.position.y;
+      this.fallStartY = null;
+      if (drop > (this.options.maxDrop ?? 1.3) + 0.5) {
+        this.rescue('fall');
+        return;
+      }
+    }
+    // Trying to walk but not moving: check whether we're boxed in.
+    if (wanted > 0 && moved < wanted * 0.1) {
+      this.stuckTime += dt;
+      this.trapCheck -= dt;
+      if (this.stuckTime > 0.6 && this.trapCheck <= 0) {
+        this.trapCheck = 0.5;
+        if (this.physics.isTrapped(this.position, this.options)) {
+          this.rescue('trapped');
+          return;
+        }
+      }
+    } else {
+      this.stuckTime = 0;
+    }
+    // Remember where we've safely been.
+    const last = this.crumbs[this.crumbs.length - 1];
+    if (moved > 0 && (!last || Math.hypot(last.x - this.position.x, last.z - this.position.z) > 3)) {
+      this.crumbs.push({ x: this.position.x, y: this.position.y, z: this.position.z, yaw: this.yaw });
+      if (this.crumbs.length > 30) this.crumbs.shift();
+    }
   }
 
   get yawRadians(): number {
@@ -107,18 +187,45 @@ export class PlayerController {
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy));
   }
 
+  /** Screen positions of the two on-screen sticks (bottom corners). */
+  stickCenters(): { move: [number, number]; look: [number, number] } {
+    const m = Math.min(110, Math.max(80, innerWidth * 0.12));
+    return { move: [m, innerHeight - m], look: [innerWidth - m, innerHeight - m] };
+  }
+
+  private emitSticks(): void {
+    const c = this.stickCenters();
+    const mv = this.moveTouch;
+    const lk = this.lookStick;
+    this.onSticks?.({
+      move: mv ? { active: true, ox: mv.ox, oy: mv.oy, dx: mv.x - mv.ox, dy: mv.y - mv.oy } : { active: false, ox: c.move[0], oy: c.move[1], dx: 0, dy: 0 },
+      look: lk ? { active: true, ox: lk.ox, oy: lk.oy, dx: lk.x - lk.ox, dy: lk.y - lk.oy } : { active: false, ox: c.look[0], oy: c.look[1], dx: 0, dy: 0 },
+    });
+  }
+
   private touchStart(e: TouchEvent): void {
     if (!this.enabled) return;
     e.preventDefault();
+    const c = this.stickCenters();
+    const grab = STICK_RADIUS * 1.8;
     for (const tch of Array.from(e.changedTouches)) {
-      const leftHalf = tch.clientX < innerWidth / 2;
+      const x = tch.clientX;
+      const y = tch.clientY;
+      const leftHalf = x < innerWidth / 2;
       if (leftHalf && !this.moveTouch) {
-        this.moveTouch = { id: tch.identifier, ox: tch.clientX, oy: tch.clientY, x: tch.clientX, y: tch.clientY };
-        this.onJoystick?.(true, tch.clientX, tch.clientY, 0, 0);
+        // Left side walks. Near the stick it uses the stick's centre; elsewhere the stick follows your thumb.
+        const near = Math.hypot(x - c.move[0], y - c.move[1]) < grab;
+        const [ox, oy] = near ? c.move : [x, y];
+        this.moveTouch = { id: tch.identifier, ox, oy, x, y };
+      } else if (!leftHalf && !this.lookStick && Math.hypot(x - c.look[0], y - c.look[1]) < grab) {
+        // Right stick: hold it to the side to keep turning.
+        this.lookStick = { id: tch.identifier, ox: c.look[0], oy: c.look[1], x, y };
       } else if (!leftHalf && !this.lookTouch) {
-        this.lookTouch = { id: tch.identifier, x: tch.clientX, y: tch.clientY };
+        // Anywhere else on the right: swipe to look.
+        this.lookTouch = { id: tch.identifier, x, y };
       }
     }
+    this.emitSticks();
   }
 
   private touchMove(e: TouchEvent): void {
@@ -128,24 +235,25 @@ export class PlayerController {
       if (this.moveTouch && tch.identifier === this.moveTouch.id) {
         this.moveTouch.x = tch.clientX;
         this.moveTouch.y = tch.clientY;
-        const m = this.moveTouch;
-        this.onJoystick?.(true, m.ox, m.oy, m.x - m.ox, m.y - m.oy);
+      } else if (this.lookStick && tch.identifier === this.lookStick.id) {
+        this.lookStick.x = tch.clientX;
+        this.lookStick.y = tch.clientY;
       } else if (this.lookTouch && tch.identifier === this.lookTouch.id) {
         this.look((tch.clientX - this.lookTouch.x) * LOOK_SPEED_TOUCH, (tch.clientY - this.lookTouch.y) * LOOK_SPEED_TOUCH);
         this.lookTouch.x = tch.clientX;
         this.lookTouch.y = tch.clientY;
       }
     }
+    this.emitSticks();
   }
 
   private touchEnd(e: TouchEvent): void {
     for (const tch of Array.from(e.changedTouches)) {
-      if (this.moveTouch && tch.identifier === this.moveTouch.id) {
-        this.moveTouch = null;
-        this.onJoystick?.(false, 0, 0, 0, 0);
-      }
+      if (this.moveTouch && tch.identifier === this.moveTouch.id) this.moveTouch = null;
+      if (this.lookStick && tch.identifier === this.lookStick.id) this.lookStick = null;
       if (this.lookTouch && tch.identifier === this.lookTouch.id) this.lookTouch = null;
     }
+    this.emitSticks();
   }
 
   update(dt: number): void {
@@ -163,14 +271,22 @@ export class PlayerController {
       let speed = k.has('ShiftLeft') || k.has('ShiftRight') ? RUN_SPEED : WALK_SPEED;
       if (this.moveTouch) {
         const m = this.moveTouch;
-        const dx = (m.x - m.ox) / 60;
-        const dy = (m.y - m.oy) / 60;
+        const dx = (m.x - m.ox) / STICK_RADIUS;
+        const dy = (m.y - m.oy) / STICK_RADIUS;
         const mag = Math.min(1.6, Math.hypot(dx, dy));
         if (mag > 0.1) {
           side = dx / Math.max(1, Math.hypot(dx, dy));
           fwd = -dy / Math.max(1, Math.hypot(dx, dy));
           speed = mag > 1.2 ? RUN_SPEED : WALK_SPEED;
         }
+      }
+      if (this.lookStick) {
+        const l = this.lookStick;
+        const lx = Math.max(-1, Math.min(1, (l.x - l.ox) / STICK_RADIUS));
+        const ly = Math.max(-1, Math.min(1, (l.y - l.oy) / STICK_RADIUS));
+        // dead zone and a gentle curve, so small tilts turn slowly
+        const curve = (v: number) => (Math.abs(v) < 0.12 ? 0 : Math.sign(v) * ((Math.abs(v) - 0.12) / 0.88) ** 1.6);
+        this.look(curve(lx) * LOOK_STICK_RATE * dt, curve(ly) * LOOK_STICK_RATE * 0.6 * dt);
       }
       this.running = speed === RUN_SPEED;
       const len = Math.hypot(fwd, side);
@@ -187,6 +303,7 @@ export class PlayerController {
     const bz = this.position.z;
     this.physics.move(this.character, mx, mz, dt, this.options);
     const moved = Math.hypot(this.position.x - bx, this.position.z - bz);
+    this.keepSafe(dt, moved, Math.hypot(mx, mz));
 
     // Footsteps and head bob follow the distance actually walked (not pushing into a wall).
     if (moved > 0.001 && this.character.grounded) {

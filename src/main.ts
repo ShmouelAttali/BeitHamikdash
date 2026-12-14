@@ -5,7 +5,8 @@ import { PlayerController } from './engine/controls';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
 import { Experience } from './engine/experience';
 import { Hud } from './ui/hud';
-import { addInteractPrompt, addSoundButton } from './ui/sound-ui';
+import { addInteractPrompt, addRescueUi, addSoundButton } from './ui/sound-ui';
+import { addTouchSticks } from './ui/touch-sticks';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
 import { buildVessels } from './world/vessels';
@@ -37,6 +38,7 @@ const hud = new Hud(
       hud.showOverlay(false);
       life.start();
       player.enabled = true;
+      sticks?.show(true);
       if (!touch) player.lockPointer();
     },
     onQuality: (q) => {
@@ -47,9 +49,10 @@ const hud = new Hud(
   },
   tier,
 );
-player.onJoystick = (a, ox, oy, dx, dy) => hud.joystick(a, ox, oy, dx, dy);
+const sticks = touch ? addTouchSticks(player) : null;
 addSoundButton(life.audio);
 addInteractPrompt(life.interactions);
+addRescueUi(player);
 
 document.addEventListener('pointerlockchange', () => {
   if (!touch && document.pointerLockElement !== stage.renderer.domElement) {
@@ -93,6 +96,7 @@ requestAnimationFrame(async () => {
     return Number.isNaN(h) ? site.ground(x, z) : h;
   };
   const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? sandboxSpawn ?? site.spawn;
+  player.home = start;
   player.setPose(start.x, start.z, start.yaw);
   stage.applyQuality(stage.tier); // apply anisotropy to new textures
   hud.setReady();

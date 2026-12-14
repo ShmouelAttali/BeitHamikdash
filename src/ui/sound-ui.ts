@@ -1,4 +1,5 @@
 import type { AudioEngine } from '../engine/audio/engine';
+import type { PlayerController } from '../engine/controls';
 import type { Interactable, Interactions } from '../engine/interact';
 import { isTouchDevice } from '../engine/quality';
 import { lang, onLangChange } from './i18n';
@@ -73,4 +74,51 @@ export function addInteractPrompt(interactions: Interactions): HTMLElement {
   }
   onLangChange(render);
   return el;
+}
+
+const R = {
+  home: { he: 'חזרה להתחלה', en: 'Back to start' },
+  fall: { he: 'נפלתם? החזרנו אתכם למקום בטוח', en: 'Oops! Back to a safe spot' },
+  trapped: { he: 'נתקעתם? החזרנו אתכם למקום בטוח', en: 'Stuck? Back to a safe spot' },
+  button: { he: 'חזרתם לנקודת ההתחלה', en: 'Back at the start' },
+} as const;
+
+/**
+ * A "back to start" button in the toolbar (and the R key), plus a short
+ * message whenever the player is moved back to a safe spot.
+ */
+export function addRescueUi(player: PlayerController): void {
+  const btn = document.createElement('button');
+  btn.className = 'home-btn';
+  const render = () => {
+    btn.textContent = `🏠 ${R.home[lang()]}`;
+  };
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    player.goHome();
+  });
+  btn.addEventListener('touchend', (e) => e.stopPropagation());
+  onLangChange(render);
+  render();
+  const attach = () => {
+    const bar = document.querySelector('.toolbar');
+    if (bar) bar.prepend(btn);
+    else requestAnimationFrame(attach);
+  };
+  attach();
+  addEventListener('keydown', (e) => {
+    if (e.code === 'KeyR' && player.enabled) player.goHome();
+  });
+
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.hidden = true;
+  document.body.appendChild(toast);
+  let timer = 0;
+  player.onRescue = (reason) => {
+    toast.textContent = R[reason][lang()];
+    toast.hidden = false;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => (toast.hidden = true), 2500);
+  };
 }

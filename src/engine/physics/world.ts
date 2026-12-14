@@ -73,6 +73,7 @@ const _box = new Box3();
 const _ray = new Ray();
 const _m = new Matrix4();
 const _push = new Vector3();
+const _trapPos = new Vector3();
 
 function bvhFor(geometry: BufferGeometry): MeshBVH {
   const g = geometry as BufferGeometry & { boundsTree?: MeshBVH };
@@ -440,6 +441,21 @@ export class PhysicsWorld {
         state.grounded = true;
       }
     }
+  }
+
+  /**
+   * True if a character at `pos` can't move at least a little in any of 8
+   * directions: walled in, or in a gap it can't climb out of.
+   */
+  isTrapped(pos: Vector3, opt: CharacterOptions): boolean {
+    const p = _trapPos;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      p.copy(pos);
+      this.step(p, Math.cos(a) * 0.8, Math.sin(a) * 0.8, opt);
+      if (Math.hypot(p.x - pos.x, p.z - pos.z) > 0.3) return false;
+    }
+    return true;
   }
 
   private step(pos: Vector3, sx: number, sz: number, opt: CharacterOptions): void {
