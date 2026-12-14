@@ -143,7 +143,8 @@ export function buildTemple(): Temple {
   b.group.add(duchan);
 
   // Azara walls, with 3 gates each on north and south (closed), and Sha'ar Nikanor on the east
-  const gateXs = [xYisrael - 20, (AW + xUlamFront) / 2 - 10, AW + 30];
+  // gates placed between the lishkot (see lishkot.ts); the westmost north gate is Sha'ar HaMoked
+  const gateXs = [xYisrael - 22, AW + 62, AW + 29];
   for (const z0 of [ZN - t, ZS]) {
     b.wall(AW - t, AE + t, 0, azTop, z0, z0 + t, stone, STONE_TILE);
     const face = z0 === ZN - t ? ZN : ZS; // inner face

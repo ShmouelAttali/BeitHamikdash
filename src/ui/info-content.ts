@@ -80,6 +80,134 @@ export const ITEMS: Record<string, InfoEntry> = {
     },
     source: 'מידות ג, ח',
   },
+  'lishkat-hagazit': {
+    name: { he: 'לשכת הגזית', en: 'Lishkat HaGazit (Hall of Hewn Stone)' },
+    text: {
+      he: 'כאן ישבה הסנהדרין הגדולה, שבעים ואחד חכמים, בחצי גורן עגולה כדי שיראו זה את זה, ופסקה את דיני התורה לכל ישראל. חציה היה בקודש וחציה בחול.',
+      en: 'The Great Sanhedrin of 71 sages sat here in a half circle, so they could all see each other, and decided Torah law for all of Israel. Half the hall was in the holy area and half outside it.',
+    },
+    source: 'מידות ה, ד; סנהדרין ד, ג; יומא כה ע"א',
+  },
+  'lishkat-hagolah': {
+    name: { he: 'לשכת הגולה', en: 'Lishkat HaGolah (the Well Chamber)' },
+    text: {
+      he: 'כאן היה בור מים, ועליו גלגל ששאבו בו מים לכל צורכי העזרה.',
+      en: 'There was a well here, with a wheel for drawing water for everything needed in the Azara.',
+    },
+    source: 'מידות ה, ד',
+  },
+  'lishkat-haeitz': {
+    name: { he: 'לשכת העץ (לשכת פרהדרין)', en: 'Lishkat HaEitz (the Kohen Gadol\'s Chamber)' },
+    text: {
+      he: 'שבעה ימים לפני יום הכיפורים עבר הכהן הגדול לגור בלשכה הזו. זקני הכהונה קראו לפניו את סדר העבודה כדי שיהיה מוכן ליום הקדוש.',
+      en: 'Seven days before Yom Kippur the Kohen Gadol moved into this chamber. Elders read the order of the service to him so he would be ready for the holiest day.',
+    },
+    source: 'מידות ה, ד; יומא א, א-ג',
+  },
+  'beit-avtinas': {
+    name: { he: 'בית אבטינס', en: 'Beit Avtinas (the Ketoret House)' },
+    text: {
+      he: 'משפחת אבטינס הכינה כאן את הקטורת מאחד עשר סממנים, וידעה סוד שגרם לעשן לעלות ישר כמקל. (במקדש זו הייתה עלייה, כאן היא בקומת הקרקע כדי שאפשר יהיה לבקר בה.)',
+      en: 'The Avtinas family prepared the ketoret here from eleven spices, and knew a secret that made its smoke rise straight up like a stick. (It was an upper room; here it is on the ground floor so you can visit.)',
+    },
+    source: 'יומא ג, יא; מידות א, א',
+  },
+  'lishkat-hamedichin': {
+    name: { he: 'לשכת המדיחין', en: 'Lishkat HaMedichin (the Washing Chamber)' },
+    text: {
+      he: 'כאן שטפו את קרבי הקרבנות לפני שהעלו אותם על המזבח.',
+      en: 'Here the innards of the korbanot were washed before being brought up to the Mizbeach.',
+    },
+    source: 'מידות ה, ג',
+  },
+  'lishkat-haparvah': {
+    name: { he: 'לשכת הפרווה', en: 'Lishkat HaParvah (the Hides Chamber)' },
+    text: {
+      he: 'כאן מלחו את עורות הקרבנות. על גגה היה בית הטבילה שבו טבל הכהן הגדול ביום הכיפורים.',
+      en: 'Here the hides of the korbanot were salted. On its roof was the mikveh where the Kohen Gadol immersed on Yom Kippur.',
+    },
+    source: 'מידות ה, ג; יומא ג, ג',
+  },
+  'lishkat-hamelach': {
+    name: { he: 'לשכת המלח', en: 'Lishkat HaMelach (the Salt Chamber)' },
+    text: {
+      he: 'כאן שמרו את המלח, כי על כל קרבן נותנים מלח: "על כל קרבנך תקריב מלח".',
+      en: 'Salt was kept here, because salt was put on every korban: "with all your offerings you shall offer salt".',
+    },
+    source: 'מידות ה, ג; ויקרא ב, יג',
+  },
+  'beit-hamoked': {
+    name: { he: 'בית המוקד', en: 'Beit HaMoked (the Fire House)' },
+    text: {
+      he: 'בית גדול עם כיפה ואש דולקת. כאן ישנו הכהנים ששמרו בלילה, הזקנים על ספסלי אבן והצעירים על הרצפה. בארבע פינותיו היו ארבע לשכות קטנות.',
+      en: 'A large domed hall with a fire. Kohanim on night watch slept here, the elders on stone benches and the young ones on the floor. Four small chambers stood in its corners.',
+    },
+    source: 'מידות א, ו-ח; תמיד א, א',
+  },
+  'moked-tlaim': {
+    name: { he: 'לשכת טלאי קרבן', en: 'Chamber of the Lambs' },
+    text: {
+      he: 'כאן חיכו הכבשים לקרבן התמיד. תמיד היו בה לפחות שישה כבשים שנבדקו שאין בהם מום.',
+      en: 'Lambs for the daily Tamid offering waited here. There were always at least six lambs that had been checked for blemishes.',
+    },
+    source: 'מידות א, ו; ערכין ב, ה',
+  },
+  'moked-lechem': {
+    name: { he: 'לשכת עושי לחם הפנים', en: 'Chamber of the Lechem HaPanim Bakers' },
+    text: {
+      he: 'כאן אפו את שתים עשרה חלות לחם הפנים. משפחת בית גרמו ידעה את סוד האפייה.',
+      en: 'The twelve loaves of the Lechem HaPanim were baked here. The Garmu family knew the secret of baking them.',
+    },
+    source: 'מידות א, ו; יומא ג, יא',
+  },
+  'moked-avanim': {
+    name: { he: 'לשכת אבני המזבח', en: 'Chamber of the Mizbeach Stones' },
+    text: {
+      he: 'כאן גנזו בית חשמונאי את אבני המזבח שטימאו היוונים.',
+      en: 'The Chashmonaim stored away here the stones of the Mizbeach that the Greeks had made impure.',
+    },
+    source: 'מידות א, ו',
+  },
+  'moked-mikveh': {
+    name: { he: 'ירידה לבית הטבילה', en: 'The Way Down to the Mikveh' },
+    text: {
+      he: 'מכאן ירדו במדרגות מתחת לבירה אל בית הטבילה, וכהן שנטמא בלילה טבל שם וחזר להתחמם ליד האש.',
+      en: 'From here stairs went down under the Birah to the mikveh. A kohen who became impure at night immersed there and came back to warm up by the fire.',
+    },
+    source: 'מידות א, ו, ט',
+  },
+  'lishkat-hanezirim': {
+    name: { he: 'לשכת הנזירים', en: 'Chamber of the Nezirim' },
+    text: {
+      he: 'כאן בישלו הנזירים את קרבן השלמים שלהם, גילחו את שערם והשליכו אותו לאש שתחת הדוד.',
+      en: 'Here nezirim cooked their shelamim offering, shaved their hair and threw it into the fire under the pot.',
+    },
+    source: 'מידות ב, ה; במדבר ו, יח',
+  },
+  'lishkat-dir-haeitzim': {
+    name: { he: 'לשכת דיר העצים', en: 'Chamber of the Wood' },
+    text: {
+      he: 'כאן כהנים בעלי מום בדקו את העצים, וכל עץ שנמצאה בו תולעת לא עלה על המזבח.',
+      en: 'Kohanim with blemishes checked the wood here; any wood with a worm in it could not go on the Mizbeach.',
+    },
+    source: 'מידות ב, ה',
+  },
+  'lishkat-hametzoraim': {
+    name: { he: 'לשכת המצורעים', en: 'Chamber of the Metzora\'im' },
+    text: {
+      he: 'כאן טבלו המצורעים שנטהרו לפני שנכנסו להביא את קרבנם.',
+      en: 'Metzora\'im who had become pure immersed here before going in to bring their korban.',
+    },
+    source: 'מידות ב, ה',
+  },
+  'lishkat-beit-shemaniyah': {
+    name: { he: 'לשכת בית שמניה', en: 'Chamber of Oil and Wine' },
+    text: {
+      he: 'אבא שאול אומר: כאן שמרו את היין והשמן לנסכים.',
+      en: 'Abba Shaul says: the wine and oil for the offerings were kept here.',
+    },
+    source: 'מידות ב, ה',
+  },
 };
 
 export const AREAS: Record<string, Record<Lang, string>> = {
@@ -92,6 +220,8 @@ export const AREAS: Record<string, Record<Lang, string>> = {
   ulam: { he: 'האולם', en: 'The Ulam' },
   heichal: { he: 'ההיכל', en: 'The Heichal' },
   kodeshHaKodashim: { he: 'קודש הקדשים', en: 'Kodesh HaKodashim' },
+  'lishkat-hagazit': { he: 'לשכת הגזית', en: 'Lishkat HaGazit' },
+  'beit-hamoked': { he: 'בית המוקד', en: 'Beit HaMoked' },
 };
 
 export const PLACES: Record<string, Record<Lang, string>> = {
@@ -103,4 +233,6 @@ export const PLACES: Record<string, Record<Lang, string>> = {
   heichalSteps: { he: 'מעלות האולם', en: 'Steps of the Ulam' },
   heichal: { he: 'ההיכל', en: 'The Heichal' },
   kodeshHaKodashim: { he: 'קודש הקדשים', en: 'Kodesh HaKodashim' },
+  'lishkat-hagazit': { he: 'לשכת הגזית', en: 'Lishkat HaGazit' },
+  'beit-hamoked': { he: 'בית המוקד', en: 'Beit HaMoked' },
 };
