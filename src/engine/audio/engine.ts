@@ -171,14 +171,14 @@ export class AudioEngine {
     // Take the edge off: a gentle low-pass that wanders a little from step to step.
     const lp = c.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = (running ? 3200 : 2200) * (0.8 + Math.random() * 0.4);
+    lp.frequency.value = (running ? 1800 : 1200) * (0.8 + Math.random() * 0.4);
     const g = c.createGain();
-    g.gain.value = (running ? 0.24 : 0.15) * this.footstepVolume * 2 * (0.75 + Math.random() * 0.4);
+    g.gain.value = (running ? 0.09 : 0.05) * this.footstepVolume * 2 * (0.75 + Math.random() * 0.4);
     // Left foot, right foot: a slight alternating pan.
     this.stepSide = -this.stepSide;
     const pan = c.createStereoPanner();
     pan.pan.value = this.stepSide * 0.12;
-    src.connect(lp).connect(g).connect(pan).connect(this.sfx);
+    src.connect(lp).connect(g).connect(pan).connect(this.master);
     src.start();
   }
 
