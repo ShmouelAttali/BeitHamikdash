@@ -76,19 +76,29 @@ export function buildVessels(L: Layout): Vessels {
     const zSouth = L.ZS - M.fromSouthWall - (M.keveshAndMizbeach - M.base); // south face of the Mizbeach
     const cz = zSouth - M.base / 2;
     const cx = L.xYisrael - 11 - M.base / 2;
-    const levels: [number, number, number][] = [
-      [M.base, 0, M.yesodHeight],
-      [M.base - 2, M.yesodHeight, M.yesodHeight + M.sovevHeight],
-      [M.base - 4, M.yesodHeight + M.sovevHeight, M.yesodHeight + M.sovevHeight + M.topHeight],
-    ];
     const topY = y0 + M.yesodHeight + M.sovevHeight + M.topHeight;
-    for (const [size, a, c] of levels) {
-      b.box(cx - size / 2, cx + size / 2, y0 + a, y0 + c, cz - size / 2, cz + size / 2, plaster, 6, false);
+    const sovevSize = M.base - 2;
+    const topSize = M.base - 4;
+    // the body up to the sovev (30 x 30) and the top tier (28 x 28)
+    b.box(cx - sovevSize / 2, cx + sovevSize / 2, y0, y0 + M.yesodHeight + M.sovevHeight, cz - sovevSize / 2, cz + sovevSize / 2, plaster, 6, false);
+    b.box(cx - topSize / 2, cx + topSize / 2, y0 + M.yesodHeight + M.sovevHeight, topY, cz - topSize / 2, cz + topSize / 2, plaster, 6, false);
+    // the yesod (Middot 3:1): along the whole north and west sides, and only one amah
+    // into the south side and one amah into the east side
+    const yesodY = y0 + M.yesodHeight;
+    const o = M.base / 2; // 16
+    const i = sovevSize / 2; // 15
+    const yesodParts: [number, number, number, number][] = [
+      [cx - o, cx + o, cz - o, cz - i], // north
+      [cx - o, cx - i, cz - i, cz + o], // west
+      [cx + i, cx + o, cz - i, cz - i + 1], // one amah on the east, at the north end
+      [cx - i, cx - i + 1, cz + i, cz + o], // one amah on the south, at the west end
+    ];
+    for (const [x0, x1, z0, z1] of yesodParts) {
+      b.box(x0, x1, y0, yesodY, z0, z1, plaster, 6, false);
+      b.zone(x0, x1, z0, z1, yesodY);
     }
-    // walkable ledges: the yesod (outer amah) and the sovev (next amah in); the top zone below overrides the middle
-    for (const [size, , c] of levels.slice(0, 2)) {
-      b.zone(cx - size / 2, cx + size / 2, cz - size / 2, cz + size / 2, y0 + c);
-    }
+    // the sovev: a one-amah walkway around the top tier
+    b.zone(cx - sovevSize / 2, cx + sovevSize / 2, cz - sovevSize / 2, cz + sovevSize / 2, y0 + M.yesodHeight + M.sovevHeight);
     // chut hasikra – red line around the middle
     const s = M.base - 2 + 0.04;
     b.box(cx - s / 2, cx + s / 2, y0 + M.redLineHeight - 0.15, y0 + M.redLineHeight + 0.15, cz - s / 2, cz + s / 2, red, 4, false);
@@ -103,7 +113,9 @@ export function buildVessels(L: Layout): Vessels {
     ramp.position.set(cx, y0, zSouth + kLen / 2);
     b.group.add(ramp);
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth, zSouth + kLen, (_x, z) => y0 + ((zSouth + kLen - z) / kLen) * (topY - y0));
-    // bridge the 2 amot between the top of the kevesh and the walkway inside the karnot
+    // the kevesh is 32 long (Middot 3:3) but only 30 stand outside the Mizbeach:
+    // its last 2 amot pass over the yesod and the sovev, up to the top
+    b.box(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, y0, topY, zSouth - 2, zSouth, plaster, 6, false);
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth - 2, zSouth, topY);
     // the top (walkable), surrounded by the karnot
     b.zone(cx - (M.base - 4) / 2, cx + (M.base - 4) / 2, cz - (M.base - 4) / 2, cz + (M.base - 4) / 2, topY);
@@ -113,7 +125,6 @@ export function buildVessels(L: Layout): Vessels {
       const w = M.smallKevesh.width;
       const kw = M.kevesh.width / 2;
       const sovevY = y0 + M.yesodHeight + M.sovevHeight;
-      const yesodY = y0 + M.yesodHeight;
       // where the main kevesh reaches each height (it rises northward from zSouth + kLen)
       const zAt = (h: number) => zSouth + kLen - ((h - y0) / (topY - y0)) * kLen;
       const path = (x0: number, x1: number, z0: number, z1: number, h: number) => {
