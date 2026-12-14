@@ -125,5 +125,8 @@ button.interact-prompt { pointer-events: auto; padding: 14px 26px; font-size: 20
 @media (max-width: 600px) { .minimap { width: 120px; height: 120px; } .area-label { font-size: 18px; top: 60px; } }
 /* Phones and tablets: keep the bottom corners free for the walk and look sticks. */
 @media (pointer: coarse) {
-  .minimap { bottom: auto; top: 120px; width: 110px; height: 110px; }
+  .minimap { bottom: auto; top: 150px; width: 110px; height: 110px; }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  .area-label { top: 112px; }
 }
