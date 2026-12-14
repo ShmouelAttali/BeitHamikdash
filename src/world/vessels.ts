@@ -93,6 +93,27 @@ export function buildVessels(L: Layout): Vessels {
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth - 2, zSouth, topY);
     // the top (walkable), surrounded by the karnot
     b.zone(cx - (M.base - 4) / 2, cx + (M.base - 4) / 2, cz - (M.base - 4) / 2, cz + (M.base - 4) / 2, topY);
+
+    // the two small kevashim, on the west side of the main kevesh
+    {
+      const w = M.smallKevesh.width;
+      const kw = M.kevesh.width / 2;
+      const sovevY = y0 + M.yesodHeight + M.sovevHeight;
+      const yesodY = y0 + M.yesodHeight;
+      // where the main kevesh reaches each height (it rises northward from zSouth + kLen)
+      const zAt = (h: number) => zSouth + kLen - ((h - y0) / (topY - y0)) * kLen;
+      const path = (x0: number, x1: number, z0: number, z1: number, h: number) => {
+        b.box(x0, x1, y0, h, z0, z1, plaster, 6, false).userData.surface = 'stone';
+        b.zone(x0, x1, z0, z1, h);
+      };
+      // to the sovev: a level walkway beside the kevesh, from where the kevesh is 6 amot up, to the sovev ledge
+      const zs = zAt(sovevY);
+      path(cx - kw - w, cx - kw, zSouth - 1, zs + 1, sovevY);
+      // to the yesod: from where the kevesh is 1 amah up, west, then north to the yesod at the south-west corner
+      const zy = zAt(yesodY);
+      path(cx - M.base / 2, cx - kw, zy - w, zy, yesodY);
+      path(cx - M.base / 2, cx - M.base / 2 + w, zSouth - 1, zy - w, yesodY);
+    }
     // no wall colliders: the stepped ground zones (1, then 5, then 3 amot up) already stop
     // a player from climbing anywhere except the yesod ledge and the kevesh
     // the wood of the ma'arachah
