@@ -1,0 +1,31 @@
+{
+  "name": "beithamikdash",
+  "version": "1.0.0",
+  "description": "Interactive 3D simulator of the Beit HaMikdash (Second Temple), for kids",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShmouelAttali/BeitHamikdash.git"
+  },
+  "keywords": [],
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/ShmouelAttali/BeitHamikdash/issues"
+  },
+  "homepage": "https://github.com/ShmouelAttali/BeitHamikdash#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3"
+  },
+  "private": true,
+  "type": "module"
+}

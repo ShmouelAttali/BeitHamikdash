@@ -1,0 +1,154 @@
+import {
+  ACESFilmicToneMapping,
+  Color,
+  DirectionalLight,
+  Fog,
+  HemisphereLight,
+  MathUtils,
+  PCFShadowMap,
+  PerspectiveCamera,
+  PMREMGenerator,
+  Scene,
+  SRGBColorSpace,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { settingsFor, type QualitySettings, type QualityTier } from './quality';
+
+/**
+ * Renderer, camera, sky, sun and image-based lighting.
+ * Axes: +X = east, -Z = north, +Y = up. 1 unit = 1 amah.
+ */
+export class Stage {
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  readonly camera: PerspectiveCamera;
+  readonly sun: DirectionalLight;
+  private sky: Sky;
+  private pmrem: PMREMGenerator;
+  private sunDir = new Vector3();
+  private resolutionScale = 1;
+  quality: QualitySettings;
+
+  constructor(container: HTMLElement, public tier: QualityTier) {
+    this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.5;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    container.appendChild(this.renderer.domElement);
+
+    this.quality = settingsFor(tier);
+    this.camera = new PerspectiveCamera(70, 1, 0.1, this.quality.viewDistance);
+
+    this.sky = new Sky();
+    this.sky.scale.setScalar(20000);
+    const u = this.sky.material.uniforms;
+    u.turbidity.value = 4;
+    u.rayleigh.value = 1.2;
+    u.mieCoefficient.value = 0.004;
+    u.mieDirectionalG.value = 0.8;
+    this.scene.add(this.sky);
+
+    this.scene.fog = new Fog(new Color(0xd8cdb8), 600, this.quality.viewDistance);
+
+    this.scene.add(new HemisphereLight(0xcfdcf0, 0x9a8060, 0.25));
+
+    this.sun = new DirectionalLight(0xfff1d6, 3.2);
+    this.sun.shadow.bias = -0.0002;
+    this.sun.shadow.normalBias = 0.04;
+    this.scene.add(this.sun, this.sun.target);
+
+    this.pmrem = new PMREMGenerator(this.renderer);
+    this.setSun(38, 110); // morning sun, from the east-south-east
+    this.applyQuality(tier);
+
+    addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  /** elevation and azimuth in degrees (azimuth 0 = north, 90 = east). */
+  setSun(elevation: number, azimuth: number): void {
+    const phi = MathUtils.degToRad(90 - elevation);
+    const theta = MathUtils.degToRad(azimuth);
+    // azimuth measured clockwise from north (-Z) toward east (+X)
+    this.sunDir.set(Math.sin(phi) * Math.sin(theta), Math.cos(phi), -Math.sin(phi) * Math.cos(theta));
+    this.sky.material.uniforms.sunPosition.value.copy(this.sunDir);
+    this.updateEnvironment();
+  }
+
+  private updateEnvironment(): void {
+    // Reflections on gold/marble come from the sky itself.
+    const envScene = new Scene();
+    const skyCopy = new Sky();
+    skyCopy.scale.setScalar(1000);
+    for (const k of Object.keys(this.sky.material.uniforms)) {
+      const src = this.sky.material.uniforms[k].value;
+      skyCopy.material.uniforms[k].value = src?.clone ? src.clone() : src;
+    }
+    envScene.add(skyCopy);
+    const rt = this.pmrem.fromScene(envScene, 0, 0.1, 2000);
+    this.scene.environment?.dispose();
+    this.scene.environment = rt.texture;
+    this.scene.environmentIntensity = 0.3;
+  }
+
+  applyQuality(tier: QualityTier): void {
+    this.tier = tier;
+    this.quality = settingsFor(tier);
+    const q = this.quality;
+    this.renderer.shadowMap.enabled = q.shadows;
+    this.sun.castShadow = q.shadows;
+    this.sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    this.camera.far = q.viewDistance;
+    (this.scene.fog as Fog).far = q.viewDistance;
+    this.resize();
+    this.scene.traverse((o) => {
+      const m = (o as { material?: { map?: { anisotropy: number; needsUpdate: boolean } } }).material;
+      if (m?.map) {
+        m.map.anisotropy = q.anisotropy;
+        m.map.needsUpdate = true;
+      }
+    });
+  }
+
+  setResolutionScale(scale: number): void {
+    this.resolutionScale = scale;
+    this.resize();
+  }
+
+  /** Keep the shadow camera centred on the player so nearby shadows stay sharp. */
+  followSun(center: Vector3): void {
+    const span = 160;
+    const cam = this.sun.shadow.camera;
+    cam.left = -span;
+    cam.right = span;
+    cam.top = span;
+    cam.bottom = -span;
+    cam.near = 1;
+    cam.far = 1200;
+    cam.updateProjectionMatrix();
+    // snap to texel grid to avoid shimmering while walking
+    const texel = (span * 2) / this.quality.shadowMapSize;
+    const cx = Math.round(center.x / texel) * texel;
+    const cz = Math.round(center.z / texel) * texel;
+    this.sun.target.position.set(cx, 0, cz);
+    this.sun.position.set(cx + this.sunDir.x * 500, this.sunDir.y * 500, cz + this.sunDir.z * 500);
+  }
+
+  resize(): void {
+    const w = innerWidth;
+    const h = innerHeight;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.quality.maxPixelRatio) * this.resolutionScale);
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  render(): void {
+    this.renderer.render(this.scene, this.camera);
+  }
+}

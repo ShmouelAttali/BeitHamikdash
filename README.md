@@ -1,0 +1,31 @@
+# בית המקדש · Beit HaMikdash Simulator
+
+An interactive 3D walk-through of the Second Temple for kids, running in the browser (Three.js, WebXR-ready).
+Hebrew by default, with an English toggle.
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open the printed URL. Add `?fps` to show the frame-rate meter.
+
+## Controls
+
+- **Computer:** click to start, W A S D / arrows to walk, mouse to look, Shift to run, Esc to pause.
+- **Tablet / phone:** drag on the left half to walk, drag on the right half to look.
+
+## Conventions
+
+- 1 world unit = 1 **amah** (~48 cm). +X is east, −Z is north, +Y is up.
+- Measurements will live in a single data file with the source (Mishnah Middot, Rambam) for each value.
+
+## Roadmap
+
+- **Phase 1 – Free roam:** base app ✅, Temple structure from Middot, major vessels and textures, info cards and mini-map.
+- **Phase 2 – Scenarios:** daily service and Chagim, playing as Kohen, Kohen Gadol, Levi or Yisrael.
+- **Phase 3 – Polish:** higher-detail models, sound, people.
+
+Deployed to GitHub Pages from `main` by `.github/workflows/deploy.yml`.

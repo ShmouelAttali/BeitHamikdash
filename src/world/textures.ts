@@ -1,0 +1,222 @@
+import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
+
+/**
+ * Procedural PBR textures generated at load time (no downloads).
+ * Each returns colour, roughness and normal maps built from one height field.
+ */
+export interface PbrSet {
+  map: Texture;
+  roughnessMap: Texture;
+  normalMap: Texture;
+}
+
+function rng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Smooth value noise, tiling with period `p`. */
+function makeNoise(size: number, p: number, seed: number): Float32Array {
+  const r = rng(seed);
+  const grid = Array.from({ length: p * p }, () => r());
+  const out = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const fx = (x / size) * p;
+      const fy = (y / size) * p;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const tx = fx - x0;
+      const ty = fy - y0;
+      const sx = tx * tx * (3 - 2 * tx);
+      const sy = ty * ty * (3 - 2 * ty);
+      const g = (i: number, j: number) => grid[((j % p) * p + (i % p)) | 0];
+      const a = g(x0, y0) + (g(x0 + 1, y0) - g(x0, y0)) * sx;
+      const b = g(x0, y0 + 1) + (g(x0 + 1, y0 + 1) - g(x0, y0 + 1)) * sx;
+      out[y * size + x] = a + (b - a) * sy;
+    }
+  }
+  return out;
+}
+
+function fbm(size: number, seed: number, octaves = 5, base = 4): Float32Array {
+  const out = new Float32Array(size * size);
+  let amp = 0.5;
+  let total = 0;
+  for (let o = 0; o < octaves; o++) {
+    const n = makeNoise(size, base << o, seed + o * 101);
+    for (let i = 0; i < out.length; i++) out[i] += n[i] * amp;
+    total += amp;
+    amp *= 0.5;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= total;
+  return out;
+}
+
+function toTexture(canvas: HTMLCanvasElement, srgb: boolean): Texture {
+  const tex = new CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  if (srgb) tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function canvasOf(size: number, fill: (img: ImageData) => void): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  fill(img);
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+function normalFromHeight(h: Float32Array, size: number, strength: number): HTMLCanvasElement {
+  return canvasOf(size, (img) => {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const l = h[y * size + ((x - 1 + size) % size)];
+        const r = h[y * size + ((x + 1) % size)];
+        const u = h[((y - 1 + size) % size) * size + x];
+        const d = h[((y + 1) % size) * size + x];
+        let nx = (l - r) * strength;
+        let ny = (d - u) * strength;
+        let nz = 1;
+        const len = Math.hypot(nx, ny, nz);
+        nx /= len;
+        ny /= len;
+        nz /= len;
+        const i = (y * size + x) * 4;
+        img.data[i] = (nx * 0.5 + 0.5) * 255;
+        img.data[i + 1] = (ny * 0.5 + 0.5) * 255;
+        img.data[i + 2] = (nz * 0.5 + 0.5) * 255;
+        img.data[i + 3] = 255;
+      }
+    }
+  });
+}
+
+interface SlabOptions {
+  size: number;
+  rows: number;
+  /** slabs per row, randomly varied */
+  minLen: number;
+  maxLen: number;
+  base: [number, number, number];
+  variation: number;
+  /** width of the drafted margin around each stone (Herodian ashlar), 0 for flat paving */
+  margin: number;
+  grout: number;
+  seed: number;
+}
+
+/** Stone blocks laid in courses: Herodian-style ashlar walls or courtyard paving. */
+function stoneCourses(o: SlabOptions): PbrSet {
+  const { size } = o;
+  const r = rng(o.seed);
+  const grain = fbm(size, o.seed + 7, 6, 8);
+  const blotch = fbm(size, o.seed + 13, 4, 3);
+  const height = new Float32Array(size * size);
+  const tint = new Float32Array(size * size);
+  const rowH = size / o.rows;
+  for (let row = 0; row < o.rows; row++) {
+    let x = Math.floor(r() * size);
+    const startX = x;
+    const y0 = Math.round(row * rowH);
+    const y1 = Math.round((row + 1) * rowH);
+    while (x < startX + size) {
+      const len = Math.round((o.minLen + r() * (o.maxLen - o.minLen)) * rowH);
+      const x1 = Math.min(x + len, startX + size);
+      const t = (r() - 0.5) * o.variation;
+      const face = 0.85 + r() * 0.1;
+      for (let yy = y0; yy < y1; yy++) {
+        for (let xx = x; xx < x1; xx++) {
+          const px = xx % size;
+          const i = yy * size + px;
+          const dEdge = Math.min(xx - x, x1 - 1 - xx, yy - y0, y1 - 1 - yy);
+          let hgt: number;
+          if (dEdge < o.grout) hgt = 0.2;
+          else if (o.margin > 0 && dEdge < o.grout + o.margin) hgt = 0.75; // drafted margin
+          else hgt = face + grain[i] * (o.margin > 0 ? 0.25 : 0.06);
+          height[i] = hgt;
+          tint[i] = t;
+        }
+      }
+      x = x1;
+    }
+  }
+  const map = canvasOf(size, (img) => {
+    for (let i = 0; i < size * size; i++) {
+      const g = height[i] < 0.3 ? 0.65 : 1;
+      const v = (0.88 + grain[i] * 0.18 + (blotch[i] - 0.5) * 0.18 + tint[i]) * g;
+      img.data[i * 4] = Math.min(255, o.base[0] * v);
+      img.data[i * 4 + 1] = Math.min(255, o.base[1] * v);
+      img.data[i * 4 + 2] = Math.min(255, o.base[2] * v);
+      img.data[i * 4 + 3] = 255;
+    }
+  });
+  const rough = canvasOf(size, (img) => {
+    for (let i = 0; i < size * size; i++) {
+      const v = (height[i] < 0.3 ? 0.98 : 0.78 + grain[i] * 0.2) * 255;
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+      img.data[i * 4 + 3] = 255;
+    }
+  });
+  return {
+    map: toTexture(map, true),
+    roughnessMap: toTexture(rough, false),
+    normalMap: toTexture(normalFromHeight(height, size, 6), false),
+  };
+}
+
+/** Courtyard paving (light Jerusalem limestone). */
+export function pavingTexture(size = 1024): PbrSet {
+  return stoneCourses({
+    size, rows: 8, minLen: 1.2, maxLen: 2.4, base: [234, 214, 180], variation: 0.12, margin: 0, grout: 2, seed: 11,
+  });
+}
+
+/** Large Herodian ashlar blocks with drafted margins, as on the retaining walls. */
+export function ashlarTexture(size = 1024): PbrSet {
+  return stoneCourses({
+    size, rows: 6, minLen: 2, maxLen: 4.5, base: [222, 204, 172], variation: 0.1, margin: 10, grout: 2, seed: 29,
+  });
+}
+
+/** Rocky hillside: dusty soil and stone. */
+export function terrainTexture(size = 1024): PbrSet {
+  const n = fbm(size, 51, 7, 4);
+  const rocks = fbm(size, 77, 5, 16);
+  const height = new Float32Array(size * size);
+  for (let i = 0; i < height.length; i++) height[i] = n[i] * 0.6 + Math.max(0, rocks[i] - 0.55) * 2;
+  const map = canvasOf(size, (img) => {
+    for (let i = 0; i < size * size; i++) {
+      const rock = Math.max(0, rocks[i] - 0.55) * 4;
+      const v = 0.8 + n[i] * 0.35;
+      const r0 = 178 * v * (1 - rock) + 205 * rock;
+      const g0 = 152 * v * (1 - rock) + 194 * rock;
+      const b0 = 112 * v * (1 - rock) + 170 * rock;
+      img.data[i * 4] = r0;
+      img.data[i * 4 + 1] = g0;
+      img.data[i * 4 + 2] = b0;
+      img.data[i * 4 + 3] = 255;
+    }
+  });
+  const rough = canvasOf(size, (img) => {
+    for (let i = 0; i < size * size; i++) {
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 240;
+      img.data[i * 4 + 3] = 255;
+    }
+  });
+  return {
+    map: toTexture(map, true),
+    roughnessMap: toTexture(rough, false),
+    normalMap: toTexture(normalFromHeight(height, size, 4), false),
+  };
+}
