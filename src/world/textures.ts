@@ -220,3 +220,51 @@ export function terrainTexture(size = 1024): PbrSet {
     normalMap: toTexture(normalFromHeight(height, size, 4), false),
   };
 }
+
+/** White marble with soft grey-blue veins (Bava Batra 4a describes the Temple's marble as wave-like). */
+export function marbleTexture(size = 1024): PbrSet {
+  const n = fbm(size, 303, 6, 3);
+  const fine = fbm(size, 411, 4, 16);
+  const vein = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      const v = Math.sin(((x + y * 0.6) / size) * Math.PI * 6 + n[i] * 10);
+      vein[i] = Math.pow(1 - Math.abs(v), 10);
+    }
+  }
+  const map = canvasOf(size, (img) => {
+    for (let i = 0; i < size * size; i++) {
+      const base = 0.94 + fine[i] * 0.06;
+      const vv = vein[i] * 0.35;
+      img.data[i * 4] = 250 * base * (1 - vv) + 150 * vv;
+      img.data[i * 4 + 1] = 247 * base * (1 - vv) + 160 * vv;
+      img.data[i * 4 + 2] = 240 * base * (1 - vv) + 172 * vv;
+      img.data[i * 4 + 3] = 255;
+    }
+  });
+  const rough = canvasOf(size, (img) => {
+    for (let i = 0; i < size * size; i++) {
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = (0.28 + fine[i] * 0.12) * 255;
+      img.data[i * 4 + 3] = 255;
+    }
+  });
+  const height = new Float32Array(size * size);
+  for (let i = 0; i < height.length; i++) height[i] = fine[i] * 0.2;
+  return {
+    map: toTexture(map, true),
+    roughnessMap: toTexture(rough, false),
+    normalMap: toTexture(normalFromHeight(height, size, 2), false),
+  };
+}
+
+/** Same images, own repeat settings (for world-unit UVs use repeat 1). */
+export function clonePbr(set: PbrSet): PbrSet {
+  const c = (t: Texture) => {
+    const n = t.clone();
+    n.repeat.set(1, 1);
+    n.needsUpdate = true;
+    return n;
+  };
+  return { map: c(set.map), roughnessMap: c(set.roughnessMap), normalMap: c(set.normalMap) };
+}

@@ -1,14 +1,4 @@
-import {
-  Box3,
-  CylinderGeometry,
-  Group,
-  Mesh,
-  MeshPhysicalMaterial,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  SphereGeometry,
-  Vector3,
-} from 'three';
+import { Box3, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three';
 import { ashlarTexture, pavingTexture, terrainTexture } from './textures';
 import { worldBox } from './geometry';
 import type { GroundFn } from '../engine/controls';
@@ -87,27 +77,8 @@ export function buildSite(): Site {
     colliders.push(new Box3(new Vector3(x - w / 2, -h, z - d / 2), new Vector3(x + w / 2, PARAPET, z + d / 2)));
   }
 
-  // --- Temporary material samples near the start point (replaced in step 2–3) ---
-  const samples = new Group();
-  samples.name = 'material-samples';
-  const marble = new MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.18, clearcoat: 0.6, clearcoatRoughness: 0.2 });
-  const gold = new MeshStandardMaterial({ color: 0xffc35c, metalness: 1, roughness: 0.22 });
-  const cedar = new MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.7 });
-  const col = new Mesh(new CylinderGeometry(1.2, 1.4, 14, 48), marble);
-  col.position.set(200, 7, -12);
-  const ball = new Mesh(new SphereGeometry(2, 64, 32), gold);
-  ball.position.set(200, 2, 0);
-  const beam = new Mesh(worldBox(4, 4, 4, 4), cedar);
-  beam.position.set(200, 2, 12);
-  for (const m of [col, ball, beam]) {
-    m.castShadow = m.receiveShadow = true;
-    samples.add(m);
-    colliders.push(new Box3().setFromObject(m));
-  }
-  group.add(samples);
-
   const ground: GroundFn = (x, z) => (Math.abs(x) <= HALF && Math.abs(z) <= HALF ? 0 : terrainHeight(x, z));
 
   // Start inside the Eastern (Shushan) Gate, facing west toward where the Temple will stand.
-  return { group, colliders, ground, spawn: { x: 235, z: 0, yaw: 90 } };
+  return { group, colliders, ground, spawn: { x: 235, z: -87.5, yaw: 90 } };
 }

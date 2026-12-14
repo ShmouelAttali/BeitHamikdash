@@ -5,6 +5,7 @@ import { PlayerController } from './engine/controls';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
 import { Hud } from './ui/hud';
 import { buildSite } from './world/site';
+import { buildTemple } from './world/temple';
 
 const container = document.getElementById('app')!;
 const probe = document.createElement('canvas').getContext('webgl2');
@@ -53,10 +54,16 @@ document.addEventListener('pointerlockchange', () => {
 // Build the world on the next frame so the title screen paints first.
 requestAnimationFrame(() => {
   const site = buildSite();
-  stage.scene.add(site.group);
-  player.colliders = site.colliders;
-  player.ground = site.ground;
-  player.setPose(site.spawn.x, site.spawn.z, site.spawn.yaw);
+  const temple = buildTemple();
+  Object.assign(window, { temple });
+  stage.scene.add(site.group, temple.group);
+  player.colliders = [...site.colliders, ...temple.colliders];
+  player.ground = (x, z) => {
+    const h = temple.ground(x, z);
+    return Number.isNaN(h) ? site.ground(x, z) : h;
+  };
+  const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? site.spawn;
+  player.setPose(start.x, start.z, start.yaw);
   stage.applyQuality(stage.tier); // apply anisotropy to new textures
   hud.setReady();
 
@@ -82,3 +89,4 @@ requestAnimationFrame(() => {
 
 // Handy for debugging in the browser console.
 Object.assign(window, { stage, player });
+export {};
