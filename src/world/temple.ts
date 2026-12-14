@@ -1,6 +1,6 @@
 import { Box3, Group, Object3D, InstancedMesh, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, Vector3 } from 'three';
 import { Builder } from './builder';
-import { AZARA, CHEIL, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, PLACEMENT } from './measurements';
+import { AZARA, BIG_LISHKOT, CHEIL, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, PLACEMENT } from './measurements';
 import { ashlarTexture, clonePbr, marbleTexture, pavingTexture, type PbrSet } from './textures';
 import { photo } from './photoTextures';
 
@@ -35,6 +35,10 @@ export interface Layout {
   /** Soreg rectangle */
   soreg: { x0: number; x1: number; z0: number; z1: number };
   azaraFloor: number; heichalFloor: number;
+  /** Azara wall thickness */
+  wallT: number;
+  /** x ranges of the two chambers built through the Azara wall (south: Gazit, north: Moked) */
+  gazitX: [number, number]; mokedX: [number, number];
 }
 
 function pbrMat(set: PbrSet, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial {
@@ -97,10 +101,12 @@ export function buildTemple(): Temple {
   ]);
   // closed bronze doors in the north and south gates (open only the main east gate for now)
   for (const z of [ZN - t / 2, ZS + t / 2]) {
-    b.box((ENW + ENE) / 2 - gate.width / 2, (ENW + ENE) / 2 + gate.width / 2, L.ezratNashim, L.ezratNashim + gate.height, z - 0.4, z + 0.4, bronze, 4);
+    // inset slightly so the leaf never shares a face with the jambs, sill or lintel (no flicker)
+    b.box((ENW + ENE) / 2 - gate.width / 2 + 0.02, (ENW + ENE) / 2 + gate.width / 2 - 0.02, L.ezratNashim + 0.02, L.ezratNashim + gate.height - 0.02, z - 0.4, z + 0.4, bronze, 4);
   }
   // east gate passage and the 12 steps down to the Cheil
-  b.box(ENE, ENE + t, 0, L.ezratNashim, C - gate.width / 2, C + gate.width / 2, floor, FLOOR_TILE, false);
+  // a hair above the wall's sill, so the two tops don't fight
+  b.box(ENE - 0.01, ENE + t + 0.01, 0, L.ezratNashim + 0.02, C - gate.width / 2 + 0.01, C + gate.width / 2 - 0.01, floor, FLOOR_TILE, false);
   b.zone(ENE, ENE + t, C - gate.width / 2, C + gate.width / 2, L.ezratNashim);
   const stepsRun = 12 * L.stepDepth;
   b.steps(ENE + t, ENE + t + stepsRun, C - gate.width / 2 - 2, C + gate.width / 2 + 2, 0, 12, L.stepRise, '-x', floor, FLOOR_TILE);
@@ -142,14 +148,23 @@ export function buildTemple(): Temple {
   duchan.position.set(xYisrael + 1.25, L.ezratKohanim, C);
   b.group.add(duchan);
 
-  // Azara walls, with 3 gates each on north and south (closed), and Sha'ar Nikanor on the east
-  // gates placed between the lishkot (see lishkot.ts); the westmost north gate is Sha'ar HaMoked
-  const gateXs = [xYisrael - 22, AW + 62, AW + 29];
-  for (const z0 of [ZN - t, ZS]) {
-    b.wall(AW - t, AE + t, 0, azTop, z0, z0 + t, stone, STONE_TILE);
-    const face = z0 === ZN - t ? ZN : ZS; // inner face
-    for (const gx of gateXs) {
-      b.box(gx - gate.width / 2, gx + gate.width / 2, L.ezratKohanim, L.ezratKohanim + gate.height,
+  // Azara walls. Lishkat HaGazit (south) and Beit HaMoked (north) are built through them, so
+  // each wall is open where that chamber stands. Gates sit between the lishkot (see lishkot.ts).
+  // North: Sha'ar HaNitzotz, HaKorban, and Beit HaMoked itself; south: three closed gates.
+  const gazitX: [number, number] = [xYisrael - 2 - BIG_LISHKOT.gazit.width, xYisrael - 2];
+  const mokedX: [number, number] = [AW + 4, AW + 4 + BIG_LISHKOT.moked.width];
+  const vaultR = (BIG_LISHKOT.moked.inside + t + BIG_LISHKOT.outside) / 2;
+  const sides = [
+    { z0: ZN - t, face: ZN, gates: [xYisrael - 22, AW + 62],
+      open: { at: (mokedX[0] + mokedX[1]) / 2, width: BIG_LISHKOT.moked.width, bottom: L.ezratKohanim, top: L.ezratKohanim + BIG_LISHKOT.moked.height + vaultR } },
+    { z0: ZS, face: ZS, gates: [gazitX[0] - 8, AW + 62, AW + 29],
+      open: { at: (gazitX[0] + gazitX[1]) / 2, width: BIG_LISHKOT.gazit.width, bottom: L.ezratKohanim, top: L.ezratKohanim + BIG_LISHKOT.gazit.height + 1 } },
+  ];
+  for (const { z0, face, gates, open } of sides) {
+    b.wall(AW - t, AE + t, 0, azTop, z0, z0 + t, stone, STONE_TILE, [open]);
+    for (const gx of gates) {
+      // closed bronze leaf against the inner face (inset a hair from the floor)
+      b.box(gx - gate.width / 2, gx + gate.width / 2, L.ezratKohanim + 0.02, L.ezratKohanim + gate.height,
         face - (face === ZN ? 0 : 0.6), face + (face === ZN ? 0.6 : 0), bronze, 4, false);
     }
   }
@@ -158,13 +173,14 @@ export function buildTemple(): Temple {
     { at: C, width: gate.width, bottom: L.ezratYisrael, top: L.ezratYisrael + gate.height },
   ]);
   // Sha'ar Nikanor passage, with a bronze lining (its doors were famously of Corinthian bronze)
-  b.box(AE, AE + t, 0, L.ezratYisrael, C - gate.width / 2, C + gate.width / 2, floor, FLOOR_TILE, false);
+  b.box(AE - 0.01, AE + t + 0.01, 0, L.ezratYisrael + 0.02, C - gate.width / 2 + 0.01, C + gate.width / 2 - 0.01, floor, FLOOR_TILE, false);
   b.zone(AE, AE + t, C - gate.width / 2, C + gate.width / 2, L.ezratYisrael);
   for (const s of [-1, 1]) {
-    const z = C + s * (gate.width / 2 + 0.25);
-    b.box(AE - 0.3, AE + t + 0.3, L.ezratYisrael, L.ezratYisrael + gate.height, z - 0.25, z + 0.25, bronze, 4, false);
+    // the lining stands just inside the opening, in front of the stone jamb (sharing its face made it flicker)
+    const z = C + s * (gate.width / 2 - 0.25);
+    b.box(AE - 0.3, AE + t + 0.3, L.ezratYisrael + 0.02, L.ezratYisrael + gate.height, z - 0.27, z + 0.27, bronze, 4, false);
   }
-  b.box(AE - 0.3, AE + t + 0.3, L.ezratYisrael + gate.height, L.ezratYisrael + gate.height + 0.6, C - gate.width / 2 - 0.5, C + gate.width / 2 + 0.5, bronze, 4, false);
+  b.box(AE - 0.3, AE + t + 0.3, L.ezratYisrael + gate.height - 0.5, L.ezratYisrael + gate.height + 0.02, C - gate.width / 2, C + gate.width / 2, bronze, 4, false);
 
   // the 15 semicircular steps from Ezrat Nashim up to Sha'ar Nikanor (Middot 2:5)
   b.semicircleSteps(ENW, C, L.ezratNashim, 15, L.stepRise, L.stepDepth, gate.width / 2 + 1, marble);
@@ -249,6 +265,7 @@ export function buildTemple(): Temple {
     kkEast: ulamBack - H.heichalHall - H.amahTraksin, kkWest: hallEnd,
     innerHalf: iw, azaraFloor: L.ezratKohanim, heichalFloor: fl,
     ENW, ENE, soreg: { x0: sx0, x1: sx1, z0: sz0, z1: sz1 },
+    wallT: t, gazitX, mokedX,
   };
 
   return {
@@ -263,7 +280,7 @@ export function buildTemple(): Temple {
       ezratYisrael: { x: AE - 5, z: C, yaw: 90 },
       heichalSteps: { x: xUlamFront + 18, z: C, yaw: 90 },
       heichal: { x: ulamBack - 5, z: C, yaw: 90 },
-      mizbeach: { x: xYisrael - 27, z: ZS - 18, yaw: 0 },
+      mizbeach: { x: xYisrael - 46, z: ZS - 30, yaw: -40 },
       kodeshHaKodashim: { x: hallEnd + 10, z: C, yaw: 90 },
     },
   };

@@ -290,6 +290,7 @@ export class Explorer {
       });
       wrap.appendChild(b);
     });
+    requestAnimationFrame(() => placeLabels(wrap));
     this.bigMap.querySelector('.close')!.addEventListener('click', (e) => {
       e.stopPropagation();
       this.toggleMap(false);
@@ -298,6 +299,75 @@ export class Explorer {
       if (e.target === this.bigMap) this.toggleMap(false);
       e.stopPropagation();
     };
+  }
+}
+
+/**
+ * Put each pin's label where it overlaps no other label or pin: above, below, beside, or further
+ * out. Labels that can't fit anywhere take the spot with the least overlap.
+ */
+function placeLabels(wrap: HTMLElement): void {
+  const box = wrap.getBoundingClientRect();
+  if (!box.width) return;
+  const pins = [...wrap.querySelectorAll<HTMLButtonElement>('.map-pin')];
+  type R = { x0: number; y0: number; x1: number; y1: number };
+  const taken: R[] = [];
+  const centre = (p: HTMLElement) => {
+    const r = p.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top };
+  };
+  for (const p of pins) {
+    const c = centre(p);
+    taken.push({ x0: c.x - 9, y0: c.y - 9, x1: c.x + 9, y1: c.y + 9 });
+  }
+  const overlap = (a: R, b: R) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  // place the most crowded pins first, so they get the best spots
+  const order = pins.map((p) => ({ p, c: centre(p) }));
+  order.sort((a, b) => crowd(b.c) - crowd(a.c));
+  function crowd(c: { x: number; y: number }) {
+    return order.filter((o) => Math.hypot(o.c.x - c.x, o.c.y - c.y) < 80).length;
+  }
+  for (const { p, c } of order) {
+    const span = p.querySelector('span') as HTMLSpanElement;
+    const w = span.offsetWidth;
+    const h = span.offsetHeight;
+    const g = 11;
+    const cands: [number, number][] = [
+      [-w / 2, -h - g], [-w / 2, g], [g, -h / 2], [-w - g, -h / 2],
+      [g - 4, -h - g + 2], [-w - g + 4, -h - g + 2], [g - 4, g - 2], [-w - g + 4, g - 2],
+      [-w / 2, -2 * h - g - 4], [-w / 2, h + g + 4],
+    ];
+    let best: R | null = null;
+    let bestDx = 0;
+    let bestDy = 0;
+    let bestScore = Infinity;
+    for (const [dx, dy] of cands) {
+      const r = { x0: c.x + dx, y0: c.y + dy, x1: c.x + dx + w, y1: c.y + dy + h };
+      let score = taken.reduce((s, t) => s + overlap(r, t), 0) * 10;
+      // a label should sit nearer its own pin than any other, so it can't be read as another's
+      const lx = Math.max(r.x0, Math.min(c.x, r.x1));
+      const ly = Math.max(r.y0, Math.min(c.y, r.y1));
+      const own = Math.hypot(lx - c.x, ly - c.y);
+      for (const o of order) {
+        if (o.c === c) continue;
+        const ox = Math.max(r.x0, Math.min(o.c.x, r.x1));
+        const oy = Math.max(r.y0, Math.min(o.c.y, r.y1));
+        if (Math.hypot(ox - o.c.x, oy - o.c.y) < own) score += 60;
+      }
+      // keep labels inside the map
+      score += 10 * (Math.max(0, -r.x0) * h + Math.max(0, r.x1 - box.width) * h + Math.max(0, -r.y0) * w + Math.max(0, r.y1 - box.height) * w);
+      if (score < bestScore) {
+        bestScore = score;
+        best = r;
+        bestDx = dx;
+        bestDy = dy;
+      }
+      if (score === 0) break;
+    }
+    taken.push(best!);
+    // the span is positioned from the pin's padding box; the pin centre is half its inner size in
+    const inner = p.clientWidth / 2;
+    Object.assign(span.style, { left: `${inner + bestDx}px`, top: `${inner + bestDy}px`, bottom: 'auto', transform: 'none' });
   }
 }
 
