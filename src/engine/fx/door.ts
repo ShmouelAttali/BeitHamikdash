@@ -1,4 +1,4 @@
-import { Box3, Object3D, Vector3 } from 'three';
+import { Box3, Object3D, Quaternion, Vector3 } from 'three';
 
 export interface DoorOptions {
   /** Which vertical edge of the door (in its own space) is the hinge. */
@@ -12,6 +12,8 @@ export interface DoorOptions {
 
 const _box = new Box3();
 const _v = new Vector3();
+const _q = new Quaternion();
+const _up = new Vector3(0, 1, 0);
 
 function ease(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
@@ -24,6 +26,7 @@ function ease(t: number): number {
  */
 export class HingedDoor {
   readonly pivot = new Object3D();
+  private readonly base = new Quaternion();
   /** Leaves with the same pair name move together. */
   pair?: string;
   private t: number;
@@ -58,6 +61,7 @@ export class HingedDoor {
 
     this.pivot.position.copy(hingeInParent);
     this.pivot.quaternion.copy(leaf.quaternion);
+    this.base.copy(leaf.quaternion); // the leaf's own turn; opening swings on top of it
     this.pivot.name = `${leaf.name || 'door'}-hinge`;
     parent.add(this.pivot);
     this.pivot.updateMatrixWorld(true);
@@ -102,6 +106,7 @@ export class HingedDoor {
   }
 
   private apply(): void {
-    this.pivot.rotation.y = ease(this.t) * this.angle;
+    // Swing about the leaf's own vertical axis, keeping the leaf's base rotation.
+    this.pivot.quaternion.copy(this.base).multiply(_q.setFromAxisAngle(_up, ease(this.t) * this.angle));
   }
 }
