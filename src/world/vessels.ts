@@ -85,6 +85,8 @@ export function buildVessels(L: Layout): Vessels {
     ramp.position.set(cx, y0, zSouth + kLen / 2);
     b.group.add(ramp);
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth, zSouth + kLen, (_x, z) => y0 + ((zSouth + kLen - z) / kLen) * (topY - y0));
+    // bridge the 2 amot between the top of the kevesh and the walkway inside the karnot
+    b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth - 2, zSouth, topY);
     // the top (walkable), surrounded by the karnot
     b.zone(cx - (M.base - 4) / 2, cx + (M.base - 4) / 2, cz - (M.base - 4) / 2, cz + (M.base - 4) / 2, topY);
     // walls of the Mizbeach as colliders on three sides (open to the kevesh)
@@ -255,10 +257,7 @@ export function buildVessels(L: Layout): Vessels {
       g.add(anchor(`menorah-flame-${i + 3}`, 0, H + 0.2, i * 0.35));
     }
     g.position.set(x, fl, z);
-    // steady glow from the lamps (flame animation belongs to the effects system)
-    const light = new PointLight(0xffb45a, 60, 45, 1.6);
-    light.position.set(0, H + 0.6, -1);
-    g.add(light);
+    // light comes from the flame effects attached to anchor:menorah-flame-*
     b.colliders.push(boxCollider(x - 0.6, x + 0.6, fl, fl + H, z - 1.2, z + 1.2));
     add(g);
   }
