@@ -44,10 +44,9 @@ export function buildSite(): Site {
   const p = terrainGeo.getAttribute('position');
   for (let i = 0; i < p.count; i++) p.setY(i, terrainHeight(p.getX(i), p.getZ(i)));
   terrainGeo.computeVertexNormals();
-  const terrain = new Mesh(
-    terrainGeo,
-    new MeshStandardMaterial({ map: terr.map, roughnessMap: terr.roughnessMap, normalMap: terr.normalMap, roughness: 1 }),
-  );
+  const terrainMat = new MeshStandardMaterial({ map: terr.map, roughnessMap: terr.roughnessMap, normalMap: terr.normalMap, roughness: 1 });
+  breakTiling(terrainMat);
+  const terrain = new Mesh(terrainGeo, terrainMat);
   terrain.receiveShadow = true;
   group.add(terrain);
 
@@ -90,4 +89,39 @@ export function buildSite(): Site {
 
   // Start inside the Eastern (Shushan) Gate, facing west toward where the Temple will stand.
   return { group, colliders, ground, spawn: { x: 235, z: -87.5, yaw: 90 } };
+}
+
+/**
+ * Hide the repeating pattern of a tiled ground texture when seen from far away: the texture is
+ * blended with a second, larger and rotated copy of itself, and both are tinted by slow,
+ * irregular patches of lighter and darker earth, so no two tiles look alike.
+ */
+function breakTiling(mat: MeshStandardMaterial): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        float tileHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float tileNoise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(tileHash(i), tileHash(i + vec2(1, 0)), f.x), mix(tileHash(i + vec2(0, 1)), tileHash(i + vec2(1, 1)), f.x), f.y);
+        }`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+          vec2 uvA = vMapUv;
+          vec2 uvB = mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.31 + vec2(0.37, 0.71);
+          float n = tileNoise(vMapUv * 0.35) * 0.65 + tileNoise(vMapUv * 1.3) * 0.35;
+          vec4 tA = texture2D(map, uvA);
+          vec4 tB = texture2D(map, uvB);
+          vec4 sampledDiffuseColor = mix(tA, tB, smoothstep(0.3, 0.7, n));
+          // broad patches of lighter and darker, redder and paler earth
+          float m = tileNoise(vMapUv * 0.06);
+          sampledDiffuseColor.rgb *= mix(vec3(0.82, 0.78, 0.74), vec3(1.1, 1.05, 0.98), m);
+          diffuseColor *= sampledDiffuseColor;
+        #endif`,
+      );
+  };
 }

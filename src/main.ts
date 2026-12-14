@@ -17,6 +17,7 @@ import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
 import { buildVessels } from './world/vessels';
 import { buildLishkot } from './world/lishkot';
+import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { loadPhotos } from './world/photoTextures';
 
 const container = document.getElementById('app')!;
@@ -78,9 +79,16 @@ requestAnimationFrame(async () => {
   const vessels = buildVessels(temple.layout);
   Object.assign(window, { vessels });
   const lishkot = buildLishkot(temple.layout);
+  // inside the Heichal: gold-lined walls, and dim light so the Menorah lights the room
+  const heichalIn = buildHeichalInterior(temple.layout);
+  for (const id of ['menorah', 'shulchan', 'mizbeach-hazahav', 'parochet', 'even-hashetiya']) {
+    if (vessels.items[id]) makeIndoor(vessels.items[id]);
+  }
+  const kafTable = vessels.group.getObjectByName('kaf-table');
+  if (kafTable) makeIndoor(kafTable);
   // only the two biggest get a pin on the map, to keep it readable
   Object.assign(temple.points, { 'lishkat-hagazit': lishkot.points['lishkat-hagazit'], 'beit-hamoked': lishkot.points['beit-hamoked'] });
-  stage.scene.add(site.group, temple.group, vessels.group, lishkot.group);
+  stage.scene.add(site.group, temple.group, vessels.group, lishkot.group, heichalIn.group);
   let sandboxSpawn: { x: number; z: number; yaw: number } | null = null;
   if (new URLSearchParams(location.search).has('sandbox')) {
     const { buildSandbox } = await import('./sandbox/sandbox');
