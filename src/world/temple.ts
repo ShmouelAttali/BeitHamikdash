@@ -2,6 +2,7 @@ import { Box3, Group, Object3D, InstancedMesh, Matrix4, MeshPhysicalMaterial, Me
 import { Builder } from './builder';
 import { AZARA, CHEIL, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, PLACEMENT } from './measurements';
 import { ashlarTexture, clonePbr, marbleTexture, pavingTexture, type PbrSet } from './textures';
+import { photo } from './photoTextures';
 
 export interface Temple {
   group: Group;
@@ -45,10 +46,16 @@ export function buildTemple(): Temple {
   const b = new Builder('temple');
 
   // --- materials (texture tile sizes in amot) ---
-  const stone = pbrMat(ashlarTexture());
-  const STONE_TILE = 24;
-  const floor = pbrMat(pavingTexture());
-  const FLOOR_TILE = 14;
+  // photo textures when loaded, procedural ones otherwise
+  const wallPhoto = photo('large_sandstone_blocks');
+  const stone = wallPhoto ? pbrMat(wallPhoto) : pbrMat(ashlarTexture());
+  const STONE_TILE = wallPhoto?.size ?? 24;
+  const floorPhoto = photo('marble_01');
+  const floor = floorPhoto ? pbrMat(floorPhoto, { roughness: 1 }) : pbrMat(pavingTexture());
+  const FLOOR_TILE = floorPhoto?.size ?? 14;
+  const enPhoto = photo('rock_tile_floor');
+  const enFloor = enPhoto ? pbrMat(enPhoto) : floor;
+  const EN_TILE = enPhoto?.size ?? FLOOR_TILE;
   const m = clonePbr(marbleTexture());
   const marble = new MeshPhysicalMaterial({
     map: m.map, roughnessMap: m.roughnessMap, normalMap: m.normalMap, clearcoat: 0.35, clearcoatRoughness: 0.35,
@@ -76,7 +83,7 @@ export function buildTemple(): Temple {
   const gate = AZARA.gate;
 
   // ============ Ezrat Nashim ============
-  b.box(ENW, ENE, 0, L.ezratNashim, ZN, ZS, floor, FLOOR_TILE, false);
+  b.box(ENW, ENE, 0, L.ezratNashim, ZN, ZS, enFloor, EN_TILE, false);
   b.zone(ENW, ENE, ZN, ZS, L.ezratNashim);
   // walls (west side is the Azara's east wall)
   b.wall(ENW, ENE + t, 0, enTop, ZN - t, ZN, stone, STONE_TILE, [
