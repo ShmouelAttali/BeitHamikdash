@@ -11,6 +11,7 @@ import { Explorer } from './ui/explore';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
 import { buildVessels } from './world/vessels';
+import { loadPhotos } from './world/photoTextures';
 
 const container = document.getElementById('app')!;
 const probe = document.createElement('canvas').getContext('webgl2');
@@ -64,6 +65,7 @@ document.addEventListener('pointerlockchange', () => {
 
 // Build the world on the next frame so the title screen paints first.
 requestAnimationFrame(async () => {
+  await loadPhotos();
   const site = buildSite();
   const temple = buildTemple();
   Object.assign(window, { temple });

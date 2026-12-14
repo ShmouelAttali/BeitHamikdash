@@ -7,6 +7,7 @@ import { Builder } from './builder';
 import { KIYOR, MIZBEACH as M, SLAUGHTER, VESSELS as V } from './measurements';
 import type { Layout } from './temple';
 import { clonePbr, marbleTexture, pavingTexture } from './textures';
+import { photo } from './photoTextures';
 
 /**
  * The Mizbeach, Kiyor, slaughter area and the vessels inside the Heichal.
@@ -46,12 +47,25 @@ export function buildVessels(L: Layout): Vessels {
     b.group.add(g);
   };
 
-  const plasterSet = clonePbr(pavingTexture(512));
-  const plaster = new MeshStandardMaterial({ color: 0xf1ebe0, map: plasterSet.map, normalMap: plasterSet.normalMap, roughness: 0.95 });
+  // whole stones, whitewashed (Middot 3:4)
+  const plasterPhoto = photo('castle_wall_varriation');
+  const plasterSet = plasterPhoto ?? clonePbr(pavingTexture(512));
+  const plaster = new MeshStandardMaterial({
+    color: plasterPhoto ? 0xeee6d8 : 0xf1ebe0, map: plasterSet.map, normalMap: plasterSet.normalMap,
+    roughnessMap: plasterPhoto?.roughnessMap, roughness: 0.95,
+  });
   const ms = clonePbr(marbleTexture(512));
   const marble = new MeshPhysicalMaterial({ map: ms.map, roughnessMap: ms.roughnessMap, normalMap: ms.normalMap, clearcoat: 0.3 });
   const bronze = new MeshStandardMaterial({ color: 0xb6834a, metalness: 1, roughness: 0.3, envMapIntensity: 2.5 });
-  const cedar = new MeshStandardMaterial({ color: 0x7a4b2a, roughness: 0.75 });
+  const cedarPhoto = photo('japanese_cedar_planks');
+  const cedar = new MeshStandardMaterial({
+    color: cedarPhoto ? 0xc9a27e : 0x7a4b2a, map: cedarPhoto?.map, normalMap: cedarPhoto?.normalMap,
+    roughnessMap: cedarPhoto?.roughnessMap, roughness: 0.75,
+  });
+  const woodPhoto = photo('rough_wood');
+  const firewood = woodPhoto
+    ? new MeshStandardMaterial({ map: woodPhoto.map, normalMap: woodPhoto.normalMap, roughnessMap: woodPhoto.roughnessMap })
+    : cedar;
   const red = new MeshStandardMaterial({ color: 0xa3121a, roughness: 0.6 });
   const GOLD = gold();
   const y0 = L.azaraFloor;
@@ -122,7 +136,7 @@ export function buildVessels(L: Layout): Vessels {
     logGeo.rotateZ(Math.PI / 2);
     for (let layer = 0; layer < 4; layer++) {
       for (let i = 0; i < 6; i++) {
-        const log = shadowed(new Mesh(logGeo, cedar));
+        const log = shadowed(new Mesh(logGeo, firewood));
         log.position.set(0, 0.25 + layer * 0.5, (i - 2.5) * 0.6);
         if (layer % 2) {
           log.rotation.y = Math.PI / 2;
