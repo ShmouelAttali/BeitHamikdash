@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Mesh, MeshBasicMaterial, Object3D, PointLight, Raycaster, Vector3, type Camera, type Scene } from 'three';
+import { BoxGeometry, BufferGeometry, Mesh, MeshBasicMaterial, Object3D, Raycaster, Vector3, type Camera, type Scene } from 'three';
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
 import { AudioEngine, type PositionalSound, type Space } from './audio/engine';
 import { Ambience } from './audio/ambience';
@@ -9,6 +9,7 @@ import { HingedDoor, type DoorOptions } from './fx/door';
 import { FireEffect, SmokeColumn, type FireOptions } from './fx/fire';
 import { FlameField, type FlameHandle } from './fx/flames';
 import { Interactions, type Label } from './interact';
+import { Tools } from './tools';
 import type { PhysicsWorld } from './physics/world';
 
 /**
@@ -51,7 +52,7 @@ const L = {
   cleanMenorah: { he: 'כיבוי הנרות (לפני הטבת הנרות)', en: 'Put out the lamps (before cleaning them)' },
 } satisfies Record<string, Label>;
 
-type Updatable = { update(dt: number): void };
+export type Updatable = { update(dt: number): void };
 
 export class Experience {
   readonly physics: PhysicsWorld;
@@ -63,6 +64,7 @@ export class Experience {
   readonly doors: HingedDoor[] = [];
   readonly cloths: Cloth[] = [];
   readonly smoke: SmokeColumn[] = [];
+  readonly tools: Tools;
   music: LeviimMusic | null = null;
   private updatables: Updatable[] = [];
   private fireSounds = new Map<FireEffect, PositionalSound | null>();
@@ -71,19 +73,31 @@ export class Experience {
   private worlds: Object3D[] = [];
   private started = false;
 
-  constructor(scene: Scene, private camera: Camera, private player: PlayerController) {
+  constructor(readonly scene: Scene, private camera: Camera, private player: PlayerController) {
     this.physics = player.physics;
+    this.tools = new Tools(this.interactions, camera);
+    scene.add(this.tools.hands);
+    this.updatables.push(this.tools);
     this.ambience = new Ambience(this.audio);
     scene.add(this.flames);
     this.updatables.push(this.flames);
     player.onStep = (surface, running) => this.audio.footstep(surface, running);
 
-    addEventListener('keydown', (e) => {
-      if (e.code === 'KeyE' && this.player.enabled) this.interactions.use();
-    });
-    document.addEventListener('mousedown', (e) => {
-      if (e.button === 0 && document.pointerLockElement && this.player.enabled) this.interactions.use();
-    });
+    // Capture phase, so that when E does something here the info card doesn't also open.
+    addEventListener(
+      'keydown',
+      (e) => {
+        if (e.code === 'KeyE' && this.player.enabled && this.interactions.use()) e.stopImmediatePropagation();
+      },
+      true,
+    );
+    document.addEventListener(
+      'mousedown',
+      (e) => {
+        if (e.button === 0 && document.pointerLockElement && this.player.enabled && this.interactions.use()) e.stopPropagation();
+      },
+      true,
+    );
     this.interactions.onUse = () => this.audio.play('chime', 0.15);
   }
 
@@ -124,7 +138,7 @@ export class Experience {
         o.traverse((m) => {
           if ((m as Mesh).isMesh && (m as Mesh).geometry.type === 'PlaneGeometry') this.addCloth(m as Mesh, { amplitude: 0.1 });
         });
-      } else if (name === 'item:menorah') this.addMenorahInteraction(o);
+      }
       if (!fx) continue;
       if (fx.type === 'fire') this.addFire(o, fx as FireOptions);
       else if (fx.type === 'smoke') this.addSmoke(o, (fx.width as number) ?? 1, (fx.depth as number) ?? 1, (fx.height as number) ?? 40, !!fx.thin);
@@ -217,32 +231,29 @@ export class Experience {
       object: hit,
       range: 14,
       label: () => (m.isPlaying ? L.musicOff : L.musicOn),
+      enabled: () => !this.tools.held, // with a trumpet in hand, E blows it
       use: () => m.toggle(),
     });
     return m;
   }
 
-  private addMenorahInteraction(menorah: Object3D): void {
-    // The anchors may not be flames yet (they're processed in the same pass), so look them up when used.
-    const handles = (): FlameHandle[] => this.menorahFlames.get(menorah) ?? [];
-    // The flames bring their own flickering light, which goes out with them.
-    menorah.traverse((o) => {
-      if ((o as PointLight).isPointLight) o.visible = false;
-    });
-    this.interactions.register({
-      object: menorah,
-      range: 8,
-      label: () => (handles().some((h) => h.lit) ? L.cleanMenorah : L.lightMenorah),
-      use: () => {
-        const hs = handles();
-        const lit = hs.some((h) => h.lit);
-        hs.forEach((h, i) => window.setTimeout(() => (h.lit = !lit), lit ? 0 : i * 350));
-      },
-    });
+  /** Where the player's eyes are, in world space. */
+  get eye(): Vector3 {
+    return this.camera.getWorldPosition(new Vector3());
   }
 
-  private get menorahFlames(): Map<Object3D, FlameHandle[]> {
+  /** Flames grouped by their parent (one Menorah). */
+  get menorahFlames(): Map<Object3D, FlameHandle[]> {
     return this.flames.byParent;
+  }
+
+  /** Run something every frame (effects added by activities). Returns a function that stops it. */
+  addUpdatable(u: Updatable): () => void {
+    this.updatables.push(u);
+    return () => {
+      const i = this.updatables.indexOf(u);
+      if (i >= 0) this.updatables.splice(i, 1);
+    };
   }
 
   /** Every frame, after the player moved. */

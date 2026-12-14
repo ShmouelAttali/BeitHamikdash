@@ -130,3 +130,47 @@ button.interact-prompt { pointer-events: auto; padding: 14px 26px; font-size: 20
 @media (pointer: coarse) and (max-width: 600px) {
   .area-label { top: 112px; }
 }
+
+/* ---------- activities: guide, banner, held tool, treasure hunt ---------- */
+.guide {
+  position: fixed; top: 64px; inset-inline-start: 12px; max-width: min(360px, 60vw); z-index: 5; pointer-events: none;
+  background: var(--panel); border: 1px solid rgba(231,185,90,.6); border-radius: 12px; padding: 8px 12px;
+  display: flex; flex-direction: column; gap: 2px; font-size: 15px; line-height: 1.45;
+}
+.guide b { color: var(--gold); font-size: 14px; }
+.guide[hidden], .banner[hidden], .held[hidden], .hunt-panel[hidden] { display: none; }
+.banner {
+  position: fixed; top: 26%; left: 50%; transform: translateX(-50%); z-index: 7; pointer-events: none; text-align: center;
+  width: min(640px, calc(100vw - 32px)); padding: 16px 22px; border-radius: 16px; font-size: 20px; line-height: 1.5;
+  background: rgba(28,20,14,.9); border: 2px solid var(--gold); box-shadow: 0 8px 30px rgba(0,0,0,.45);
+}
+.banner.done { animation: pop .5s ease-out; color: #fff6dc; }
+.banner.note { font-size: 17px; border-width: 1px; }
+@keyframes pop { 0% { transform: translateX(-50%) scale(.7); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
+.held {
+  position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 10px; align-items: center;
+  background: var(--panel); border: 1px solid rgba(231,185,90,.6); border-radius: 999px; padding: 6px 8px 6px 14px; font-size: 15px; white-space: nowrap;
+}
+html[dir="rtl"] .held { padding: 6px 14px 6px 8px; }
+.held b { color: var(--gold); }
+.held button {
+  background: rgba(255,255,255,.12); color: var(--ink); border: 1px solid rgba(255,255,255,.3); border-radius: 999px;
+  padding: 6px 12px; font: inherit; cursor: pointer;
+}
+.hunt-panel {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 20; width: min(420px, calc(100vw - 24px));
+  max-height: 80vh; overflow: auto; background: rgba(28,20,14,.95); border: 1px solid rgba(231,185,90,.6); border-radius: 18px; padding: 16px 20px;
+}
+.hunt-panel h2 { margin: 0 0 6px; color: var(--gold); }
+.hunt-panel h2 small { font-size: 15px; color: var(--ink); opacity: .8; }
+.hunt-panel p { margin: 0 0 10px; line-height: 1.5; }
+.hunt-panel ul { list-style: none; margin: 0 0 12px; padding: 0; columns: 2; font-size: 15px; line-height: 1.9; }
+.hunt-panel li.got { color: var(--gold); }
+.hunt-panel .row { display: flex; gap: 8px; justify-content: center; }
+.hunt-panel button { background: rgba(255,255,255,.12); color: var(--ink); border: 1px solid rgba(255,255,255,.3); border-radius: 10px; padding: 8px 14px; font: inherit; cursor: pointer; }
+.hunt-panel button.go { background: var(--gold); color: #2a1c0c; font-weight: 700; border: none; }
+@media (max-width: 600px) {
+  .toolbar .txt { display: none; }
+  .guide { top: 150px; font-size: 13px; }
+  .held { top: 54px; bottom: auto; left: 90px; transform: none; font-size: 13px; }
+}

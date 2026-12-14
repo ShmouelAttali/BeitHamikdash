@@ -17,7 +17,7 @@ export function addSoundButton(audio: AudioEngine): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.className = 'sound-btn';
   const render = () => {
-    btn.textContent = `${audio.isMuted ? '🔇' : '🔊'} ${tr(audio.isMuted ? 'soundOff' : 'soundOn')}`;
+    btn.innerHTML = `<span class="ico">${audio.isMuted ? '🔇' : '🔊'}</span><span class="txt"> ${tr(audio.isMuted ? 'soundOff' : 'soundOn')}</span>`;
     btn.setAttribute('aria-pressed', String(!audio.isMuted));
   };
   btn.addEventListener('click', (e) => {
@@ -91,7 +91,7 @@ export function addRescueUi(player: PlayerController): void {
   const btn = document.createElement('button');
   btn.className = 'home-btn';
   const render = () => {
-    btn.textContent = `🏠 ${R.home[lang()]}`;
+    btn.innerHTML = `<span class="ico">🏠</span><span class="txt"> ${R.home[lang()]}</span>`;
   };
   btn.addEventListener('click', (e) => {
     e.stopPropagation();

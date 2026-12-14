@@ -1,5 +1,8 @@
 import { Raycaster, Vector2, type Camera, type Object3D } from 'three';
 
+/** The centre of the screen, then a few points around it, so small things are easy to aim at. */
+const AIM: [number, number][] = [[0, 0], [0, -0.06], [0.05, 0], [-0.05, 0], [0, 0.06]];
+
 export interface Label {
   he: string;
   en: string;
@@ -21,7 +24,7 @@ export interface Interactable {
  * vessels with info cards, the Levi'im, and later the steps of the service.
  */
 export class Interactions {
-  private items = new Map<Object3D, Interactable>();
+  private items = new Map<Object3D, Interactable[]>();
   private ray = Object.assign(new Raycaster(), { firstHitOnly: true });
   private center = new Vector2(0, 0);
   private targets: Object3D[] = [];
@@ -33,14 +36,22 @@ export class Interactions {
   /** Called after something is used. */
   onUse?: (it: Interactable) => void;
 
+  /** When nothing usable is in view: something to do anyway (e.g. blow the trumpet you hold). */
+  fallback?: () => Interactable | null;
+
+  /** Register an action on an object. An object can have several; the first enabled one is offered. */
   register(it: Interactable): Interactable {
-    this.items.set(it.object, it);
+    const list = this.items.get(it.object) ?? [];
+    list.push(it);
+    this.items.set(it.object, list);
     this.targets = [...this.items.keys()];
     return it;
   }
 
-  unregister(object: Object3D): void {
-    this.items.delete(object);
+  unregister(object: Object3D, it?: Interactable): void {
+    const list = (this.items.get(object) ?? []).filter((x) => it && x !== it);
+    if (list.length) this.items.set(object, list);
+    else this.items.delete(object);
     this.targets = [...this.items.keys()];
     if (this.current?.object === object) this.set(null);
   }
@@ -50,26 +61,37 @@ export class Interactions {
   }
 
   /** Find what the centre of the screen points at. */
+  /** Find what the centre of the screen points at (with a little forgiveness for small things). */
   update(camera: Camera): void {
-    if (!this.targets.length) return;
+    camera.updateMatrixWorld(); // the player may have just moved it
+    let found: Interactable | null = null;
+    for (const [x, y] of AIM) {
+      found = this.pick(camera, x, y);
+      if (found) break;
+    }
+    this.set(found ?? this.fallback?.() ?? null);
+  }
+
+  private pick(camera: Camera, x: number, y: number): Interactable | null {
+    this.center.set(x, y);
     this.ray.setFromCamera(this.center, camera);
     this.ray.far = 12;
     const hits = this.ray.intersectObjects(this.targets, true);
-    let found: Interactable | null = null;
     for (const h of hits) {
       let it: Interactable | undefined;
-      for (let o: Object3D | null = h.object; o && !it; o = o.parent) it = this.items.get(o);
-      if (!it || h.distance > (it.range ?? 8) || !(it.enabled?.() ?? true)) continue;
+      for (let o: Object3D | null = h.object; o && !it; o = o.parent) {
+        it = this.items.get(o)?.find((x) => h.distance <= (x.range ?? 8) && (x.enabled?.() ?? true));
+      }
+      if (!it) continue;
       // Don't reach through a wall.
       if (this.occluders.length) {
         this.ray.far = h.distance;
         const block = this.ray.intersectObjects(this.occluders, true).find((b) => b.object.visible && !isInside(b.object, it!.object) && b.distance < h.distance - 0.05);
-        if (block) break;
+        if (block) return null;
       }
-      found = it;
-      break;
+      return it;
     }
-    this.set(found);
+    return null;
   }
 
   private set(it: Interactable | null): void {

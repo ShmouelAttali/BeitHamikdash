@@ -262,8 +262,64 @@ export class PlayerController {
     this.emitSticks();
   }
 
+  /**
+   * Walk the player along a path on their own (e.g. between the two
+   * Parochot), ignoring walls, then stand them at the last point.
+   * Points are foot positions.
+   */
+  autoWalk(points: Vector3[], onDone?: () => void, speed = 3): void {
+    if (points.length < 2) return;
+    this.auto = { pts: points.map((p) => p.clone()), seg: 0, d: 0, speed, onDone };
+    this.vel.set(0, 0);
+    this.position.copy(points[0]);
+  }
+
+  get autoWalking(): boolean {
+    return !!this.auto;
+  }
+
+  private auto: { pts: Vector3[]; seg: number; d: number; speed: number; onDone?: () => void } | null = null;
+
+  private stepAuto(dt: number): void {
+    const a = this.auto!;
+    const from = a.pts[a.seg];
+    const to = a.pts[a.seg + 1];
+    const len = from.distanceTo(to);
+    a.d += a.speed * dt;
+    if (a.d >= len) {
+      a.d -= len;
+      a.seg++;
+      if (a.seg >= a.pts.length - 1) {
+        const end = a.pts[a.pts.length - 1];
+        const prev = a.pts[a.pts.length - 2];
+        this.auto = null;
+        this.setPose(end.x, end.z, (Math.atan2(-(end.x - prev.x), -(end.z - prev.z)) * 180) / Math.PI, end.y);
+        a.onDone?.();
+        return;
+      }
+    }
+    const f = a.pts[a.seg];
+    const t2 = a.pts[a.seg + 1];
+    const k = Math.min(1, a.d / Math.max(1e-6, f.distanceTo(t2)));
+    this.position.lerpVectors(f, t2, k);
+    // turn smoothly to face where we're going
+    const want = Math.atan2(-(t2.x - f.x), -(t2.z - f.z));
+    let dy = want - this.yaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    this.yaw += dy * (1 - Math.exp(-dt * 4));
+    this.pitch *= 1 - Math.min(1, dt * 3);
+  }
+
   update(dt: number): void {
     dt = Math.min(dt, 0.1);
+    if (this.auto) {
+      this.stepAuto(dt);
+      this.eyeY += (this.position.y + EYE_HEIGHT - this.eyeY) * (1 - Math.exp(-dt * 9));
+      this.camera.position.set(this.position.x, this.eyeY, this.position.z);
+      this.euler.set(this.pitch, this.yaw, 0);
+      this.camera.quaternion.setFromEuler(this.euler);
+      return;
+    }
     // Desired velocity (world XZ, amot/s) and turn rate from the inputs.
     let wantX = 0;
     let wantZ = 0;
