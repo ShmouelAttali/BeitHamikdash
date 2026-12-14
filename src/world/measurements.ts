@@ -124,6 +124,13 @@ export const MIZBEACH = {
   /** Kevesh (ramp) on the south: 32 long, 16 wide. (Middot 3:3) */
   kevesh: { length: 32, width: 16 },
   /**
+   * Two small kevashim branched off the kevesh, leading to the sovev and to the yesod,
+   * separated from the Mizbeach by a hairbreadth. (Zevachim 62b; Rambam, Beit HaBechira 2:14)
+   * The yesod reached the south side only at its western end (Middot 3:1), so both lead west.
+   * ASSUMPTION: their width (2 amot) and exact path.
+   */
+  smallKevesh: { width: 2 },
+  /**
    * North–south position (Middot 5:2): from the south wall, the space beside the kevesh (25),
    * then the kevesh and mizbeach together (62).
    */
