@@ -305,7 +305,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         deshenAsh.visible = false;
         machtaStand.top.add(deshenMachta);
         await c.press(deshenMachta, L('לקחת את מחתת הכסף', 'Take the silver machta'), L('קחו את מחתת הכסף (ליד תחתית הכבש)', 'Take the silver machta (by the foot of the kevesh)'), { where: machtaStandSpot, hit: [1.4, 2.4, 1.4] });
-        c.carry(deshenMachta, { position: new Vector3(0.1, -0.55, -1.0), rotation: [0, Math.PI / 2 + 0.25, 0] });
+        // held like the ketoret machta: handle toward you, pan forward
+        c.carry(deshenMachta, { position: new Vector3(0.1, -0.45, -1.0), rotation: [0, -Math.PI / 2 + 0.25, 0] });
         await c.go(byFire, L('עלו בכבש לראש המזבח, אל האש', 'Walk up the kevesh to the top of the Mizbeach, to the fire'), 4);
         await c.press(mizbeach, L('חתיית אפר במחתה', 'Scoop ash into the machta'), L('הביטו באש ולחצו E כדי לחתות מן האפר', 'Look at the fire and press E to scoop up some ash'), {
           where: byFire,
