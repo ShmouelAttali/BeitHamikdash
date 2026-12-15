@@ -128,10 +128,12 @@ export const HEICHAL = {
  */
 export const MIZBEACH = {
   base: 32,
-  yesodHeight: 1,
+  /** The yesod and the karnot are measured in the amah of 5 tefachim (Menachot 97a; Kelim 17:10). */
+  yesodHeight: 5 / 6,
   sovevHeight: 5,
   topHeight: 3,
-  keren: 1,
+  /** Each keren is 5 x 5 tefachim, 5 high. */
+  keren: 5 / 6,
   /** The chut hasikra (red line) ran around the middle of its height. (Middot 3:1) */
   redLineHeight: 5,
   /** Kevesh (ramp) on the south: 32 long, 16 wide. (Middot 3:3) */
