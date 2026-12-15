@@ -198,7 +198,11 @@ export class Experience {
     door.onMove = () => {
       // One sound for a pair of leaves.
       if (o.pair && this.doors.find((x) => x.pair === o.pair) !== door) return;
-      this.audio.playAt(leaf, gate ? 'gate' : 'door', { volume: gate ? 1.2 : 0.7, refDistance: gate ? 10 : 4 });
+      // The great doors of the Heichal were heard as far as Yericho (Tamid 3:8):
+      // loud near them, and still clearly heard anywhere on Har HaBayit.
+      const great = o.pair === 'heichal';
+      this.audio.playAt(leaf, gate ? 'gate' : 'door', { volume: great ? 2.6 : gate ? 1.2 : 0.7, refDistance: great ? 60 : gate ? 10 : 4 });
+      if (great) this.audio.play('gate', 0.9); // the far-carrying part, everywhere
     };
     this.doors.push(door);
     this.updatables.push(door);
