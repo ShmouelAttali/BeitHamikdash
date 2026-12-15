@@ -87,6 +87,12 @@ and the chalil only on its 12 days (Hebrew calendar via `Intl`).
   `shir/voices.ts` is the formant choir and the chalil.
 - `music.day = 0..6` picks a day (restarts if playing), `music.chalil = true|false|null`,
   `music.on(cue => ...)` and `await music.until('bow')` follow the song.
+- Real recordings: `src/engine/audio/shir/recordings.ts` lists one per day
+  (file in `public/shir/`, start time of each verse, and the times between the
+  three parts). A day with a recording plays it instead of the composed tune,
+  with no extra trumpets over it; the panel lights whole verses and can switch
+  back to the composed tune. `?shirsync=N` plays day N's song at full volume
+  anywhere and records a Space press (or tap) at each verse start.
 - `?shir=N` starts on day N, `?chalil=1` adds the chalil. `src/ui/shir-ui.ts`
   shows the words with the sung word lit, and the day buttons.
 
