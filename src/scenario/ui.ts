@@ -2,33 +2,22 @@ import { Vector3, type Camera } from 'three';
 import type { Label } from '../engine/interact';
 import { isTouchDevice } from '../engine/quality';
 import { lang, onLangChange } from '../ui/i18n';
-import { ROLES, type Role } from './roles';
 import type { ScenarioRunner, ScenarioState } from './runner';
 import './scenario.css';
 
 const U = {
-  button: { he: 'עבודת התמיד', en: 'Morning Tamid' },
-  title: { he: 'עבודת התמיד של הבוקר', en: 'The morning Tamid' },
-  intro: {
-    he: 'בכל בוקר, עוד לפני הזריחה, מתחילה עבודת קרבן התמיד. מי אתם היום?',
-    en: 'Every morning, before sunrise, the service of the Tamid begins. Who are you today?',
-  },
   close: { he: 'סגירה', en: 'Close' },
   step: { he: 'שלב', en: 'Step' },
   of: { he: 'מתוך', en: 'of' },
   there: { he: '📍 קחו אותי לשם', en: '📍 Take me there' },
   skip: { he: '⏭ דלגו', en: '⏭ Skip' },
   next: { he: 'הבא ◂', en: 'Next ▸' },
-  stop: { he: 'יציאה מהעבודה', en: 'Leave the service' },
+  stop: { he: 'יציאה מהמשימה', en: 'Leave the quest' },
   more: { he: 'מה קורה כאן?', en: 'What happens here?' },
   amot: { he: 'אמות', en: 'amot' },
   here: { he: 'הגעתם!', en: "You're here!" },
   done: { he: '🎉 עבודת התמיד של הבוקר הושלמה! כל הכבוד!', en: '🎉 The morning Tamid is done! Well done!' },
-  doneSub: {
-    he: 'עכשיו מקריבים את מנחת החביתין של הכהן הגדול ואת הקרבנות של היום, ובערב עושים את התמיד של בין הערביים.',
-    en: 'Next come the Kohen Gadol\'s chavitin offering and the day\'s korbanot, and in the afternoon the Tamid is brought again.',
-  },
-  again: { he: 'עוד פעם, בתפקיד אחר', en: 'Again, as someone else' },
+  log: { he: '📜 למשימות', en: '📜 Quest log' },
   watching: { he: '👀 צופים', en: '👀 Watching' },
 } as const;
 
@@ -38,57 +27,25 @@ const keys = (s: string) =>
 const key = (k: string) => (isTouchDevice() ? '' : ` <kbd>${k}</kbd>`);
 
 export interface ScenarioUi {
-  /** Open the role picker. */
-  open: () => void;
   /** Every frame: the arrow that points to where to go. */
   update: (camera: Camera) => void;
 }
 
 /**
- * The toolbar button, the "who are you today?" picker, and the step card
- * (what to do now, an arrow to where, Take me there, Skip).
+ * The step card (what to do now, an arrow to where, Take me there, Skip).
+ * Quests are picked in the quest log (quest-ui.ts).
  */
-export function addScenarioUi(runner: ScenarioRunner, o: { reset: () => void; onPlay: () => void }): ScenarioUi {
-  const btn = document.createElement('button');
-  btn.className = 'tamid-btn';
-  const picker = document.createElement('div');
-  picker.className = 'tamid-picker';
-  picker.hidden = true;
+export function addScenarioUi(runner: ScenarioRunner, o: { reset: () => void; openLog: (questId?: string) => void }): ScenarioUi {
   const card = document.createElement('div');
   card.className = 'tamid-card';
   card.hidden = true;
-  document.body.append(picker, card);
-  for (const el of [picker, card]) {
+  document.body.append(card);
+  for (const el of [card]) {
     el.addEventListener('click', (e) => e.stopPropagation());
     el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
     el.addEventListener('touchend', (e) => e.stopPropagation());
   }
-  let showAbout = false;
-
-  const renderButton = () => {
-    btn.innerHTML = `<span class="ico">🌅</span><span class="txt"> ${t(U.button)}</span>`;
-  };
-
-  const renderPicker = () => {
-    picker.innerHTML = `
-      <h2>🌅 ${t(U.title)}</h2>
-      <p>${t(U.intro)}</p>
-      <div class="roles">
-        ${ROLES.map((r) => `<button data-role="${r.id}"><span class="ri">${r.icon}</span><b>${t(r.name)}</b><small>${t(r.blurb)}</small></button>`).join('')}
-      </div>
-      <div class="row"><button data-a="close">${t(U.close)}</button></div>`;
-    picker.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
-      b.addEventListener('click', () => {
-        const r = b.dataset.role as Role | undefined;
-        picker.hidden = true;
-        if (!r) return;
-        o.reset();
-        showAbout = !isTouchDevice();
-        void runner.start(r);
-        o.onPlay();
-      }),
-    );
-  };
+  let showAbout = !isTouchDevice();
 
   let lastHint = '';
   const hintText = (s: ScenarioState): string => {
@@ -100,26 +57,27 @@ export function addScenarioUi(runner: ScenarioRunner, o: { reset: () => void; on
   const render = () => {
     const s = runner.state;
     card.hidden = !s;
-    btn.classList.toggle('on', !!s);
     document.body.classList.toggle('tamid-on', !!s);
     if (!s) return;
     const r = s.role;
+    const run = s.run;
     if (s.finished) {
       card.innerHTML = `
         <div class="head"><span>${r.icon} ${t(r.name)}</span><button data-a="stop" class="x" aria-label="${t(U.close)}">✖</button></div>
-        <h3>${t(U.done)}</h3>
-        <p class="about">${t(U.doneSub)}</p>
-        <div class="row"><button data-a="again" class="go">${t(U.again)}</button><button data-a="stop">${t(U.close)}</button></div>`;
+        <h3>${t(run?.done ?? U.done)}</h3>
+        ${run?.doneSub ? `<p class="about">${t(run.doneSub)}</p>` : ''}
+        <div class="row"><button data-a="log" class="go">${t(U.log)}</button><button data-a="stop">${t(U.close)}</button></div>`;
     } else {
       lastHint = hintText(s);
       card.innerHTML = `
         <div class="head">
           <span title="${t(r.garments)}">${r.icon} ${t(r.name)}${s.watching ? ` · ${t(U.watching)}` : ''}</span>
-          <span class="n">${t(U.step)} ${s.index + 1} ${t(U.of)} ${s.total}</span>
+          <span class="n">${s.count > 1 ? `${t(U.step)} ${s.pos + 1} ${t(U.of)} ${s.count}` : ''}</span>
           <button data-a="stop" class="x" title="${t(U.stop)}" aria-label="${t(U.stop)}">✖</button>
         </div>
-        <div class="bar"><i style="width:${((s.index + (s.watching ? 0.5 : 0)) / s.total) * 100}%"></i></div>
-        <h3>${t(s.step.title)}</h3>
+        ${s.count > 1 ? `<div class="bar"><i style="width:${((s.pos + (s.watching ? 0.5 : 0)) / s.count) * 100}%"></i></div>` : ''}
+        ${run && s.count > 1 ? `<div class="quest">${run.icon} ${t(run.title)}</div>` : ''}
+        <h3>${s.count > 1 ? '' : `${run?.icon ?? ''} `}${t(s.step.title)}</h3>
         <div class="hint"><span class="arrow">➤</span><span class="txt">${lastHint}</span><span class="dist"></span></div>
         <button data-a="about" class="link">${showAbout ? '▾' : '▸'} ${t(U.more)}</button>
         ${showAbout ? `<p class="about">${t(s.step.about)}<br><small>📜 ${t(s.step.source)}</small></p>` : ''}
@@ -134,10 +92,12 @@ export function addScenarioUi(runner: ScenarioRunner, o: { reset: () => void; on
         const a = b.dataset.a;
         if (a === 'stop') {
           runner.stop();
+          runner.life.tools.putBack();
           o.reset();
-        } else if (a === 'again') {
+        } else if (a === 'log') {
           runner.stop();
-          openPicker();
+          o.reset();
+          o.openLog();
         } else if (a === 'next') runner.next();
         else if (a === 'there') runner.goThere();
         else if (a === 'about') {
@@ -148,36 +108,12 @@ export function addScenarioUi(runner: ScenarioRunner, o: { reset: () => void; on
     );
   };
 
-  const openPicker = () => {
-    renderPicker();
-    picker.hidden = false;
-    if (document.pointerLockElement) document.exitPointerLock();
-  };
-
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (picker.hidden) openPicker();
-    else picker.hidden = true;
-  });
-
   runner.onChange = render;
-  onLangChange(() => {
-    renderButton();
-    if (!picker.hidden) renderPicker();
-    render();
-  });
-  renderButton();
-  const attach = () => {
-    const bar = document.querySelector('.toolbar');
-    if (bar) bar.prepend(btn);
-    else requestAnimationFrame(attach);
-  };
-  attach();
+  onLangChange(render);
 
   const fwd = new Vector3();
   const eye = new Vector3();
   return {
-    open: openPicker,
     update: (camera) => {
       const s = runner.state;
       if (!s || s.finished || card.hidden) return;

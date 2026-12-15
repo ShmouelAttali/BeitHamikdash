@@ -264,14 +264,31 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     }, 40000);
   };
 
-  const lamps = () => (menorah ? life.menorahFlames.get(menorah) ?? [] : []);
-  const tendLamp = async (c: Ctx, i: number) => {
-    const lamp = lamps()[i];
-    if (!lamp) return;
-    lamp.lit = false;
-    await c.sleep(600);
-    lamp.lit = true;
-    c.chime(0.12);
+  /**
+   * Tend the Menorah's lamps with the oil jug: the same take-and-use as in free play
+   * (src/engine/activities.ts), until lamps `from`..`upTo` are done.
+   */
+  const tendLamps = async (c: Ctx, from: number, upTo: number) => {
+    const kuz = life.tools.get('kuz');
+    if (!kuz || !menorah) return;
+    const done = () => kuz.state.tended as number;
+    kuz.state.limit = upTo;
+    if (done() < from || done() >= upTo) kuz.state.tended = from;
+    const kp = wp(kuz.home);
+    const kuzSpot = S(kp.x + 1.5, kp.z, 90, Lo.heichalFloor);
+    const holding = () => life.tools.held === kuz;
+    c.sub({
+      hint: () =>
+        holding()
+          ? L(`הביטו במנורה ולחצו E כדי להיטיב נר (${done()} מתוך ${upTo})`, `Look at the Menorah and press E to tend a lamp (${done()} of ${upTo})`)
+          : L('קחו את כוז השמן (על העמוד ליד המנורה)', 'Take the oil jug (on the stand by the Menorah)'),
+      where: () => (holding() ? menorahSpot : kuzSpot),
+      look: () => (holding() ? lampsAt ?? mn : wp(kuz.model)),
+      target: () => (holding() ? menorah : kuz.model),
+    });
+    await c.until(() => done() >= upTo);
+    await c.sleep(900); // the last lamp is lit again
+    if (life.tools.held === kuz) life.tools.putBack();
   };
 
   const sound = (name: string, v = 1) => life.audio.play(name, v);
@@ -562,18 +579,16 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         'Inside the Heichal: one Kohen clears the ash off the golden Mizbeach, and another tends five lamps of the Menorah: out with the old wick and oil, in with fresh oil and a new wick.',
       ),
       source: L('תמיד ג, ט; רמב"ם תמידין ומוספין ג, יב', 'Tamid 3:9; Rambam, Temidin uMusafin 3:12'),
+      tools: ['kuz'],
       serve: async (c) => {
-        await c.go(hazahavSpot, L('היכנסו להיכל, אל מזבח הזהב', 'Go into the Heichal, to the golden Mizbeach'), 3);
-        if (hazahav) await c.press(hazahav, L('ניקוי האפר ממזבח הזהב', 'Clear the ash from the golden Mizbeach'), L('הביטו במזבח הזהב ולחצו E', 'Look at the golden Mizbeach and press E'), { where: hazahavSpot, hit: [1.6, 3, 1.6] });
-        c.chime(0.2);
-        await c.go(menorahSpot, L('לכו אל המנורה', 'Go to the Menorah'), 3);
-        for (let i = 0; i < 5; i++) {
-          if (!menorah) break;
-          await c.press(menorah, L(`הטבת נר ${i + 1} מתוך 5`, `Tend lamp ${i + 1} of 5`), L('הביטו במנורה ולחצו E כדי להיטיב נר', 'Look at the Menorah and press E to tend a lamp'), { where: menorahSpot, look: lampsAt, hit: [1.5, 2.5, 3] });
-          await tendLamp(c, i);
+        // taking the oil jug in free play starts here, at the lamps
+        if (c.joined !== 'kuz') {
+          await c.go(hazahavSpot, L('היכנסו להיכל, אל מזבח הזהב', 'Go into the Heichal, to the golden Mizbeach'), 3);
+          if (hazahav) await c.press(hazahav, L('ניקוי האפר ממזבח הזהב', 'Clear the ash from the golden Mizbeach'), L('הביטו במזבח הזהב ולחצו E', 'Look at the golden Mizbeach and press E'), { where: hazahavSpot, hit: [1.6, 3, 1.6] });
+          c.chime(0.2);
         }
-        c.say(L('🕯️ חמישה נרות מוטבים. את השניים האחרונים נטיב אחרי זריקת הדם', '🕯️ Five lamps done. The last two come after the blood is thrown'), 'done');
-        await c.sleep(1500);
+        await tendLamps(c, 0, 5);
+        await c.sleep(600);
       },
       watch: ezratYisrael,
     },
@@ -613,15 +628,11 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       title: L('הטבת שני הנרות', 'The last two lamps'),
       about: L('הכהן חוזר אל המנורה ומטיב את שני הנרות האחרונים.', 'The Kohen goes back to the Menorah and tends the last two lamps.'),
       source: L('תמיד ו, א', 'Tamid 6:1'),
+      tools: ['kuz'],
       serve: async (c) => {
-        await c.go(menorahSpot, L('חזרו אל המנורה שבהיכל', 'Go back to the Menorah in the Heichal'), 3);
-        for (let i = 5; i < 7; i++) {
-          if (!menorah) break;
-          await c.press(menorah, L(`הטבת נר ${i + 1} מתוך 7`, `Tend lamp ${i + 1} of 7`), L('הביטו במנורה ולחצו E', 'Look at the Menorah and press E'), { where: menorahSpot, look: lampsAt, hit: [1.5, 2.5, 3] });
-          await tendLamp(c, i);
-        }
-        c.say(L('🕯️ כל שבעת הנרות מוטבים!', '🕯️ All seven lamps are tended!'), 'done');
-        await c.sleep(1200);
+        if (c.joined !== 'kuz') await c.go(menorahSpot, L('חזרו אל המנורה שבהיכל', 'Go back to the Menorah in the Heichal'), 3);
+        await tendLamps(c, 5, 7);
+        await c.sleep(600);
       },
       watch: ezratYisrael,
     },
@@ -675,15 +686,19 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         'A Kohen throws down the magrefah between the Ulam and the Mizbeach. It is so loud that in Yerushalayim no one can hear his friend! That is the signal: the Kohanim go in to bow, and the Levi\'im go up to the Duchan. Then coals are brought in the machta and the ketoret is offered on the golden Mizbeach.',
       ),
       source: L('תמיד ה, ו; ו, ב–ג', 'Tamid 5:6; 6:2–3'),
+      tools: ['machta', 'kaf'],
       serve: async (c) => {
-        const magrefah = find('item:magrefah');
-        const mgAt = magrefah ? wp(magrefah) : null;
-        const mgSpot = mgAt ? S(mgAt.x + 2.5, mgAt.z, 90, y0) : between;
-        const s = magrefah ?? c.spot(between.x - 2, between.y, between.z, [2, 3.5, 2]);
-        await c.press(s, L('לזרוק את המגרפה', 'Throw the magrefah'), L('לכו בין האולם למזבח, הביטו ברצפה ולחצו E', 'Go between the Ulam and the Mizbeach, look at the floor and press E'), { where: mgSpot, range: 8, hit: magrefah ? [2, 3.5, 2] : undefined });
-        sound('gate', 1.3);
-        c.say(L('💥 בום! בכל ירושלים לא שמעו איש את רעהו מקול המגרפה', '💥 BOOM! All over Yerushalayim no one could hear his friend over the magrefah'), 'done');
-        await c.sleep(1500);
+        // taking the machta or the kaf in free play starts here, after the magrefah
+        if (!c.joined) {
+          const magrefah = find('item:magrefah');
+          const mgAt = magrefah ? wp(magrefah) : null;
+          const mgSpot = mgAt ? S(mgAt.x + 2.5, mgAt.z, 90, y0) : between;
+          const s = magrefah ?? c.spot(between.x - 2, between.y, between.z, [2, 3.5, 2]);
+          await c.press(s, L('לזרוק את המגרפה', 'Throw the magrefah'), L('לכו בין האולם למזבח, הביטו ברצפה ולחצו E', 'Go between the Ulam and the Mizbeach, look at the floor and press E'), { where: mgSpot, range: 8, hit: magrefah ? [2, 3.5, 2] : undefined });
+          sound('gate', 1.3);
+          c.say(L('💥 בום! בכל ירושלים לא שמעו איש את רעהו מקול המגרפה', '💥 BOOM! All over Yerushalayim no one could hear his friend over the magrefah'), 'done');
+          await c.sleep(1500);
+        }
         const start = ketoretCount;
         const tools = life.tools;
         const homeOf = (id: string): Spot | null => {

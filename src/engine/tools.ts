@@ -42,6 +42,11 @@ export class Tools {
   private tools = new Map<string, Tool>();
   private selfIt: Interactable | null = null;
   private listeners = new Set<(held: Tool | null) => void>();
+  /**
+   * Asked before a tool is taken. Return false to keep it where it is (the
+   * quests use this so a tool only works in the step of the avodah that uses it).
+   */
+  canTake?: (tool: Tool) => boolean;
 
   /** Be told whenever the held tool changes. */
   subscribe(fn: (held: Tool | null) => void): void {
@@ -102,6 +107,7 @@ export class Tools {
 
   take(tool: Tool): void {
     if (this.held === tool) return;
+    if (this.canTake && !this.canTake(tool)) return;
     if (this.held) this.putBack();
     this.held = tool;
     const h = tool.hold ?? {};

@@ -8,14 +8,6 @@ import { lang, onLangChange } from './i18n';
 const U = {
   holding: { he: 'ביד:', en: 'Holding:' },
   putBack: { he: 'להחזיר', en: 'Put back' },
-  hunt: { he: 'חיפוש אוצרות', en: 'Treasure hunt' },
-  huntHelp: {
-    he: 'מצאו את כל הכלים בבית המקדש! התקרבו לכל אחד והביטו בו כדי לקבל חותמת.',
-    en: 'Find all the vessels in the Temple! Walk up to each one and look at it to collect its stamp.',
-  },
-  huntStart: { he: 'מתחילים!', en: "Let's go!" },
-  huntReset: { he: 'להתחיל מחדש', en: 'Start over' },
-  close: { he: 'סגירה', en: 'Close' },
   found: { he: 'מצאתם', en: 'You found' },
   allFound: { he: '🏆 מצאתם את כל האוצרות! כל הכבוד!', en: '🏆 You found every treasure! Well done!' },
 } as const;
@@ -77,59 +69,9 @@ export function addHeldBadge(tools: Tools): void {
   onLangChange(render);
 }
 
-/** Toolbar button with the hunt's score, and a panel listing what's been found. */
-export function addHuntUi(hunt: TreasureHunt, show: (text: string, kind?: 'done' | 'note') => void, onOpen?: () => void): void {
-  const btn = document.createElement('button');
-  btn.className = 'hunt-btn';
-  const panel = document.createElement('div');
-  panel.className = 'hunt-panel';
-  panel.hidden = true;
-  document.body.appendChild(panel);
-  const render = () => {
-    btn.innerHTML = `<span class="ico">🔍</span><span class="txt">${t(U.hunt)} </span>${hunt.active ? `${hunt.count}/${hunt.total}` : ''}`;
-    const items = hunt.targets
-      .map((x) => `<li class="${hunt.found.has(x.id) ? 'got' : ''}">${hunt.found.has(x.id) ? '✅' : '⬜'} ${t(x.name)}</li>`)
-      .join('');
-    panel.innerHTML = `
-      <h2>🔍 ${t(U.hunt)} <small>${hunt.count}/${hunt.total}</small></h2>
-      <p>${t(U.huntHelp)}</p>
-      <ul>${items}</ul>
-      <div class="row">
-        ${hunt.active ? `<button data-a="reset">${t(U.huntReset)}</button>` : `<button data-a="start" class="go">${t(U.huntStart)}</button>`}
-        <button data-a="close">${t(U.close)}</button>
-      </div>`;
-    panel.querySelectorAll('button').forEach((b) =>
-      b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const a = (b as HTMLElement).dataset.a;
-        if (a === 'start') {
-          hunt.start();
-          panel.hidden = true;
-        } else if (a === 'reset') hunt.reset();
-        else panel.hidden = true;
-      }),
-    );
-  };
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    panel.hidden = !panel.hidden;
-    if (!panel.hidden) {
-      if (document.pointerLockElement) document.exitPointerLock();
-      onOpen?.();
-    }
-  });
-  panel.addEventListener('click', (e) => e.stopPropagation());
-  panel.addEventListener('touchstart', (e) => e.stopPropagation());
-  hunt.onChange = render;
+/** The "you found it!" banner for the treasure hunt (its list and score are in the quest log). */
+export function addHuntBanner(hunt: TreasureHunt, show: (text: string, kind?: 'done' | 'note') => void): void {
   hunt.onFound = (x, n, total) => {
     show(n === total ? t(U.allFound) : `🔍 ${t(U.found)}: ${t(x.name)}! (${n}/${total})`, 'done');
   };
-  onLangChange(render);
-  render();
-  const attach = () => {
-    const bar = document.querySelector('.toolbar');
-    if (bar) bar.prepend(btn);
-    else requestAnimationFrame(attach);
-  };
-  attach();
 }

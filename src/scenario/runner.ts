@@ -58,6 +58,24 @@ export interface StepDef {
   watch?: Spot;
   /** What a watcher is told (if different from `about`). */
   watchText?: Label;
+  /** Tools (src/engine/tools) used in this step. Outside it they stay on their stands. */
+  tools?: string[];
+}
+
+/** What a run is called on the step card and the "done" card (the whole Tamid, or one quest). */
+export interface RunInfo {
+  icon: string;
+  title: Label;
+  done: Label;
+  doneSub?: Label;
+}
+
+export interface RunOptions {
+  /** Play only these steps (indexes), in this order; the ones before each are taken as done. */
+  only?: number[];
+  /** The tool the player took to start this run (it is in their hands already). */
+  joined?: string;
+  info?: RunInfo;
 }
 
 export class Skip extends Error {}
@@ -66,6 +84,10 @@ export interface ScenarioState {
   role: RoleInfo;
   index: number;
   total: number;
+  /** Where this run is: step `pos` of `count` (a quest may play only some of the steps). */
+  pos: number;
+  count: number;
+  run: RunInfo | null;
   step: StepDef;
   sub: Sub | null;
   /** Waiting for the player to press "Next" (they're watching). */
@@ -89,6 +111,8 @@ export class ScenarioRunner {
   onChange?: (s: ScenarioState | null) => void;
   /** Short messages for the banner. */
   onSay?: (text: Label, kind: 'done' | 'note') => void;
+  /** A step was played to its end (not skipped). */
+  onStepDone?: (step: StepDef, role: Role) => void;
   readonly beacon = beaconModel();
   private waiters: Waiter[] = [];
   private cleanup: (() => void)[] = [];
@@ -103,7 +127,7 @@ export class ScenarioRunner {
     readonly life: Experience,
     readonly player: PlayerController,
     readonly camera: Camera,
-    private steps: StepDef[],
+    readonly steps: StepDef[],
     private zones: Zones,
   ) {
     this.beacon.visible = false;
@@ -128,22 +152,35 @@ export class ScenarioRunner {
     return !!this.state && !this.state.finished;
   }
 
-  /** Start from the first step (or `from`) as `role`. */
-  async start(role: Role, from = 0): Promise<void> {
+  /** Start from the first step (or `from`) as `role`; or play only some steps (`o.only`). */
+  async start(role: Role, from = 0, o: RunOptions = {}): Promise<void> {
     this.stop();
     const id = ++this.runId;
     const info = roleInfo(role);
-    for (let i = 0; i < from; i++) this.steps[i].result?.();
-    for (let i = from; i < this.steps.length; i++) {
+    const order = o.only ?? this.steps.map((_, i) => i).slice(from);
+    // the world as it is once a step is over: run its result (in order) unless it has run already
+    const resulted = new Set<number>();
+    const upTo = (i: number) => {
+      for (let j = 0; j < i; j++) {
+        if (resulted.has(j)) continue;
+        resulted.add(j);
+        this.steps[j].result?.();
+      }
+    };
+    for (let k = 0; k < order.length; k++) {
       if (id !== this.runId) return;
+      const i = order[k];
+      upTo(i);
       const step = this.steps[i];
-      this.state = { role: info, index: i, total: this.steps.length, step, sub: null, watching: false, finished: false };
+      this.state = { role: info, index: i, total: this.steps.length, pos: k, count: order.length, run: o.info ?? null, step, sub: null, watching: false, finished: false };
       this.emit();
       const script = info.serves ? step.serve : role === 'levi' ? step.levi : step.yisrael;
+      let played = false;
       try {
-        const ctx = this.runCtx(id);
+        const ctx = this.runCtx(id, k === 0 ? o.joined ?? null : null);
         if (script) await script(ctx);
         else await this.watch(step, ctx);
+        played = true;
       } catch (e) {
         if (!(e instanceof Skip)) console.error(e);
       }
@@ -151,12 +188,19 @@ export class ScenarioRunner {
       // it must not touch the new run's spots, interactions or held things
       if (id !== this.runId) return;
       this.endStep();
+      resulted.add(i);
       step.result?.();
+      if (played) this.onStepDone?.(step, role);
     }
     if (id !== this.runId) return;
     this.state = { ...this.state!, sub: null, watching: false, finished: true };
     this.beacon.visible = false;
     this.emit();
+  }
+
+  /** Index of the step with this id (-1 if none). */
+  indexOf(stepId: string): number {
+    return this.steps.findIndex((s) => s.id === stepId);
   }
 
   /** Leave the scenario. */
@@ -251,7 +295,7 @@ export class ScenarioRunner {
    * The ctx a run's scripts get. Once that run is stopped or replaced, every call
    * throws Skip, so a script still finishing an animation can't change the new run.
    */
-  private runCtx(id: number): Ctx {
+  private runCtx(id: number, joined: string | null): Ctx {
     const c = this.ctx;
     const alive = () => {
       if (id !== this.runId) throw new Skip();
@@ -269,6 +313,7 @@ export class ScenarioRunner {
       say: (text, kind) => id === this.runId && c.say(text, kind),
       role: () => c.role(),
       chime: (v) => id === this.runId && c.chime(v),
+      joined,
     };
   }
 
@@ -402,6 +447,7 @@ export class ScenarioRunner {
     say: (text, kind = 'note') => this.onSay?.(text, kind),
     role: () => this.state?.role.id ?? 'kohen',
     chime: (v = 0.3) => this.life.audio.play('chime', v),
+    joined: null,
   };
 
   private drop(): void {
@@ -441,4 +487,6 @@ export interface Ctx {
   say(text: Label, kind?: 'done' | 'note'): void;
   role(): Role;
   chime(volume?: number): void;
+  /** The tool the player took that started this step (from free play), so the script can skip what led up to it. */
+  readonly joined: string | null;
 }
