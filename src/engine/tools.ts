@@ -21,7 +21,7 @@ export interface ToolSpec {
   /** How it sits in the hands: position relative to the camera and a rotation. */
   hold?: { position?: Vector3; rotation?: [number, number, number]; scale?: number };
   /** Something to do with the tool when not looking at anything (e.g. blow the trumpet). */
-  useSelf?: { label: Label | (() => Label); use: () => void };
+  useSelf?: { label: Label | (() => Label); use: () => void; enabled?: () => boolean };
   onTake?: () => void;
   onPutBack?: () => void;
 }
@@ -57,7 +57,7 @@ export class Tools {
     this.hands.userData.collision = 'none';
     interactions.fallback = () => {
       const h = this.held;
-      if (!h?.useSelf) return null;
+      if (!h?.useSelf || h.useSelf.enabled?.() === false) return null;
       if (this.selfIt?.object !== h.model) {
         const u = h.useSelf;
         this.selfIt = { object: h.model, label: u.label, use: u.use };
