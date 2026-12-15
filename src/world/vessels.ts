@@ -196,6 +196,7 @@ export function buildVessels(L: Layout): Vessels {
       }
     }
     small.position.set(cx - topSize / 2 + 4, topY, cz + topSize / 2 - 4);
+    small.name = 'item:maarachah-sheniya'; // the Tamid scenario lights it and adds wood to it
     g.add(small);
     add(g);
 
