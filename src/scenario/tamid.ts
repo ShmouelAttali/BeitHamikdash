@@ -699,13 +699,27 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     },
   ];
 
-  /** The Levi'im sing, the trumpets blow. */
+  /**
+   * The Levi'im sing the day's psalm (the music player blows the opening
+   * trumpets and strikes the cymbal), and at the first pause in the song the
+   * trumpets blow and the people bow (Tamid 7:3).
+   */
   async function song(c: Ctx) {
-    const shir = SHIR_SHEL_YOM[new Date().getDay()];
-    life.music?.start();
-    c.say({ he: `🎶 הלויים שרים את שיר של ${shir.day.he} (תהילים ${shir.psalm}): "${shir.first.he}"`, en: `🎶 The Levi'im sing the song for ${shir.day.en} (Tehillim ${shir.psalm}): "${shir.first.en}"` }, 'note');
-    await c.sleep(4000);
-    trumpets();
+    const m = life.music;
+    if (!m || !life.audio.isUnlocked) {
+      const shir = SHIR_SHEL_YOM[new Date().getDay()];
+      c.say({ he: `🎶 הלויים שרים את שיר של ${shir.day.he} (תהילים ${shir.psalm}): "${shir.first.he}"`, en: `🎶 The Levi'im sing the song for ${shir.day.en} (Tehillim ${shir.psalm}): "${shir.first.en}"` }, 'note');
+      await c.sleep(4000);
+      trumpets();
+      c.say(L('🎺 תקיעה, תרועה, תקיעה! וכל העם משתחווים', '🎺 Tekiah, teruah, tekiah! And all the people bow down'), 'note');
+      await c.sleep(3500);
+      return;
+    }
+    if (!m.isPlaying) m.start();
+    const shir = SHIR_SHEL_YOM[m.day];
+    c.say({ he: `🎶 הלויים שרים את שיר של ${shir.day.he} (תהילים ${shir.psalm}): "${shir.first.he}". הקשיבו: בכל פרק תוקעים בחצוצרות`, en: `🎶 The Levi'im sing the song for ${shir.day.en} (Tehillim ${shir.psalm}): "${shir.first.en}". Listen: at every pause the trumpets blow` }, 'note');
+    // wait for the first pause in the song (or for the music to be stopped)
+    await Promise.race([m.until('bow'), c.sleep(150000)]);
     c.say(L('🎺 תקיעה, תרועה, תקיעה! וכל העם משתחווים', '🎺 Tekiah, teruah, tekiah! And all the people bow down'), 'note');
     await c.sleep(3500);
   }

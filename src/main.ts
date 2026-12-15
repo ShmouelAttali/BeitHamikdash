@@ -6,6 +6,7 @@ import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality'
 import { Experience } from './engine/experience';
 import { Hud } from './ui/hud';
 import { addInteractPrompt, addRescueUi, addSoundButton } from './ui/sound-ui';
+import { addShirPanel } from './ui/shir-ui';
 import { addShortcuts } from './ui/shortcuts';
 import { setupFreeCursor } from './ui/free-cursor';
 import { addTouchSticks } from './ui/touch-sticks';
@@ -134,6 +135,7 @@ requestAnimationFrame(async () => {
     stage.scene.add(duchan);
     life.addMusic(duchan);
   }
+  if (life.music) addShirPanel(life.music);
   player.physics.setBounds([[-250, -250, 250, 250]]);
   player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders];
   player.ground = (x, z) => {
