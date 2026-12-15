@@ -20,6 +20,9 @@ interface Zone {
 
 /** Small helper for building architecture from axis-aligned boxes, with collision and floor heights. */
 export class Builder {
+  /** Step between the sixteen visual growth amounts, in amot (see box). */
+  static readonly GROW = 0.003;
+  private static count = 0;
   readonly group = new Group();
   readonly colliders: Box3[] = [];
   private zones: Zone[] = [];
@@ -30,7 +33,12 @@ export class Builder {
 
   /** A box given by its min/max corners. `tile` = texture size in amot. */
   box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, mat: Material, tile: number, collide = true): Mesh {
-    const m = new Mesh(worldBox(x1 - x0, y1 - y0, z1 - z0, tile), mat);
+    // Boxes often meet at corners with faces on the same plane (a wall running past the end of
+    // another), and two coplanar faces flicker against each other. Each box is drawn a hair
+    // larger than its true size, by one of sixteen slightly different amounts (up to 0.048), so no two
+    // neighbours' faces lie exactly on the same plane. Colliders keep the true size.
+    const g = Builder.GROW * (1 + (Builder.count++ % 16));
+    const m = new Mesh(worldBox(x1 - x0 + 2 * g, y1 - y0 + 2 * g, z1 - z0 + 2 * g, tile), mat);
     m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     // shift UVs so neighbouring boxes line up: worldBox UVs are local, good enough at this scale
     m.castShadow = m.receiveShadow = true;

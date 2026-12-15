@@ -64,6 +64,78 @@ export const ITEMS: Record<string, InfoEntry> = {
     },
     source: 'יומא ה, א',
   },
+  'gate-hadelek': {
+    name: { he: "שער הדלק", en: "Sha'ar HaDelek (Gate of Kindling)" },
+    text: {
+      he: "השער המערבי בדרום העזרה. נקרא כך, כפי שמסבירים, משום שדרכו הכניסו את העצים לאש שעל המזבח. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
+      en: "The western gate on the south side of the Azara. It is explained that it was named for the wood brought in through it for the fire on the Mizbeach. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+    },
+    source: "מידות א, ד; ב, ג",
+  },
+  'gate-habechorot': {
+    name: { he: "שער הבכורות", en: "Sha'ar HaBechorot (Gate of the Firstborn)" },
+    text: {
+      he: "השער האמצעי בדרום. דרכו הכניסו את הבכורות של הבהמות, שמותר לשחוט אותם בכל מקום בעזרה, גם בדרום. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
+      en: "The middle gate on the south side. Firstborn animals were brought in through it to be offered, since they may be slaughtered anywhere in the Azara, even on the south side. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+    },
+    source: "מידות א, ד; ב, ג",
+  },
+  'gate-hamayim': {
+    name: { he: "שער המים", en: "Sha'ar HaMayim (Water Gate)" },
+    text: {
+      he: "השער המזרחי בדרום. דרכו הכניסו בחג הסוכות את צלוחית המים לניסוך המים על המזבח. רבי אליעזר בן יעקב אומר שבו המים מפכים, ולעתיד לבוא יצאו מתחת מפתן הבית. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
+      en: "The eastern gate on the south side. On Sukkot the flask of water for pouring on the Mizbeach was carried in through it. Rabbi Eliezer ben Yaakov says water will one day trickle out from it, from under the threshold of the House. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+    },
+    source: "מידות א, ד; ב, ו; ב, ג",
+  },
+  'gate-hanitzotz': {
+    name: { he: "שער הניצוץ", en: "Sha'ar HaNitzotz (Gate of the Spark)" },
+    text: {
+      he: "השער המזרחי בצפון. היה בנוי כמו מרפסת ועליה עלייה: הכהנים שמרו למעלה והלויים למטה, והיה לו פתח אל החיל. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
+      en: "The eastern gate on the north side. It was built like a porch with an upper room: kohanim kept watch above and levi'im below, and it had a door out to the Cheil. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+    },
+    source: "מידות א, ה; ב, ג",
+  },
+  'gate-hakorban': {
+    name: { he: "שער הקרבן", en: "Sha'ar HaKorban (Gate of the Offering)" },
+    text: {
+      he: "השער השני בצפון. דרכו הכניסו את קודשי הקדשים, שנשחטים בצפון העזרה. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
+      en: "The second gate on the north side. The most holy offerings were brought in through it, since they are slaughtered on the north side of the Azara. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+    },
+    source: "מידות א, ה; ב, ג",
+  },
+  'gate-nikanor': {
+    name: { he: "שערי ניקנור", en: "The Gates of Nikanor" },
+    text: {
+      he: "השער הגדול בין עזרת ישראל לעזרת נשים. כל השערים הוחלפו לזהב חוץ משערי ניקנור, מפני שנעשה בהם נס, ויש אומרים מפני שהנחושת שלהם הבריקה כמו זהב.",
+      en: "The great gate between Ezrat Yisrael and Ezrat Nashim. All the gates were changed to gold except the gates of Nikanor, because a miracle happened with them, and some say because their bronze shone like gold.",
+    },
+    source: "מידות ב, ג; יומא לח ע\"א",
+  },
+  'gate-en-east': {
+    name: { he: "שער עזרת נשים המזרחי", en: "The East Gate of Ezrat Nashim" },
+    text: {
+      he: "השער הראשי אל עזרת נשים, מול שערי ניקנור. לפניו עולים שתים עשרה מעלות מן החיל. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
+      en: "The main gate into Ezrat Nashim, opposite the gates of Nikanor. Twelve steps lead up to it from the Cheil. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+    },
+    source: "מידות ב, ג",
+  },
+  'gate-en-north': {
+    name: { he: "שער עזרת נשים הצפוני", en: "The North Gate of Ezrat Nashim" },
+    text: {
+      he: "שער צדדי לעזרת נשים. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
+      en: "A side gate into Ezrat Nashim. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+    },
+    source: "מידות ב, ג",
+  },
+  'gate-en-south': {
+    name: { he: "שער עזרת נשים הדרומי", en: "The South Gate of Ezrat Nashim" },
+    text: {
+      he: "שער צדדי לעזרת נשים. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
+      en: "A side gate into Ezrat Nashim. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+    },
+    source: "מידות ב, ג",
+  },
   tapuach: {
     name: { he: 'התפוח', en: 'The Tapuach (ash heap)' },
     text: {
