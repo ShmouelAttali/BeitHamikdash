@@ -3,10 +3,12 @@ import type { AudioEngine, PositionalSound } from './engine';
 import { cymbal, noise, pluck } from './synth';
 import { compose, isChalilDay, STYLES } from './shir/compose';
 import { PSALMS } from './shir/psalms-data';
+import { RECORDINGS, type Recording } from './shir/recordings';
 import type { Cue, Note, Score } from './shir/types';
 import { Choir, chalilNote, hz } from './shir/voices';
 
 export type { Cue, Score } from './shir/types';
+export type ShirEvent = Cue | { type: 'start' | 'stop' | 'loading'; t: number };
 
 /**
  * The Shir shel Yom, sung by the Levi'im on the Duchan with the instruments
@@ -21,7 +23,9 @@ export type { Cue, Score } from './shir/types';
  * AudioEngine.loadSample.
  */
 export class LeviimMusic {
-  private source: PositionalSound | null = null;
+  private source: Pick<PositionalSound, 'gain' | 'stop'> | null = null;
+  /** Hear the song at full volume wherever the player is (not only near the Duchan). */
+  everywhere = false;
   private score: Score | null = null;
   private plucks = new Map<string, AudioBuffer>();
   private cymbalBuf: AudioBuffer | null = null;
@@ -34,10 +38,15 @@ export class LeviimMusic {
   private startAt = 0;
   private timer = 0;
   private playing = false;
-  private listeners: ((c: Cue | { type: 'start' | 'stop'; t: number }) => void)[] = [];
+  private listeners: ((c: ShirEvent) => void)[] = [];
   private dayOverride: number | null = null;
   /** Play the chalil: null follows the Hebrew calendar. */
   chalil: boolean | null = null;
+  /** Play a day's real recording when it has one (shir/recordings.ts), instead of the composed tune. */
+  useRecording = true;
+  private recBuffers = new Map<string, Promise<AudioBuffer>>();
+  private recSource: AudioBufferSourceNode | null = null;
+  private loading = false;
 
   constructor(private audio: AudioEngine, private where: Object3D) {
     const q = new URLSearchParams(location.search);
@@ -66,6 +75,21 @@ export class LeviimMusic {
     return this.chalil ?? isChalilDay();
   }
 
+  /** The real recording for a day, if there is one. */
+  recording(day = this.day): Recording | undefined {
+    return RECORDINGS[day];
+  }
+
+  /** True while a recording is downloading. */
+  get isLoading(): boolean {
+    return this.loading;
+  }
+
+  /** Whether the song playing now is a recording. */
+  get playingRecording(): boolean {
+    return !!this.recSource;
+  }
+
   get current(): Score | null {
     return this.score;
   }
@@ -84,7 +108,7 @@ export class LeviimMusic {
   }
 
   /** Hear about the song's progress: trumpets, verses, words, bows, end. Returns an unsubscribe function. */
-  on(fn: (c: Cue | { type: 'start' | 'stop'; t: number }) => void): () => void {
+  on(fn: (c: ShirEvent) => void): () => void {
     this.listeners.push(fn);
     return () => {
       const i = this.listeners.indexOf(fn);
@@ -109,6 +133,11 @@ export class LeviimMusic {
     this.playing = true;
     this.audio.whenReady(() => {
       if (!this.playing) return;
+      const rec = this.useRecording ? RECORDINGS[this.day] : undefined;
+      if (rec) {
+        this.startRecording(rec);
+        return;
+      }
       const c = this.audio.ctx;
       const score = compose(this.day, { chalil: this.withChalil });
       this.score = score;
@@ -118,7 +147,7 @@ export class LeviimMusic {
       }
       for (const n of score.kinor) this.pluckBuf(n.midi, 'k');
       for (const n of score.nevel) this.pluckBuf(n.midi, 'n');
-      const src = this.audio.createSource(this.where, 8);
+      const src = this.output(8);
       src.gain.gain.value = 0.5;
       this.source = src;
       const at = c.currentTime + 0.25;
@@ -144,6 +173,70 @@ export class LeviimMusic {
     });
   }
 
+  private output(refDistance: number): Pick<PositionalSound, 'gain' | 'stop'> {
+    if (!this.everywhere) return this.audio.createSource(this.where, refDistance);
+    const gain = this.audio.ctx.createGain();
+    gain.connect(this.audio.music);
+    return { gain, stop: () => gain.disconnect() };
+  }
+
+  private loadRecording(rec: Recording): Promise<AudioBuffer> {
+    let p = this.recBuffers.get(rec.file);
+    if (!p) {
+      p = fetch(`${import.meta.env.BASE_URL}shir/${rec.file}`)
+        .then((r) => {
+          if (!r.ok) throw new Error(`${rec.file}: ${r.status}`);
+          return r.arrayBuffer();
+        })
+        .then((b) => this.audio.ctx.decodeAudioData(b));
+      p.catch(() => this.recBuffers.delete(rec.file));
+      this.recBuffers.set(rec.file, p);
+    }
+    return p;
+  }
+
+  /** Play a day's real recording; the trumpets, bows and verses follow its timings. */
+  private startRecording(rec: Recording): void {
+    const day = this.day;
+    this.loading = true;
+    this.emit({ type: 'loading', t: 0 });
+    this.loadRecording(rec).then(
+      (buf) => {
+        this.loading = false;
+        if (!this.playing || this.day !== day) return;
+        const c = this.audio.ctx;
+        const score = recordingScore(day, rec, buf.duration);
+        this.score = score;
+        const src = this.output(10);
+        src.gain.gain.value = 0.9;
+        this.source = src;
+        const at = c.currentTime + 0.15;
+        this.startAt = at;
+        const b = c.createBufferSource();
+        b.buffer = buf;
+        b.connect(src.gain);
+        b.start(at);
+        this.recSource = b;
+        this.choirs = [];
+        this.queues = [];
+        this.cymbalI = this.trumpetI = this.cueI = 0;
+        this.emit({ type: 'start', t: 0 });
+        this.timer = window.setInterval(() => this.tick(), 50);
+        this.tick();
+      },
+      (err) => {
+        // no recording after all: sing the composed tune instead
+        console.warn('Shir shel Yom recording failed, using the composed tune', err);
+        this.loading = false;
+        if (!this.playing || this.day !== day) return;
+        this.playing = false;
+        this.useRecording = false;
+        this.start();
+        this.useRecording = true;
+      },
+    );
+  }
+
   stop(quiet = false): void {
     if (!this.playing) return;
     this.playing = false;
@@ -155,6 +248,13 @@ export class LeviimMusic {
       window.setTimeout(() => s.stop(), 2500);
     }
     for (const ch of this.choirs) ch.choir.stop(c.currentTime);
+    try {
+      this.recSource?.stop(c.currentTime + 2.5);
+    } catch {
+      /* not started yet */
+    }
+    this.recSource = null;
+    this.loading = false;
     this.choirs = [];
     this.queues = [];
     this.source = null;
@@ -166,7 +266,7 @@ export class LeviimMusic {
     else this.start();
   }
 
-  private emit(c: Cue | { type: 'start' | 'stop'; t: number }): void {
+  private emit(c: ShirEvent): void {
     for (const fn of [...this.listeners]) fn(c);
   }
 
@@ -237,6 +337,43 @@ export class LeviimMusic {
       }
     }
   }
+}
+
+/**
+ * The cues for a recording: each part opens with the cymbal, each verse lights
+ * up when it starts, and between parts the trumpets blow and the people bow.
+ * The recording has its own trumpets, so nothing extra is played over it.
+ */
+export function recordingScore(day: number, rec: Recording, duration: number): Score {
+  const n = rec.verses.length;
+  const ends = [...rec.parts, duration];
+  const sections: number[][] = ends.map(() => []);
+  const partOf = (t: number) => {
+    const i = rec.parts.findIndex((e) => t < e);
+    return i < 0 ? rec.parts.length : i;
+  };
+  rec.verses.forEach((t, v) => sections[partOf(t)].push(v));
+  const cues: Cue[] = [{ type: 'trumpets', t: 0, section: -1 }];
+  let prevEnd = 0;
+  ends.forEach((end, si) => {
+    const first = sections[si][0];
+    if (first !== undefined) {
+      const t = Math.max(prevEnd, rec.verses[first] - 1.5);
+      cues.push({ type: 'cymbal', t, section: si }, { type: 'section', t, section: si });
+    }
+    const last = si === ends.length - 1;
+    const at = last ? Math.max(0, duration - 3) : end;
+    cues.push({ type: 'trumpets', t: at, section: si }, { type: 'bow', t: at + (last ? 0.5 : 2), section: si });
+    prevEnd = end;
+  });
+  rec.verses.forEach((t, v) => cues.push({ type: 'verse', t, section: partOf(t), verse: v }));
+  cues.push({ type: 'end', t: duration + 0.3 });
+  cues.sort((a, b) => a.t - b.t);
+  return {
+    day, psalm: PSALMS[day].psalm, duration, sections,
+    leviim: [], boys: [], kinor: [], nevel: [], chalil: [], cymbal: [], trumpets: [], cues,
+    recording: true, synced: rec.synced && n === PSALMS[day].verses.length,
+  };
 }
 
 /** One trumpet blast; returns the end time. Two silver trumpets, slightly out of tune with each other. */
