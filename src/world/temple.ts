@@ -1,4 +1,4 @@
-import { Box3, Group, Object3D, InstancedMesh, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, Vector3 } from 'three';
+import { Box3, Group, Object3D, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, SphereGeometry, Vector3, type Material } from 'three';
 import { Builder } from './builder';
 import { AZARA, BIG_LISHKOT, CHEIL, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, PLACEMENT } from './measurements';
 import { ashlarTexture, clonePbr, marbleTexture, pavingTexture, type PbrSet } from './textures';
@@ -6,6 +6,8 @@ import { photo } from './photoTextures';
 
 export interface Temple {
   group: Group;
+  /** the gates with doors, as info-card items ("item:gate-...") */
+  gates: Record<string, Object3D>;
   colliders: Box3[];
   /** floor height, or NaN outside the Temple's courts */
   ground: (x: number, z: number) => number;
@@ -46,6 +48,54 @@ function pbrMat(set: PbrSet, extra: ConstructorParameters<typeof MeshStandardMat
   return new MeshStandardMaterial({ map: s.map, roughnessMap: s.roughnessMap, normalMap: s.normalMap, ...extra });
 }
 
+/**
+ * A pair of gold-plated door leaves for a gate opening, as separate meshes the engine can swing
+ * (userData.fx door). The leaves sit just inside the opening at the wall face and open
+ * toward the court: `facing` is the world direction they swing into.
+ * Every gate was 20 × 10 and had doors (Middot 2:3).
+ */
+function gateDoors(
+  id: string, x: number, y: number, z: number, width: number, height: number,
+  facing: '+x' | '-x' | '+z' | '-z', mat: Material, open: boolean,
+): Group {
+  const g = new Group();
+  g.name = `item:${id}`;
+  // the frame is turned so its local +X runs along the wall and its local +Z faces `facing`
+  const frame = new Group();
+  frame.rotation.y = { '+z': 0, '-z': Math.PI, '+x': Math.PI / 2, '-x': -Math.PI / 2 }[facing];
+  frame.position.set(x, y + height / 2, z);
+  g.add(frame);
+  const w = width / 2 - 0.08;
+  const panelGeo = new BoxGeometry(w - 1, height / 3 - 1.2, 0.1);
+  const studGeo = new SphereGeometry(0.09, 10, 6);
+  for (const s of [-1, 1]) {
+    const leaf = new Group();
+    leaf.name = `${id}-${s < 0 ? 'a' : 'b'}`;
+    const slab = new Mesh(new BoxGeometry(w, height - 0.25, 0.4), mat);
+    leaf.add(slab);
+    for (const side of [-1, 1]) {
+      // three raised panels a side, framed by rows of studs
+      for (let k = 0; k < 3; k++) {
+        const py = -height / 2 + height / 6 + (k * height) / 3;
+        const p = new Mesh(panelGeo, mat);
+        p.position.set(0, py, side * 0.24);
+        leaf.add(p);
+        for (let j = 0; j < 4; j++) {
+          const st = new Mesh(studGeo, mat);
+          st.position.set(-w / 2 + 0.3 + (j * (w - 0.6)) / 3, py + height / 6 - 0.3, side * 0.22);
+          leaf.add(st);
+        }
+      }
+    }
+    leaf.traverse((o) => ((o as Mesh).castShadow = (o as Mesh).receiveShadow = true));
+    leaf.position.set(s * (w / 2 + 0.04), 0, 0);
+    leaf.userData.fx = { type: 'door', hinge: s < 0 ? 'left' : 'right', angle: -90, pair: id, gate: true, open };
+    leaf.userData.surface = 'metal';
+    frame.add(leaf);
+  }
+  return g;
+}
+
 export function buildTemple(): Temple {
   const b = new Builder('temple');
 
@@ -67,6 +117,9 @@ export function buildTemple(): Temple {
   const MARBLE_TILE = 30;
   const bronze = new MeshStandardMaterial({ color: 0xb98a52, metalness: 1, roughness: 0.38 });
   const soregMat = new MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.8 });
+  // the gates were changed to gold, except Nikanor's, whose bronze shone like gold (Middot 2:3)
+  const goldDoor = new MeshStandardMaterial({ color: 0xe8bf5a, metalness: 1, roughness: 0.32, envMapIntensity: 1.6 });
+  const nikanorBronze = new MeshStandardMaterial({ color: 0xd09a55, metalness: 1, roughness: 0.3, envMapIntensity: 1.6 });
 
   // --- key coordinates ---
   const t = AZARA.wallThickness;
@@ -99,10 +152,23 @@ export function buildTemple(): Temple {
   b.wall(ENE, ENE + t, 0, enTop, ZN, ZS, stone, STONE_TILE, [
     { at: C, width: gate.width, bottom: L.ezratNashim, top: L.ezratNashim + gate.height },
   ]);
-  // closed bronze doors in the north and south gates (open only the main east gate for now)
-  for (const z of [ZN - t / 2, ZS + t / 2]) {
-    // inset slightly so the leaf never shares a face with the jambs, sill or lintel (no flicker)
-    b.box((ENW + ENE) / 2 - gate.width / 2 + 0.06, (ENW + ENE) / 2 + gate.width / 2 - 0.06, L.ezratNashim + 0.06, L.ezratNashim + gate.height - 0.06, z - 0.4, z + 0.4, bronze, 4);
+  // gold double doors in the north and south gates, with a passage through the wall and
+  // 12 steps down to the Cheil like the east gate (Middot 2:3)
+  const gates: Record<string, Object3D> = {};
+  const addGate = (g: Group) => {
+    gates[g.name.slice(5)] = g;
+    b.group.add(g);
+  };
+  const enX = (ENW + ENE) / 2;
+  const stepsOut = 12 * L.stepDepth;
+  for (const north of [true, false]) {
+    const z0 = north ? ZN - t : ZS;
+    b.box(enX - gate.width / 2 + 0.05, enX + gate.width / 2 - 0.05, 0, L.ezratNashim + 0.06, z0 - 0.05, z0 + t + 0.05, floor, FLOOR_TILE, false);
+    b.zone(enX - gate.width / 2, enX + gate.width / 2, z0, z0 + t, L.ezratNashim);
+    if (north) b.steps(enX - gate.width / 2 - 1, enX + gate.width / 2 + 1, z0 - stepsOut, z0, 0, 12, L.stepRise, '+z', floor, FLOOR_TILE);
+    else b.steps(enX - gate.width / 2 - 1, enX + gate.width / 2 + 1, z0 + t, z0 + t + stepsOut, 0, 12, L.stepRise, '-z', floor, FLOOR_TILE);
+    const id = north ? 'gate-en-north' : 'gate-en-south';
+    addGate(gateDoors(id, enX, L.ezratNashim + 0.06, north ? ZN - 0.3 : ZS + 0.3, gate.width, gate.height, north ? '+z' : '-z', goldDoor, false));
   }
   // east gate passage and the 12 steps down to the Cheil
   // a hair above the wall's sill, so the two tops don't fight
@@ -110,6 +176,7 @@ export function buildTemple(): Temple {
   b.zone(ENE, ENE + t, C - gate.width / 2, C + gate.width / 2, L.ezratNashim);
   const stepsRun = 12 * L.stepDepth;
   b.steps(ENE + t, ENE + t + stepsRun, C - gate.width / 2 - 2, C + gate.width / 2 + 2, 0, 12, L.stepRise, '-x', floor, FLOOR_TILE);
+  addGate(gateDoors('gate-en-east', ENE + 0.3, L.ezratNashim + 0.06, C, gate.width, gate.height, '-x', goldDoor, true));
 
   // four unroofed corner chambers, 40 × 40 (Middot 2:5)
   const ch = EN.cornerChamber;
@@ -154,18 +221,39 @@ export function buildTemple(): Temple {
   const gazitX: [number, number] = [xYisrael - 2 - BIG_LISHKOT.gazit.width, xYisrael - 2];
   const mokedX: [number, number] = [AW + 4, AW + 4 + BIG_LISHKOT.moked.width];
   const vaultR = (BIG_LISHKOT.moked.inside + t + BIG_LISHKOT.outside) / 2;
+  // Gate names (Middot 1:4–5), listed west to east on the south and east to west on the north
   const sides = [
-    { z0: ZN - t, face: ZN, gates: [xYisrael - 22, AW + 62],
+    { z0: ZN - t, face: ZN, north: true, gates: [
+      { x: xYisrael - 22, id: 'gate-hanitzotz' }, { x: AW + 62, id: 'gate-hakorban' }],
       open: { at: (mokedX[0] + mokedX[1]) / 2, width: BIG_LISHKOT.moked.width, bottom: L.ezratKohanim, top: L.ezratKohanim + BIG_LISHKOT.moked.height + vaultR } },
-    { z0: ZS, face: ZS, gates: [gazitX[0] - 8, AW + 62, AW + 29],
+    { z0: ZS, face: ZS, north: false, gates: [
+      { x: gazitX[0] - 8, id: 'gate-hamayim' }, { x: AW + 62, id: 'gate-habechorot' }, { x: AW + 29, id: 'gate-hadelek' }],
       open: { at: (gazitX[0] + gazitX[1]) / 2, width: BIG_LISHKOT.gazit.width, bottom: L.ezratKohanim, top: L.ezratKohanim + BIG_LISHKOT.gazit.height + 1 } },
   ];
-  for (const { z0, face, gates, open } of sides) {
-    b.wall(AW - t, AE + t, 0, azTop, z0, z0 + t, stone, STONE_TILE, [open]);
-    for (const gx of gates) {
-      // closed bronze leaf against the inner face (inset a hair from the floor)
-      b.box(gx - gate.width / 2, gx + gate.width / 2, L.ezratKohanim + 0.06, L.ezratKohanim + gate.height,
-        face - (face === ZN ? 0 : 0.6), face + (face === ZN ? 0.6 : 0), bronze, 4, false);
+  const azFloor = L.ezratKohanim;
+  // outside, each gate has a landing and a stair down along the wall to the Har HaBayit.
+  // ASSUMPTION: the stairs; the Mishnah gives the gates but not how one climbed to them.
+  const stairRun = 0.7;
+  const stairCount = Math.round(azFloor / L.stepRise);
+  const stairDir: Record<string, 1 | -1> = { 'gate-hanitzotz': 1, 'gate-hakorban': 1, 'gate-hamayim': -1, 'gate-habechorot': 1, 'gate-hadelek': -1 };
+  for (const { z0, face, north, gates: gs, open } of sides) {
+    b.wall(AW - t, AE + t, 0, azTop, z0, z0 + t, stone, STONE_TILE, [
+      open, ...gs.map((g) => ({ at: g.x, width: gate.width, bottom: azFloor, top: azFloor + gate.height })),
+    ]);
+    const outZ0 = north ? z0 - 6 : z0 + t; // the 6-amah strip outside the wall
+    const outZ1 = outZ0 + 6;
+    for (const { x: gx, id } of gs) {
+      // passage through the wall
+      b.box(gx - gate.width / 2 + 0.05, gx + gate.width / 2 - 0.05, 0, azFloor + 0.06, z0 - 0.05, z0 + t + 0.05, floor, FLOOR_TILE, false);
+      b.zone(gx - gate.width / 2, gx + gate.width / 2, z0, z0 + t, azFloor);
+      // landing and stair
+      b.box(gx - gate.width / 2, gx + gate.width / 2, 0, azFloor, outZ0, outZ1, stone, STONE_TILE);
+      b.zone(gx - gate.width / 2, gx + gate.width / 2, outZ0, outZ1, azFloor);
+      const d = stairDir[id];
+      const sx0 = d > 0 ? gx + gate.width / 2 : gx - gate.width / 2 - stairCount * stairRun;
+      const sx1 = sx0 + stairCount * stairRun;
+      b.steps(sx0, sx1, outZ0, outZ1, 0, stairCount, L.stepRise, d > 0 ? '-x' : '+x', floor, FLOOR_TILE);
+      addGate(gateDoors(id, gx, azFloor + 0.06, north ? face - 0.3 : face + 0.3, gate.width, gate.height, north ? '+z' : '-z', goldDoor, false));
     }
   }
   b.wall(AW - t, AW, 0, azTop, ZN, ZS, stone, STONE_TILE);
@@ -181,6 +269,8 @@ export function buildTemple(): Temple {
     b.box(AE - 0.3, AE + t + 0.3, L.ezratYisrael + 0.06, L.ezratYisrael + gate.height, z - 0.27, z + 0.27, bronze, 4, false);
   }
   b.box(AE - 0.3, AE + t + 0.3, L.ezratYisrael + gate.height - 0.5, L.ezratYisrael + gate.height + 0.06, C - gate.width / 2, C + gate.width / 2, bronze, 4, false);
+  // its doors stayed bronze when all the others were changed to gold (Middot 2:3)
+  addGate(gateDoors('gate-nikanor', AE - 0.6, L.ezratYisrael + 0.06, C, gate.width - 1.1, gate.height - 0.6, '-x', nikanorBronze, true));
 
   // the 15 semicircular steps from Ezrat Nashim up to Sha'ar Nikanor (Middot 2:5)
   b.semicircleSteps(ENW, C, L.ezratNashim, 15, L.stepRise, L.stepDepth, gate.width / 2 + 1, marble);
@@ -275,6 +365,7 @@ export function buildTemple(): Temple {
 
   return {
     layout,
+    gates,
     group: b.group,
     colliders: b.colliders,
     ground: b.ground,
