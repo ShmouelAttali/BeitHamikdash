@@ -268,3 +268,73 @@ export function clonePbr(set: PbrSet): PbrSet {
   };
   return { map: c(set.map), roughnessMap: c(set.roughnessMap), normalMap: c(set.normalMap) };
 }
+
+/**
+ * Whole field stones, uncut and undressed, laid in lime and whitewashed (Middot 3:4: the
+ * stones of the Mizbeach were whole, untouched by iron, and plastered twice a year).
+ * Rounded, irregular stones show through the whitewash as soft bumps with shallow joints.
+ */
+export function fieldstoneTexture(size = 1024, cells = 9): PbrSet {
+  const r = rng(907);
+  // jittered grid of stone centres, tiling
+  const pts: [number, number][] = [];
+  for (let j = 0; j < cells; j++) {
+    for (let i = 0; i < cells; i++) pts.push([(i + 0.15 + r() * 0.7) / cells, (j + 0.15 + r() * 0.7) / cells]);
+  }
+  const tone = pts.map(() => r());
+  const warp = fbm(size, 913, 3, 6);
+  const warpV = fbm(size, 917, 3, 6);
+  const lime = fbm(size, 929, 5, 8);
+  const height = new Float32Array(size * size);
+  const shade = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const k = y * size + x;
+      // wobble the lookup so the stones are irregular, not polygons
+      const u = x / size + (warp[k] - 0.5) * 0.06;
+      const v = y / size + (warpV[k] - 0.5) * 0.06;
+      let d1 = 9;
+      let d2 = 9;
+      let best = 0;
+      for (let p = 0; p < pts.length; p++) {
+        let dx = Math.abs(u - pts[p][0]);
+        let dy = Math.abs(v - pts[p][1]);
+        dx = Math.min(dx, 1 - dx);
+        dy = Math.min(dy, 1 - dy);
+        const d = dx * dx + dy * dy;
+        if (d < d1) {
+          d2 = d1;
+          d1 = d;
+          best = p;
+        } else if (d < d2) d2 = d;
+      }
+      const edge = (Math.sqrt(d2) - Math.sqrt(d1)) * cells; // 0 at a joint
+      // a rounded stone: rises smoothly from the joint and is flat-ish on top
+      const t = Math.min(1, edge / 0.6);
+      const dome = t * t * (3 - 2 * t);
+      height[k] = dome * 0.8 + lime[k] * 0.3;
+      shade[k] = tone[best];
+    }
+  }
+  const map = canvasOf(size, (img) => {
+    for (let i = 0; i < size * size; i++) {
+      const joint = 1 - Math.min(1, height[i] / 0.5);
+      const v = 0.88 + lime[i] * 0.12 + (shade[i] - 0.5) * 0.06 - joint * joint * 0.1;
+      img.data[i * 4] = 246 * v;
+      img.data[i * 4 + 1] = 241 * v;
+      img.data[i * 4 + 2] = 230 * v;
+      img.data[i * 4 + 3] = 255;
+    }
+  });
+  const rough = canvasOf(size, (img) => {
+    for (let i = 0; i < size * size; i++) {
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = (0.85 + lime[i] * 0.15) * 255;
+      img.data[i * 4 + 3] = 255;
+    }
+  });
+  return {
+    map: toTexture(map, true),
+    roughnessMap: toTexture(rough, false),
+    normalMap: toTexture(normalFromHeight(height, size, 3), false),
+  };
+}

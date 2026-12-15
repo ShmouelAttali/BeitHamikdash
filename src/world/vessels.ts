@@ -1,12 +1,12 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, CylinderGeometry, Float32BufferAttribute, DoubleSide, Group, IcosahedronGeometry,
+  Box3, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, CatmullRomCurve3, CylinderGeometry, Float32BufferAttribute, DoubleSide, Group, IcosahedronGeometry,
   LatheGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, PointLight,
   SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material,
 } from 'three';
 import { Builder } from './builder';
 import { KIYOR, MIZBEACH as M, SLAUGHTER, VESSELS as V } from './measurements';
 import type { Layout } from './temple';
-import { clonePbr, marbleTexture, pavingTexture } from './textures';
+import { clonePbr, fieldstoneTexture, marbleTexture } from './textures';
 import { photo } from './photoTextures';
 
 /**
@@ -47,12 +47,10 @@ export function buildVessels(L: Layout): Vessels {
     b.group.add(g);
   };
 
-  // whole stones, whitewashed (Middot 3:4)
-  const plasterPhoto = photo('castle_wall_varriation');
-  const plasterSet = plasterPhoto ?? clonePbr(pavingTexture(512));
+  // whole field stones, never cut or touched by iron, whitewashed (Middot 3:4); not dressed blocks
+  const stones = fieldstoneTexture(1024);
   const plaster = new MeshStandardMaterial({
-    color: plasterPhoto ? 0xeee6d8 : 0xf1ebe0, map: plasterSet.map, normalMap: plasterSet.normalMap,
-    roughnessMap: plasterPhoto?.roughnessMap, roughness: 0.95,
+    map: stones.map, normalMap: stones.normalMap, roughnessMap: stones.roughnessMap, roughness: 1,
   });
   const ms = clonePbr(marbleTexture(512));
   const marble = new MeshPhysicalMaterial({ map: ms.map, roughnessMap: ms.roughnessMap, normalMap: ms.normalMap, clearcoat: 0.3 });
@@ -102,10 +100,61 @@ export function buildVessels(L: Layout): Vessels {
     // chut hasikra – red line around the middle
     const s = M.base - 2 + 0.04;
     b.box(cx - s / 2, cx + s / 2, y0 + M.redLineHeight - 0.15, y0 + M.redLineHeight + 0.15, cz - s / 2, cz + s / 2, red, 4, false);
-    // karnot
-    const k = (M.base - 4) / 2 - M.keren / 2;
+    // karnot: 5 x 5 tefachim and 5 high, at the four corners of the top
+    const kh = M.keren / 2;
+    const k = topSize / 2 - kh;
     for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      b.box(cx + dx * k - 0.5, cx + dx * k + 0.5, topY, topY + M.keren, cz + dz * k - 0.5, cz + dz * k + 0.5, plaster, 2, false);
+      b.box(cx + dx * k - kh, cx + dx * k + kh, topY, topY + M.keren, cz + dz * k - kh, cz + dz * k + kh, plaster, 2, false);
+    }
+    // The top: an amah for the karnot, an amah where the kohanim walked, and the place of the
+    // fires inside (Middot 3:1). The fire area is darkened by soot so the walkway stands out.
+    {
+      const fa = topSize / 2 - 2;
+      const soot = new MeshStandardMaterial({
+        color: 0x7d7168, map: stones.map, normalMap: stones.normalMap, roughness: 1,
+      });
+      b.box(cx - fa, cx + fa, topY, topY + 0.07, cz - fa, cz + fa, soot, 6, false);
+    }
+    // Two silver cups (sefalim) at the south-west corner, for the libations: the western one
+    // for water, the eastern one for wine (Sukkah 4:9)
+    {
+      const silverCup = new MeshStandardMaterial({ color: 0xd9dde2, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
+      const cupGeo = new LatheGeometry(
+        [new Vector2(0, 0), new Vector2(0.12, 0), new Vector2(0.14, 0.05), new Vector2(0.2, 0.3), new Vector2(0.22, 0.32), new Vector2(0.2, 0.32), new Vector2(0.17, 0.07), new Vector2(0, 0.06)],
+        24,
+      );
+      cupGeo.computeVertexNormals();
+      const sz = cz + topSize / 2 - 0.45;
+      for (const [i, x] of [cx - topSize / 2 + 1.35, cx - topSize / 2 + 1.9].entries()) {
+        const cup = shadowed(new Mesh(cupGeo, silverCup));
+        cup.position.set(x, topY + 0.07, sz);
+        cup.name = i === 0 ? 'sefel-mayim' : 'sefel-yayin';
+        g.add(cup);
+      }
+    }
+    // The two holes like thin nostrils at the south-west corner of the yesod, where the blood
+    // poured on the west and south sides went down to the channel (Middot 3:2)
+    const holeMat = new MeshStandardMaterial({ color: 0x1a1512, roughness: 1 });
+    {
+      const holeGeo = new CircleGeometry(0.09, 16);
+      holeGeo.rotateX(-Math.PI / 2);
+      for (const dz of [0.25, 0.7]) {
+        const h = new Mesh(holeGeo, holeMat);
+        h.position.set(cx - M.base / 2 + 0.5, yesodY + 0.06, cz + sovevSize / 2 + dz);
+        g.add(h);
+      }
+    }
+    // On the floor below that corner, an amah-square marble slab with a ring fixed in it,
+    // through which they went down to the shitin to clean them (Middot 3:3)
+    {
+      const sx = cx - M.base / 2 - 0.7;
+      const sz = cz + sovevSize / 2 - 0.2;
+      b.box(sx - 0.5, sx + 0.5, y0, y0 + 0.09, sz - 0.5, sz + 0.5, marble, 2, false);
+      const ringGeo = new TorusGeometry(0.16, 0.03, 8, 20);
+      ringGeo.rotateX(Math.PI / 2);
+      const ring = shadowed(new Mesh(ringGeo, bronze));
+      ring.position.set(sx, y0 + 0.12, sz);
+      g.add(ring);
     }
     // kevesh (ramp) on the south, rising northward
     const kLen = M.keveshAndMizbeach - M.base;
@@ -117,6 +166,14 @@ export function buildVessels(L: Layout): Vessels {
     // its last 2 amot pass over the yesod and the sovev, up to the top
     b.box(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, y0, topY, zSouth - 2, zSouth, plaster, 6, false);
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth - 2, zSouth, topY);
+    // the lul: an amah-square opening in the west side of the kevesh, where a bird sin-offering
+    // that became unfit was put until it spoiled (Middot 3:3). ASSUMPTION: near the foot.
+    {
+      const lx = cx - M.kevesh.width / 2;
+      const lz = zSouth + kLen - 6.5;
+      const lip = new MeshStandardMaterial({ color: 0x2a231d, roughness: 1 });
+      b.box(lx - 0.04, lx + 0.02, y0 + 0.15, y0 + 1.15, lz - 0.5, lz + 0.5, lip, 1, false);
+    }
     // the top (walkable), surrounded by the karnot
     b.zone(cx - (M.base - 4) / 2, cx + (M.base - 4) / 2, cz - (M.base - 4) / 2, cz + (M.base - 4) / 2, topY);
 
@@ -147,7 +204,6 @@ export function buildVessels(L: Layout): Vessels {
       g.add(anchor('tool-machta', mx, y0 + 1.1, mz));
     }
     // west of the kevesh: a marble table for the limbs and a silver one for the vessels (Shekalim 6:4).
-    // The two trumpets rest on the silver table; kohanim stood with them by the table of fats (Tamid 7:3).
     {
       const tx = cx - M.kevesh.width / 2 - 4;
       const silver = new MeshStandardMaterial({ color: 0xd9dde2, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
@@ -159,7 +215,18 @@ export function buildVessels(L: Layout): Vessels {
       };
       table(zSouth + 12, marble, marble);
       table(zSouth + 17, silver, silver);
-      g.add(anchor('tool-chatzotzrah', tx, y0 + 1.35, zSouth + 17));
+    }
+    // The two silver trumpets have a stand of their own at the north end of the Duchan, away from
+    // the Mizbeach and beside the Levi'im, whose song they joined (Tamid 7:3).
+    // ASSUMPTION: where they were kept between uses is not given.
+    {
+      const silver = new MeshStandardMaterial({ color: 0xd9dde2, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
+      const sx = L.xYisrael - 3.5;
+      const sz = L.ZN + 14;
+      b.box(sx - 0.9, sx + 0.9, y0 + 1.2, y0 + 1.35, sz - 0.6, sz + 0.6, silver, 2);
+      b.box(sx - 0.15, sx + 0.15, y0, y0 + 1.2, sz - 0.15, sz + 0.15, silver, 2, false);
+      b.box(sx - 0.6, sx + 0.6, y0, y0 + 0.1, sz - 0.45, sz + 0.45, silver, 2, false);
+      g.add(anchor('tool-chatzotzrah', sx, y0 + 1.35, sz));
     }
     // no wall colliders: the stepped ground zones (1, then 5, then 3 amot up) already stop
     // a player from climbing anywhere except the yesod ledge and the kevesh
