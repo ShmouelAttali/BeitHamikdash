@@ -386,6 +386,49 @@ export function gateSound(ctx: BaseAudioContext, seconds = 3.5, heavy = true): A
   return buf;
 }
 
+/**
+ * The magrefah thrown down on the stone floor (Tamid 5:6): an iron shovel
+ * clanging and bouncing, then echoing round the courtyard. "No one in
+ * Yerushalayim could hear his friend for the sound of the magrefah" (Tamid 3:8).
+ */
+export function magrefahSound(ctx: BaseAudioContext, seconds = 3.5): AudioBuffer {
+  const sr = ctx.sampleRate;
+  const len = Math.floor(sr * seconds);
+  const buf = ctx.createBuffer(2, len, sr);
+  // inharmonic partials of a heavy iron plate, each with its own decay
+  const modes = [
+    [180, 0.9, 1.0],
+    [415, 0.7, 0.8],
+    [733, 0.55, 0.7],
+    [1188, 0.45, 0.55],
+    [1690, 0.35, 0.4],
+    [2470, 0.25, 0.3],
+    [3310, 0.18, 0.2],
+  ];
+  for (let c = 0; c < 2; c++) {
+    const r = rng(300 + c);
+    const d = buf.getChannelData(c);
+    // the hit and two bounces
+    for (const [at, g] of [[0.02, 1], [0.13, 0.55], [0.21, 0.3]] as const) {
+      const i0 = Math.floor(at * sr);
+      for (const [f, tau, a] of modes) {
+        const ff = f * (1 + (r() - 0.5) * 0.02);
+        const ph = r() * 6.28;
+        for (let i = 0; i < sr * tau * 5 && i0 + i < len; i++) {
+          const t = i / sr;
+          d[i0 + i] += Math.sin(2 * Math.PI * ff * t + ph) * Math.exp(-t / tau) * a * g * 0.35;
+        }
+      }
+      // the crack of iron on stone
+      for (let i = 0; i < sr * 0.03 && i0 + i < len; i++) d[i0 + i] += (r() * 2 - 1) * Math.exp(-i / (sr * 0.006)) * g * 1.2;
+    }
+    echo(d, sr, 1.1);
+    for (let i = 0; i < len; i++) d[i] *= Math.min(1, (seconds - i / sr) / 0.3);
+    normalize(d, 0.95);
+  }
+  return buf;
+}
+
 /** Reverb impulse response: exponentially decaying stereo noise. */
 export function impulse(ctx: BaseAudioContext, seconds: number, decay: number, early = 0.02): AudioBuffer {
   const sr = ctx.sampleRate;

@@ -1,10 +1,13 @@
-import { Raycaster, Vector2, type Camera, type Object3D } from 'three';
+import { Box3, Raycaster, Vector2, Vector3, type Camera, type Object3D } from 'three';
 import type { PlayerController } from '../engine/controls';
 import { areaAt, type AreaId } from '../world/areas';
 import type { Layout } from '../world/temple';
 import { HEICHAL as H, MIZBEACH as M } from '../world/measurements';
 import { lang, onLangChange, type Lang } from './i18n';
 import { AREAS, ITEMS, PLACES } from './info-content';
+
+const _p = new Vector3();
+const _q = new Vector3();
 
 const UI: Record<string, Record<Lang, string>> = {
   hintClick: { he: 'לחצו לפרטים', en: 'Click for info' },
@@ -27,6 +30,10 @@ export class Explorer {
   private targets: Object3D[];
   private hovered: string | null = null;
   private openId: string | null = null;
+  /** True while something here can be used (take, open...): that wins over the info card and its hint. */
+  blocked: () => boolean = () => false;
+  private openBox = new Box3();
+  private openBoxId: string | null = null;
   private area: AreaId | null = null;
   private frame = 0;
 
@@ -110,6 +117,7 @@ export class Explorer {
   }
 
   private openFromCentre(): void {
+    if (this.blocked()) return;
     const id = this.pick(0, 0);
     if (id) this.open(id);
     else this.close();
@@ -164,7 +172,7 @@ export class Explorer {
     }
     // hover hint (desktop: what's under the crosshair)
     if (!this.touch && this.player.enabled) {
-      const id = this.pick(0, 0);
+      const id = this.blocked() ? null : this.pick(0, 0);
       if (id !== this.hovered) {
         this.hovered = id;
         this.hint.classList.toggle('hidden', !id);
@@ -175,9 +183,14 @@ export class Explorer {
     if (this.openId) {
       const g = this.targets.find((t) => t.name === `item:${this.openId}`);
       if (g) {
-        const wp = g.getWorldPosition(g.position.clone());
-        const c = g.children.length ? g.children[0].getWorldPosition(wp.clone()) : wp;
-        if (Math.hypot(c.x - pos.x, c.z - pos.z) > MAX_DIST * 1.5) this.close();
+        // Measure to the item itself (its bounding box), not its origin: many
+        // items are built in world coordinates with the origin at (0, 0).
+        if (this.openBoxId !== this.openId) {
+          this.openBox.setFromObject(g);
+          this.openBoxId = this.openId;
+        }
+        const near = this.openBox.clampPoint(_p.set(pos.x, this.openBox.min.y, pos.z), _q);
+        if (Math.hypot(near.x - pos.x, near.z - pos.z) > MAX_DIST * 1.5) this.close();
       }
     }
     this.drawMini();
