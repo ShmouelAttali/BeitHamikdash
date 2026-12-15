@@ -245,39 +245,74 @@ export function cymbal(ctx: BaseAudioContext, seconds = 3.5): AudioBuffer {
  * Great Gate was heard as far as Yericho (Mishnah Tamid 3:8).
  */
 export function gateSound(ctx: BaseAudioContext, seconds = 3.5, heavy = true): AudioBuffer {
+  // A big wooden door on iron hinges: no tones, only noise and struck resonances.
+  //  - friction: the leaf dragging, as low filtered noise
+  //  - creaks: short bursts of stick-slip clicks (the hinge pin catching and
+  //    letting go) ringing the wood's own resonances
+  //  - the close: a dull wooden thud, then the iron latch dropping
   const sr = ctx.sampleRate;
   const len = Math.floor(sr * seconds);
   const buf = ctx.createBuffer(2, len, sr);
+  const closeAt = seconds - (heavy ? 0.7 : 0.45);
   for (let c = 0; c < 2; c++) {
-    const r = rng(90 + c);
+    const r = rng(90 + c * 7);
     const d = buf.getChannelData(c);
-    // rumble
+
+    // friction
     let last = 0;
     for (let i = 0; i < len; i++) {
       last = (last + 0.02 * (r() * 2 - 1)) / 1.02;
-      d[i] = last * (heavy ? 4 : 1.5);
+      d[i] = last;
     }
-    biquad(d, sr, 'lp', heavy ? 120 : 300);
-    // creak: a stick-slip buzz whose pitch wanders
-    let phase = 0;
+    biquad(d, sr, 'lp', heavy ? 220 : 380);
     for (let i = 0; i < len; i++) {
       const t = i / sr;
-      const f = (heavy ? 70 : 160) + 35 * Math.sin(t * 1.7) + 20 * Math.sin(t * 4.3 + c);
-      phase += f / sr;
-      const saw = (phase % 1) * 2 - 1;
-      const grab = 0.5 + 0.5 * Math.sin(t * 9 + Math.sin(t * 2.3) * 3);
-      d[i] += saw * 0.25 * grab * grab;
+      const moving = t < closeAt ? Math.min(1, t / 0.25) * (0.6 + 0.4 * Math.sin(t * 2.1 + c)) : 0;
+      d[i] *= moving * (heavy ? 5 : 3);
     }
-    biquad(d, sr, 'bp', heavy ? 420 : 900, 0.8);
-    // envelope: start, groan, and the thud at the end
+
+    // creaks
+    const clicks = new Float32Array(len);
+    const bursts = heavy ? 4 : 2;
+    for (let k = 0; k < bursts; k++) {
+      const start = 0.15 + (k / bursts) * (closeAt - 0.6) + r() * 0.25;
+      const dur = 0.25 + r() * (heavy ? 0.5 : 0.3);
+      let t = start;
+      while (t < start + dur && t < closeAt) {
+        const u = (t - start) / dur;
+        const rate = (heavy ? 22 : 40) + (heavy ? 45 : 70) * Math.sin(Math.PI * u) + r() * 12; // clicks per second
+        const env = Math.sin(Math.PI * u);
+        const i = Math.floor(t * sr);
+        if (i < len) clicks[i] += (0.5 + r() * 0.5) * env * (r() < 0.9 ? 1 : -1);
+        t += (1 / rate) * (0.7 + r() * 0.6); // irregular, so it never becomes a note
+      }
+    }
+    const woods = heavy ? [[260, 5, 1], [610, 7, 0.7], [1380, 9, 0.35], [2900, 10, 0.12]] : [[420, 6, 1], [980, 8, 0.6], [2100, 10, 0.25]];
+    for (const [f, q, g] of woods) {
+      const band = clicks.slice();
+      biquad(band, sr, 'bp', f * (1 + (r() - 0.5) * 0.04), q);
+      for (let i = 0; i < len; i++) d[i] += band[i] * g * 3;
+    }
+
+    // the close: wooden thud, then the latch
+    const thud = Math.floor(closeAt * sr);
+    let n = 0;
+    for (let i = 0; i < sr * 0.6 && thud + i < len; i++) {
+      const t = i / sr;
+      n = (n + 0.2 * (r() * 2 - 1)) / 1.2;
+      d[thud + i] += (Math.sin(2 * Math.PI * (heavy ? 48 : 75) * t) * Math.exp(-t / 0.13) * 1.1 + n * 6 * Math.exp(-t / 0.03)) * (heavy ? 1 : 0.6);
+    }
+    const latch = thud + Math.floor(sr * (heavy ? 0.14 : 0.09));
+    for (let i = 0; i < sr * 0.35 && latch + i < len; i++) {
+      const t = i / sr;
+      const ring = Math.sin(2 * Math.PI * 1180 * t) * 0.5 + Math.sin(2 * Math.PI * 2710 * t) * 0.3 + Math.sin(2 * Math.PI * 4230 * t) * 0.2;
+      d[latch + i] += ring * Math.exp(-t / 0.06) * (heavy ? 0.28 : 0.18) + (i < sr * 0.004 ? (r() * 2 - 1) * 0.5 : 0);
+    }
+
+    // fade the edges
     for (let i = 0; i < len; i++) {
       const t = i / sr;
-      d[i] *= Math.min(1, t / 0.3) * Math.min(1, (seconds - t) / 0.4);
-    }
-    const thudAt = Math.floor(len - sr * 0.5);
-    for (let i = 0; i < sr * 0.45 && thudAt + i < len; i++) {
-      const t = i / sr;
-      d[thudAt + i] += Math.sin(2 * Math.PI * 55 * t) * Math.exp(-t / 0.12) * 0.8;
+      d[i] *= Math.min(1, t / 0.05) * Math.min(1, (seconds - t) / 0.15);
     }
     normalize(d, 0.85);
   }
