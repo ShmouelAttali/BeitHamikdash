@@ -1,17 +1,30 @@
-import { Box3, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three';
+import { Box3, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Vector3 } from 'three';
+import { Builder } from './builder';
+import { AZARA, PLACEMENT } from './measurements';
+import { gateDoors } from './temple';
 import { ashlarTexture, pavingTexture, terrainTexture } from './textures';
 import { photo, photoRepeated } from './photoTextures';
-import { worldBox } from './geometry';
 import type { GroundFn } from '../engine/controls';
 
 /** Har HaBayit is 500 × 500 amot (Mishnah Middot 2:1). */
 export const MOUNT_SIZE = 500;
 const HALF = MOUNT_SIZE / 2;
 const WALL_DEPTH = 55; // retaining walls rise this far above the surrounding valleys
-const PARAPET = 3;
+/**
+ * The wall of Har HaBayit rose above its paving, and inside it ran a roofed colonnade, "a stav
+ * within a stav" (Rambam, Beit HaBechirah 5:1). It had five gates, 10 wide and 20 high, with
+ * doors (5:2). ASSUMPTION: the wall's height and the colonnade's size.
+ */
+const WALL_TOP = 30;
+const GATE = { width: 10, height: 20 };
+/** The wall above the eastern gate was built low, so a kohen on Har HaMishchah could see into the Heichal (6:5). */
+const LOW_EAST = { top: 22, width: 40 };
+const STAV = { rows: [8, 16], spacing: 6, roof: 24, radius: 0.7 };
 
 export interface Site {
   group: Group;
+  /** the five gates of Har HaBayit, as info-card items */
+  gates: Record<string, Object3D>;
   colliders: Box3[];
   ground: GroundFn;
   spawn: { x: number; z: number; yaw: number };
@@ -65,30 +78,84 @@ export function buildSite(): Site {
   floor.receiveShadow = true;
   group.add(floor);
 
-  // --- Retaining walls (Herodian ashlar) with a low parapet ---
+  // --- Retaining walls (Herodian ashlar), rising above the paving, with five gates ---
   const ash = photo('large_sandstone_blocks') ?? { ...ashlarTexture(), size: 24 };
   const wallMat = new MeshStandardMaterial({ map: ash.map, roughnessMap: ash.roughnessMap, normalMap: ash.normalMap });
-  const colliders: Box3[] = [];
+  const b = new Builder('har-habayit');
+  group.add(b.group);
   const thick = 6;
-  const h = WALL_DEPTH + 30 + PARAPET;
-  const walls: [number, number, number, number][] = [
-    [0, -HALF - thick / 2, MOUNT_SIZE + thick * 2, thick], // north
-    [0, HALF + thick / 2, MOUNT_SIZE + thick * 2, thick], // south
-    [HALF + thick / 2, 0, thick, MOUNT_SIZE], // east
-    [-HALF - thick / 2, 0, thick, MOUNT_SIZE], // west
-  ];
-  for (const [x, z, w, d] of walls) {
-    const m = new Mesh(worldBox(w, h, d, ash.size), wallMat);
-    m.position.set(x, PARAPET - h / 2, z);
-    m.castShadow = m.receiveShadow = true;
-    group.add(m);
-    colliders.push(new Box3(new Vector3(x - w / 2, -h, z - d / 2), new Vector3(x + w / 2, PARAPET, z + d / 2)));
+  const C = PLACEMENT.northZ + AZARA.width / 2; // the Temple's centre line
+  // where the gates are along each wall (ASSUMPTION: their places; east and west on the centre line)
+  const G = {
+    east: [{ at: C, id: 'gate-shushan' }],
+    west: [{ at: C, id: 'gate-kiponos' }],
+    north: [{ at: 0, id: 'gate-tadi' }],
+    south: [{ at: -90, id: 'gate-chulda-west' }, { at: 30, id: 'gate-chulda-east' }],
+  };
+  const open = (at: number) => ({ at, width: GATE.width, bottom: 0, top: GATE.height });
+  const bottom = -WALL_DEPTH - 30;
+  // north and south walls run the whole width, past the corners
+  b.wall(-HALF - thick, HALF + thick, bottom, WALL_TOP, -HALF - thick, -HALF, wallMat, ash.size, G.north.map((g) => open(g.at)));
+  b.wall(-HALF - thick, HALF + thick, bottom, WALL_TOP, HALF, HALF + thick, wallMat, ash.size, G.south.map((g) => open(g.at)));
+  b.wall(-HALF - thick, -HALF, bottom, WALL_TOP, -HALF, HALF, wallMat, ash.size, G.west.map((g) => open(g.at)));
+  // the east wall: low above the Shushan gate
+  const le = LOW_EAST.width / 2;
+  b.wall(HALF, HALF + thick, bottom, WALL_TOP, -HALF, HALF, wallMat, ash.size, [{ at: C, width: LOW_EAST.width, bottom, top: WALL_TOP }]);
+  b.wall(HALF, HALF + thick, bottom, LOW_EAST.top, C - le, C + le, wallMat, ash.size, G.east.map((g) => open(g.at)));
+  const gates: Record<string, Object3D> = {};
+  const doorMat = new MeshStandardMaterial({ color: 0xc99a4e, metalness: 1, roughness: 0.35, envMapIntensity: 1.4 });
+  const addGate = (id: string, x: number, z: number, facing: '+x' | '-x' | '+z' | '-z') => {
+    const g = gateDoors(id, x, 0.02, z, GATE.width, GATE.height, facing, doorMat, false);
+    gates[id] = g;
+    group.add(g);
+  };
+  for (const g of G.north) addGate(g.id, g.at, -HALF + 0.3, '+z');
+  for (const g of G.south) addGate(g.id, g.at, HALF - 0.3, '-z');
+  for (const g of G.west) addGate(g.id, -HALF + 0.3, g.at, '+x');
+  for (const g of G.east) addGate(g.id, HALF - 0.3, g.at, '-x');
+  const colliders: Box3[] = b.colliders;
+
+  // --- The colonnade: two rows of columns along all four walls, under one roof ---
+  {
+    const colMat = new MeshStandardMaterial({ color: 0xe9e1d2, roughness: 0.6 });
+    const roofMat = new MeshStandardMaterial({ map: ash.map, normalMap: ash.normalMap, color: 0xf0e8da });
+    const pts: [number, number][] = [];
+    const clear = (along: number, gs: { at: number }[], extra = 0) => gs.some((g) => Math.abs(along - g.at) < GATE.width / 2 + 3 + extra);
+    const depth = STAV.rows[STAV.rows.length - 1];
+    for (const d of STAV.rows) {
+      for (let a = -HALF + depth; a <= HALF - depth + 0.01; a += STAV.spacing) {
+        if (!clear(a, G.north)) pts.push([a, -HALF + d]);
+        if (!clear(a, G.south)) pts.push([a, HALF - d]);
+        if (!clear(a, G.west)) pts.push([-HALF + d, a]);
+        if (!clear(a, G.east, le - GATE.width / 2)) pts.push([HALF - d, a]);
+      }
+    }
+    const h = STAV.roof;
+    const geo = new CylinderGeometry(STAV.radius * 0.85, STAV.radius, h, 16);
+    geo.translate(0, h / 2, 0);
+    const cols = new InstancedMesh(geo, colMat, pts.length);
+    const m = new Matrix4();
+    pts.forEach(([x, z], i) => {
+      cols.setMatrixAt(i, m.makeTranslation(x, 0, z));
+      colliders.push(new Box3(new Vector3(x - STAV.radius, 0, z - STAV.radius), new Vector3(x + STAV.radius, h, z + STAV.radius)));
+    });
+    cols.castShadow = cols.receiveShadow = true;
+    cols.name = 'stav-columns';
+    group.add(cols);
+    // the roof, open above the eastern gate so the low wall there can be seen over
+    const r = depth + 1.5;
+    const roof = (x0: number, x1: number, z0: number, z1: number) => b.box(x0, x1, h, h + 1.5, z0, z1, roofMat, ash.size, false);
+    roof(-HALF, HALF, -HALF, -HALF + r);
+    roof(-HALF, HALF, HALF - r, HALF);
+    roof(-HALF, -HALF + r, -HALF + r, HALF - r);
+    roof(HALF - r, HALF, -HALF + r, C - le);
+    roof(HALF - r, HALF, C + le, HALF - r);
   }
 
   const ground: GroundFn = (x, z) => (Math.abs(x) <= HALF && Math.abs(z) <= HALF ? 0 : terrainHeight(x, z));
 
   // Start inside the Eastern (Shushan) Gate, facing west toward where the Temple will stand.
-  return { group, colliders, ground, spawn: { x: 235, z: -87.5, yaw: 90 } };
+  return { group, gates, colliders, ground, spawn: { x: 235, z: -87.5, yaw: 90 } };
 }
 
 /**

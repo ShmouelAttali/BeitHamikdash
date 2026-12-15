@@ -162,12 +162,14 @@ export function buildVessels(L: Layout): Vessels {
     ramp.position.set(cx, y0, zSouth + kLen / 2);
     b.group.add(ramp);
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth, zSouth + kLen, (_x, z) => y0 + ((zSouth + kLen - z) / kLen) * (topY - y0));
-    // the kevesh is 32 long (Middot 3:3) but only 30 stand outside the Mizbeach:
-    // its last 2 amot pass over the yesod and the sovev, up to the top
-    b.box(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, y0, topY, zSouth - 2, zSouth, plaster, 6, false);
+    // the kevesh is 32 long but only 30 stand on the ground: its last 2 amot fly out over the
+    // yesod and the sovev, with a little air between it and the Mizbeach, so the limbs were
+    // thrown across onto the fire (Rambam, Beit HaBechirah 2:13)
+    const AIR = 0.12;
+    b.box(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, topY - 0.9, topY, zSouth - 2 + AIR, zSouth, plaster, 6, false);
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth - 2, zSouth, topY);
-    // the lul: an amah-square opening in the west side of the kevesh, where a bird sin-offering
-    // that became unfit was put until it spoiled (Middot 3:3). ASSUMPTION: near the foot.
+    // the rovuvah: an amah-square window in the west side of the kevesh, where a bird sin-offering
+    // that became unfit was put until it spoiled (Middot 3:3; Rambam 2:14). ASSUMPTION: near the foot.
     {
       const lx = cx - M.kevesh.width / 2;
       const lz = zSouth + kLen - 6.5;
@@ -184,17 +186,20 @@ export function buildVessels(L: Layout): Vessels {
       const sovevY = y0 + M.yesodHeight + M.sovevHeight;
       // where the main kevesh reaches each height (it rises northward from zSouth + kLen)
       const zAt = (h: number) => zSouth + kLen - ((h - y0) / (topY - y0)) * kLen;
-      const path = (x0: number, x1: number, z0: number, z1: number, h: number) => {
-        b.box(x0, x1, y0, h, z0, z1, plaster, 6, false).userData.surface = 'stone';
+      // They stood apart from the Mizbeach by a hairbreadth (Rambam 2:14): the stone stops just
+      // short of it, and only the walkable floor bridges the hair-thin gap.
+      const HAIR = 0.06;
+      const path = (x0: number, x1: number, z0: number, z1: number, h: number, gapNorth = false) => {
+        b.box(x0, x1, y0, h, gapNorth ? z0 + HAIR : z0, z1, plaster, 6, false).userData.surface = 'stone';
         b.zone(x0, x1, z0, z1, h);
       };
       // to the sovev: a level walkway beside the kevesh, from where the kevesh is 6 amot up, to the sovev ledge
       const zs = zAt(sovevY);
-      path(cx - kw - w, cx - kw, zSouth - 1, zs + 1, sovevY);
+      path(cx - kw - w, cx - kw, zSouth - 1, zs + 1, sovevY, true);
       // to the yesod: from where the kevesh is 1 amah up, west, then north to the yesod at the south-west corner
       const zy = zAt(yesodY);
       path(cx - M.base / 2, cx - kw, zy - w, zy, yesodY);
-      path(cx - M.base / 2, cx - M.base / 2 + w, zSouth - 1, zy - w, yesodY);
+      path(cx - M.base / 2, cx - M.base / 2 + w, zSouth, zy - w, yesodY, true);
     }
     // the silver machta waits on a stone block east of the kevesh foot (ASSUMPTION: its place)
     {
@@ -330,6 +335,30 @@ export function buildVessels(L: Layout): Vessels {
       g.add(sp);
     }
     b.colliders.push(boxCollider(x - 2, x + 2, y0, y0 + 3, z - 2, z + 2));
+    // the mukheni: a wheel that sank the Kiyor into water each night, so its water would not
+    // become unfit by staying overnight (Rambam, Beit HaBechirah 3:18; Yoma 3:10).
+    // ASSUMPTION: its form, a frame with a wheel and chains over a pool beside the Kiyor.
+    {
+      const m = new Group();
+      m.name = 'mukheni';
+      const beam = new MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.8 });
+      const water = new MeshPhysicalMaterial({ color: 0x2f6f8f, roughness: 0.05, transparent: true, opacity: 0.85, clearcoat: 1 });
+      for (const s of [-1, 1]) m.add(boxMesh(x - 0.2, x + 0.2, y0, y0 + 6.5, z + s * 2.6 - 0.2, z + s * 2.6 + 0.2, beam));
+      m.add(boxMesh(x - 0.2, x + 0.2, y0 + 6.3, y0 + 6.7, z - 2.8, z + 2.8, beam));
+      const wheel = shadowed(new Mesh(new TorusGeometry(0.7, 0.09, 8, 24), bronze));
+      wheel.position.set(x, y0 + 5.9, z);
+      m.add(wheel);
+      for (const s of [-1, 1]) {
+        const chain = shadowed(new Mesh(new CylinderGeometry(0.03, 0.03, 2.9, 6), bronze));
+        chain.position.set(x, y0 + 4.45, z + s * 1.7);
+        m.add(chain);
+      }
+      // the pool it was let down into, just east of it
+      m.add(boxMesh(x + 2.4, x + 6.8, y0, y0 + 0.5, z - 2.2, z + 2.2, marble));
+      m.add(boxMesh(x + 2.8, x + 6.4, y0 + 0.5, y0 + 0.52, z - 1.8, z + 1.8, water));
+      b.colliders.push(boxCollider(x + 2.4, x + 6.8, y0, y0 + 0.5, z - 2.2, z + 2.2));
+      g.add(m);
+    }
     add(g);
   }
 
@@ -351,12 +380,13 @@ export function buildVessels(L: Layout): Vessels {
         g.add(ring);
       }
     }
-    const tablesZ = ringsZ0 - SLAUGHTER.rings - SLAUGHTER.toTables - 1;
+    const tablesZ = ringsZ0 - SLAUGHTER.rings - SLAUGHTER.tablesDepth / 2;
     for (let i = 0; i < SLAUGHTER.tables; i++) {
       const tx = cx - 14 + i * 4;
       b.box(tx - 1, tx + 1, y0, y0 + 1.4, tablesZ - 1, tablesZ + 1, marble, 4);
     }
-    const pillarsZ = tablesZ - 5;
+    // Beit HaMitbachayim: the pillars with their cedar beams and hooks, between the tables and the north wall
+    const pillarsZ = ringsZ0 - SLAUGHTER.rings - SLAUGHTER.tablesDepth - SLAUGHTER.mitbachayim / 2;
     for (let i = 0; i < SLAUGHTER.pillars; i++) {
       const px = cx - 14 + i * 4;
       b.box(px - 0.35, px + 0.35, y0, y0 + 4, pillarsZ - 0.35, pillarsZ + 0.35, marble, 4);
@@ -399,15 +429,16 @@ export function buildVessels(L: Layout): Vessels {
         }
       }
     }
-    // the doors of the Heichal (Middot 4:1). The two outer leaves, gold-covered, fold back into
-    // the thickness of the doorway. They start open; the engine swings them (pair 'heichal').
-    {
+    // the doors of the Heichal: four leaves, two outside and two inside. The outer ones open into
+    // the doorway to cover the thickness of the wall, the inner ones open into the house to cover
+    // the backs of the doors (Rambam, Beit HaBechirah 4:7; Middot 4:1). They start open; the
+    // engine swings all four together (pair 'heichal').
+    for (const [x, where] of [[L.hallEast + 6 - 0.2, 'outer'], [L.hallEast + 0.25, 'inner']] as const) {
       const H2 = 20;
       const W2 = 5;
-      const x = L.hallEast + 6 - 0.2;
       for (const s of [-1, 1]) {
         const leaf = new Group();
-        leaf.name = `heichal-door-${s < 0 ? 'north' : 'south'}`;
+        leaf.name = `heichal-door-${where}-${s < 0 ? 'north' : 'south'}`;
         const plate = shadowed(new Mesh(new BoxGeometry(W2, H2, 0.3), GOLD));
         leaf.add(plate);
         // raised panels on the face
@@ -430,9 +461,8 @@ export function buildVessels(L: Layout): Vessels {
     }
     // gold frame around the great Ulam opening
     const front = L.xUlamFront + 0.15;
-    g.add(boxMesh(front - 0.1, front + 0.2, fl0, fl0 + 41, L.C - 11, L.C - 10, GOLD));
-    g.add(boxMesh(front - 0.1, front + 0.2, fl0, fl0 + 41, L.C + 10, L.C + 11, GOLD));
-    g.add(boxMesh(front - 0.1, front + 0.2, fl0 + 40, fl0 + 41, L.C - 11, L.C + 11, GOLD));
+    g.add(boxMesh(front - 0.1, front + 0.2, fl0, fl0 + 40, L.C - 11, L.C - 10, GOLD));
+    g.add(boxMesh(front - 0.1, front + 0.2, fl0, fl0 + 40, L.C + 10, L.C + 11, GOLD));
     add(g);
   }
 
@@ -440,45 +470,99 @@ export function buildVessels(L: Layout): Vessels {
   const fl = L.heichalFloor;
   const hallMidX = (L.hallEast + L.hallWest) / 2;
 
-  // Menorah — south side
+  // Menorah — south side. Built to the Rambam's measures (Beit HaBechirah 3:1–10), 18 tefachim
+  // high: 3 legs and a perach (3 tefachim), 2 plain, a tefach with gavia, kaftor and perach,
+  // 2 plain, then three kaftorim a tefach each with two branches out of each and a plain tefach
+  // after each (the last two), and the top 3 tefachim with 3 gevi'im, kaftor and perach.
+  // Each branch has 3 gevi'im, a kaftor and a perach: 22 gevi'im, 11 kaftorim, 9 perachim in all.
+  // The branches are straight, as in the Rambam's own drawing, and spread north–south (3:12).
+  // The six outer lamps face the middle one, and the middle one faces west, toward the
+  // Kodesh HaKodashim (3:8). ASSUMPTION: the gevi'im are drawn mouth-down, as in his drawing.
   {
     const g = item('menorah');
     const x = hallMidX;
     const z = L.C + L.innerHalf - 2.5;
     const H = V.menorahHeight;
-    const baseProfile = [[0, 0], [0.45, 0], [0.5, 0.08], [0.3, 0.2], [0.12, 0.45], [0.07, 0.6]].map(([r, h]) => new Vector2(r, h));
-    g.add(shadowed(new Mesh(new LatheGeometry(baseProfile, 48), GOLD)));
-    const shaft = shadowed(new Mesh(new CylinderGeometry(0.05, 0.06, H - 0.6, 16), GOLD));
-    shaft.position.y = 0.6 + (H - 0.6) / 2;
-    g.add(shaft);
-    const knob = new SphereGeometry(0.085, 16, 12);
+    const t = H / 18; // one tefach
+    const R = 0.055; // shaft and branch radius
+    // three legs, and the perach above them
     for (let i = 0; i < 3; i++) {
-      const r = 0.35 * (i + 1);
-      const pts: Vector3[] = [];
-      for (let s = 0; s <= 24; s++) {
-        const a = Math.PI + (s / 24) * Math.PI;
-        pts.push(new Vector3(0, H + r * Math.sin(a), r * Math.cos(a)));
-      }
-      g.add(shadowed(new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 48, 0.04, 10), GOLD)));
-      // knob where each branch leaves the shaft, and decorations along it
-      const k = new Mesh(knob, GOLD);
-      k.position.set(0, H - r, 0);
-      g.add(k);
-      for (const side of [-1, 1]) {
-        const d = new Mesh(knob, GOLD);
-        d.scale.setScalar(0.7);
-        d.position.set(0, H - r * Math.sin(Math.PI / 4), side * r * Math.cos(Math.PI / 4));
-        g.add(d);
-      }
+      const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
+      const leg = shadowed(new Mesh(new CylinderGeometry(0.035, 0.06, 2.4 * t, 10), GOLD));
+      leg.position.set(Math.cos(a) * 0.22, 1.2 * t, Math.sin(a) * 0.22);
+      leg.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
+      g.add(leg);
+      const foot = shadowed(new Mesh(new SphereGeometry(0.07, 12, 8), GOLD));
+      foot.scale.y = 0.5;
+      foot.position.set(Math.cos(a) * 0.4, 0.035, Math.sin(a) * 0.4);
+      g.add(foot);
     }
-    // seven lamps, all on one line
-    const lampProfile = [[0, 0], [0.09, 0.02], [0.12, 0.08], [0.1, 0.12], [0.02, 0.1]].map(([r, h]) => new Vector2(r, h));
-    const lampGeo = new LatheGeometry(lampProfile, 24);
+    // the decorations, as shapes along an axis (y up, 0 at the bottom of the piece)
+    const gaviaGeo = new LatheGeometry([[0.015, 0], [0.03, 0.02], [0.075, 0.12], [0.085, 0.14], [0.05, 0.14]].map(([r, h]) => new Vector2(r, h)), 20);
+    gaviaGeo.rotateX(Math.PI); // mouth down
+    gaviaGeo.translate(0, 0.14, 0);
+    const kaftorGeo = new SphereGeometry(0.085, 18, 12);
+    kaftorGeo.scale(1, 1.3, 1);
+    const perachGeo = new LatheGeometry([[0.03, 0], [0.05, 0.03], [0.1, 0.09], [0.12, 0.1], [0.11, 0.085]].map(([r, h]) => new Vector2(r, h)), 20);
+    const put = (geo: BufferGeometry, p: Vector3, dir: Vector3) => {
+      const m = shadowed(new Mesh(geo, GOLD));
+      m.position.copy(p);
+      m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir.clone().normalize());
+      g.add(m);
+    };
+    const up = new Vector3(0, 1, 0);
+    // the shaft
+    const shaft = shadowed(new Mesh(new CylinderGeometry(R, R * 1.15, H - 2 * t, 16), GOLD));
+    shaft.position.y = 2 * t + (H - 2 * t) / 2;
+    g.add(shaft);
+    put(perachGeo, new Vector3(0, 2.3 * t, 0), up); // the perach above the legs
+    put(gaviaGeo, new Vector3(0, 5 * t, 0), up); // tefach 6: gavia, kaftor, perach
+    put(kaftorGeo, new Vector3(0, 5.5 * t, 0), up);
+    put(perachGeo, new Vector3(0, 5.8 * t, 0), up);
+    // the top 3 tefachim: three gevi'im, a kaftor and a perach
+    for (let k = 0; k < 3; k++) put(gaviaGeo, new Vector3(0, (15 + k * 0.7) * t, 0), up);
+    put(kaftorGeo, new Vector3(0, 17.2 * t, 0), up);
+    put(perachGeo, new Vector3(0, 17.55 * t, 0), up);
+    // three kaftorim with a pair of branches from each: the lowest feeds the outermost pair
+    const spread = 0.36;
+    const branchFrom = [12.5, 10.5, 8.5]; // tefachim, for the 1st, 2nd and 3rd pair out
+    branchFrom.forEach((h, k) => {
+      const y0 = h * t;
+      put(kaftorGeo, new Vector3(0, y0, 0), up);
+      for (const side of [-1, 1]) {
+        const from = new Vector3(0, y0, 0);
+        const to = new Vector3(0, H, side * spread * (k + 1));
+        const dir = to.clone().sub(from);
+        const len = dir.length();
+        const br = shadowed(new Mesh(new CylinderGeometry(R * 0.8, R * 0.8, len, 12), GOLD));
+        br.position.copy(from).addScaledVector(dir, 0.5);
+        br.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+        g.add(br);
+        // along the top of each branch: three gevi'im, a kaftor and a perach
+        const at = (f: number) => from.clone().addScaledVector(dir, f);
+        for (let j = 0; j < 3; j++) put(gaviaGeo, at(0.6 + j * 0.08), dir);
+        put(kaftorGeo, at(0.86), dir);
+        put(perachGeo, at(0.93), dir);
+      }
+    });
+    // seven lamps on one line, fixed to the branches. The six outer ones face the middle lamp,
+    // the middle one faces west (the spout shows which way a lamp faces).
+    const lampGeo = new LatheGeometry([[0, 0], [0.09, 0.02], [0.12, 0.08], [0.1, 0.12], [0.02, 0.1]].map(([r, h]) => new Vector2(r, h)), 24);
+    const spoutGeo = new CylinderGeometry(0.025, 0.04, 0.16, 10);
+    spoutGeo.rotateZ(Math.PI / 2);
     for (let i = -3; i <= 3; i++) {
-      const lamp = shadowed(new Mesh(lampGeo, GOLD));
-      lamp.position.set(0, H, i * 0.35);
+      const lamp = new Group();
+      lamp.add(shadowed(new Mesh(lampGeo, GOLD)));
+      const spout = shadowed(new Mesh(spoutGeo, GOLD));
+      spout.position.set(-0.15, 0.09, 0);
+      lamp.add(spout);
+      // local -x is the spout: turn it toward the middle lamp, or west for the middle one
+      lamp.rotation.y = i === 0 ? 0 : i < 0 ? Math.PI / 2 : -Math.PI / 2;
+      lamp.position.set(0, H, i * spread);
       g.add(lamp);
-      g.add(anchor(`menorah-flame-${i + 3}`, 0, H + 0.2, i * 0.35));
+      const fx = i === 0 ? -0.22 : 0;
+      const fz = i === 0 ? 0 : -Math.sign(i) * 0.22;
+      g.add(anchor(`menorah-flame-${i + 3}`, fx, H + 0.2, i * spread + fz));
     }
     g.position.set(x, fl, z);
     // light comes from the flame effects attached to anchor:menorah-flame-*
@@ -512,21 +596,68 @@ export function buildVessels(L: Layout): Vessels {
       }
     }
     for (const [a, c, d, e, f, h] of parts) g.add(boxMesh(a, c, d, e, f, h, GOLD));
-    // two stacks of six loaves; the long side runs across the table's width
+    // two stacks of six loaves; the long side runs across the table's width. The first loaf lies
+    // on the table; three gold half-tubes (kanim) under each loaf above it, two under the top
+    // one, 14 to a stack; their ends rest in two forked gold posts (senifin) for each stack
+    // (Rambam, Beit HaBechirah 3:13–15).
     const bread = new MeshStandardMaterial({ color: 0xc98a4b, roughness: 0.85 });
     const { length: ll, width: lw, height: lh } = V.loaf;
+    const gap = 0.1;
+    const kaneGeo = new CylinderGeometry(0.035, 0.035, ll + 0.5, 10, 1, false, Math.PI / 2, Math.PI);
+    kaneGeo.rotateX(Math.PI / 2);
     for (const s of [-1, 1]) {
       for (let i = 0; i < 6; i++) {
-        const yb = height + i * (lh + 0.08);
+        const yb = height + i * (lh + gap);
         g.add(boxMesh(s * 0.5 - lw / 2, s * 0.5 + lw / 2, yb, yb + lh, -ll / 2, ll / 2, bread));
+        if (i === 0) continue;
+        const n = i === 5 ? 2 : 3;
+        for (let k = 0; k < n; k++) {
+          const kx = s * 0.5 + (n === 3 ? (k - 1) * 0.28 : (k - 0.5) * 0.4);
+          const kane = shadowed(new Mesh(kaneGeo, GOLD));
+          kane.position.set(kx, yb - gap / 2, 0);
+          g.add(kane);
+        }
       }
-      // bowl of levonah
-      const bowl = shadowed(new Mesh(new SphereGeometry(0.15, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), GOLD));
-      bowl.position.set(s * 0.5, height + 6 * (lh + 0.08) + 0.15, 0);
+      // the two senifin of this stack, standing on the floor at the ends of the loaves
+      const postTop = height + 6 * (lh + gap) + 0.1;
+      for (const e of [-1, 1]) {
+        const pz = e * (ll / 2 + 0.3);
+        g.add(boxMesh(s * 0.5 - 0.04, s * 0.5 + 0.04, 0, postTop, pz - 0.04, pz + 0.04, GOLD));
+        for (let i = 1; i < 6; i++) {
+          // a fork at each level, reaching under the kanim
+          const yb = height + i * (lh + gap) - gap / 2;
+          g.add(boxMesh(s * 0.5 - 0.33, s * 0.5 + 0.33, yb - 0.06, yb - 0.03, pz - 0.03, pz + 0.03, GOLD));
+        }
+      }
+      // a bazich (dish) of levonah beside each stack (3:14)
+      const bowl = shadowed(new Mesh(new SphereGeometry(0.13, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), GOLD));
+      bowl.rotation.x = Math.PI;
+      bowl.position.set(s * 0.96, height + 0.13, 0);
+      bowl.scale.set(0.4, 0.6, 1.2);
       g.add(bowl);
     }
     g.position.set(x, fl, z);
     b.colliders.push(boxCollider(x - length / 2, x + length / 2, fl, fl + height + 2, z - ll / 2, z + ll / 2));
+    add(g);
+  }
+
+  // Two tables inside the Ulam, at the door of the Heichal: one of marble, on which the new
+  // Lechem HaPanim was put going in, and one of gold for the old bread coming out, "for one
+  // goes up in holiness and does not go down" (Rambam, Beit HaBechirah 3:16)
+  {
+    const g = item('ulam-tables');
+    const x = L.hallEast + 6 + 2.5;
+    for (const [dz, mat] of [[-8, marble], [8, GOLD]] as const) {
+      const z = L.C + dz;
+      const { length, width, height } = V.shulchan;
+      g.add(boxMesh(x - width / 2, x + width / 2, fl + height - 0.12, fl + height, z - length / 2, z + length / 2, mat));
+      for (const [ax, az] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const lx = x + ax * (width / 2 - 0.1);
+        const lz = z + az * (length / 2 - 0.1);
+        g.add(boxMesh(lx - 0.06, lx + 0.06, fl, fl + height - 0.12, lz - 0.06, lz + 0.06, mat));
+      }
+      b.colliders.push(boxCollider(x - width / 2, x + width / 2, fl, fl + height, z - length / 2, z + length / 2));
+    }
     add(g);
   }
 

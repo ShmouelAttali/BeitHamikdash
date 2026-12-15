@@ -37,21 +37,50 @@ export const AZARA = {
   wallHeight: 40,
   /** Gates were 10 wide and 20 high. (Middot 2:3) */
   gate: { width: 10, height: 20 },
-  /** ASSUMPTION: 3 gates on the south and 3 on the north, as commonly counted (Middot 1:4–5). */
+  /** 3 gates on the north and 3 on the south, toward the west, and one on the east (Rambam 5:4). */
 };
 
 /**
  * The two chambers that stood half in the Azara and half outside it, built through its wall.
- * Lishkat HaGazit was "like a great basilica" (Yoma 25a) and held the 71 of the Sanhedrin,
- * with three rows of 23 students before them (Sanhedrin 4:3–4). Beit HaMoked was a large
- * domed hall, half in kodesh and half in chol (Middot 1:6).
- * ASSUMPTION: the sizes; the outer half reaches across the Cheil to just inside the Soreg.
+ * Both are on the north (Rambam, Beit HaBechirah 5:9, 5:17).
+ * Lishkat HaGazit was "like a great basilica" (Yoma 25a): half kodesh and half chol, with a door
+ * to each, and the Sanhedrin sat only in the chol half (Rambam 5:17, 7:6). It held the 71, with
+ * three rows of 23 students before them (Sanhedrin 4:3–4).
+ * Beit HaMoked was a large domed hall between the Azara and the Cheil, with a door to each
+ * (Rambam 5:9).
+ * ASSUMPTION: the sizes. `inside` is the part inside the Azara, `outside` the part beyond the
+ * wall's outer face (the wall itself counts as kodesh, Rambam 6:9). The Gazit's chol half
+ * reaches past the Soreg so the whole Sanhedrin fits in it.
  */
 export const BIG_LISHKOT = {
-  gazit: { width: 40, inside: 16, height: 16 },
+  gazit: { width: 32, inside: 12, outside: 21, height: 16 },
   moked: { width: 50, inside: 14, height: 14 },
   outside: 9.5,
 };
+
+/**
+ * The other chambers along the Azara walls, as x ranges measured west from the line between
+ * Ezrat Yisrael and Ezrat Kohanim, and their depth into the court.
+ * North: Gazit, HaGolah and HaEitz, which was "behind both" (to the west).
+ * South: HaMelach, HaParvah and HaMedichin. (Rambam 5:17; Middot 5:3–4 has the sides the other way.)
+ * ASSUMPTION: their sizes and exact places along the walls.
+ */
+export const LISHKOT = {
+  gazit: [69, 37] as const,
+  golah: [85, 71] as const,
+  eitz: [101, 87] as const,
+  medichin: [64, 48] as const,
+  parvah: [84, 68] as const,
+  melach: [104, 88] as const,
+  avtinas: [140, 125] as const,
+  depth: 12,
+};
+
+/**
+ * The Duchan (Rambam 6:3): from Ezrat Yisrael one step an amah high, and on it the Duchan of
+ * three steps of half an amah, so Ezrat Kohanim is 2.5 amot higher.
+ */
+export const DUCHAN = { firstStep: 1, steps: 3, rise: 0.5, depth: 0.5 };
 
 /** Ezrat Nashim: 135 × 135, with an unroofed 40 × 40 chamber in each corner. (Middot 2:5) */
 export const EZRAT_NASHIM = {
@@ -116,7 +145,24 @@ export const HEICHAL = {
   /** ASSUMPTION: depth of the Ulam's wide front section (its walls plus the Ulam itself). */
   ulamSectionDepth: 5 + 11 + 6,
   /** ASSUMPTION: Ulam interior height. */
-  ulamInnerHeight: 90,
+  ulamInnerHeight: 84,
+  /**
+   * Height, from the foundation's top (Rambam, Beit HaBechirah 4:3): the hall 40, then 1 kiyor
+   * (decorated border), 2 beit dilfa, 1 ceiling, 1 ma'aziva; the upper storey (aliyah) 40 and
+   * the same 5 again; so the roof is 90 above the floor. On it a parapet (ma'akeh) of 3 and the
+   * kaleh orev, iron blades 1 amah high so birds would not perch. 6 + 90 + 3 + 1 = 100.
+   */
+  roofAboveFloor: 90,
+  parapet: 3,
+  kalehOrev: 1,
+  /**
+   * Five oak lintels (malteraot) above the Ulam opening, each wider than the one below by an
+   * amah on each side, the top one 30 long, with a course of stones between them (Rambam 4:8).
+   * ASSUMPTION: each beam and stone course 1 amah high.
+   */
+  malteraot: 5,
+  /** Ledges (rovdin) around the Ulam's walls: 1 amah plain, then a ledge 3 amot (Rambam 4:9). */
+  rovdin: { plain: 1, ledge: 3 },
   /** ASSUMPTION: width of the 12 steps in front of the Ulam. */
   stepsWidth: 80,
 };
@@ -146,18 +192,23 @@ export const MIZBEACH = {
    */
   smallKevesh: { width: 2 },
   /**
-   * North–south position (Middot 5:2): from the south wall, the space beside the kevesh (25),
-   * then the kevesh and mizbeach together (62).
+   * North–south position (Rambam 5:13–15): from the north wall 60.5 amot to the Mizbeach,
+   * the Mizbeach 32, the kevesh 30, and 12.5 from the kevesh to the south wall (135 in all).
+   * So its centre is 9 amot south of the Heichal's centre line, "drawn to the south" (Rambam 1:6).
    */
-  fromSouthWall: 25,
+  fromSouthWall: 12.5,
   keveshAndMizbeach: 62,
 };
 
 /** The Kiyor stood between the Ulam and the Mizbeach, drawn to the south. (Middot 3:6) Ben Katin made it 12 spouts. (Yoma 3:10) */
 export const KIYOR = { spouts: 12, southOffset: 12 };
 
-/** Slaughter area north of the Mizbeach (Middot 3:5, 5:2): rings, 8 marble tables, 8 short pillars. */
-export const SLAUGHTER = { toRings: 8, rings: 24, toTables: 4, tables: 8, pillars: 8 };
+/**
+ * Slaughter area north of the Mizbeach (Rambam 5:13–14), going north: 8 amot, the rings (24),
+ * the tables (8 deep, 8 marble tables), Beit HaMitbachayim with its pillars and hooks (12.5),
+ * then 8 amot to the north wall.
+ */
+export const SLAUGHTER = { toRings: 8, rings: 24, tablesDepth: 8, tables: 8, mitbachayim: 12.5, pillars: 8 };
 
 /** Vessels of the Heichal. */
 export const VESSELS = {
