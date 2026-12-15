@@ -411,6 +411,30 @@ export class PhysicsWorld {
   }
 
   /**
+   * True if a ledge too high to climb (a raised floor, a platform's side) lies within the
+   * character's radius in the direction it is moving. `standable` only looks under the centre,
+   * so without this the body (and the camera at its centre) could walk right up to such a
+   * face and see through it. Moving away from or along a ledge is always allowed.
+   */
+  private ledgeAhead(x: number, z: number, mx: number, mz: number, footY: number, opt: CharacterOptions): boolean {
+    const m = Math.hypot(mx, mz);
+    if (m < 1e-9) return false;
+    const r = opt.radius;
+    const surface = this.groundInfo.surface;
+    let hit = false;
+    for (let i = 0; i < 8 && !hit; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const cx = Math.cos(a);
+      const cz = Math.sin(a);
+      if ((cx * mx + cz * mz) / m < 0.2) continue; // not ahead of us
+      this.groundAt(x + cx * r, z + cz * r, footY + opt.maxStep, this.groundInfo, footY + opt.height);
+      hit = !!this.groundInfo.blocked;
+    }
+    this.groundInfo.surface = surface;
+    return hit;
+  }
+
+  /**
    * Move a character horizontally by (dx, dz), sliding along walls, climbing
    * steps and ramps, then apply gravity / ground snapping.
    */
@@ -468,6 +492,7 @@ export class PhysicsWorld {
       }
       const g = this.standable(x, z, pos.y, opt);
       if (g === null) return false;
+      if (this.ledgeAhead(x, z, x - pos.x, z - pos.z, pos.y, opt)) return false;
       // Don't let a push shove us much further than we asked to move (avoids popping through thin walls).
       if (Math.hypot(x - pos.x, z - pos.z) > Math.hypot(sx, sz) + opt.radius) return false;
       pos.x = x;
