@@ -232,6 +232,14 @@ export const ITEMS: Record<string, InfoEntry> = {
     },
     source: 'תמיד ב, ב',
   },
+  'maarachah-sheniya': {
+    name: { he: 'המערכה השנייה (של קטורת)', en: 'The Second Ma\'arachah (for the Ketoret)' },
+    text: {
+      he: 'מדורה קטנה על המזבח, ליד הקרן המערבית דרומית. ממנה לקחו גחלים במחתה כדי להקטיר את הקטורת על מזבח הזהב. בכל יום היו על המזבח שתי מערכות: המערכה הגדולה והמערכה השנייה, וביום הכיפורים הוסיפו מערכה שלישית.',
+      en: 'A small fire on the Mizbeach, near the south-west corner. From it the kohen took coals in a machta to burn the ketoret on the golden Mizbeach. Every day there were two fires on the Mizbeach: the great ma\'arachah and this second one. On Yom Kippur a third was added.',
+    },
+    source: 'תמיד ב, ה; יומא ד, ו',
+  },
   magrefah: {
     name: { he: 'המגרפה', en: 'The Magrefah' },
     text: {
