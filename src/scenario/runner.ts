@@ -1,0 +1,381 @@
+import { Box3, Object3D, Vector3, type Camera, type Mesh } from 'three';
+import { EYE_HEIGHT } from '../engine/controls';
+import type { Experience } from '../engine/experience';
+import type { PlayerController } from '../engine/controls';
+import type { Interactable, Label } from '../engine/interact';
+import { beaconModel, hitBox } from './models';
+import { role as roleInfo, type Role, type RoleInfo } from './roles';
+
+/**
+ * A scenario is a list of steps. Each step is a small async script that waits
+ * for the player to walk somewhere or press E on something:
+ *
+ *   serve: async (c) => {
+ *     await c.go(kiyor, { he: 'לכו אל הכיור', en: 'Walk to the Kiyor' });
+ *     await c.press(kiyorMesh, { he: 'רחיצת ידיים ורגליים', en: 'Wash hands and feet' });
+ *   }
+ *
+ * Who does what depends on the role: Kohanim do the service (`serve`), a Levi
+ * or a Yisrael has their own script for some steps and watches the rest
+ * (`result` makes the change in the world happen in front of them).
+ */
+
+export interface Spot {
+  x: number;
+  z: number;
+  /** Floor height there (for the beacon and for "take me there" onto something high). */
+  y: number;
+  /** Facing when "take me there" puts you here, degrees (0 = north, 90 = west). */
+  yaw?: number;
+}
+
+export interface Sub {
+  hint: Label | (() => Label);
+  /** Where to stand (the beacon is there). */
+  where?: Spot | (() => Spot | null);
+  /** What to look at from there ("take me there" turns you to face it). */
+  look?: Vector3 | (() => Vector3 | null);
+}
+
+export interface StepDef {
+  id: string;
+  title: Label;
+  /** What happened here, in kids' words. */
+  about: Label;
+  source: Label;
+  serve?: (c: Ctx) => Promise<void>;
+  levi?: (c: Ctx) => Promise<void>;
+  yisrael?: (c: Ctx) => Promise<void>;
+  /** The change in the world when this step is done (run when skipping or watching too). Must be safe to run twice. */
+  result?: () => void;
+  /** Where a Levi or Yisrael stands to watch this step. */
+  watch?: Spot;
+  /** What a watcher is told (if different from `about`). */
+  watchText?: Label;
+}
+
+export class Skip extends Error {}
+
+export interface ScenarioState {
+  role: RoleInfo;
+  index: number;
+  total: number;
+  step: StepDef;
+  sub: Sub | null;
+  /** Waiting for the player to press "Next" (they're watching). */
+  watching: boolean;
+  finished: boolean;
+}
+
+interface Waiter {
+  test: () => boolean;
+  resolve: () => void;
+  reject: (e: unknown) => void;
+}
+
+export interface Zones {
+  /** Is (x, z) a place this role may not stand during the scenario? Returns why. */
+  forbidden: (role: Role, x: number, z: number) => Label | null;
+}
+
+export class ScenarioRunner {
+  state: ScenarioState | null = null;
+  onChange?: (s: ScenarioState | null) => void;
+  /** Short messages for the banner. */
+  onSay?: (text: Label, kind: 'done' | 'note') => void;
+  readonly beacon = beaconModel();
+  private waiters: Waiter[] = [];
+  private cleanup: (() => void)[] = [];
+  private runId = 0;
+  private nextClicked = false;
+  private lastOk: Vector3 | null = null;
+  private noteTimer = 0;
+  private t = 0;
+  private carried: Object3D | null = null;
+
+  constructor(
+    readonly life: Experience,
+    readonly player: PlayerController,
+    readonly camera: Camera,
+    private steps: StepDef[],
+    private zones: Zones,
+  ) {
+    this.beacon.visible = false;
+    life.scene.add(this.beacon);
+    addEventListener('keydown', (e) => {
+      if (!this.state || e.repeat) return;
+      if (e.code === 'KeyN') this.next();
+      else if (e.code === 'KeyT') this.goThere();
+    });
+  }
+
+  get active(): boolean {
+    return !!this.state && !this.state.finished;
+  }
+
+  /** Start from the first step (or `from`) as `role`. */
+  async start(role: Role, from = 0): Promise<void> {
+    this.stop();
+    const id = ++this.runId;
+    const info = roleInfo(role);
+    for (let i = 0; i < from; i++) this.steps[i].result?.();
+    for (let i = from; i < this.steps.length; i++) {
+      if (id !== this.runId) return;
+      const step = this.steps[i];
+      this.state = { role: info, index: i, total: this.steps.length, step, sub: null, watching: false, finished: false };
+      this.emit();
+      const script = info.serves ? step.serve : role === 'levi' ? step.levi : step.yisrael;
+      try {
+        if (script) await script(this.ctx);
+        else await this.watch(step);
+      } catch (e) {
+        if (!(e instanceof Skip)) console.error(e);
+      }
+      this.endStep();
+      if (id !== this.runId) return;
+      step.result?.();
+    }
+    if (id !== this.runId) return;
+    this.state = { ...this.state!, sub: null, watching: false, finished: true };
+    this.beacon.visible = false;
+    this.emit();
+  }
+
+  /** Leave the scenario. */
+  stop(): void {
+    this.runId++;
+    this.fail();
+    this.endStep();
+    this.state = null;
+    this.beacon.visible = false;
+    this.emit();
+  }
+
+  /** Skip the current step (or go on, when watching). */
+  next(): void {
+    if (!this.state || this.state.finished) return;
+    if (this.state.watching) this.nextClicked = true;
+    else this.fail();
+  }
+
+  /** Put the player where the beacon is, facing what to use there. */
+  goThere(): void {
+    const s = this.where();
+    if (!s) return;
+    const l = this.state?.sub?.look;
+    const look = typeof l === 'function' ? l() : l;
+    let x = s.x;
+    let z = s.z;
+    let yaw = s.yaw ?? 0;
+    if (look) {
+      if (Math.hypot(look.x - s.x, look.z - s.z) < 1.5) {
+        // the spot is the thing itself: stand a little way back, on our side
+        const p = this.player.position;
+        const dx = p.x - look.x;
+        const dz = p.z - look.z;
+        const d = Math.hypot(dx, dz);
+        x = look.x + (d > 0.3 ? dx / d : 1) * 3;
+        z = look.z + (d > 0.3 ? dz / d : 0) * 3;
+      }
+      yaw = (Math.atan2(-(look.x - x), -(look.z - z)) * 180) / Math.PI;
+    }
+    this.player.setPose(x, z, yaw, s.y + 0.5);
+    if (look) {
+      // and look up or down at it
+      const eyeY = this.player.position.y + EYE_HEIGHT;
+      (this.player as unknown as { pitch: number }).pitch = Math.max(-0.75, Math.min(0.3, Math.atan2(look.y - eyeY, Math.max(0.5, Math.hypot(look.x - x, look.z - z)))));
+    }
+    this.lastOk = null;
+  }
+
+  where(): Spot | null {
+    const w = this.state?.sub?.where;
+    if (!w) return null;
+    return typeof w === 'function' ? w() : w;
+  }
+
+  private emit(): void {
+    this.onChange?.(this.state);
+  }
+
+  private fail(): void {
+    const w = this.waiters;
+    this.waiters = [];
+    for (const x of w) x.reject(new Skip());
+  }
+
+  private endStep(): void {
+    for (const f of this.cleanup.splice(0)) f();
+    this.drop();
+  }
+
+  private async watch(step: StepDef): Promise<void> {
+    this.ctx.sub({ hint: step.watchText ?? step.about, where: step.watch });
+    this.state!.watching = true;
+    this.nextClicked = false;
+    this.emit();
+    // the change happens in front of them, a moment after the step begins
+    await this.ctx.sleep(1500);
+    step.result?.();
+    await this.ctx.until(() => this.nextClicked);
+  }
+
+  /** Every frame: waiters, the beacon, and where this role may go. */
+  update(dt: number): void {
+    this.t += dt;
+    for (const w of [...this.waiters]) {
+      if (w.test()) {
+        this.waiters.splice(this.waiters.indexOf(w), 1);
+        w.resolve();
+      }
+    }
+    const s = this.active ? this.where() : null;
+    const p = this.player.position;
+    this.beacon.visible = !!s && Math.hypot(s.x - p.x, s.z - p.z) > 2.5;
+    if (s) {
+      this.beacon.position.set(s.x, s.y, s.z);
+      const arrow = this.beacon.getObjectByName('arrow')!;
+      arrow.position.y = 3.4 + Math.sin(this.t * 3) * 0.35;
+      arrow.rotation.y += dt * 1.5;
+    }
+    this.checkZone(dt);
+  }
+
+  private checkZone(dt: number): void {
+    this.noteTimer -= dt;
+    if (!this.state || this.player.autoWalking) return;
+    const p = this.player.position;
+    const why = this.zones.forbidden(this.state.role.id, p.x, p.z);
+    if (!why) {
+      if (!this.lastOk) this.lastOk = p.clone();
+      else this.lastOk.copy(p);
+      return;
+    }
+    const back = this.lastOk;
+    const look = new Vector3();
+    this.camera.getWorldDirection(look);
+    const yaw = (Math.atan2(-look.x, -look.z) * 180) / Math.PI;
+    if (back) this.player.setPose(back.x, back.z, yaw + 180, back.y);
+    else this.player.goHome();
+    if (this.noteTimer <= 0) {
+      this.noteTimer = 4;
+      this.onSay?.(why, 'note');
+    }
+  }
+
+  // ---------- what step scripts can do ----------
+
+  readonly ctx: Ctx = {
+    sub: (s) => {
+      if (!this.state) throw new Skip();
+      this.state.sub = s;
+      this.emit();
+    },
+    until: (test) =>
+      new Promise<void>((resolve, reject) => {
+        if (!this.state) return reject(new Skip());
+        this.waiters.push({ test, resolve, reject });
+      }),
+    sleep: (ms) => {
+      const end = this.t + ms / 1000;
+      return this.ctx.until(() => this.t >= end);
+    },
+    go: async (where, hint, r = 3) => {
+      this.ctx.sub({ hint, where });
+      const s = typeof where === 'function' ? where : () => where;
+      await this.ctx.until(() => {
+        const w = s();
+        const p = this.player.position;
+        return !!w && Math.hypot(w.x - p.x, w.z - p.z) < r && Math.abs(w.y - p.y) < 3;
+      });
+    },
+    press: (object, action, hint, o = {}) =>
+      new Promise<void>((resolve, reject) => {
+        object.updateMatrixWorld(true);
+        const box = new Box3().setFromObject(object);
+        const look = o.look?.clone() ?? box.getCenter(new Vector3());
+        const where = o.where ?? { x: look.x, z: look.z, y: box.min.y };
+        this.ctx.sub({ hint, where, look });
+        if (o.hit) {
+          // a bigger invisible box around small things, so they are easy to aim at
+          const hb = hitBox(...o.hit);
+          object.worldToLocal(hb.position.copy(look));
+          object.add(hb);
+          this.cleanup.push(() => hb.removeFromParent());
+        }
+        let done = false;
+        const it: Interactable = this.life.interactions.register({
+          object,
+          label: action,
+          range: o.range ?? 8,
+          enabled: () => !done && (o.enabled?.() ?? true),
+          use: () => {
+            done = true;
+            resolve();
+          },
+        });
+        const off = () => this.life.interactions.unregister(object, it);
+        this.cleanup.push(off);
+        // resolve() above, reject on skip: either way the interaction goes away
+        this.waiters.push({ test: () => done, resolve: off, reject: (e) => (off(), reject(e)) });
+      }),
+    spot: (x, y, z, size = [2, 3, 2]) => {
+      const m = hitBox(size[0], size[1], size[2]);
+      m.position.set(x, y + size[1] / 2, z);
+      this.life.scene.add(m);
+      m.updateMatrixWorld(true);
+      this.cleanup.push(() => m.removeFromParent());
+      return m;
+    },
+    carry: (model, hold) => {
+      this.life.tools.putBack();
+      this.drop();
+      model.position.copy(hold?.position ?? new Vector3(0.3, -0.5, -0.9));
+      model.rotation.set(...(hold?.rotation ?? [0, 0, 0]));
+      this.life.tools.hands.add(model);
+      this.carried = model;
+    },
+    drop: () => this.drop(),
+    say: (text, kind = 'note') => this.onSay?.(text, kind),
+    role: () => this.state?.role.id ?? 'kohen',
+    chime: (v = 0.3) => this.life.audio.play('chime', v),
+  };
+
+  private drop(): void {
+    this.carried?.removeFromParent();
+    this.carried = null;
+  }
+}
+
+export interface Ctx {
+  /** Show what to do now (and where). */
+  sub(s: Sub): void;
+  /** Wait until test() is true (checked every frame). */
+  until(test: () => boolean): Promise<void>;
+  sleep(ms: number): Promise<void>;
+  /** Wait for the player to walk to a spot. */
+  go(where: Spot | (() => Spot | null), hint: Label, radius?: number): Promise<void>;
+  /** Wait for the player to look at `object` and press E. */
+  press(
+    object: Object3D,
+    action: Label,
+    hint: Label,
+    o?: {
+      where?: Spot | (() => Spot | null);
+      range?: number;
+      enabled?: () => boolean;
+      /** Add an invisible box this size around it (easier to aim at small things). */
+      hit?: [number, number, number];
+      /** The point to face (default: the middle of the object). */
+      look?: Vector3;
+    },
+  ): Promise<void>;
+  /** An invisible box to press E on (removed at the end of the step). */
+  spot(x: number, y: number, z: number, size?: [number, number, number]): Mesh;
+  /** Hold a model in the hands until the end of the step (or drop()). */
+  carry(model: Object3D, hold?: { position?: Vector3; rotation?: [number, number, number] }): void;
+  drop(): void;
+  say(text: Label, kind?: 'done' | 'note'): void;
+  role(): Role;
+  chime(volume?: number): void;
+}
