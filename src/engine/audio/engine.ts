@@ -106,7 +106,7 @@ export class AudioEngine {
     this.reverbHall.buffer = impulse(c, 3.8, 2.2, 0.04);
     for (const s of ['stone', 'marble', 'wood', 'dirt', 'metal'] as StepSurface[]) this.steps.set(s, footsteps(c, s, 8));
     this.buffers.set('fire', fireLoop(c));
-    this.buffers.set('gate', gateSound(c, 4, true));
+    this.buffers.set('gate', gateSound(c, 6.5, true)); // 4 s swing + echo
     this.buffers.set('door', gateSound(c, 2, false));
     this.buffers.set('chime', chime(c));
     this.readyFns.splice(0).forEach((fn) => fn());

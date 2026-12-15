@@ -241,6 +241,44 @@ export function cymbal(ctx: BaseAudioContext, seconds = 3.5): AudioBuffer {
 }
 
 /**
+ * A stone-courtyard echo, added in place: a few clear slap-backs off the walls
+ * followed by a long, dark tail (Schroeder-style combs and all-passes).
+ */
+function echo(data: Float32Array, sr: number, wet: number): void {
+  const dry = data.slice();
+  const out = new Float32Array(data.length);
+  // slap-backs
+  for (const [delay, g] of [[0.13, 0.45], [0.24, 0.32], [0.37, 0.22], [0.52, 0.14]] as const) {
+    const k = Math.floor(delay * sr);
+    for (let i = k; i < data.length; i++) out[i] += dry[i - k] * g;
+  }
+  // tail
+  const tail = new Float32Array(data.length);
+  for (const [delay, fb] of [[0.0297, 0.93], [0.0371, 0.925], [0.0411, 0.92], [0.0437, 0.915]] as const) {
+    const k = Math.floor(delay * sr);
+    const buf = new Float32Array(data.length);
+    let lp = 0;
+    for (let i = 0; i < data.length; i++) {
+      const back = i >= k ? buf[i - k] : 0;
+      lp = lp + 0.55 * (back - lp); // stone eats the highs
+      buf[i] = dry[i] + lp * fb;
+      tail[i] += buf[i] * 0.25;
+    }
+  }
+  for (const [delay, g] of [[0.005, 0.7], [0.0017, 0.7]] as const) {
+    const k = Math.floor(delay * sr);
+    const x = tail.slice();
+    for (let i = 0; i < data.length; i++) {
+      const xd = i >= k ? x[i - k] : 0;
+      const yd = i >= k ? tail[i - k] : 0;
+      tail[i] = -g * x[i] + xd + g * yd;
+    }
+  }
+  biquad(tail, sr, 'lp', 1200);
+  for (let i = 0; i < data.length; i++) data[i] = dry[i] + wet * (out[i] + tail[i] * 0.6);
+}
+
+/**
  * A huge gate on its hinges: low rumble and a slow creak. The opening of the
  * Great Gate was heard as far as Yericho (Mishnah Tamid 3:8).
  */
@@ -249,11 +287,13 @@ export function gateSound(ctx: BaseAudioContext, seconds = 3.5, heavy = true): A
   //  - friction: the leaf dragging, as low filtered noise
   //  - creaks: short bursts of stick-slip clicks (the hinge pin catching and
   //    letting go) ringing the wood's own resonances
-  //  - the close: a dull wooden thud, then the iron latch dropping
+  //  - the gate: a small hinge squeak just before it shuts
+  //  - the close: a dull wooden thud, then the bar knocking into place
   const sr = ctx.sampleRate;
   const len = Math.floor(sr * seconds);
   const buf = ctx.createBuffer(2, len, sr);
-  const closeAt = seconds - (heavy ? 0.7 : 0.45);
+  // the gate swings for 4 s, then its boom echoes off the stone courtyard
+  const closeAt = heavy ? Math.min(3.9, seconds - 0.7) : seconds - 0.45;
   for (let c = 0; c < 2; c++) {
     const r = rng(90 + c * 7);
     const d = buf.getChannelData(c);
@@ -264,11 +304,11 @@ export function gateSound(ctx: BaseAudioContext, seconds = 3.5, heavy = true): A
       last = (last + 0.02 * (r() * 2 - 1)) / 1.02;
       d[i] = last;
     }
-    biquad(d, sr, 'lp', heavy ? 220 : 380);
+    biquad(d, sr, 'lp', heavy ? 150 : 380);
     for (let i = 0; i < len; i++) {
       const t = i / sr;
       const moving = t < closeAt ? Math.min(1, t / 0.25) * (0.6 + 0.4 * Math.sin(t * 2.1 + c)) : 0;
-      d[i] *= moving * (heavy ? 5 : 3);
+      d[i] *= moving * (heavy ? 7 : 3);
     }
 
     // creaks
@@ -280,34 +320,61 @@ export function gateSound(ctx: BaseAudioContext, seconds = 3.5, heavy = true): A
       let t = start;
       while (t < start + dur && t < closeAt) {
         const u = (t - start) / dur;
-        const rate = (heavy ? 22 : 40) + (heavy ? 45 : 70) * Math.sin(Math.PI * u) + r() * 12; // clicks per second
+        const rate = (heavy ? 16 : 40) + (heavy ? 30 : 70) * Math.sin(Math.PI * u) + r() * 12; // clicks per second
         const env = Math.sin(Math.PI * u);
         const i = Math.floor(t * sr);
         if (i < len) clicks[i] += (0.5 + r() * 0.5) * env * (r() < 0.9 ? 1 : -1);
         t += (1 / rate) * (0.7 + r() * 0.6); // irregular, so it never becomes a note
       }
     }
-    const woods = heavy ? [[260, 5, 1], [610, 7, 0.7], [1380, 9, 0.35], [2900, 10, 0.12]] : [[420, 6, 1], [980, 8, 0.6], [2100, 10, 0.25]];
+    const woods = heavy ? [[150, 4, 1.2], [340, 6, 0.8], [780, 8, 0.35], [1600, 9, 0.1]] : [[420, 6, 1], [980, 8, 0.6], [2100, 10, 0.25]];
     for (const [f, q, g] of woods) {
       const band = clicks.slice();
       biquad(band, sr, 'bp', f * (1 + (r() - 0.5) * 0.04), q);
       for (let i = 0; i < len; i++) d[i] += band[i] * g * 3;
     }
 
+    // the gate: a low hinge squeak as it starts to move
+    if (heavy) {
+      const sq = new Float32Array(len);
+      const s0 = 0.1;
+      const sDur = 0.45;
+      let t = s0;
+      while (t < s0 + sDur) {
+        const u = (t - s0) / sDur;
+        const rate = 300 + 120 * u + r() * 30; // stick-slip fast enough to squeak, but low
+        const i = Math.floor(t * sr);
+        sq[i] += Math.sin(Math.PI * u) * (0.6 + r() * 0.4);
+        t += (1 / rate) * (0.9 + r() * 0.2);
+      }
+      biquad(sq, sr, 'bp', 520, 3);
+      biquad(sq, sr, 'lp', 1400);
+      for (let i = 0; i < len; i++) d[i] += sq[i] * 2.4;
+    }
+
     // the close: wooden thud, then the latch
     const thud = Math.floor(closeAt * sr);
+    const boom = new Float32Array(Math.floor(sr * (heavy ? 0.9 : 0.6)));
     let n = 0;
-    for (let i = 0; i < sr * 0.6 && thud + i < len; i++) {
+    for (let i = 0; i < boom.length; i++) {
       const t = i / sr;
       n = (n + 0.2 * (r() * 2 - 1)) / 1.2;
-      d[thud + i] += (Math.sin(2 * Math.PI * (heavy ? 48 : 75) * t) * Math.exp(-t / 0.13) * 1.1 + n * 6 * Math.exp(-t / 0.03)) * (heavy ? 1 : 0.6);
+      boom[i] = heavy
+        ? Math.sin(2 * Math.PI * 34 * t) * Math.exp(-t / 0.28) * 1.4 + Math.sin(2 * Math.PI * 68 * t) * Math.exp(-t / 0.12) * 0.6 + n * 7 * Math.exp(-t / 0.05)
+        : (Math.sin(2 * Math.PI * 75 * t) * Math.exp(-t / 0.13) * 1.1 + n * 6 * Math.exp(-t / 0.03)) * 0.6;
     }
-    const latch = thud + Math.floor(sr * (heavy ? 0.14 : 0.09));
-    for (let i = 0; i < sr * 0.35 && latch + i < len; i++) {
-      const t = i / sr;
-      const ring = Math.sin(2 * Math.PI * 1180 * t) * 0.5 + Math.sin(2 * Math.PI * 2710 * t) * 0.3 + Math.sin(2 * Math.PI * 4230 * t) * 0.2;
-      d[latch + i] += ring * Math.exp(-t / 0.06) * (heavy ? 0.28 : 0.18) + (i < sr * 0.004 ? (r() * 2 - 1) * 0.5 : 0);
-    }
+    biquad(boom, sr, 'lp', heavy ? 320 : 700); // wood is dull: no bright edge on the hit
+    const hit = new Float32Array(len); // the close, kept apart so the gate's can echo
+    for (let i = 0; i < boom.length && thud + i < len; i++) hit[thud + i] += boom[i];
+    // the bar dropping into its brackets: a dull, short knock (no ringing metal)
+    const bar = thud + Math.floor(sr * (heavy ? 0.16 : 0.1));
+    const knock = new Float32Array(Math.floor(sr * 0.12));
+    for (let i = 0; i < knock.length; i++) knock[i] = (r() * 2 - 1) * Math.exp(-i / sr / 0.012);
+    biquad(knock, sr, 'bp', heavy ? 260 : 340, 1.4);
+    biquad(knock, sr, 'lp', 900);
+    for (let i = 0; i < knock.length && bar + i < len; i++) hit[bar + i] += knock[i] * (heavy ? 2.2 : 1.6);
+    if (heavy) echo(hit, sr, 1);
+    for (let i = 0; i < len; i++) d[i] += hit[i];
 
     // fade the edges
     for (let i = 0; i < len; i++) {

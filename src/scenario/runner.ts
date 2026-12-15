@@ -141,13 +141,16 @@ export class ScenarioRunner {
       this.emit();
       const script = info.serves ? step.serve : role === 'levi' ? step.levi : step.yisrael;
       try {
-        if (script) await script(this.ctx);
-        else await this.watch(step);
+        const ctx = this.runCtx(id);
+        if (script) await script(ctx);
+        else await this.watch(step, ctx);
       } catch (e) {
         if (!(e instanceof Skip)) console.error(e);
       }
-      this.endStep();
+      // a run that was stopped (or replaced by a new one) has been cleaned up already:
+      // it must not touch the new run's spots, interactions or held things
       if (id !== this.runId) return;
+      this.endStep();
       step.result?.();
     }
     if (id !== this.runId) return;
@@ -244,15 +247,40 @@ export class ScenarioRunner {
     this.drop();
   }
 
-  private async watch(step: StepDef): Promise<void> {
-    this.ctx.sub({ hint: step.watchText ?? step.about, where: step.watch });
+  /**
+   * The ctx a run's scripts get. Once that run is stopped or replaced, every call
+   * throws Skip, so a script still finishing an animation can't change the new run.
+   */
+  private runCtx(id: number): Ctx {
+    const c = this.ctx;
+    const alive = () => {
+      if (id !== this.runId) throw new Skip();
+    };
+    const later = <T>(f: () => Promise<T>) => (id !== this.runId ? Promise.reject(new Skip()) : f());
+    return {
+      sub: (s) => (alive(), c.sub(s)),
+      until: (test) => later(() => c.until(test)),
+      sleep: (ms) => later(() => c.sleep(ms)),
+      go: (where, hint, r) => later(() => c.go(where, hint, r)),
+      press: (object, action, hint, o) => later(() => c.press(object, action, hint, o)),
+      spot: (x, y, z, size) => (alive(), c.spot(x, y, z, size)),
+      carry: (model, hold) => (alive(), c.carry(model, hold)),
+      drop: () => id === this.runId && c.drop(),
+      say: (text, kind) => id === this.runId && c.say(text, kind),
+      role: () => c.role(),
+      chime: (v) => id === this.runId && c.chime(v),
+    };
+  }
+
+  private async watch(step: StepDef, ctx: Ctx): Promise<void> {
+    ctx.sub({ hint: step.watchText ?? step.about, where: step.watch });
     this.state!.watching = true;
     this.nextClicked = false;
     this.emit();
     // the change happens in front of them, a moment after the step begins
-    await this.ctx.sleep(1500);
+    await ctx.sleep(1500);
     step.result?.();
-    await this.ctx.until(() => this.nextClicked);
+    await ctx.until(() => this.nextClicked);
   }
 
   /** Every frame: waiters, the beacon, and where this role may go. */

@@ -1,6 +1,6 @@
-import { Box3, Group, Object3D, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, SphereGeometry, Vector3, type Material } from 'three';
+import { Box3, CylinderGeometry, Group, Object3D, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, SphereGeometry, Vector3, type Material } from 'three';
 import { Builder } from './builder';
-import { AZARA, BIG_LISHKOT, CHEIL, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, PLACEMENT } from './measurements';
+import { AZARA, BIG_LISHKOT, CHEIL, DUCHAN, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, LISHKOT, PLACEMENT } from './measurements';
 import { ashlarTexture, clonePbr, marbleTexture, pavingTexture, type PbrSet } from './textures';
 import { photo } from './photoTextures';
 
@@ -54,7 +54,7 @@ function pbrMat(set: PbrSet, extra: ConstructorParameters<typeof MeshStandardMat
  * toward the court: `facing` is the world direction they swing into.
  * Every gate was 20 × 10 and had doors (Middot 2:3).
  */
-function gateDoors(
+export function gateDoors(
   id: string, x: number, y: number, z: number, width: number, height: number,
   facing: '+x' | '-x' | '+z' | '-z', mat: Material, open: boolean,
 ): Group {
@@ -201,34 +201,91 @@ export function buildTemple(): Temple {
     b.wall(xWall, xWall + cw, L.ezratNashim, chTop, northSide ? z0 : z0 - cw, northSide ? z1 + cw : z1, stone, STONE_TILE);
   }
 
+  // the gezuztra: a balcony around Ezrat Nashim, so the women watched from above and the men
+  // from below, and they did not mix (Rambam 5:9; Middot 2:5). It runs along the north, east and
+  // south walls above the corner chambers, and a stair climbs to it beside the east gate.
+  // ASSUMPTION: its height, depth and the place of the stair.
+  {
+    const by = L.ezratNashim + 15;
+    const bd = 4;
+    const rail = 1.2;
+    const balc = new MeshStandardMaterial({ color: 0xcdbfa6, roughness: 0.8 });
+    const g = new Group();
+    g.name = 'item:gezuztra';
+    gates.gezuztra = g;
+    b.group.add(g);
+    const slab = (x0: number, x1: number, z0: number, z1: number) => g.add(b.box(x0, x1, by - 0.6, by, z0, z1, balc, 4));
+    const railing = (x0: number, x1: number, z0: number, z1: number) => g.add(b.box(x0, x1, by, by + rail, z0, z1, balc, 4));
+    slab(ENW, ENE, ZN, ZN + bd);
+    slab(ENW, ENE, ZS - bd, ZS);
+    // the stair comes up along the east wall just south of the gate, through an opening in the balcony
+    const sz0 = C + gate.width / 2 + 2;
+    const n = Math.round(15 / 0.5);
+    const run = n * 0.55;
+    slab(ENE - bd, ENE, ZN + bd, sz0);
+    slab(ENE - bd, ENE, sz0 + run, ZS - bd);
+    railing(ENW, ENE - bd, ZN + bd - 0.25, ZN + bd);
+    railing(ENW, ENE - bd, ZS - bd, ZS - bd + 0.25);
+    railing(ENE - bd, ENE - bd + 0.25, ZN + bd, sz0);
+    railing(ENE - bd, ENE - bd + 0.25, sz0 + run, ZS - bd);
+    // corbels under the balcony
+    for (let x = ENW + 3; x < ENE - 1; x += 6) {
+      for (const [z0, z1] of [[ZN, ZN + 1.2], [ZS - 1.2, ZS]]) g.add(b.box(x - 0.3, x + 0.3, by - 2, by - 0.6, z0, z1, balc, 2, false));
+    }
+    b.steps(ENE - bd + 0.3, ENE, sz0, sz0 + run, L.ezratNashim, n, 0.5, '+z', balc, 4);
+  }
+
   // ============ Azara ============
   // floors: Ezrat Yisrael, then the rest of the Azara 2.5 amot higher
-  b.box(xYisrael, AE, 0, L.ezratYisrael, ZN, ZS, floor, FLOOR_TILE, false);
+  // (hollowed where the instrument chambers below it open into Ezrat Nashim, see below)
+  const shirRooms = [C - 26, C + 26];
+  const SHIR = { width: 10, depth: 7, height: 5.5, door: 3.5 };
+  {
+    const cuts = shirRooms.map((z) => [z - SHIR.width / 2 - 0.5, z + SHIR.width / 2 + 0.5]);
+    let z = ZN;
+    for (const [c0, c1] of cuts) {
+      b.box(xYisrael, AE, 0, L.ezratYisrael, z, c0, floor, FLOOR_TILE, false);
+      b.box(xYisrael, AE - SHIR.depth - 0.5, 0, L.ezratYisrael, c0, c1, floor, FLOOR_TILE, false);
+      b.box(AE - SHIR.depth - 0.5, AE, 0, L.ezratNashim - 0.2, c0, c1, floor, FLOOR_TILE, false);
+      z = c1;
+    }
+    b.box(xYisrael, AE, 0, L.ezratYisrael, z, ZS, floor, FLOOR_TILE, false);
+  }
   b.zone(xYisrael, AE, ZN, ZS, L.ezratYisrael);
   b.box(AW, xYisrael, 0, L.ezratKohanim, ZN, ZS, floor, FLOOR_TILE, false);
   b.zone(AW, xYisrael, ZN, ZS, L.ezratKohanim);
-  // the Duchan: steps from Ezrat Yisrael up to Ezrat Kohanim (Middot 2:6)
-  b.steps(xYisrael, xYisrael + 2.5, ZN, ZS, L.ezratYisrael, 5, 0.5, '-x', marble, MARBLE_TILE);
+  // the Duchan (Rambam 6:3): from Ezrat Yisrael one step an amah high, and on it three steps of
+  // half an amah up to Ezrat Kohanim
+  {
+    const d = DUCHAN;
+    const x1 = xYisrael + d.steps * d.depth + 1; // east edge of the one-amah step
+    b.box(x1 - 1, x1, 0, L.ezratYisrael + d.firstStep, ZN, ZS, marble, MARBLE_TILE, false);
+    b.zone(x1 - 1, x1, ZN, ZS, L.ezratYisrael + d.firstStep);
+    b.steps(xYisrael, xYisrael + d.steps * d.depth, ZN, ZS, L.ezratYisrael + d.firstStep, d.steps, d.rise, '-x', marble, MARBLE_TILE);
+  }
   // where the Levi'im stood to sing (Middot 2:6)
   const duchan = new Object3D();
   duchan.name = 'anchor:duchan';
   duchan.position.set(xYisrael + 1.25, L.ezratKohanim, C);
   b.group.add(duchan);
 
-  // Azara walls. Lishkat HaGazit (south) and Beit HaMoked (north) are built through them, so
-  // each wall is open where that chamber stands. Gates sit between the lishkot (see lishkot.ts).
+  // Azara walls. Lishkat HaGazit and Beit HaMoked are both built through the north wall
+  // (Rambam 5:9, 5:17), so it is open where they stand. Gates sit between the lishkot (see lishkot.ts).
   // North: Sha'ar HaNitzotz, HaKorban, and Beit HaMoked itself; south: three closed gates.
-  const gazitX: [number, number] = [xYisrael - 2 - BIG_LISHKOT.gazit.width, xYisrael - 2];
+  const gazitX: [number, number] = [xYisrael - LISHKOT.gazit[0], xYisrael - LISHKOT.gazit[1]];
   const mokedX: [number, number] = [AW + 4, AW + 4 + BIG_LISHKOT.moked.width];
   const vaultR = (BIG_LISHKOT.moked.inside + t + BIG_LISHKOT.outside) / 2;
   // Gate names (Middot 1:4–5), listed west to east on the south and east to west on the north
   const sides = [
     { z0: ZN - t, face: ZN, north: true, gates: [
       { x: xYisrael - 22, id: 'gate-hanitzotz' }, { x: AW + 62, id: 'gate-hakorban' }],
-      open: { at: (mokedX[0] + mokedX[1]) / 2, width: BIG_LISHKOT.moked.width, bottom: L.ezratKohanim, top: L.ezratKohanim + BIG_LISHKOT.moked.height + vaultR } },
+      open: [
+        { at: (mokedX[0] + mokedX[1]) / 2, width: BIG_LISHKOT.moked.width, bottom: L.ezratKohanim, top: L.ezratKohanim + BIG_LISHKOT.moked.height + vaultR },
+        { at: (gazitX[0] + gazitX[1]) / 2, width: BIG_LISHKOT.gazit.width, bottom: L.ezratKohanim, top: L.ezratKohanim + BIG_LISHKOT.gazit.height + 1 },
+      ] },
     { z0: ZS, face: ZS, north: false, gates: [
-      { x: gazitX[0] - 8, id: 'gate-hamayim' }, { x: AW + 62, id: 'gate-habechorot' }, { x: AW + 29, id: 'gate-hadelek' }],
-      open: { at: (gazitX[0] + gazitX[1]) / 2, width: BIG_LISHKOT.gazit.width, bottom: L.ezratKohanim, top: L.ezratKohanim + BIG_LISHKOT.gazit.height + 1 } },
+      { x: xYisrael - 42, id: 'gate-hamayim' }, { x: AW + 62, id: 'gate-habechorot' }, { x: AW + 29, id: 'gate-hadelek' }],
+      open: [] },
   ];
   const azFloor = L.ezratKohanim;
   // outside, each gate has a landing and a stair down along the wall to the Har HaBayit.
@@ -238,7 +295,7 @@ export function buildTemple(): Temple {
   const stairDir: Record<string, 1 | -1> = { 'gate-hanitzotz': 1, 'gate-hakorban': 1, 'gate-hamayim': -1, 'gate-habechorot': 1, 'gate-hadelek': -1 };
   for (const { z0, face, north, gates: gs, open } of sides) {
     b.wall(AW - t, AE + t, 0, azTop, z0, z0 + t, stone, STONE_TILE, [
-      open, ...gs.map((g) => ({ at: g.x, width: gate.width, bottom: azFloor, top: azFloor + gate.height })),
+      ...open, ...gs.map((g) => ({ at: g.x, width: gate.width, bottom: azFloor, top: azFloor + gate.height })),
     ]);
     const outZ0 = north ? z0 - 6 : z0 + t; // the 6-amah strip outside the wall
     const outZ1 = outZ0 + 6;
@@ -257,9 +314,71 @@ export function buildTemple(): Temple {
     }
   }
   b.wall(AW - t, AW, 0, azTop, ZN, ZS, stone, STONE_TILE);
+  // chambers under Ezrat Yisrael, opening into Ezrat Nashim, where the Levi'im kept their
+  // kinorot, nevalim, metziltayim and all the instruments of song (Rambam 6:6; Middot 2:6).
+  // ASSUMPTION: two chambers, one each side of the 15 steps, and their size.
   b.wall(AE, AE + t, 0, azTop, ZN, ZS, stone, STONE_TILE, [
     { at: C, width: gate.width, bottom: L.ezratYisrael, top: L.ezratYisrael + gate.height },
+    ...shirRooms.map((z) => ({ at: z, width: SHIR.door, bottom: L.ezratNashim, top: L.ezratNashim + 4.5 })),
   ]);
+  {
+    const y = L.ezratNashim;
+    const x0 = AE - SHIR.depth;
+    const cedar = new MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.7 });
+    const strings = new MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.4 });
+    const brass = new MeshStandardMaterial({ color: 0xc99a4e, metalness: 1, roughness: 0.3 });
+    shirRooms.forEach((zc, k) => {
+      const z0 = zc - SHIR.width / 2;
+      const z1 = zc + SHIR.width / 2;
+      // its own floor, walls and ceiling inside the raised floor of Ezrat Yisrael; the ceiling is
+      // a solid slab, so Ezrat Yisrael above can still be walked on
+      b.box(x0, AE, y - 0.2, y, z0, z1, floor, FLOOR_TILE, false);
+      b.zone(x0, AE + t, zc - SHIR.door / 2, zc + SHIR.door / 2, y);
+      b.zone(x0, AE, z0, z1, y);
+      b.box(x0, AE, y + SHIR.height, L.ezratYisrael, z0 - 0.5, z1 + 0.5, floor, FLOOR_TILE);
+      b.box(x0 - 0.5, x0, y, y + SHIR.height, z0, z1, stone, STONE_TILE);
+      b.box(x0 - 0.5, AE, y, y + SHIR.height, z0 - 0.5, z0, stone, STONE_TILE);
+      b.box(x0 - 0.5, AE, y, y + SHIR.height, z1, z1 + 0.5, stone, STONE_TILE);
+      const g = new Group();
+      g.name = `item:lishkat-kli-shir-${k}`;
+      gates[`lishkat-kli-shir-${k}`] = g;
+      b.group.add(g);
+      // a shelf of kinorot (lyres) and nevalim (harps) along the back wall, and cymbals
+      b.box(x0, x0 + 1, y + 1.5, y + 1.65, z0 + 0.5, z1 - 0.5, cedar, 2, false);
+      for (let i = 0; i < 6; i++) {
+        const lz = z0 + 1.3 + i * 1.5;
+        const lyre = new Group();
+        const frame = new BoxGeometry(0.08, 1.1, 0.08);
+        for (const s of [-1, 1]) {
+          const arm = new Mesh(frame, cedar);
+          arm.position.set(0, 0.55, s * 0.3);
+          arm.rotation.x = s * 0.12;
+          lyre.add(arm);
+        }
+        const bar = new Mesh(new BoxGeometry(0.08, 0.08, 0.8), cedar);
+        bar.position.y = 1.1;
+        const box = new Mesh(new BoxGeometry(0.2, 0.35, 0.65), cedar);
+        box.position.y = 0.18;
+        lyre.add(bar, box);
+        for (let j = 0; j < (i % 2 ? 10 : 7); j++) {
+          const st = new Mesh(new BoxGeometry(0.01, 0.75, 0.01), strings);
+          st.position.set(0.02, 0.7, -0.24 + j * (0.48 / (i % 2 ? 9 : 6)));
+          lyre.add(st);
+        }
+        lyre.scale.setScalar(i % 2 ? 1.4 : 1); // the nevel was larger than the kinor
+        lyre.position.set(x0 + 0.5, y + 1.65, lz);
+        lyre.rotation.z = 0.15;
+        g.add(lyre);
+      }
+      for (const dz of [-1.5, 1.5]) {
+        const cym = new Mesh(new CylinderGeometry(0.35, 0.35, 0.05, 24), brass);
+        cym.position.set(x0 + 3, y + 0.9, zc + dz);
+        cym.rotation.x = Math.PI / 2;
+        g.add(cym);
+      }
+      b.box(x0 + 2.4, x0 + 3.6, y, y + 0.6, zc - 2.3, zc + 2.3, cedar, 2);
+    });
+  }
   // Sha'ar Nikanor passage, with a bronze lining (its doors were famously of Corinthian bronze)
   b.box(AE - 0.05, AE + t + 0.05, 0, L.ezratYisrael + 0.06, C - gate.width / 2 + 0.05, C + gate.width / 2 - 0.05, floor, FLOOR_TILE, false);
   b.zone(AE, AE + t, C - gate.width / 2, C + gate.width / 2, L.ezratYisrael);
@@ -281,7 +400,7 @@ export function buildTemple(): Temple {
   const iw = H.innerWidth / 2;
   const base = L.ezratKohanim; // foundation starts at the Azara floor
   const fl = L.heichalFloor; // interior floor
-  const top = base + H.height;
+  const top = fl + H.roofAboveFloor; // the roof; the parapet and kaleh orev rise above it
   const ulamBack = e(H.ulamSectionDepth);
   const hallEnd = e(H.ulamSectionDepth + H.heichalHall + H.amahTraksin + H.kodeshHaKodashim); // west end of the Kodesh HaKodashim
   const west = e(H.length);
@@ -321,18 +440,117 @@ export function buildTemple(): Temple {
   stepsTop.position.set(xUlamFront + 1, L.ezratKohanim + 12 * L.stepRise, C);
   b.group.add(stepsTop);
 
+  // the roof's parapet (ma'akeh) and the kaleh orev on it (Rambam 4:3)
+  {
+    const pTop = top + H.parapet;
+    const edges: [number, number, number, number][] = [
+      [xUlamFront - 1, xUlamFront, C - fw, C + fw],
+      [ulamBack, xUlamFront, C - fw, C - fw + 1],
+      [ulamBack, xUlamFront, C + fw - 1, C + fw],
+      [ulamBack, ulamBack + 1, C - fw, C - bw],
+      [ulamBack, ulamBack + 1, C + bw, C + fw],
+      [west, ulamBack, C - bw, C - bw + 1],
+      [west, ulamBack, C + bw - 1, C + bw],
+      [west, west + 1, C - bw, C + bw],
+    ];
+    const spikes: Vector3[] = [];
+    for (const [x0, x1, z0, z1] of edges) {
+      b.box(x0, x1, top, pTop, z0, z1, marble, MARBLE_TILE);
+      const alongX = x1 - x0 > z1 - z0;
+      const len = alongX ? x1 - x0 : z1 - z0;
+      for (let d = 0.3; d < len; d += 0.6) {
+        spikes.push(alongX ? new Vector3(x0 + d, pTop, (z0 + z1) / 2) : new Vector3((x0 + x1) / 2, pTop, z0 + d));
+      }
+    }
+    const iron = new MeshStandardMaterial({ color: 0x3b3a38, metalness: 0.8, roughness: 0.45 });
+    const blade = new BoxGeometry(0.06, H.kalehOrev, 0.3);
+    blade.translate(0, H.kalehOrev / 2, 0);
+    const orev = new InstancedMesh(blade, iron, spikes.length);
+    const mtx2 = new Matrix4();
+    spikes.forEach((p, i) => orev.setMatrixAt(i, mtx2.makeTranslation(p.x, p.y, p.z)));
+    orev.name = 'kaleh-orev';
+    b.group.add(orev);
+  }
+  // the ledges (rovdin) up the Ulam's front: an amah plain, then a 3-amah ledge, to the top (Rambam 4:9)
+  {
+    const { plain, ledge } = H.rovdin;
+    const proud = 0.35;
+    const gw = H.ulamGate.width / 2;
+    for (let y = fl + plain; y + ledge <= top; y += plain + ledge) {
+      const segs: [number, number][] = y < fl + H.ulamGate.height + 10 ? [[C - fw, C - gw - 6], [C + gw + 6, C + fw]] : [[C - fw, C + fw]];
+      for (const [z0, z1] of segs) b.box(xUlamFront, xUlamFront + proud, y, y + ledge, z0, z1, marble, MARBLE_TILE, false);
+    }
+  }
+  // five oak lintels above the Ulam opening, with a course of stones between each (Rambam 4:8)
+  {
+    const oak = new MeshStandardMaterial({ color: 0x7b5a3a, roughness: 0.75 });
+    const g = new Group();
+    g.name = 'item:malteraot';
+    gates.malteraot = g;
+    b.group.add(g);
+    const gw = H.ulamGate.width / 2;
+    for (let i = 0; i < H.malteraot; i++) {
+      const half = gw + 1 + i;
+      const y = fl + H.ulamGate.height + i * 2;
+      g.add(b.box(xUlamFront - 0.2, xUlamFront + 0.55, y, y + 1, C - half, C + half, oak, 3, false));
+      g.add(b.box(xUlamFront - 0.2, xUlamFront + 0.45, y + 1, y + 2, C - half, C + half, marble, MARBLE_TILE, false));
+    }
+  }
+  // two small doors (pishpashim) on either side of the great gate of the Heichal. Through the
+  // northern one a kohen went in, between the walls, to open the great gate from inside; the
+  // southern one was never opened (Rambam 4:6).
+  {
+    const ulamInW = e(H.ulamWall + H.ulam);
+    const g = new Group();
+    g.name = 'item:pishpashim';
+    gates.pishpashim = g;
+    b.group.add(g);
+    for (const s of [-1, 1]) {
+      const z = C + s * 16;
+      g.add(b.box(ulamInW + 0.02, ulamInW + 0.2, fl, fl + 7, z - 2, z + 2, goldDoor, 2, false));
+      g.add(b.box(ulamInW + 0.02, ulamInW + 0.12, fl, fl + 7.5, z - 2.5, z + 2.5, nikanorBronze, 2, false));
+    }
+  }
+
   // ============ The Soreg (low lattice fence) around the Cheil ============
+  // Inside the Har HaBayit wall stood the Soreg, 10 tefachim high, and inside it the Cheil, 10 amot.
+  // The Greek kings broke 13 breaches in it; when they were repaired, the Sages ordained 13
+  // bows facing them (Middot 2:3; Rambam, Beit HaBechirah 5:3).
+  const cheil = new Group();
+  cheil.name = 'item:cheil';
+  b.group.add(cheil);
+  gates.cheil = cheil; // listed with the gates so the explorer gives it an info card
   const sx0 = AW - t - CHEIL.width;
   const sx1 = ENE + t + CHEIL.width;
   const sz0 = ZN - t - CHEIL.width;
   const sz1 = ZS + t + CHEIL.width;
+  const opening = 8; // gap opposite the main gate
+  // Lishkat HaGazit's chol half, and the steps down from Beit HaMoked's door to the Cheil,
+  // cross the line of the Soreg on the north
+  const gazitGap: [number, number] = [gazitX[0] - 0.3, gazitX[1] + 0.3];
+  const mokedCx = (mokedX[0] + mokedX[1]) / 2;
+  const mokedGap: [number, number] = [mokedCx - 3, mokedCx + 3];
+  const northGap = (x: number) => (x > gazitGap[0] && x < gazitGap[1]) || (x > mokedGap[0] && x < mokedGap[1]);
+  // the 13 repaired breaches, spread around the four sides (ASSUMPTION: where they were)
+  const BREACH = 3;
+  const breaches: { x: number; z: number; alongX: boolean }[] = [];
+  const north = [AW + 20, AW + 92, ENW + 30, ENW + 95];
+  const south = [AW + 15, AW + 70, AW + 120, ENW + 25, ENW + 75, ENW + 120];
+  for (const x of north) breaches.push({ x, z: sz0, alongX: true });
+  for (const x of south) breaches.push({ x, z: sz1, alongX: true });
+  breaches.push({ x: sx0, z: C - 35, alongX: false }, { x: sx0, z: C + 35, alongX: false });
+  breaches.push({ x: sx1, z: C + 40, alongX: false });
+  const inBreach = (x: number, z: number) => breaches.some((p) =>
+    p.alongX ? Math.abs(z - p.z) < 0.01 && Math.abs(x - p.x) < BREACH / 2 : Math.abs(x - p.x) < 0.01 && Math.abs(z - p.z) < BREACH / 2);
   const posts: Vector3[] = [];
   const spacing = 0.6;
-  const opening = 8; // gap opposite the main gate
-  for (let x = sx0; x <= sx1; x += spacing) posts.push(new Vector3(x, 0, sz0), new Vector3(x, 0, sz1));
+  for (let x = sx0; x <= sx1; x += spacing) {
+    if (!northGap(x) && !inBreach(x, sz0)) posts.push(new Vector3(x, 0, sz0));
+    if (!inBreach(x, sz1)) posts.push(new Vector3(x, 0, sz1));
+  }
   for (let z = sz0 + spacing; z < sz1; z += spacing) {
-    posts.push(new Vector3(sx0, 0, z));
-    if (Math.abs(z - C) > opening) posts.push(new Vector3(sx1, 0, z));
+    if (!inBreach(sx0, z)) posts.push(new Vector3(sx0, 0, z));
+    if (Math.abs(z - C) > opening && !inBreach(sx1, z)) posts.push(new Vector3(sx1, 0, z));
   }
   const postGeo = new BoxGeometry(0.12, CHEIL.soregHeight, 0.12);
   postGeo.translate(0, CHEIL.soregHeight / 2, 0);
@@ -340,19 +558,40 @@ export function buildTemple(): Temple {
   const mtx = new Matrix4();
   posts.forEach((p, i) => inst.setMatrixAt(i, mtx.makeTranslation(p.x, p.y, p.z)));
   inst.castShadow = true;
-  b.group.add(inst);
+  cheil.add(inst);
   // rails
   const railH = CHEIL.soregHeight;
   for (const [x0, x1, z0, z1] of [
-    [sx0, sx1, sz0 - 0.1, sz0 + 0.1],
+    [sx0, mokedGap[0], sz0 - 0.1, sz0 + 0.1],
+    [mokedGap[1], gazitGap[0], sz0 - 0.1, sz0 + 0.1],
+    [gazitGap[1], sx1, sz0 - 0.1, sz0 + 0.1],
     [sx0, sx1, sz1 - 0.1, sz1 + 0.1],
     [sx0 - 0.1, sx0 + 0.1, sz0, sz1],
     [sx1 - 0.1, sx1 + 0.1, sz0, C - opening],
     [sx1 - 0.1, sx1 + 0.1, C + opening, sz1],
   ] as const) {
-    b.box(x0, x1, railH - 0.15, railH, z0, z1, soregMat, 2);
-    b.box(x0, x1, railH * 0.45, railH * 0.45 + 0.12, z0, z1, soregMat, 2, false);
+    cheil.add(b.box(x0, x1, railH - 0.15, railH, z0, z1, soregMat, 2));
+    cheil.add(b.box(x0, x1, railH * 0.45, railH * 0.45 + 0.12, z0, z1, soregMat, 2, false));
   }
+  // each breach was closed again: a stretch of newer, paler fence, solid rather than latticed,
+  // with a low stone before it where people bowed
+  const repairMat = new MeshStandardMaterial({ color: 0xc2a27a, roughness: 0.7 });
+  const bowStone = new MeshStandardMaterial({ color: 0xd8cfbf, roughness: 0.9 });
+  breaches.forEach((p, i) => {
+    const h = BREACH / 2;
+    const inward = p.alongX ? (p.z === sz0 ? 1 : -1) : (p.x === sx0 ? 1 : -1);
+    if (p.alongX) {
+      cheil.add(b.box(p.x - h, p.x + h, 0, railH - 0.15, p.z - 0.07, p.z + 0.07, repairMat, 2));
+      cheil.add(b.box(p.x - 0.4, p.x + 0.4, 0, 0.08, p.z - inward * 1.2 - 0.3, p.z - inward * 1.2 + 0.3, bowStone, 2, false));
+    } else {
+      cheil.add(b.box(p.x - 0.07, p.x + 0.07, 0, railH - 0.15, p.z - h, p.z + h, repairMat, 2));
+      cheil.add(b.box(p.x - inward * 1.2 - 0.3, p.x - inward * 1.2 + 0.3, 0, 0.08, p.z - 0.4, p.z + 0.4, bowStone, 2, false));
+    }
+    const a = new Object3D();
+    a.name = `anchor:pirtzah-${i}`;
+    a.position.set(p.x, 0, p.z);
+    cheil.add(a);
+  });
 
   const layout: Layout = {
     C, AW, AE, ZN, ZS, xYisrael, xUlamFront,
