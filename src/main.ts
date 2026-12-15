@@ -6,6 +6,8 @@ import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality'
 import { Experience } from './engine/experience';
 import { Hud } from './ui/hud';
 import { addInteractPrompt, addRescueUi, addSoundButton } from './ui/sound-ui';
+import { addShortcuts } from './ui/shortcuts';
+import { setupFreeCursor } from './ui/free-cursor';
 import { addTouchSticks } from './ui/touch-sticks';
 import { addGuideUi, addHeldBadge, addHuntUi } from './ui/activity-ui';
 import { ITEMS } from './ui/info-content';
@@ -65,12 +67,34 @@ const sticks = touch ? addTouchSticks(player) : null;
 addSoundButton(life.audio);
 addInteractPrompt(life.interactions);
 addRescueUi(player);
+addShortcuts();
 
+const showMenu = () => {
+  player.enabled = false;
+  hud.showOverlay(true);
+  life.audio.setPaused(true); // the menu is quiet
+};
+const cursor = touch
+  ? null
+  : setupFreeCursor({
+      canvas: stage.renderer.domElement,
+      playing: () => player.enabled,
+      lock: () => player.lockPointer(),
+      showMenu,
+    });
 document.addEventListener('pointerlockchange', () => {
+  // a window (info card, map, list) let the mouse go: keep playing, no menu
+  if (cursor?.isFree()) return;
   if (!touch && document.pointerLockElement !== stage.renderer.domElement) {
     player.enabled = false;
     hud.showOverlay(true);
+    life.audio.setPaused(true); // the menu is quiet
   }
+});
+// no sound from a hidden tab either
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) life.audio.setPaused(true);
+  else if (player.enabled || touch) life.audio.setPaused(false);
 });
 
 // Build the world on the next frame so the title screen paints first.

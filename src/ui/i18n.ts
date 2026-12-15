@@ -6,8 +6,8 @@ const strings = {
   start: { he: 'לחצו כדי להתחיל', en: 'Click to start' },
   startTouch: { he: 'געו כדי להתחיל', en: 'Tap to start' },
   helpDesktop: {
-    he: 'הליכה: W A S D או החצים · הסתכלות: עכבר · ריצה: Shift · יציאה: Esc',
-    en: 'Walk: W A S D or arrows · Look: mouse · Run: Shift · Exit: Esc',
+    he: 'הליכה: W A S D או החצים · הסתכלות: עכבר · ריצה: Shift · יציאה: Esc · כל המקשים: K',
+    en: 'Walk: W A S D or arrows · Look: mouse · Run: Shift · Exit: Esc · All keys: K',
   },
   helpTouch: {
     he: 'הליכה: גררו בצד שמאל · הסתכלות: גררו בצד ימין',

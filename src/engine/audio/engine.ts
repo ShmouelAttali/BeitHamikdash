@@ -85,6 +85,8 @@ export class AudioEngine {
     this.applySpace(0);
   }
 
+  private paused = false;
+
   get isMuted(): boolean {
     return this.muted;
   }
@@ -95,6 +97,7 @@ export class AudioEngine {
 
   /** Must be called from a click/tap handler. Builds the sounds on first call. */
   unlock(): void {
+    this.paused = false;
     void this.ctx.resume();
     if (this.unlocked) return;
     this.unlocked = true;
@@ -113,6 +116,17 @@ export class AudioEngine {
   whenReady(fn: () => void): void {
     if (this.unlocked) fn();
     else this.readyFns.push(fn);
+  }
+
+  /** Silence everything while a menu is open (or the tab is hidden); resume after. */
+  setPaused(p: boolean): void {
+    this.paused = p;
+    if (p) void this.ctx.suspend();
+    else if (this.unlocked) void this.ctx.resume();
+  }
+
+  get isPaused(): boolean {
+    return this.paused;
   }
 
   setMuted(m: boolean): void {

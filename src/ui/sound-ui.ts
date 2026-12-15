@@ -22,7 +22,7 @@ export function addSoundButton(audio: AudioEngine): HTMLButtonElement {
   };
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
-    audio.unlock();
+    if (!audio.isPaused) audio.unlock(); // in the menu: change the setting, stay quiet
     audio.setMuted(!audio.isMuted);
     render();
   });
