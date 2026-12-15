@@ -6,6 +6,8 @@
  * Esc closes the open window.
  */
 
+import { lang, onLangChange } from './i18n';
+
 const PANELS = ['.info-card', '.map-modal', '.hunt-panel', '.keys-panel', '.tamid-picker'];
 
 function visible(el: Element | null): el is HTMLElement {
@@ -50,10 +52,32 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
     }
   };
   new MutationObserver(check).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-  document.addEventListener('pointerlockerror', () => {
-    // the browser refused to capture the mouse again: fall back to the menu
-    if (h.playing() && !openPanel()) h.showMenu();
+  // If the browser refuses to capture the mouse again, the "click to look around"
+  // hint shows instead (any click on the scene captures it).
+  // no browser right-click menu over the game
+  addEventListener('contextmenu', (e) => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
   });
+  // a click on the scene always brings mouse-look back
+  h.canvas.addEventListener('mousedown', () => {
+    if (h.playing() && !openPanel() && document.pointerLockElement !== h.canvas) h.lock();
+  });
+  // "click to look around" while the mouse is free and nothing is open
+  const hint = document.createElement('div');
+  hint.className = 'look-hint';
+  hint.hidden = true;
+  document.body.appendChild(hint);
+  const renderHint = () => {
+    // only touch the DOM on a real change: this runs from a MutationObserver
+    const text = lang() === 'he' ? '🖱 לחצו על המסך כדי להסתכל סביב עם העכבר' : '🖱 Click the scene to look around with the mouse';
+    if (hint.textContent !== text) hint.textContent = text;
+    const hide = !(h.playing() && !openPanel() && document.pointerLockElement !== h.canvas);
+    if (hint.hidden !== hide) hint.hidden = hide;
+  };
+  document.addEventListener('pointerlockchange', renderHint);
+  new MutationObserver(renderHint).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  onLangChange(renderHint);
   addEventListener('keydown', (e) => {
     if (e.code !== 'Escape' || !free) return;
     const p = openPanel();
