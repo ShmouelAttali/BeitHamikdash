@@ -249,7 +249,7 @@ export function gateSound(ctx: BaseAudioContext, seconds = 3.5, heavy = true): A
   //  - friction: the leaf dragging, as low filtered noise
   //  - creaks: short bursts of stick-slip clicks (the hinge pin catching and
   //    letting go) ringing the wood's own resonances
-  //  - the close: a dull wooden thud, then the iron latch dropping
+  //  - the close: a dull wooden thud, then the bar knocking into place
   const sr = ctx.sampleRate;
   const len = Math.floor(sr * seconds);
   const buf = ctx.createBuffer(2, len, sr);
@@ -296,18 +296,22 @@ export function gateSound(ctx: BaseAudioContext, seconds = 3.5, heavy = true): A
 
     // the close: wooden thud, then the latch
     const thud = Math.floor(closeAt * sr);
+    const boom = new Float32Array(Math.floor(sr * 0.6));
     let n = 0;
-    for (let i = 0; i < sr * 0.6 && thud + i < len; i++) {
+    for (let i = 0; i < boom.length; i++) {
       const t = i / sr;
       n = (n + 0.2 * (r() * 2 - 1)) / 1.2;
-      d[thud + i] += (Math.sin(2 * Math.PI * (heavy ? 48 : 75) * t) * Math.exp(-t / 0.13) * 1.1 + n * 6 * Math.exp(-t / 0.03)) * (heavy ? 1 : 0.6);
+      boom[i] = (Math.sin(2 * Math.PI * (heavy ? 48 : 75) * t) * Math.exp(-t / 0.13) * 1.1 + n * 6 * Math.exp(-t / 0.03)) * (heavy ? 1 : 0.6);
     }
-    const latch = thud + Math.floor(sr * (heavy ? 0.14 : 0.09));
-    for (let i = 0; i < sr * 0.35 && latch + i < len; i++) {
-      const t = i / sr;
-      const ring = Math.sin(2 * Math.PI * 1180 * t) * 0.5 + Math.sin(2 * Math.PI * 2710 * t) * 0.3 + Math.sin(2 * Math.PI * 4230 * t) * 0.2;
-      d[latch + i] += ring * Math.exp(-t / 0.06) * (heavy ? 0.28 : 0.18) + (i < sr * 0.004 ? (r() * 2 - 1) * 0.5 : 0);
-    }
+    biquad(boom, sr, 'lp', heavy ? 500 : 700); // wood is dull: no bright edge on the hit
+    for (let i = 0; i < boom.length && thud + i < len; i++) d[thud + i] += boom[i];
+    // the bar dropping into its brackets: a dull, short knock (no ringing metal)
+    const bar = thud + Math.floor(sr * (heavy ? 0.16 : 0.1));
+    const knock = new Float32Array(Math.floor(sr * 0.12));
+    for (let i = 0; i < knock.length; i++) knock[i] = (r() * 2 - 1) * Math.exp(-i / sr / 0.012);
+    biquad(knock, sr, 'bp', heavy ? 260 : 340, 1.4);
+    biquad(knock, sr, 'lp', 900);
+    for (let i = 0; i < knock.length && bar + i < len; i++) d[bar + i] += knock[i] * (heavy ? 2.2 : 1.6);
 
     // fade the edges
     for (let i = 0; i < len; i++) {
