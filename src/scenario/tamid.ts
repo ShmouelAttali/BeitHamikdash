@@ -689,15 +689,16 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       tools: ['machta', 'kaf'],
       serve: async (c) => {
         // taking the machta or the kaf in free play starts here, after the magrefah
-        if (!c.joined) {
-          const magrefah = find('item:magrefah');
-          const mgAt = magrefah ? wp(magrefah) : null;
-          const mgSpot = mgAt ? S(mgAt.x + 2.5, mgAt.z, 90, y0) : between;
-          const s = magrefah ?? c.spot(between.x - 2, between.y, between.z, [2, 3.5, 2]);
-          await c.press(s, L('לזרוק את המגרפה', 'Throw the magrefah'), L('לכו בין האולם למזבח, הביטו ברצפה ולחצו E', 'Go between the Ulam and the Mizbeach, look at the floor and press E'), { where: mgSpot, range: 8, hit: magrefah ? [2, 3.5, 2] : undefined });
-          sound('gate', 1.3);
-          c.say(L('💥 בום! בכל ירושלים לא שמעו איש את רעהו מקול המגרפה', '💥 BOOM! All over Yerushalayim no one could hear his friend over the magrefah'), 'done');
-          await c.sleep(1500);
+        magrefahThrow: {
+        if (c.joined) break magrefahThrow;
+        const magrefah = find('item:magrefah');
+        const mgAt = magrefah ? wp(magrefah) : null;
+        const mgSpot = mgAt ? S(mgAt.x + 2.5, mgAt.z, 90, y0) : between;
+        const s = magrefah ?? c.spot(between.x - 2, between.y, between.z, [2, 3.5, 2]);
+        await c.press(s, L('לזרוק את המגרפה', 'Throw the magrefah'), L('לכו בין האולם למזבח, הביטו ברצפה ולחצו E', 'Go between the Ulam and the Mizbeach, look at the floor and press E'), { where: mgSpot, range: 8, hit: magrefah ? [2, 3.5, 2] : undefined });
+        sound('gate', 1.3);
+        c.say(L('💥 בום! בכל ירושלים לא שמעו איש את רעהו מקול המגרפה', '💥 BOOM! All over Yerushalayim no one could hear his friend over the magrefah'), 'done');
+        await c.sleep(1500);
         }
         const start = ketoretCount;
         const tools = life.tools;
