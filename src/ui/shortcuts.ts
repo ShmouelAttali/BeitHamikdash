@@ -8,7 +8,7 @@ import { lang, onLangChange } from './i18n';
  */
 
 interface Row {
-  keys: string;
+  keys: string | Label;
   label: Label;
 }
 
@@ -26,8 +26,14 @@ const BUTTONS: { selector: string; code: string; key: string; label: Label; leav
 const OTHER: Row[] = [
   { keys: 'W A S D / ← ↑ → ↓', label: { he: 'הליכה', en: 'Walk' } },
   { keys: 'Shift', label: { he: 'ריצה', en: 'Run' } },
-  { keys: '🖱', label: { he: 'הסתכלות', en: 'Look around' } },
-  { keys: 'E / 🖱', label: { he: 'לקחת, להשתמש, לפתוח, לקרוא על כלי', en: 'Take, use, open, read about an item' } },
+  {
+    keys: { he: 'הזזת העכבר', en: 'Move the mouse' },
+    label: {
+      he: 'להסתכל סביב. אם העכבר לא מסובב את המבט, לחצו פעם אחת על המסך',
+      en: "Look around. If moving the mouse doesn't turn the view, click once on the scene",
+    },
+  },
+  { keys: { he: 'E / קליק שמאלי', en: 'E / Left click' }, label: { he: 'לקחת, להשתמש, לפתוח, לקרוא על כלי', en: 'Take, use, open, read about an item' } },
   { keys: 'Q', label: { he: 'להחזיר כלי שביד', en: 'Put back the tool in your hand' } },
   { keys: 'N', label: { he: 'עבודת התמיד: השלב הבא', en: 'Tamid: next step' } },
   { keys: 'T', label: { he: 'עבודת התמיד: ללכת למקום', en: 'Tamid: walk me there' } },
@@ -55,7 +61,7 @@ export function addShortcuts(): void {
     btn.title = t(T.title);
     const rows = [...BUTTONS.map((b) => ({ keys: b.key, label: b.label })), ...OTHER];
     panel.innerHTML = `<h2>⌨ ${t(T.title)}</h2><table>${rows
-      .map((r) => `<tr><td>${r.keys.split(' / ').map((k) => `<kbd>${k}</kbd>`).join(' / ')}</td><td>${t(r.label)}</td></tr>`)
+      .map((r) => `<tr><td>${(typeof r.keys === 'string' ? r.keys : t(r.keys)).split(' / ').map((k) => `<kbd>${k}</kbd>`).join(' / ')}</td><td>${t(r.label)}</td></tr>`)
       .join('')}</table><div class="row"><button class="go">${t(T.close)}</button></div>`;
     panel.querySelector('button')!.addEventListener('click', () => (panel.hidden = true));
   };
