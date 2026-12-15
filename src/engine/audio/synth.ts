@@ -249,6 +249,7 @@ export function gateSound(ctx: BaseAudioContext, seconds = 3.5, heavy = true): A
   //  - friction: the leaf dragging, as low filtered noise
   //  - creaks: short bursts of stick-slip clicks (the hinge pin catching and
   //    letting go) ringing the wood's own resonances
+  //  - the gate: a small hinge squeak just before it shuts
   //  - the close: a dull wooden thud, then the bar knocking into place
   const sr = ctx.sampleRate;
   const len = Math.floor(sr * seconds);
@@ -264,11 +265,11 @@ export function gateSound(ctx: BaseAudioContext, seconds = 3.5, heavy = true): A
       last = (last + 0.02 * (r() * 2 - 1)) / 1.02;
       d[i] = last;
     }
-    biquad(d, sr, 'lp', heavy ? 220 : 380);
+    biquad(d, sr, 'lp', heavy ? 150 : 380);
     for (let i = 0; i < len; i++) {
       const t = i / sr;
       const moving = t < closeAt ? Math.min(1, t / 0.25) * (0.6 + 0.4 * Math.sin(t * 2.1 + c)) : 0;
-      d[i] *= moving * (heavy ? 5 : 3);
+      d[i] *= moving * (heavy ? 7 : 3);
     }
 
     // creaks
@@ -280,30 +281,50 @@ export function gateSound(ctx: BaseAudioContext, seconds = 3.5, heavy = true): A
       let t = start;
       while (t < start + dur && t < closeAt) {
         const u = (t - start) / dur;
-        const rate = (heavy ? 22 : 40) + (heavy ? 45 : 70) * Math.sin(Math.PI * u) + r() * 12; // clicks per second
+        const rate = (heavy ? 16 : 40) + (heavy ? 30 : 70) * Math.sin(Math.PI * u) + r() * 12; // clicks per second
         const env = Math.sin(Math.PI * u);
         const i = Math.floor(t * sr);
         if (i < len) clicks[i] += (0.5 + r() * 0.5) * env * (r() < 0.9 ? 1 : -1);
         t += (1 / rate) * (0.7 + r() * 0.6); // irregular, so it never becomes a note
       }
     }
-    const woods = heavy ? [[260, 5, 1], [610, 7, 0.7], [1380, 9, 0.35], [2900, 10, 0.12]] : [[420, 6, 1], [980, 8, 0.6], [2100, 10, 0.25]];
+    const woods = heavy ? [[150, 4, 1.2], [340, 6, 0.8], [780, 8, 0.35], [1600, 9, 0.1]] : [[420, 6, 1], [980, 8, 0.6], [2100, 10, 0.25]];
     for (const [f, q, g] of woods) {
       const band = clicks.slice();
       biquad(band, sr, 'bp', f * (1 + (r() - 0.5) * 0.04), q);
       for (let i = 0; i < len; i++) d[i] += band[i] * g * 3;
     }
 
+    // the gate: a short hinge squeak in the last moment of the swing
+    if (heavy) {
+      const sq = new Float32Array(len);
+      const s0 = closeAt - 0.42;
+      const sDur = 0.3;
+      let t = s0;
+      while (t < s0 + sDur) {
+        const u = (t - s0) / sDur;
+        const rate = 650 + 450 * u + r() * 60; // fast stick-slip: a squeak, rising
+        const i = Math.floor(t * sr);
+        sq[i] += Math.sin(Math.PI * u) * (0.6 + r() * 0.4);
+        t += (1 / rate) * (0.9 + r() * 0.2);
+      }
+      biquad(sq, sr, 'bp', 1150, 3);
+      biquad(sq, sr, 'lp', 2600);
+      for (let i = 0; i < len; i++) d[i] += sq[i] * 1.6;
+    }
+
     // the close: wooden thud, then the latch
     const thud = Math.floor(closeAt * sr);
-    const boom = new Float32Array(Math.floor(sr * 0.6));
+    const boom = new Float32Array(Math.floor(sr * (heavy ? 0.9 : 0.6)));
     let n = 0;
     for (let i = 0; i < boom.length; i++) {
       const t = i / sr;
       n = (n + 0.2 * (r() * 2 - 1)) / 1.2;
-      boom[i] = (Math.sin(2 * Math.PI * (heavy ? 48 : 75) * t) * Math.exp(-t / 0.13) * 1.1 + n * 6 * Math.exp(-t / 0.03)) * (heavy ? 1 : 0.6);
+      boom[i] = heavy
+        ? Math.sin(2 * Math.PI * 34 * t) * Math.exp(-t / 0.28) * 1.4 + Math.sin(2 * Math.PI * 68 * t) * Math.exp(-t / 0.12) * 0.6 + n * 7 * Math.exp(-t / 0.05)
+        : (Math.sin(2 * Math.PI * 75 * t) * Math.exp(-t / 0.13) * 1.1 + n * 6 * Math.exp(-t / 0.03)) * 0.6;
     }
-    biquad(boom, sr, 'lp', heavy ? 500 : 700); // wood is dull: no bright edge on the hit
+    biquad(boom, sr, 'lp', heavy ? 320 : 700); // wood is dull: no bright edge on the hit
     for (let i = 0; i < boom.length && thud + i < len; i++) d[thud + i] += boom[i];
     // the bar dropping into its brackets: a dull, short knock (no ringing metal)
     const bar = thud + Math.floor(sr * (heavy ? 0.16 : 0.1));
