@@ -31,12 +31,14 @@ export class Hud {
     document.body.appendChild(toolbar);
 
     const langBtn = document.createElement('button');
+    langBtn.className = 'lang-btn';
     langBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       setLang(lang() === 'he' ? 'en' : 'he');
     });
 
     const qLabel = document.createElement('label');
+    qLabel.className = 'quality-pick';
     const qText = document.createElement('span');
     const qSel = document.createElement('select');
     qSel.addEventListener('change', () => {

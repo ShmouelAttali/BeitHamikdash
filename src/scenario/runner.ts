@@ -35,6 +35,12 @@ export interface Sub {
   where?: Spot | (() => Spot | null);
   /** What to look at from there ("take me there" turns you to face it). */
   look?: Vector3 | (() => Vector3 | null);
+  /**
+   * What E (or the action button) works on here. Standing at the beacon is
+   * enough to use it, without aiming at it: small things are hard to aim at
+   * on a phone.
+   */
+  target?: Object3D | (() => Object3D | null);
 }
 
 export interface StepDef {
@@ -102,6 +108,15 @@ export class ScenarioRunner {
   ) {
     this.beacon.visible = false;
     life.scene.add(this.beacon);
+    // Standing at the step's spot, its action is offered whatever is in the crosshair
+    // (small things are hard to aim at on a phone, and the Duchan's music is right by the gate).
+    const I = life.interactions as unknown as { update: (c: Camera) => void; set: (it: Interactable | null) => void };
+    const update = I.update.bind(life.interactions);
+    I.update = (cam) => {
+      const near = this.nearAction();
+      if (near) I.set(near);
+      else update(cam);
+    };
     addEventListener('keydown', (e) => {
       if (!this.state || e.repeat) return;
       if (e.code === 'KeyN') this.next();
@@ -186,6 +201,26 @@ export class ScenarioRunner {
       (this.player as unknown as { pitch: number }).pitch = Math.max(-0.75, Math.min(0.3, Math.atan2(look.y - eyeY, Math.max(0.5, Math.hypot(look.x - x, look.z - z)))));
     }
     this.lastOk = null;
+  }
+
+  /** The step's action, if the player is standing where it is done. */
+  private nearAction(): Interactable | null {
+    const sub = this.state?.sub;
+    if (!sub?.target || this.state?.watching) return null;
+    const target = typeof sub.target === 'function' ? sub.target() : sub.target;
+    if (!target) return null;
+    const p = this.player.position;
+    const w = this.where();
+    const l = typeof sub.look === 'function' ? sub.look() : sub.look;
+    const atSpot = !!w && Math.hypot(w.x - p.x, w.z - p.z) < 4.5 && Math.abs(w.y - p.y) < 4;
+    const close = !!l && this.life.eye.distanceTo(l) < 6;
+    if (!atSpot && !close) return null;
+    const items = (this.life.interactions as unknown as { items: Map<Object3D, Interactable[]> }).items;
+    for (let o: Object3D | null = target; o; o = o.parent) {
+      const it = items.get(o)?.find((x) => x.enabled?.() ?? true);
+      if (it) return it;
+    }
+    return null;
   }
 
   where(): Spot | null {
@@ -295,7 +330,7 @@ export class ScenarioRunner {
         const box = new Box3().setFromObject(object);
         const look = o.look?.clone() ?? box.getCenter(new Vector3());
         const where = o.where ?? { x: look.x, z: look.z, y: box.min.y };
-        this.ctx.sub({ hint, where, look });
+        this.ctx.sub({ hint, where, look, target: object });
         if (o.hit) {
           // a bigger invisible box around small things, so they are easy to aim at
           const hb = hitBox(...o.hit);
