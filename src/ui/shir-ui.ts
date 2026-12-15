@@ -31,12 +31,6 @@ const T = {
   bow: { he: '🙇 וכל העם משתחווים', en: '🙇 And all the people bow down' },
   part: (s: number, n: number, v: number): L => ({ he: `חלק ${s + 1} מתוך ${n} · פסוק ${v + 1}`, en: `Part ${s + 1} of ${n} · verse ${v + 1}` }),
   stop: { he: 'הפסקה', en: 'Stop' },
-  chalilOn: { he: '✓ החליל מנגן', en: '✓ Chalil playing' },
-  chalilOff: { he: '+ להוסיף חליל', en: '+ Add the chalil' },
-  chalilTip: {
-    he: 'החליל ניגן לפני המזבח רק ב-12 ימים בשנה: שחיטת הפסח, פסח שני, יום טוב ראשון של פסח, שבועות ושמונת ימי החג (ערכין ב, ג)',
-    en: 'The chalil played before the Mizbeach only 12 days a year: the Pesach and Pesach Sheni offerings, the first day of Pesach, Shavuot and the 8 days of Sukkot (Arachin 2:3)',
-  },
   instruments: (chalil: boolean): L => ({
     he: `לויים שרים · ילדי הלויים · כינורות · נבלים · צלצל · חצוצרות${chalil ? ' · חלילים' : ''}`,
     en: `Levi'im singing · Levite boys · kinnorot · nevalim · cymbal · trumpets${chalil ? ' · chalilim' : ''}`,
@@ -75,7 +69,7 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
     <div class="verse he" dir="rtl" lang="he"></div>
     <div class="verse en" dir="ltr" lang="en"></div>
     <div class="bar"><i></i></div>
-    <div class="foot"><span class="inst"></span><button class="rec" type="button"></button><button class="chalil" type="button"></button></div>
+    <div class="foot"><span class="inst"></span><button class="rec" type="button"></button></div>
     <div class="sync" hidden><div class="msg"></div><textarea readonly hidden></textarea></div>
     <div class="foot tune"></div>`;
   document.body.appendChild(el);
@@ -87,7 +81,6 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
   const en = $('.verse.en');
   const bar = $<HTMLElement>('.bar i');
   const inst = $('.inst');
-  const chalilBtn = $<HTMLButtonElement>('.chalil');
   const tune = $('.tune');
   const recBtn = $<HTMLButtonElement>('.rec');
   const syncBox = $('.sync');
@@ -116,11 +109,6 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
     return b;
   });
   close.addEventListener('click', () => music.stop());
-  chalilBtn.addEventListener('click', () => {
-    music.chalil = !music.withChalil;
-    if (music.isPlaying) music.day = music.day; // restart with or without it
-    render();
-  });
 
   recBtn.addEventListener('click', () => {
     music.useRecording = !music.useRecording;
@@ -204,10 +192,6 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
     recBtn.classList.toggle('on', music.useRecording);
     recBtn.title = T.recTip[l];
     const usingRec = !!rec && music.useRecording;
-    chalilBtn.hidden = usingRec;
-    chalilBtn.textContent = (music.withChalil ? T.chalilOn : T.chalilOff)[l];
-    chalilBtn.classList.toggle('on', music.withChalil);
-    chalilBtn.title = T.chalilTip[l];
     inst.textContent = T.instruments(music.withChalil)[l];
     const st = music.style(d);
     tune.textContent = usingRec && rec
