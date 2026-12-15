@@ -12,7 +12,7 @@ export interface QualitySettings {
 }
 
 const SETTINGS: Record<QualityTier, QualitySettings> = {
-  low: { maxPixelRatio: 0.75, shadowMapSize: 1024, shadows: false, anisotropy: 2, viewDistance: 1500 },
+  low: { maxPixelRatio: 0.75, shadowMapSize: 1024, shadows: true, anisotropy: 2, viewDistance: 1500 },
   medium: { maxPixelRatio: 1, shadowMapSize: 2048, shadows: true, anisotropy: 4, viewDistance: 2500 },
   high: { maxPixelRatio: 1.5, shadowMapSize: 4096, shadows: true, anisotropy: 8, viewDistance: 4000 },
   ultra: { maxPixelRatio: 2, shadowMapSize: 8192, shadows: true, anisotropy: 16, viewDistance: 6000 },

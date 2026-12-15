@@ -5,6 +5,9 @@ import {
   Fog,
   HemisphereLight,
   MathUtils,
+  Mesh,
+  MeshBasicMaterial,
+  CircleGeometry,
   PCFShadowMap,
   PerspectiveCamera,
   PMREMGenerator,
@@ -15,6 +18,14 @@ import {
 } from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { settingsFor, type QualitySettings, type QualityTier } from './quality';
+
+// Lighting balance, tuned together (ACES tone mapping).
+const EXPOSURE = 0.5;
+const SUN = 3.2;
+const HEMI = 0.2;
+const ENV = 0.5;
+/** Half-width of the shadow box around the player, in amot (tall walls at a low sun need it wide). */
+const SHADOW_SPAN = 160;
 
 /**
  * Renderer, camera, sky, sun and image-based lighting.
@@ -29,13 +40,15 @@ export class Stage {
   private pmrem: PMREMGenerator;
   private sunDir = new Vector3();
   private resolutionScale = 1;
+  /** Colour of the sunlit ground as the environment map sees it (call setSun to rebuild). */
+  groundBounce = new Color(0xffe0b0);
   quality: QualitySettings;
 
   constructor(container: HTMLElement, public tier: QualityTier) {
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.5;
+    this.renderer.toneMappingExposure = EXPOSURE;
     this.renderer.shadowMap.type = PCFShadowMap;
     container.appendChild(this.renderer.domElement);
 
@@ -53,11 +66,14 @@ export class Stage {
 
     this.scene.fog = new Fog(new Color(0xd8cdb8), 600, this.quality.viewDistance);
 
-    this.scene.add(new HemisphereLight(0xcfdcf0, 0x9a8060, 0.25));
+    // A little sky/ground fill; most of the soft light now comes from the environment map.
+    this.scene.add(new HemisphereLight(0xcfdcf0, 0x9a8060, HEMI));
 
-    this.sun = new DirectionalLight(0xfff1d6, 3.2);
+    this.sun = new DirectionalLight(0xfff1d6, SUN);
     this.sun.shadow.bias = -0.0002;
     this.sun.shadow.normalBias = 0.04;
+    // PCFShadowMap samples a disk of this many texels: soft edges (PCFSoftShadowMap is gone in r187)
+    this.sun.shadow.radius = 3;
     this.scene.add(this.sun, this.sun.target);
 
     this.pmrem = new PMREMGenerator(this.renderer);
@@ -88,10 +104,18 @@ export class Stage {
       skyCopy.material.uniforms[k].value = src?.clone ? src.clone() : src;
     }
     envScene.add(skyCopy);
+    // Sunlit limestone all around: reflections and shade pick up warm light bounced off the
+    // courtyards instead of only blue sky.
+    const ground = new Mesh(new CircleGeometry(900, 32), new MeshBasicMaterial({ color: this.groundBounce, fog: false }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -4;
+    envScene.add(ground);
     const rt = this.pmrem.fromScene(envScene, 0, 0.1, 2000);
     this.scene.environment?.dispose();
     this.scene.environment = rt.texture;
-    this.scene.environmentIntensity = 0.3;
+    ground.geometry.dispose();
+    ground.material.dispose();
+    this.scene.environmentIntensity = ENV;
   }
 
   applyQuality(tier: QualityTier): void {
@@ -122,7 +146,7 @@ export class Stage {
 
   /** Keep the shadow camera centred on the player so nearby shadows stay sharp. */
   followSun(center: Vector3): void {
-    const span = 160;
+    const span = SHADOW_SPAN;
     const cam = this.sun.shadow.camera;
     cam.left = -span;
     cam.right = span;
