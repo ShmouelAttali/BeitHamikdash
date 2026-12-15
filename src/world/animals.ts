@@ -3,6 +3,7 @@ import {
   type BufferGeometry,
 } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { model } from './models';
 
 /**
  * A yearling lamb, as brought for the Tamid (Bamidbar 28:3). About 1 amah tall at the back.
@@ -29,7 +30,13 @@ function fleece(): BufferGeometry {
   return g;
 }
 
+/** The generated lamb (public/models/lamb.glb) if it loaded, else the one built here from shapes. */
 export function lambModel(): Group {
+  const glb = model('lamb');
+  if (glb) {
+    glb.name = 'lamb';
+    return glb;
+  }
   const g = new Group();
   g.name = 'lamb';
   const body = new Mesh(fleece(), wool);
