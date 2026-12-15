@@ -47,11 +47,12 @@ def main():
     ap.add_argument('--polycount', type=int, default=8000)
     ap.add_argument('--texture-size', type=int, default=1024)
     ap.add_argument('--preview-only', action='store_true')
+    ap.add_argument('--preview-id', help='re-texture an earlier preview instead of making a new shape')
     a = ap.parse_args()
 
     work = os.path.join(ROOT, 'scripts', '.meshy')
     os.makedirs(work, exist_ok=True)
-    preview = call('POST', API, {
+    preview = a.preview_id or call('POST', API, {
         'mode': 'preview', 'prompt': a.prompt, 'ai_model': 'latest',
         'should_remesh': True, 'topology': 'triangle', 'target_polycount': a.polycount,
     })['result']

@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
  * centred, and turned so it faces +X.
  */
 export const MODELS = {
-  lamb: { height: 1.05, yaw: 0 }, // a yearling lamb, about 1 amah at the back
+  lamb: { height: 1.5, yaw: Math.PI }, // a yearling lamb: ~1 amah at the back, ~1.5 to the top of the head (~72 cm)
 } as const satisfies Record<string, { height: number; yaw: number }>;
 
 export type ModelName = keyof typeof MODELS;
