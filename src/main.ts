@@ -9,6 +9,7 @@ import { Hud } from './ui/hud';
 import { addInteractPrompt, addRescueUi, addSoundButton } from './ui/sound-ui';
 import { addShirPanel } from './ui/shir-ui';
 import { addShortcuts } from './ui/shortcuts';
+import { setTrumpetSample } from './engine/audio/music';
 import { setupFreeCursor } from './ui/free-cursor';
 import { addTouchSticks } from './ui/touch-sticks';
 import { addGuideUi, addHeldBadge, addHuntUi } from './ui/activity-ui';
@@ -70,6 +71,11 @@ addSoundButton(life.audio);
 addInteractPrompt(life.interactions);
 addRescueUi(player);
 addShortcuts();
+// The silver trumpets use a recording when it loads (synthesized until then).
+life.audio
+  .loadSample('chatzotzrah', `${import.meta.env.BASE_URL}sounds/chatzotzrah.wav`)
+  .then(() => setTrumpetSample(life.audio.buffer('chatzotzrah')))
+  .catch(() => {});
 
 const showMenu = () => {
   player.enabled = false;

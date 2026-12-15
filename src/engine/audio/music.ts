@@ -239,6 +239,12 @@ export class LeviimMusic {
   }
 }
 
+let trumpetSample: AudioBuffer | null = null;
+/** Use a recording (a seamless loop of a held note) for every trumpet blast. */
+export function setTrumpetSample(b: AudioBuffer | null | undefined): void {
+  trumpetSample = b ?? null;
+}
+
 let brassCurve: Float32Array | null = null;
 /** A soft-clipping curve: gives the tone a brassy edge when played loud. */
 function brass(): Float32Array {
@@ -266,6 +272,24 @@ export function blast(c: BaseAudioContext, out: AudioNode, t: number, dur: numbe
   const end = t + dur;
   const att = Math.min(0.06, dur * 0.35);
   const rel = Math.min(0.08, dur * 0.3);
+
+  if (trumpetSample && trumpetSample.sampleRate) {
+    // the recording: loop the held note for as long as the blast lasts
+    const src = c.createBufferSource();
+    src.buffer = trumpetSample;
+    src.loop = true;
+    src.playbackRate.setValueAtTime(0.97, t); // a little lip scoop into the note
+    src.playbackRate.exponentialRampToValueAtTime(1, t + Math.min(0.06, dur * 0.4));
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.42, t + att);
+    g.gain.setValueAtTime(0.42, Math.max(t + att, end - rel));
+    g.gain.linearRampToValueAtTime(0, end);
+    src.connect(g).connect(out);
+    src.start(t, Math.random() * Math.max(0, trumpetSample.duration - 1));
+    src.stop(end + 0.05);
+    return end;
+  }
 
   // the tone
   const bright = c.createBiquadFilter();
