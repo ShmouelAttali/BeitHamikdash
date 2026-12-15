@@ -11,6 +11,7 @@ import { addGuideUi, addHeldBadge, addHuntUi } from './ui/activity-ui';
 import { ITEMS } from './ui/info-content';
 import { setupActivities } from './engine/activities';
 import { setupParochetPassage } from './engine/passage';
+import { setupTamidScenario } from './scenario';
 import { TreasureHunt } from './engine/hunt';
 import { Explorer } from './ui/explore';
 import { buildSite } from './world/site';
@@ -41,15 +42,17 @@ const player = new PlayerController(stage.camera, stage.renderer.domElement);
 const touch = isTouchDevice();
 const life = new Experience(stage.scene, stage.camera, player);
 
+/** Leave the title screen and walk (from a click or tap). */
+const play = () => {
+  hud.showOverlay(false);
+  life.start();
+  player.enabled = true;
+  sticks?.show(true);
+  if (!touch) player.lockPointer();
+};
 const hud = new Hud(
   {
-    onStart: () => {
-      hud.showOverlay(false);
-      life.start();
-      player.enabled = true;
-      sticks?.show(true);
-      if (!touch) player.lockPointer();
-    },
+    onStart: play,
     onQuality: (q) => {
       stage.applyQuality(q);
       adaptive.reset();
@@ -129,7 +132,9 @@ requestAnimationFrame(async () => {
   const say = addGuideUi(guide, () => life.audio.play('chime', 0.3));
   addHeldBadge(life.tools);
   addHuntUi(hunt, say);
-  Object.assign(window, { guide, hunt, __Box3: Box3 });
+  // Phase 2: the guided morning Tamid, as a Kohen, Kohen Gadol, Levi or Yisrael
+  const tamid = setupTamidScenario(life, player, stage.camera, { layout: temple.layout, points: temple.points, ground: (x, z) => player.ground(x, z), guide }, say, play);
+  Object.assign(window, { guide, hunt, tamid, __Box3: Box3 });
   const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items }, temple.points, stage.renderer.domElement, touch);
   Object.assign(window, { explorer });
   const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? sandboxSpawn ?? site.spawn;
@@ -147,6 +152,7 @@ requestAnimationFrame(async () => {
     player.update(dt);
     life.update(dt);
     hunt.update(dt, stage.camera);
+    tamid.update(dt);
     explorer.update();
     stage.followSun(player.position);
     stage.render();

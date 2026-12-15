@@ -1,0 +1,746 @@
+import { Box3, Group, Object3D, Vector3 } from 'three';
+import type { Experience } from '../engine/experience';
+import type { Guide } from '../engine/activities';
+import type { Label } from '../engine/interact';
+import { machtaModel, stand } from '../engine/tool-models';
+import { trumpetCall } from '../engine/audio/music';
+import { smokeParticles } from '../engine/fx/particles';
+import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
+import type { Layout } from '../world/temple';
+import { lambModel } from '../world/animals';
+import { ashPile, bundleModel, cupModel, mizrakModel } from './models';
+import { SHIR_SHEL_YOM, type Role } from './roles';
+import type { Ctx, Spot, StepDef, Zones } from './runner';
+
+/**
+ * The morning Tamid, step by step, following Mishnah Tamid and the Rambam
+ * (Hilchot Temidin u'Musafin). Kid-friendly: no butchering is shown, the
+ * parts of the korban come wrapped in white linen.
+ *
+ * Optional anchors from the world model (placeholders are used until they exist):
+ *   anchor:payis-circle, anchor:lamb-room, anchor:deshen-spot, anchor:taba'ot,
+ *   anchor:ulam-steps-top, item:tapuach, and Heichal door leaves with fx pair 'heichal'.
+ */
+
+const L = (he: string, en: string): Label => ({ he, en });
+
+export interface TamidWorld {
+  layout: Layout;
+  points: Record<string, { x: number; z: number; yaw: number }>;
+  ground: (x: number, z: number) => number;
+  guide: Guide;
+}
+
+export interface Tamid {
+  steps: StepDef[];
+  zones: Zones;
+  /** Put the world back as it was before dawn. */
+  reset: () => void;
+  /** Every frame (the lamb follows you). */
+  update: (dt: number) => void;
+}
+
+export function buildTamid(life: Experience, w: TamidWorld): Tamid {
+  const { layout: Lo, guide } = w;
+  const scene = life.scene;
+  const find = (n: string) => scene.getObjectByName(n) ?? null;
+  const wp = (o: Object3D) => o.getWorldPosition(new Vector3());
+  const S = (x: number, z: number, yaw?: number, y?: number): Spot => ({ x, z, y: y ?? w.ground(x, z), yaw });
+  const fromAnchor = (name: string, fallback: Spot): Spot => {
+    const a = find(name);
+    if (!a) return fallback;
+    const p = wp(a);
+    return { x: p.x, z: p.z, y: p.y, yaw: fallback.yaw };
+  };
+
+  // ---------- where things are ----------
+  const y0 = Lo.azaraFloor;
+  const cx = Lo.xYisrael - 11 - M.base / 2; // Mizbeach centre
+  const mzNorth = Lo.ZS - M.fromSouthWall - M.keveshAndMizbeach;
+  const zSouth = mzNorth + M.base; // south face, where the kevesh meets it
+  const cz = mzNorth + M.base / 2;
+  const topY = y0 + M.yesodHeight + M.sovevHeight + M.topHeight;
+  const keveshFootZ = zSouth + (M.keveshAndMizbeach - M.base);
+  const keveshY = (z: number) => y0 + ((keveshFootZ - z) / (keveshFootZ - zSouth)) * (topY - y0);
+  const fireAnchor = find('anchor:mizbeach-fire');
+  const fire = fireAnchor ? wp(fireAnchor) : new Vector3(cx - 3, topY + 2, cz);
+  const mizbeach = find('item:mizbeach')!;
+  const kiyor = find('item:kiyor');
+  const menorah = find('item:menorah');
+  const hazahav = find('item:mizbeach-hazahav');
+  const ketoretAnchor = find('anchor:ketoret-smoke');
+
+  const gazitP = w.points['lishkat-hagazit'] ?? { x: (Lo.gazitX[0] + Lo.gazitX[1]) / 2, z: Lo.ZS + 1.5, yaw: 180 };
+  const gazit = fromAnchor('anchor:payis-circle', S(gazitP.x, Lo.ZS - 1, 180));
+  const kiyorP = kiyor ? new Box3().setFromObject(kiyor).getCenter(new Vector3()) : new Vector3(Lo.xUlamFront + 11, y0, Lo.C + 12);
+  const kiyorSpot = S(kiyorP.x + 3.2, kiyorP.z, 90);
+  const byFire = S(fire.x + 1, fire.z + 4.5, 0, topY);
+  const deshenSpot = fromAnchor('anchor:deshen-spot', S(cx + M.kevesh.width / 2 + 1.2, zSouth + 3, undefined, y0));
+  const tapuachP = new Vector3(cx + 4, topY, cz - 1);
+  const lookout = S(cx + 9, cz, -90, topY);
+  const lambRoom = fromAnchor('anchor:lamb-room', S(Lo.mokedX[0] + 5, Lo.ZN - 5, 0));
+  const ringsZ0 = mzNorth - SLAUGHTER.toRings;
+  const ring = fromAnchor("anchor:taba'ot", S(cx - 12, ringsZ0 - 3, 180, y0));
+  const neStand = S(cx + M.base / 2 + 1.5, mzNorth - 1.5, undefined, y0);
+  const swStand = S(cx - M.base / 2 - 1.5, zSouth + 1.5, undefined, y0);
+  const heichalGate = S(Lo.hallEast + 11, Lo.C, 90, Lo.heichalFloor);
+  const hz = hazahav ? wp(hazahav) : new Vector3((Lo.hallEast + Lo.hallWest) / 2 + 6, Lo.heichalFloor, Lo.C);
+  const hazahavSpot = S(hz.x + 2, hz.z, 90, Lo.heichalFloor);
+  const mn = menorah ? new Box3().setFromObject(menorah).getCenter(new Vector3()) : new Vector3(hz.x - 6, Lo.heichalFloor, Lo.C + 5);
+  const menorahSpot = S(mn.x + 2.2, mn.z - 1, 90, Lo.heichalFloor);
+  // aim at the lamps, not the middle of the Menorah and its steps
+  const midLamp = find('anchor:menorah-flame-3');
+  const lampsAt = midLamp ? wp(midLamp).add(new Vector3(0, -0.8, 0)) : undefined;
+  const partsTable = S(cx - 6, ringsZ0 - 3, 0, y0);
+  const keveshParts = S(cx - 5, zSouth + 22, 0, keveshY(zSouth + 22));
+  const between = S((Lo.xUlamFront + cx - M.base / 2) / 2, Lo.C - 6, 90, y0);
+  const ulamTop = fromAnchor('anchor:ulam-steps-top', S(Lo.xUlamFront + 1.5, Lo.C, -90, Lo.heichalFloor));
+  const swTop = S(cx - 9, zSouth - 4, -135, topY);
+  const ezratYisrael = S(Lo.xYisrael + 5, Lo.C + 9, 90); // south of the Duchan's middle, with a clear view west
+  const duchanA = find('anchor:duchan');
+  const duchanAt = duchanA ? wp(duchanA) : new Vector3(Lo.xYisrael + 1.25, y0, Lo.C);
+  const duchan = S(duchanAt.x + 3, duchanAt.z + 6, 90);
+  const nikanor = S(Lo.AE - 2.5, Lo.C, -90);
+
+  // ---------- things that change in the world ----------
+  const props = new Group();
+  props.name = 'scenario:tamid';
+  scene.add(props);
+
+  const deshen = ashPile(0.35, 0.25);
+  deshen.position.set(deshenSpot.x, deshenSpot.y, deshenSpot.z);
+  props.add(deshen);
+
+  const tapuachModel = find('item:tapuach');
+  const tapuach = tapuachModel ? null : ashPile(2.6, 1.6);
+  if (tapuach) {
+    tapuach.position.copy(tapuachP);
+    props.add(tapuach);
+  }
+
+  let secondFire = false;
+  const lightSecondFire = () => {
+    if (secondFire) return;
+    secondFire = true;
+    // the second ma'arachah, for the ketoret coals: at the south-west corner, 4 amot north of it (Tamid 2:5)
+    const a = new Object3D();
+    a.position.set(cx - 8, topY + 0.6, zSouth - 7);
+    scene.add(a);
+    life.addFire(a, { width: 1.4, depth: 1.4, height: 1.6, smoke: false, light: 0 });
+  };
+
+  // the lamb, which can follow the player on a lead
+  const lamb = lambModel();
+  lamb.visible = false;
+  props.add(lamb);
+  let lambFollows = false;
+  const placeLamb = (s: Spot, yaw = 0) => {
+    lambFollows = false;
+    lamb.visible = true;
+    lamb.position.set(s.x, s.y, s.z);
+    lamb.rotation.y = yaw;
+  };
+
+  // the parts, wrapped in linen, lying on the west side of the lower half of the kevesh (Tamid 4:3)
+  const parts = bundleModel(5);
+  parts.position.set(keveshParts.x, keveshParts.y, keveshParts.z);
+  parts.rotation.x = Math.atan2(topY - y0, keveshFootZ - zSouth) * -1;
+  parts.visible = false;
+  props.add(parts);
+  const tableParts = bundleModel(5);
+  tableParts.position.set(partsTable.x, partsTable.y + 0.9, partsTable.z);
+  tableParts.visible = false;
+  props.add(tableParts);
+
+  // the silver machta for terumat hadeshen, on a stand at the foot of the kevesh
+  const deshenMachta = machtaModel();
+  deshenMachta.getObjectByName('coals')!.visible = false;
+  const deshenAsh = ashPile(0.22, 0.12);
+  deshenAsh.position.y = 0.02;
+  deshenAsh.visible = false;
+  deshenMachta.add(deshenAsh);
+  const machtaStand = stand(1.3);
+  machtaStand.stand.position.set(cx + M.kevesh.width / 2 + 2.5, y0, keveshFootZ - 1);
+  machtaStand.stand.visible = false;
+  props.add(machtaStand.stand);
+  const machtaStandSpot = S(machtaStand.stand.position.x, machtaStand.stand.position.z + 2.2, 0, y0);
+
+  let cloud: { stop: () => void; obj: Object3D } | null = null;
+  const ketoretCloud = () => {
+    if (cloud || !ketoretAnchor) return;
+    const c = smokeParticles(0.8, 0.8, 30, false);
+    c.material.uniforms.uC0.value.setRGB(0.95, 0.94, 0.9);
+    c.material.uniforms.uC1.value.setRGB(0.98, 0.97, 0.95);
+    c.material.uniforms.uC2.value.setRGB(1, 1, 1);
+    c.position.copy(wp(ketoretAnchor));
+    scene.add(c);
+    cloud = { stop: life.addUpdatable(c), obj: c };
+    window.setTimeout(() => {
+      cloud?.stop();
+      cloud?.obj.removeFromParent();
+      cloud = null;
+    }, 40000);
+  };
+
+  const lamps = () => (menorah ? life.menorahFlames.get(menorah) ?? [] : []);
+  const tendLamp = async (c: Ctx, i: number) => {
+    const lamp = lamps()[i];
+    if (!lamp) return;
+    lamp.lit = false;
+    await c.sleep(600);
+    lamp.lit = true;
+    c.chime(0.12);
+  };
+
+  const sound = (name: string, v = 1) => life.audio.play(name, v);
+  const trumpets = () => {
+    const a = life.audio;
+    if (!a.isUnlocked) return;
+    const out = a.ctx.createGain();
+    out.gain.value = 0.9;
+    out.connect(a.sfx);
+    const end = trumpetCall(a.ctx, out, a.ctx.currentTime + 0.05);
+    window.setTimeout(() => out.disconnect(), (end - a.ctx.currentTime) * 1000 + 500);
+  };
+
+  // The Ketoret is the existing take-and-use activity; follow its steps.
+  let lastGuideStep = '';
+  let ketoretCount = 0;
+  {
+    const set = guide.set.bind(guide);
+    guide.set = (a, s) => {
+      lastGuideStep = s.en;
+      set(a, s);
+    };
+    const done = guide.done.bind(guide);
+    guide.done = (m) => {
+      if (m.en.includes('You offered the ketoret')) ketoretCount++;
+      done(m);
+    };
+  }
+
+  // ---------- small shared bits ----------
+  /** A payis: everyone holds out a finger, the memuneh picks a number and counts round the circle. */
+  const payis = async (c: Ctx, forWhat: Label) => {
+    await c.go(gazit, L('לכו אל לשכת הגזית, למקום הפייס', 'Walk to Lishkat HaGazit, to the payis'), 4);
+    const s = c.spot(gazit.x, gazit.y, gazit.z, [3, 4, 3]);
+    await c.press(s, L('הוציאו אצבע', 'Hold out a finger'), L('עומדים במעגל. הביטו באמצע ולחצו E כדי להוציא אצבע', 'Stand in the circle. Look at the middle and press E to hold out a finger'), { where: gazit });
+    const n = 20 + Math.floor(Math.random() * 60);
+    c.say(L(`הממונה אומר: ${n}! וסופר את האצבעות סביב המעגל…`, `The memuneh calls ${n}! and counts the fingers round the circle…`));
+    await c.sleep(2600);
+    c.chime(0.4);
+    c.say({ he: `🎉 המספר נפל עליכם! זכיתם ב${forWhat.he}`, en: `🎉 The count stopped on you! You won ${forWhat.en}` }, 'done');
+    await c.sleep(1800);
+  };
+
+  const lambFollow = new Vector3();
+  const update = (dt: number) => {
+    if (!lambFollows) return;
+    const p = life.eye;
+    const dir = new Vector3();
+    lambFollow.set(p.x, 0, p.z);
+    const to = lambFollow.sub(lamb.position).setY(0);
+    const d = to.length();
+    if (d > 1.8) {
+      dir.copy(to).normalize();
+      const step = Math.min(d - 1.8, dt * Math.max(2.5, d * 1.5));
+      lamb.position.addScaledVector(dir, step);
+      lamb.rotation.y = Math.atan2(-dir.z, dir.x);
+      const legs = lamb.children.filter((o) => o.name === 'leg');
+      legs.forEach((l, i) => (l.rotation.z = Math.sin(performance.now() / 90 + i * Math.PI) * 0.35));
+    }
+    const g = w.ground(lamb.position.x, lamb.position.z);
+    if (!Number.isNaN(g)) lamb.position.y = g;
+  };
+
+  // ---------- the steps ----------
+  const steps: StepDef[] = [
+    {
+      id: 'payis1',
+      title: L('הפייס הראשון', 'The first payis'),
+      about: L(
+        'לפני עלות השחר הכהנים טובלים ומתאספים בלשכת הגזית. מי שרוצה לתרום את המזבח מוציא אצבע, והממונה סופר. מי שהמספר נופל עליו זוכה.',
+        'Before dawn the Kohanim immerse and gather in Lishkat HaGazit. Whoever wants to clear the ash from the Mizbeach holds out a finger, and the memuneh counts. Whoever the count stops on wins.',
+      ),
+      source: L('תמיד א, ב; יומא ב, א–ב', 'Tamid 1:2; Yoma 2:1–2'),
+      serve: (c) => payis(c, L(' תרומת הדשן', ' terumat hadeshen')),
+      levi: async (c) => {
+        await c.go(nikanor, L('הכהנים בפייס. אתם הלויים שומרים על המקדש: לכו אל שער ניקנור ועמדו על המשמר', 'The Kohanim are holding the payis. You Levi\'im guard the Temple: walk to the Nikanor Gate and stand guard'), 3);
+        c.say(L('🛡️ אתם על המשמר! 21 מקומות שמרו הלויים, ו-3 הכהנים (תמיד א, א)', '🛡️ You\'re on guard! The Levi\'im guarded 21 places, and the Kohanim 3 (Tamid 1:1)'), 'done');
+        await c.sleep(2500);
+      },
+      yisrael: async (c) => {
+        await c.go(ezratYisrael, L('אתם מאנשי המעמד, שבאו לעמוד ליד הקרבן בשם כל ישראל. לכו לעזרת ישראל', 'You are one of the Ma\'amad, who came to stand by the korban for all of Israel. Walk to Ezrat Yisrael'), 3);
+        c.say(L('🙏 כאן תעמדו ותראו את כל העבודה. רק כהנים נכנסים לעזרת הכהנים', '🙏 You\'ll stand here and watch all the service. Only Kohanim go into Ezrat Kohanim'), 'done');
+        await c.sleep(2500);
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'kiyor',
+      title: L('קידוש ידיים ורגליים', 'Washing at the Kiyor'),
+      about: L('לפני כל עבודה הכהן רוחץ ידיים ורגליים מהכיור: יד ימין על רגל ימין, יד שמאל על רגל שמאל.', 'Before any service a Kohen washes his hands and feet from the Kiyor: right hand on right foot, left hand on left foot.'),
+      source: L('תמיד א, ד; זבחים יט ב', 'Tamid 1:4; Zevachim 19b'),
+      serve: async (c) => {
+        await c.go(kiyorSpot, L('לכו אל הכיור, בין האולם למזבח', 'Walk to the Kiyor, between the Ulam and the Mizbeach'), 3.5);
+        if (kiyor) await c.press(kiyor, L('רחיצת ידיים ורגליים', 'Wash hands and feet'), L('הביטו בכיור ולחצו E', 'Look at the Kiyor and press E'), { where: kiyorSpot });
+        c.say(L('💧 ידיים ורגליים נקיות. אפשר להתחיל לעבוד!', '💧 Hands and feet washed. Time to start!'), 'done');
+        await c.sleep(1200);
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'deshen',
+      title: L('תרומת הדשן', 'Terumat hadeshen'),
+      about: L(
+        'הכהן לוקח מחתת כסף, עולה לראש המזבח, חותה מן האפר שבאמצע ויורד. את האפר הוא מניח על הרצפה, מזרחית לכבש.',
+        'The Kohen takes a silver machta, goes up to the top of the Mizbeach, scoops some ash from the middle and comes down. He puts the ash on the floor, east of the kevesh.',
+      ),
+      source: L('תמיד א, ד; ויקרא ו, ג', 'Tamid 1:4; Vayikra 6:3'),
+      serve: async (c) => {
+        machtaStand.stand.visible = true;
+        deshenMachta.removeFromParent();
+        deshenMachta.position.set(0, 0, 0);
+        deshenMachta.rotation.set(0, 0, 0);
+        deshenAsh.visible = false;
+        machtaStand.top.add(deshenMachta);
+        await c.press(deshenMachta, L('לקחת את מחתת הכסף', 'Take the silver machta'), L('קחו את מחתת הכסף (ליד תחתית הכבש)', 'Take the silver machta (by the foot of the kevesh)'), { where: machtaStandSpot, hit: [1.4, 2.4, 1.4] });
+        c.carry(deshenMachta, { position: new Vector3(0.1, -0.55, -1.0), rotation: [0, Math.PI / 2 + 0.25, 0] });
+        await c.go(byFire, L('עלו בכבש לראש המזבח, אל האש', 'Walk up the kevesh to the top of the Mizbeach, to the fire'), 4);
+        await c.press(mizbeach, L('חתיית אפר במחתה', 'Scoop ash into the machta'), L('הביטו באש ולחצו E כדי לחתות מן האפר', 'Look at the fire and press E to scoop up some ash'), {
+          where: byFire,
+          range: 12,
+          enabled: () => life.eye.distanceTo(fire) < 10,
+          look: fire,
+        });
+        deshenAsh.visible = true;
+        c.chime(0.2);
+        const s = c.spot(deshenSpot.x, deshenSpot.y, deshenSpot.z, [1.6, 3.5, 1.6]);
+        await c.press(s, L('הנחת האפר על הרצפה', 'Put the ash down on the floor'), L('רדו מהכבש והניחו את האפר על הרצפה, מזרחית לכבש', 'Go down the kevesh and put the ash on the floor, east of the kevesh'), { where: deshenSpot });
+        c.drop();
+      },
+      result: () => {
+        deshen.visible = true;
+        machtaStand.stand.visible = false;
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'maarachah',
+      title: L('סידור המערכה', 'Arranging the fire'),
+      about: L(
+        'הכהנים גורפים את האפר אל התפוח, תל אפר גדול באמצע המזבח. אחר כך מסדרים עצים: מערכה גדולה לקרבנות, ומערכה שנייה קטנה לגחלים של הקטורת.',
+        'The Kohanim rake the ash onto the tapuach, a big mound of ash in the middle of the Mizbeach. Then they arrange the wood: a big fire for the korbanot, and a second small one for the ketoret coals.',
+      ),
+      source: L('תמיד ב, ב–ה', 'Tamid 2:2–5'),
+      serve: async (c) => {
+        const tp = S(tapuachP.x + 3, tapuachP.z + 2, 0, topY);
+        await c.go(tp, L('עלו שוב לראש המזבח', 'Go back up to the top of the Mizbeach'), 4);
+        await c.press(tapuach ?? tapuachModel ?? mizbeach, L('לגרוף את האפר אל התפוח', 'Rake the ash onto the tapuach'), L('הביטו בתל האפר ולחצו E', 'Look at the mound of ash and press E'), { where: tp, range: 10 });
+        if (tapuach) tapuach.scale.setScalar(1.25);
+        c.chime(0.2);
+        await c.go(byFire, L('לכו אל האש', 'Go to the fire'), 4);
+        await c.press(mizbeach, L('סידור עצים במערכה', 'Arrange the wood on the fire'), L('הביטו באש ולחצו E כדי להוסיף עצים', 'Look at the fire and press E to add wood'), {
+          where: byFire,
+          range: 12,
+          enabled: () => life.eye.distanceTo(fire) < 10,
+          look: fire,
+        });
+        lightSecondFire();
+        c.say(L('🔥 המערכה הגדולה בוערת, ולידה המערכה השנייה לקטורת', '🔥 The big fire is burning, with the second one for the ketoret beside it'), 'done');
+        await c.sleep(1500);
+      },
+      result: () => {
+        if (tapuach) tapuach.scale.setScalar(1.25);
+        lightSecondFire();
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'payis2',
+      title: L('הפייס השני', 'The second payis'),
+      about: L(
+        'פייס שני מחלק 13 תפקידים: מי שוחט, מי זורק את הדם, מי מדשן את מזבח הזהב, מי מטיב את המנורה, ומי מעלה את האיברים. במשחק הזה אתם זוכים בכולם!',
+        'A second payis gives out 13 jobs: who slaughters, who throws the blood, who cleans the golden Mizbeach, who tends the Menorah, and who carries the parts. In this game you win all of them!',
+      ),
+      source: L('תמיד ג, א', 'Tamid 3:1'),
+      serve: (c) => payis(c, L(' כל 13 התפקידים', ' all 13 jobs')),
+      watchText: L(
+        'בלשכת הגזית עורכים פייס שני, ומחלקים 13 תפקידים: מי שוחט, מי זורק את הדם, מי מדשן את מזבח הזהב, מי מטיב את המנורה, ומי מעלה את האיברים.',
+        'In Lishkat HaGazit a second payis gives out 13 jobs: who slaughters, who throws the blood, who cleans the golden Mizbeach, who tends the Menorah, and who carries the parts.',
+      ),
+      watch: ezratYisrael,
+    },
+    {
+      id: 'barkai',
+      title: L('ברקאי!', 'Barkai!'),
+      about: L(
+        'הממונה אומר: צאו וראו אם הגיע זמן השחיטה. אחד עולה למקום גבוה ומביט מזרחה. כשהאור מגיע עד חברון הוא קורא: "ברקאי!"',
+        'The memuneh says: go and see if it is time to slaughter. Someone climbs up high and looks east. When the light reaches all the way to Chevron he calls out: "Barkai!"',
+      ),
+      source: L('תמיד ג, ב', 'Tamid 3:2'),
+      serve: async (c) => {
+        await c.go(lookout, L('עלו לראש המזבח, לצד המזרחי', 'Go up to the top of the Mizbeach, to the east side'), 4);
+        const s = c.spot(lookout.x + 4, topY + 1, lookout.z, [1, 4, 10]);
+        await c.press(s, L('להביט מזרחה', 'Look east'), L('הביטו מזרחה ולחצו E: האם האיר כל המזרח?', 'Look east and press E: is the whole east lit up?'), { where: lookout, range: 10 });
+        c.say(L('☀️ "ברקאי! האיר פני כל המזרח עד שבחברון!"', '☀️ "Barkai! The whole east is lit, all the way to Chevron!"'), 'done');
+        await c.sleep(2000);
+      },
+      watchText: L('מישהו עולה למקום גבוה ומביט מזרחה… "ברקאי! האיר פני כל המזרח עד שבחברון!" הגיע זמן השחיטה.', 'Someone climbs up high and looks east… "Barkai! The whole east is lit, all the way to Chevron!" It\'s time.'),
+      watch: ezratYisrael,
+    },
+    {
+      id: 'lamb',
+      title: L('הבאת הטלה', 'Bringing the lamb'),
+      about: L(
+        'מביאים טלה מלשכת הטלאים, בפינה של בית המוקד. בודקים לאור האבוקות שאין בו מום, ומשקים אותו בכוס של זהב.',
+        'A lamb is brought from the lamb room, in the corner of the Beit HaMoked. They check it by torchlight for any blemish, and give it water from a gold cup.',
+      ),
+      source: L('תמיד ג, ג–ד', 'Tamid 3:3–4'),
+      serve: async (c) => {
+        placeLamb(lambRoom, Math.PI / 2);
+        await c.go(lambRoom, L('לכו אל לשכת הטלאים, בפינה המערבית-דרומית של בית המוקד', 'Walk to the lamb room, in the south-west corner of the Beit HaMoked'), 4);
+        await c.press(lamb, L('בדיקת הטלה', 'Check the lamb'), L('הביטו בטלה ולחצו E כדי לבדוק שאין בו מום', 'Look at the lamb and press E to check it has no blemish'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
+        c.say(L('✅ הטלה שלם, אין בו שום מום', '✅ The lamb is perfect, without a single blemish'), 'done');
+        const cup = cupModel();
+        c.carry(cup, { position: new Vector3(0.25, -0.35, -0.7) });
+        await c.press(lamb, L('להשקות בכוס הזהב', 'Give it water from the gold cup'), L('השקו את הטלה בכוס הזהב', 'Give the lamb water from the gold cup'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
+        c.drop();
+        c.chime(0.2);
+        await c.press(lamb, L('להוביל את הטלה', 'Lead the lamb'), L('הובילו את הטלה אל בית המטבחיים', 'Lead the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
+        lambFollows = true;
+        await c.go(ring, L('לכו עם הטלה אל הטבעות, מצפון למזבח', 'Walk with the lamb to the rings, north of the Mizbeach'), 3.5);
+        placeLamb(ring, 0);
+      },
+      result: () => placeLamb(ring, 0),
+      watch: ezratYisrael,
+    },
+    {
+      id: 'gates',
+      title: L('פתיחת השערים', 'Opening the gates'),
+      about: L(
+        'שני כהנים נכנסים עם המפתח ופותחים את השער הגדול של ההיכל. קול השער נשמע עד יריחו! רק כשהשער נפתח מותר לשחוט.',
+        'Two Kohanim go in with the key and open the great gate of the Heichal. The sound of that gate was heard all the way to Yericho! Only when it is open may the lamb be slaughtered.',
+      ),
+      source: L('תמיד ג, ז–ח', 'Tamid 3:7–8'),
+      result: () => openHeichal(),
+      serve: async (c) => {
+        await c.go(heichalGate, L('עלו במדרגות אל האולם, אל שער ההיכל', 'Climb the steps into the Ulam, to the gate of the Heichal'), 3.5);
+        const doors = heichalDoors();
+        if (doors.length) {
+          // the doors' own "open the gate" action
+          c.sub({ hint: L('הביטו בשער ולחצו E כדי לפתוח אותו', 'Look at the gate and press E to open it'), where: heichalGate });
+          await c.until(() => doors.every((d) => d.isOpen));
+        } else {
+          const s = c.spot(Lo.hallEast + 0.8, Lo.heichalFloor, Lo.C, [1, 8, 10]);
+          await c.press(s, L('לפתוח את השער הגדול', 'Open the great gate'), L('הביטו בשער ולחצו E כדי לפתוח אותו', 'Look at the gate and press E to open it'), { where: heichalGate, range: 9 });
+          openHeichal();
+        }
+        c.say(L('🚪 השער נפתח! הקול נשמע עד יריחו', '🚪 The gate is open! It was heard all the way to Yericho'), 'done');
+        await c.sleep(1800);
+      },
+      levi: async (c) => {
+        await c.go(nikanor, L('הלויים פותחים את שערי העזרה. לכו אל שער ניקנור', 'The Levi\'im open the gates of the Azara. Walk to the Nikanor Gate'), 3);
+        const s = c.spot(Lo.AE + Lo.wallT / 2, w.ground(Lo.AE - 1, Lo.C), Lo.C, [Lo.wallT + 1, 8, 12]);
+        await c.press(s, L('לפתוח את השער', 'Open the gate'), L('הביטו בשער ולחצו E', 'Look at the gate and press E'), { where: nikanor, range: 9 });
+        sound('gate', 1);
+        openHeichal();
+        c.say(L('🚪 פתחתם את השער, ובאותו רגע הכהנים פתחו את שער ההיכל. הקול נשמע עד יריחו!', '🚪 You opened the gate, and at that moment the Kohanim opened the gate of the Heichal. It was heard all the way to Yericho!'), 'done');
+        await c.sleep(2500);
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'neirot5',
+      title: L('דישון מזבח הזהב והטבת חמישה נרות', 'The golden Mizbeach and five lamps'),
+      about: L(
+        'בתוך ההיכל: כהן אחד מנקה את האפר ממזבח הזהב, וכהן אחר מטיב חמישה נרות במנורה: מוציא את הפתילה הישנה ואת השמן, ונותן שמן ופתילה חדשים.',
+        'Inside the Heichal: one Kohen clears the ash off the golden Mizbeach, and another tends five lamps of the Menorah: out with the old wick and oil, in with fresh oil and a new wick.',
+      ),
+      source: L('תמיד ג, ט; רמב"ם תמידין ומוספין ג, יב', 'Tamid 3:9; Rambam, Temidin uMusafin 3:12'),
+      serve: async (c) => {
+        await c.go(hazahavSpot, L('היכנסו להיכל, אל מזבח הזהב', 'Go into the Heichal, to the golden Mizbeach'), 3);
+        if (hazahav) await c.press(hazahav, L('ניקוי האפר ממזבח הזהב', 'Clear the ash from the golden Mizbeach'), L('הביטו במזבח הזהב ולחצו E', 'Look at the golden Mizbeach and press E'), { where: hazahavSpot, hit: [1.6, 3, 1.6] });
+        c.chime(0.2);
+        await c.go(menorahSpot, L('לכו אל המנורה', 'Go to the Menorah'), 3);
+        for (let i = 0; i < 5; i++) {
+          if (!menorah) break;
+          await c.press(menorah, L(`הטבת נר ${i + 1} מתוך 5`, `Tend lamp ${i + 1} of 5`), L('הביטו במנורה ולחצו E כדי להיטיב נר', 'Look at the Menorah and press E to tend a lamp'), { where: menorahSpot, look: lampsAt, hit: [1.5, 2.5, 3] });
+          await tendLamp(c, i);
+        }
+        c.say(L('🕯️ חמישה נרות מוטבים. את השניים האחרונים נטיב אחרי זריקת הדם', '🕯️ Five lamps done. The last two come after the blood is thrown'), 'done');
+        await c.sleep(1500);
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'shechita',
+      title: L('השחיטה וזריקת הדם', 'The shechita and the blood'),
+      about: L(
+        'שוחטים את התמיד בצפון, ליד הטבעות. כהן מקבל את הדם במזרק וזורק ממנו על שתי פינות המזבח: צפון-מזרח ודרום-מערב. כך הדם מגיע לארבע הצדדים: "שתיים שהן ארבע".',
+        'The Tamid is slaughtered in the north, by the rings. A Kohen catches the blood in a mizrak and throws it on two corners of the Mizbeach: north-east and south-west. That way it reaches all four sides: "two that are four".',
+      ),
+      source: L('תמיד ד, א; זבחים ה, ד', 'Tamid 4:1; Zevachim 5:4'),
+      serve: async (c) => {
+        placeLamb(ring, 0);
+        await c.go(ring, L('חזרו אל הטלה ליד הטבעות', 'Go back to the lamb by the rings'), 3.5);
+        await c.press(lamb, L('שחיטה', 'Shechita'), L('הביטו בטלה ולחצו E', 'Look at the lamb and press E'), { where: ring, range: 6, hit: [1.8, 2.6, 1.8] });
+        lamb.visible = false;
+        c.carry(mizrakModel(), { position: new Vector3(0.2, -0.45, -0.75) });
+        c.say(L('הדם התקבל במזרק. עכשיו זורקים אותו על המזבח', 'The blood is caught in the mizrak. Now throw it on the Mizbeach'));
+        const ne = c.spot(cx + M.base / 2 - 0.5, y0, mzNorth + 0.5, [2, 5, 2]);
+        await c.press(ne, L('זריקה על קרן צפונית-מזרחית', 'Throw on the north-east corner'), L('לכו אל הפינה הצפונית-מזרחית של המזבח ולחצו E', 'Go to the north-east corner of the Mizbeach and press E'), { where: neStand, range: 7 });
+        c.chime(0.2);
+        const sw = c.spot(cx - M.base / 2 + 0.5, y0, zSouth - 0.5, [2, 5, 2]);
+        await c.press(sw, L('זריקה על קרן דרומית-מערבית', 'Throw on the south-west corner'), L('עכשיו אל הפינה הדרומית-מערבית', 'Now to the south-west corner'), { where: swStand, range: 7 });
+        c.drop();
+        c.say(L('🎯 "שתיים שהן ארבע": הדם הגיע לכל ארבעת צידי המזבח', '🎯 "Two that are four": the blood reached all four sides of the Mizbeach'), 'done');
+        await c.sleep(1500);
+      },
+      result: () => {
+        lamb.visible = false;
+        lambFollows = false;
+        tableParts.visible = true;
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'neirot2',
+      title: L('הטבת שני הנרות', 'The last two lamps'),
+      about: L('הכהן חוזר אל המנורה ומטיב את שני הנרות האחרונים.', 'The Kohen goes back to the Menorah and tends the last two lamps.'),
+      source: L('תמיד ו, א', 'Tamid 6:1'),
+      serve: async (c) => {
+        await c.go(menorahSpot, L('חזרו אל המנורה שבהיכל', 'Go back to the Menorah in the Heichal'), 3);
+        for (let i = 5; i < 7; i++) {
+          if (!menorah) break;
+          await c.press(menorah, L(`הטבת נר ${i + 1} מתוך 7`, `Tend lamp ${i + 1} of 7`), L('הביטו במנורה ולחצו E', 'Look at the Menorah and press E'), { where: menorahSpot, look: lampsAt, hit: [1.5, 2.5, 3] });
+          await tendLamp(c, i);
+        }
+        c.say(L('🕯️ כל שבעת הנרות מוטבים!', '🕯️ All seven lamps are tended!'), 'done');
+        await c.sleep(1200);
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'evarim',
+      title: L('הולכת האיברים לכבש', 'Carrying the parts to the kevesh'),
+      about: L(
+        'שישה כהנים מוליכים את חלקי הקרבן, עטופים ונקיים, אל חצי הכבש התחתון בצד המערבי. שם מניחים אותם ומולחים אותם במלח.',
+        'Six Kohanim carry the parts of the korban, clean and wrapped, to the lower half of the kevesh on its west side. There they lay them down and salt them.',
+      ),
+      source: L('תמיד ד, ג', 'Tamid 4:3'),
+      serve: async (c) => {
+        tableParts.visible = true;
+        await c.press(tableParts, L('לקחת את האיברים', 'Pick up the parts'), L('קחו את חלקי הקרבן מבית המטבחיים', 'Pick up the parts of the korban from the slaughter area'), { where: partsTable, range: 7, hit: [3, 3, 2] });
+        tableParts.visible = false;
+        c.carry(bundleModel(3), { position: new Vector3(0, -0.6, -1.0) });
+        const s = c.spot(keveshParts.x, keveshParts.y, keveshParts.z, [4, 2, 4]);
+        await c.press(s, L('להניח ולמלוח', 'Lay them down and salt them'), L('הניחו אותם בחצי התחתון של הכבש, בצד המערבי', 'Lay them on the lower half of the kevesh, on the west side'), { where: keveshParts, range: 7 });
+        c.drop();
+        c.chime(0.2);
+      },
+      result: () => {
+        tableParts.visible = false;
+        parts.visible = true;
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'shema',
+      title: L('קריאת שמע והפייס השלישי', 'Shema and the third payis'),
+      about: L(
+        'הכהנים יורדים ללשכת הגזית וקוראים קריאת שמע. אחר כך פייס שלישי, לקטורת: רק כהנים שעוד לא הקטירו קטורת מעולם, כי הקטורת מביאה ברכה.',
+        'The Kohanim go down to Lishkat HaGazit and say Shema. Then comes a third payis, for the ketoret: only Kohanim who have never offered it before, because the ketoret brings blessing.',
+      ),
+      source: L('תמיד ה, א–ב; יומא כו א', 'Tamid 5:1–2; Yoma 26a'),
+      serve: async (c) => {
+        await c.go(gazit, L('לכו אל לשכת הגזית', 'Walk to Lishkat HaGazit'), 4);
+        const s = c.spot(gazit.x, gazit.y, gazit.z, [3, 4, 3]);
+        await c.press(s, L('לקרוא קריאת שמע', 'Say Shema'), L('לחצו E כדי לקרוא שמע יחד עם כולם', 'Press E to say Shema with everyone'), { where: gazit });
+        c.say(L('"שמע ישראל, ה׳ אלקינו, ה׳ אחד"', '"Shema Yisrael, Hashem Elokeinu, Hashem Echad"'), 'done');
+        await c.sleep(3000);
+        await payis(c, L(' הקטורת, בפעם הראשונה בחייכם', ' the ketoret, for the first time in your life'));
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'ketoret',
+      title: L('המגרפה והקטורת', 'The magrefah and the ketoret'),
+      about: L(
+        'כהן זורק את המגרפה בין האולם למזבח. הקול חזק כל כך שאדם לא שומע את חברו בירושלים! זה הסימן: הכהנים נכנסים להשתחוות, והלויים עולים לדוכן. אז מביאים גחלים במחתה ומקטירים קטורת על מזבח הזהב.',
+        'A Kohen throws down the magrefah between the Ulam and the Mizbeach. It is so loud that in Yerushalayim no one can hear his friend! That is the signal: the Kohanim go in to bow, and the Levi\'im go up to the Duchan. Then coals are brought in the machta and the ketoret is offered on the golden Mizbeach.',
+      ),
+      source: L('תמיד ה, ו; ו, ב–ג', 'Tamid 5:6; 6:2–3'),
+      serve: async (c) => {
+        const magrefah = find('item:magrefah');
+        const mgAt = magrefah ? wp(magrefah) : null;
+        const mgSpot = mgAt ? S(mgAt.x + 2.5, mgAt.z, 90, y0) : between;
+        const s = magrefah ?? c.spot(between.x - 2, between.y, between.z, [2, 3.5, 2]);
+        await c.press(s, L('לזרוק את המגרפה', 'Throw the magrefah'), L('לכו בין האולם למזבח, הביטו ברצפה ולחצו E', 'Go between the Ulam and the Mizbeach, look at the floor and press E'), { where: mgSpot, range: 8, hit: magrefah ? [2, 3.5, 2] : undefined });
+        sound('gate', 1.3);
+        c.say(L('💥 בום! בכל ירושלים לא שמעו איש את רעהו מקול המגרפה', '💥 BOOM! All over Yerushalayim no one could hear his friend over the magrefah'), 'done');
+        await c.sleep(1500);
+        const start = ketoretCount;
+        const tools = life.tools;
+        const homeOf = (id: string): Spot | null => {
+          const t = tools.get(id);
+          if (!t) return null;
+          const p = wp(t.home);
+          return { x: p.x, z: p.z, y: w.ground(p.x, p.z) };
+        };
+        const where = (): Spot | null => {
+          const h = tools.held;
+          if (h?.id === 'machta') return h.state.coals ? hazahavSpot : byFire;
+          if (h?.id === 'kaf') return hazahavSpot;
+          return lastGuideStep.startsWith('Take the kaf') ? homeOf('kaf') : homeOf('machta');
+        };
+        const hint = (): Label => {
+          const h = tools.held;
+          if (guide.current && h) return guide.current.step;
+          return lastGuideStep.startsWith('Take the kaf')
+            ? L('קחו את כף הקטורת, ליד מזבח הזהב', 'Take the kaf of ketoret, next to the golden Mizbeach')
+            : L('קחו את מחתת הכסף (על עמוד ליד הכבש) והביאו גחלים מהמערכה', 'Take the silver machta (on a stand by the kevesh) and fetch coals from the fire');
+        };
+        const look = (): Vector3 | null => {
+          const h = tools.held;
+          if (h?.id === 'machta' && !h.state.coals) return fire;
+          if (h) return hz.clone().setY(hz.y + 1);
+          const t = tools.get(lastGuideStep.startsWith('Take the kaf') ? 'kaf' : 'machta');
+          return t ? wp(t.model) : null;
+        };
+        c.sub({ hint, where, look });
+        await c.until(() => ketoretCount > start);
+      },
+      result: () => {
+        // if the ketoret was skipped or watched, the cloud still fills the Heichal
+        if (!cloud && life.tools.held?.id !== 'kaf') ketoretCloud();
+        if (life.tools.held) life.tools.putBack();
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'birkat',
+      title: L('ברכת כהנים', 'Birkat Kohanim'),
+      about: L(
+        'הכהנים עומדים על מדרגות האולם, מרימים ידיים ומברכים את העם. במקדש אומרים את השם כמו שהוא כתוב, וברכה אחת ארוכה בלי הפסקות.',
+        'The Kohanim stand on the steps of the Ulam, raise their hands and bless the people. In the Mikdash they say Hashem\'s Name as it is written, as one long blessing.',
+      ),
+      source: L('תמיד ז, ב; סוטה ז, ו', 'Tamid 7:2; Sotah 7:6'),
+      serve: async (c) => {
+        await c.go(ulamTop, L('עמדו על מדרגות האולם, מול העם', 'Stand on the steps of the Ulam, facing the people'), 3.5);
+        const s = c.spot(ulamTop.x + 4, ulamTop.y, ulamTop.z, [1, 4, 12]);
+        await c.press(s, L('לברך את העם', 'Bless the people'), L('הביטו אל העם (מזרחה) ולחצו E', 'Face the people (east) and press E'), { where: ulamTop, range: 8 });
+        for (const line of [
+          L('"יברכך ה׳ וישמרך"', '"May Hashem bless you and guard you"'),
+          L('"יאר ה׳ פניו אליך ויחנך"', '"May Hashem shine His face upon you and be gracious to you"'),
+          L('"ישא ה׳ פניו אליך וישם לך שלום"', '"May Hashem lift His face to you and give you peace"'),
+        ]) {
+          c.say(line, 'note');
+          await c.sleep(2600);
+        }
+        c.say(L('🙌 "ברוך ה׳ אלקי ישראל מן העולם ועד העולם"', '🙌 "Blessed is Hashem, G-d of Israel, forever and ever"'), 'done');
+        await c.sleep(1500);
+      },
+      watch: ezratYisrael,
+    },
+    {
+      id: 'haktarah',
+      title: L('הקטרה, נסכים ושיר', 'Onto the fire, the wine and the song'),
+      about: L(
+        'מעלים את האיברים לראש המזבח וזורקים אותם על האש. אחר כך מנסכים יין בקרן הדרומית-מערבית. הלויים שרים את שיר של יום, הכהנים תוקעים בחצוצרות, ובכל תקיעה כל העם משתחווה.',
+        'The parts go up to the top of the Mizbeach and onto the fire. Then wine is poured at the south-west corner. The Levi\'im sing the Shir shel Yom, the Kohanim blow the trumpets, and at every blast all the people bow down.',
+      ),
+      source: L('תמיד ז, ג–ד; סוכה ד, ט', 'Tamid 7:3–4; Sukkah 4:9'),
+      serve: async (c) => {
+        parts.visible = true;
+        await c.press(parts, L('לקחת את האיברים', 'Pick up the parts'), L('קחו את האיברים מהכבש', 'Pick up the parts from the kevesh'), { where: keveshParts, range: 7, hit: [3, 3, 2] });
+        parts.visible = false;
+        c.carry(bundleModel(3), { position: new Vector3(0, -0.6, -1.0) });
+        if (c.role() === 'kohenGadol') c.say(L('👑 הכהן הגדול מקריב חלק ראשון כשהוא רוצה', '👑 The Kohen Gadol offers first whenever he wishes'));
+        await c.go(byFire, L('עלו בכבש אל האש', 'Walk up the kevesh to the fire'), 4);
+        await c.press(mizbeach, L('לזרוק את האיברים על האש', 'Put the parts on the fire'), L('הביטו באש ולחצו E', 'Look at the fire and press E'), {
+          where: byFire,
+          range: 12,
+          enabled: () => life.eye.distanceTo(fire) < 10,
+          look: fire,
+        });
+        c.drop();
+        c.chime(0.3);
+        const s = c.spot(swTop.x - 2, topY, swTop.z + 2, [2, 3.5, 2]);
+        await c.press(s, L('ניסוך היין', 'Pour the wine'), L('לכו אל הקרן הדרומית-מערבית ונסכו את היין', 'Go to the south-west corner and pour the wine'), { where: swTop, range: 6 });
+        await song(c);
+      },
+      levi: async (c) => {
+        // a box around the Levi'im's own "hear the music" spot, so this is what E does here
+        const s = c.spot(duchanAt.x, duchanAt.y - 1.5, duchanAt.z, [12, 7, 6]);
+        await c.press(s, L('לשיר את שיר של יום', 'Sing the Shir shel Yom'), L('עלו לדוכן, הביטו בו ולחצו E כדי לשיר', 'Go up onto the Duchan, look at it and press E to sing'), { where: duchan, range: 8 });
+        await song(c);
+      },
+      yisrael: async (c) => {
+        await c.go(ezratYisrael, L('עמדו בעזרת ישראל ושימו לב לחצוצרות', 'Stand in Ezrat Yisrael and listen for the trumpets'), 3);
+        await song(c);
+        const s = c.spot(Lo.xYisrael + 2, ezratYisrael.y, ezratYisrael.z, [1, 8, 6]);
+        await c.press(s, L('להשתחוות', 'Bow down'), L('בכל תקיעה העם משתחווה. הביטו אל המזבח ולחצו E', 'At every blast the people bow. Face the Mizbeach and press E'), { where: ezratYisrael, range: 12 });
+        c.say(L('🙇 השתחוויתם עם כל העם', '🙇 You bowed down with all the people'), 'done');
+        await c.sleep(1500);
+      },
+      result: () => {
+        parts.visible = false;
+      },
+      watch: ezratYisrael,
+    },
+  ];
+
+  /** The Levi'im sing, the trumpets blow. */
+  async function song(c: Ctx) {
+    const shir = SHIR_SHEL_YOM[new Date().getDay()];
+    life.music?.start();
+    c.say({ he: `🎶 הלויים שרים את שיר של ${shir.day.he} (תהילים ${shir.psalm}): "${shir.first.he}"`, en: `🎶 The Levi'im sing the song for ${shir.day.en} (Tehillim ${shir.psalm}): "${shir.first.en}"` }, 'note');
+    await c.sleep(4000);
+    trumpets();
+    c.say(L('🎺 תקיעה, תרועה, תקיעה! וכל העם משתחווים', '🎺 Tekiah, teruah, tekiah! And all the people bow down'), 'note');
+    await c.sleep(3500);
+  }
+
+  function heichalDoors() {
+    return life.doors.filter((d) => d.pair === 'heichal');
+  }
+  function openHeichal() {
+    const doors = heichalDoors();
+    if (!doors.length) sound('gate', 1.2);
+    for (const d of doors) if (!d.isOpen) d.set(true);
+  }
+
+  const reset = () => {
+    deshen.visible = false;
+    if (tapuach) tapuach.scale.setScalar(1);
+    lamb.visible = false;
+    lambFollows = false;
+    parts.visible = false;
+    tableParts.visible = false;
+    machtaStand.stand.visible = false;
+    // the gates of the Heichal are shut at night
+    for (const d of heichalDoors()) if (d.isOpen) d.set(false);
+  };
+  // hide the props until a scenario starts (the doors stay as the model has them)
+  deshen.visible = lamb.visible = parts.visible = tableParts.visible = machtaStand.stand.visible = false;
+
+  const zones: Zones = {
+    forbidden: (r: Role, x: number, z: number) => {
+      const inAzara = z > Lo.ZN && z < Lo.ZS;
+      if (r === 'levi' || r === 'yisrael') {
+        const edge = r === 'levi' ? Lo.xYisrael - 1.5 : Lo.xYisrael;
+        if (inAzara && x > Lo.AW - Lo.wallT && x < edge)
+          return r === 'levi'
+            ? L('רק כהנים נכנסים לעזרת הכהנים. הלויים עומדים על הדוכן', 'Only Kohanim may go into Ezrat Kohanim. The Levi\'im stand on the Duchan')
+            : L('רק כהנים נכנסים לעזרת הכהנים. ישראל עומדים בעזרת ישראל', 'Only Kohanim may go into Ezrat Kohanim. A Yisrael stands in Ezrat Yisrael');
+        return null;
+      }
+      if (x > Lo.kkWest && x < Lo.kkEast && Math.abs(z - Lo.C) < Lo.innerHalf)
+        return L('לקודש הקודשים נכנס רק הכהן הגדול, ורק ביום הכיפורים', 'Only the Kohen Gadol goes into the Kodesh HaKodashim, and only on Yom Kippur');
+      return null;
+    },
+  };
+
+  return { steps, zones, reset, update };
+}
