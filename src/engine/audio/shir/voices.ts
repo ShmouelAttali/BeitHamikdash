@@ -121,9 +121,9 @@ export function chalilNote(c: BaseAudioContext, out: AudioNode, n: Note, t: numb
   const f = hz(n.midi);
   const g = c.createGain();
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(0.12 * n.vol, t + 0.07);
-  g.gain.setTargetAtTime(0.1 * n.vol, t + 0.1, 0.2);
-  g.gain.setTargetAtTime(0, t + n.dur - 0.05, 0.05);
+  g.gain.linearRampToValueAtTime(0.28 * n.vol, t + 0.05);
+  g.gain.setTargetAtTime(0.24 * n.vol, t + 0.08, 0.2);
+  g.gain.setTargetAtTime(0, t + n.dur - 0.03, 0.03);
   const lp = c.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = f * 5;

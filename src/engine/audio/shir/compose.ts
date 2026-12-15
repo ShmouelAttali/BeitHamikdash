@@ -178,12 +178,12 @@ export function compose(day: number, opts: { chalil?: boolean } = {}): Score {
     cue({ type: 'cymbal', t, section: si });
     cue({ type: 'section', t, section: si });
     t += 0.6;
-    t = prelude(score, style, t);
+    t = prelude(score, style, t, !!opts.chalil);
     verses.forEach((vi) => {
       cue({ type: 'verse', t, section: si, verse: vi });
       t = singVerse(score, style, data.verses[vi], vi, si, t, r, !!opts.chalil);
       // the kinnorot fill the breath between verses
-      t = interlude(score, style, t, vi % 2 === 0);
+      t = interlude(score, style, t, vi % 2 === 0, !!opts.chalil);
     });
     // "They reached a pause: they blew, and the people bowed"
     t += 0.4;
@@ -212,7 +212,7 @@ export function compose(day: number, opts: { chalil?: boolean } = {}): Score {
       sc.nevel.push({ t: at, dur: 3, midi: pitch(st, root) - 12, vol: 0.5 });
       sc.nevel.push({ t: at + 0.02, dur: 3, midi: pitch(st, root + 4) - 12, vol: 0.32 });
       let beatCount = 0;
-      tune.forEach((s, i) => {
+      tune.forEach((s) => {
         const dur = s.beats * B * slow;
         const midi = pitch(st, s.degree);
         const legato = dur;
@@ -223,7 +223,8 @@ export function compose(day: number, opts: { chalil?: boolean } = {}): Score {
           sc.kinor.push({ t: at, dur: 2.5, midi: midi + 12, vol: 0.55 });
           if (rr() < 0.4) sc.kinor.push({ t: at + 0.03, dur: 2.5, midi: pitch(st, s.degree + 2) + 12, vol: 0.3 });
         }
-        if (chalil && (s.beats >= 1.5 || i === 0)) sc.chalil.push({ t: at, dur: dur * 0.95, midi: midi + 24, vol: 0.5 });
+        // the chalil doubles the singers an octave up, note for note
+        if (chalil) sc.chalil.push({ t: at, dur: dur * 0.97, midi: midi + 12, vol: s.accent ? 1 : 0.8 });
         if (s.word !== lastWord) {
           cue({ type: 'word', t: at, verse: vi, word: s.word });
           lastWord = s.word;
@@ -243,19 +244,22 @@ export function compose(day: number, opts: { chalil?: boolean } = {}): Score {
 }
 
 /** The kinnorot and nevalim set the mode before the Levi'im sing. */
-function prelude(sc: Score, st: DayStyle, t: number): number {
+function prelude(sc: Score, st: DayStyle, t: number, chalil: boolean): number {
   const B = st.beat;
   sc.nevel.push({ t, dur: 4, midi: pitch(st, 0) - 12, vol: 0.6 });
   sc.nevel.push({ t: t + 0.03, dur: 4, midi: pitch(st, 4) - 12, vol: 0.4 });
   const run = [0, 2, 4, 7, 4, 5, 4, 2, 1, 0];
   run.forEach((d, i) => sc.kinor.push({ t: t + i * B * 1.2, dur: 2.5, midi: pitch(st, d) + 12, vol: i === run.length - 1 ? 0.6 : 0.45 }));
+  // on its days the chalil plays the opening run with the kinnorot
+  if (chalil) run.forEach((d, i) => sc.chalil.push({ t: t + i * B * 1.2, dur: B * 1.15, midi: pitch(st, d) + 24, vol: 0.9 }));
   return t + run.length * B * 1.2 + B * 2;
 }
 
-function interlude(sc: Score, st: DayStyle, t: number, up: boolean): number {
+function interlude(sc: Score, st: DayStyle, t: number, up: boolean, chalil: boolean): number {
   const B = st.beat;
   const run = up ? [0, 2, 4, 2] : [4, 3, 1, 0];
   run.forEach((d, i) => sc.kinor.push({ t: t + 0.2 + i * B, dur: 2, midi: pitch(st, d) + 12, vol: 0.35 }));
+  if (chalil) run.forEach((d, i) => sc.chalil.push({ t: t + 0.2 + i * B, dur: B * 0.95, midi: pitch(st, d) + 24, vol: 0.8 }));
   return t + B * (run.length + 1.5);
 }
 

@@ -28,8 +28,6 @@
 .shir .bar i { display: block; height: 100%; width: 0; background: var(--gold); }
 .shir .foot { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .8; }
 .shir .foot .inst { flex: 1; }
-.shir .foot .chalil { font-size: 12px; padding: 1px 8px; }
-.shir .foot .chalil.on { border-color: var(--gold); color: var(--gold); }
 .shir .tune { display: block; font-size: 11.5px; opacity: .65; margin-top: 2px; }
 /* the "E · ..." prompt moves up while the words are showing */
 body.shir-on .interact-prompt { bottom: calc(12% + 150px); }
@@ -53,3 +51,10 @@ body.shir-on .interact-prompt { bottom: calc(12% + 150px); }
   .shir .foot .inst { visibility: hidden; height: 0; }
   .shir .title { font-size: 14.5px; }
 }
+.shir .foot .rec { font-size: 12px; padding: 1px 8px; }
+.shir .foot .rec.on { border-color: var(--gold); color: var(--gold); }
+.shir .sync[hidden] { display: none; }
+.shir .sync { margin-top: 6px; font-size: 13px; }
+.shir .sync .msg { cursor: pointer; color: var(--gold); }
+.shir .sync textarea { width: 100%; height: 3.2em; margin-top: 4px; font: 12px monospace; direction: ltr; background: rgba(0,0,0,.3); color: var(--ink); border: 1px solid rgba(255,255,255,.3); border-radius: 6px; }
+.shir .sync textarea[hidden] { display: none; }

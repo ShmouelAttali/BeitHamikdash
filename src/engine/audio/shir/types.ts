@@ -54,4 +54,8 @@ export interface Score {
   /** Start of each tekiah–teruah–tekiah of the two Kohanim's trumpets. */
   trumpets: number[];
   cues: Cue[];
+  /** A real recording is playing (no per-word timing). */
+  recording?: boolean;
+  /** The verse times were tapped along with the recording. */
+  synced?: boolean;
 }
