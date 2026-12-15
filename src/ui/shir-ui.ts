@@ -31,7 +31,8 @@ const T = {
   bow: { he: '🙇 וכל העם משתחווים', en: '🙇 And all the people bow down' },
   part: (s: number, n: number, v: number): L => ({ he: `חלק ${s + 1} מתוך ${n} · פסוק ${v + 1}`, en: `Part ${s + 1} of ${n} · verse ${v + 1}` }),
   stop: { he: 'הפסקה', en: 'Stop' },
-  chalil: { he: 'חליל', en: 'Chalil' },
+  chalilOn: { he: '✓ החליל מנגן', en: '✓ Chalil playing' },
+  chalilOff: { he: '+ להוסיף חליל', en: '+ Add the chalil' },
   chalilTip: {
     he: 'החליל ניגן לפני המזבח רק ב-12 ימים בשנה: שחיטת הפסח, פסח שני, יום טוב ראשון של פסח, שבועות ושמונת ימי החג (ערכין ב, ג)',
     en: 'The chalil played before the Mizbeach only 12 days a year: the Pesach and Pesach Sheni offerings, the first day of Pesach, Shavuot and the 8 days of Sukkot (Arachin 2:3)',
@@ -204,7 +205,7 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
     recBtn.title = T.recTip[l];
     const usingRec = !!rec && music.useRecording;
     chalilBtn.hidden = usingRec;
-    chalilBtn.textContent = `${music.withChalil ? '✓' : '+'} ${T.chalil[l]}`;
+    chalilBtn.textContent = (music.withChalil ? T.chalilOn : T.chalilOff)[l];
     chalilBtn.classList.toggle('on', music.withChalil);
     chalilBtn.title = T.chalilTip[l];
     inst.textContent = T.instruments(music.withChalil)[l];
