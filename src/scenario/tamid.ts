@@ -76,8 +76,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const kiyorSpot = S(kiyorP.x + 3.2, kiyorP.z, 90);
   const byFire = S(fire.x + 1, fire.z + 4.5, 0, topY);
   const deshenSpot = fromAnchor('anchor:deshen-spot', S(cx + M.kevesh.width / 2 + 1.2, zSouth + 3, undefined, y0));
-  const tapuachP = new Vector3(cx + 4, topY, cz - 1);
-  const lookout = S(cx + 9, cz, -90, topY);
+  const tapuachModel = find('item:tapuach');
+  const tapuachP = tapuachModel ? new Box3().setFromObject(tapuachModel).getCenter(new Vector3()).setY(topY) : new Vector3(cx - 2, topY, cz);
+  const lookout = S(cx + M.base / 2 - 5, cz + 6, -90, topY); // the east edge, south of the fire
   const lambRoom = fromAnchor('anchor:lamb-room', S(Lo.mokedX[0] + 5, Lo.ZN - 5, 0));
   const ringsZ0 = mzNorth - SLAUGHTER.toRings;
   const ring = fromAnchor("anchor:taba'ot", S(cx - 12, ringsZ0 - 3, 180, y0));
@@ -111,7 +112,6 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   deshen.position.set(deshenSpot.x, deshenSpot.y, deshenSpot.z);
   props.add(deshen);
 
-  const tapuachModel = find('item:tapuach');
   const tapuach = tapuachModel ? null : ashPile(2.6, 1.6);
   if (tapuach) {
     tapuach.position.copy(tapuachP);
@@ -334,7 +334,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       ),
       source: L('תמיד ב, ב–ה', 'Tamid 2:2–5'),
       serve: async (c) => {
-        const tp = S(tapuachP.x + 3, tapuachP.z + 2, 0, topY);
+        // stand on the west side of the ash pile, away from the fire on the east (Tamid 2:4)
+        const tp = S(tapuachP.x - 5, tapuachP.z, -90, topY);
         await c.go(tp, L('עלו שוב לראש המזבח', 'Go back up to the top of the Mizbeach'), 4);
         await c.press(tapuach ?? tapuachModel ?? mizbeach, L('לגרוף את האפר אל התפוח', 'Rake the ash onto the tapuach'), L('הביטו בתל האפר ולחצו E', 'Look at the mound of ash and press E'), { where: tp, range: 10 });
         if (tapuach) tapuach.scale.setScalar(1.25);
@@ -427,9 +428,10 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       serve: async (c) => {
         await c.go(heichalGate, L('עלו במדרגות אל האולם, אל שער ההיכל', 'Climb the steps into the Ulam, to the gate of the Heichal'), 3.5);
         const doors = heichalDoors();
+        const leaf = find('heichal-door-north');
         if (doors.length) {
           // the doors' own "open the gate" action
-          c.sub({ hint: L('הביטו בשער ולחצו E כדי לפתוח אותו', 'Look at the gate and press E to open it'), where: heichalGate });
+          c.sub({ hint: L('הביטו בשער ולחצו E כדי לפתוח אותו', 'Look at the gate and press E to open it'), where: heichalGate, target: leaf ?? undefined, look: leaf ? wp(leaf) : undefined });
           await c.until(() => doors.every((d) => d.isOpen));
         } else {
           const s = c.spot(Lo.hallEast + 0.8, Lo.heichalFloor, Lo.C, [1, 8, 10]);
@@ -608,7 +610,13 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           const t = tools.get(lastGuideStep.startsWith('Take the kaf') ? 'kaf' : 'machta');
           return t ? wp(t.model) : null;
         };
-        c.sub({ hint, where, look });
+        const target = (): Object3D | null => {
+          const h = tools.held;
+          if (h?.id === 'machta') return h.state.coals ? hazahav : mizbeach;
+          if (h?.id === 'kaf') return hazahav;
+          return tools.get(lastGuideStep.startsWith('Take the kaf') ? 'kaf' : 'machta')?.model ?? null;
+        };
+        c.sub({ hint, where, look, target });
         await c.until(() => ketoretCount > start);
       },
       result: () => {
