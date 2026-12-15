@@ -11,42 +11,74 @@ export const ITEMS: Record<string, InfoEntry> = {
   mizbeach: {
     name: { he: 'המזבח החיצון', en: 'The Outer Mizbeach (Altar)' },
     text: {
-      he: 'מזבח גדול של אבנים שלמות, 32 על 32 אמה. הכהנים עלו אליו בכבש מצד דרום, ועליו בערה אש תמיד. החוט האדום באמצע הגובה מסמן איפה זורקים את הדם למעלה ואיפה למטה.',
-      en: 'A huge altar of whole stones, 32 by 32 amot. The kohanim walked up the ramp (kevesh) on its south side, and a fire burned on it all the time. The red line around its middle showed where blood was sprinkled above and where below.',
+      he: 'מזבח גדול של אבנים שלמות, 32 על 32 אמה. הכהנים עלו אליו בכבש מצד דרום, ועליו בערה אש תמיד. החוט האדום באמצע הגובה מסמן איפה זורקים את הדם למעלה ואיפה למטה. המזבח היה משוך לדרום, 60.5 אמה מהכותל הצפוני. בין הכבש למזבח היה מעט אויר, ושני כבשים קטנים יצאו מהכבש אל היסוד והסובב, מובדלים מהמזבח כמלא נימא.',
+      en: 'A huge altar of whole stones, 32 by 32 amot. The kohanim walked up the ramp (kevesh) on its south side, and a fire burned on it all the time. The red line around its middle showed where blood was sprinkled above and where below. The Mizbeach was drawn to the south, 60.5 amot from the north wall. A little air separated the kevesh from it, and two small ramps branched off the kevesh to the yesod and the sovev, a hairbreadth away from the Mizbeach.',
     },
-    source: 'מידות ג, א-ג',
+    source: 'מידות ג, א-ג; רמב"ם בית הבחירה ב, יג-יד; ה, טו',
   },
   kiyor: {
     name: { he: 'הכיור', en: 'The Kiyor (Washing Basin)' },
     text: {
-      he: 'כיור נחושת שבו הכהנים רחצו ידיים ורגליים לפני העבודה. בן קטין הכהן הגדול עשה לו שנים עשר ברזים, כדי ששנים עשר כהנים יוכלו להתקדש יחד.',
-      en: 'A copper basin where the kohanim washed their hands and feet before serving. Ben Katin, a Kohen Gadol, gave it twelve spouts so twelve kohanim could wash at once.',
+      he: 'כיור נחושת שבו הכהנים רחצו ידיים ורגליים לפני העבודה. בן קטין הכהן הגדול עשה לו שנים עשר ברזים, כדי שכל הכהנים העוסקים בתמיד יתקדשו יחד. הוא עשה לו גם "מוכני", גלגל שמשקיע את הכיור במים בלילה, כדי שהמים שבו לא ייפסלו בלינה.',
+      en: 'A copper basin where the kohanim washed their hands and feet before serving. Ben Katin, a Kohen Gadol, gave it twelve spouts so all the kohanim serving in the Tamid could wash at once. He also made it a "mukheni", a wheel that sank the Kiyor into water each night, so its water would not become unfit by staying overnight.',
     },
-    source: 'מידות ג, ו; יומא ג, י',
+    source: 'רמב"ם בית הבחירה ג, יח; מידות ג, ו; יומא ג, י',
+  },
+  cheil: {
+    name: { he: 'החיל והסורג', en: 'The Cheil and the Soreg' },
+    text: {
+      he: 'בתוך הר הבית היה סורג, גדר נמוכה של עשרה טפחים, ומעבר לו החיל, רצועה של עשר אמות מסביב לעזרה. גויים וטמאי מת לא נכנסו מכאן והלאה. מלכי יון פרצו בסורג שלוש עשרה פרצות. כשחזרו וגדרו אותן, תקנו חכמים להשתחוות כנגד כל פרצה, שלוש עשרה השתחוויות. את הפרצות המתוקנות תוכלו לזהות לפי הגדר הבהירה והאטומה, ולפני כל אחת אבן נמוכה שעליה משתחווים.',
+      en: 'Inside Har HaBayit stood the Soreg, a low fence ten tefachim high, and beyond it the Cheil, a strip ten amot wide around the courts. Gentiles and people impure from a dead body could go no further. The Greek kings broke thirteen breaches in the Soreg. When they were closed again, the Sages ordained a bow facing each one: thirteen bows. You can spot the repaired breaches by their pale, solid fence, with a low stone in front of each where people bowed.',
+    },
+    source: 'מידות ב, ג; רמב"ם בית הבחירה ה, ג; ז, טז',
+  },
+  'beit-hanitzotz': {
+    name: { he: 'בית הניצוץ', en: 'Beit HaNitzotz' },
+    text: {
+      he: 'לפני שער הניצוץ הייתה אכסדרה, ועליה בנויה עלייה. בלילה שמרו הכהנים הצעירים למעלה והלויים למטה. במקדש היו עשרים וארבעה משמרות בכל לילה: הכהנים בשלושה מקומות, בבית אבטינס, בבית הניצוץ ובבית המוקד, והלויים בעשרים ואחד.',
+      en: 'In front of Sha\'ar HaNitzotz stood a porch with an upper room built on it. At night the young kohanim kept watch above and the Levi\'im below. The Temple had twenty-four guard posts every night: the kohanim in three places, Beit Avtinas, Beit HaNitzotz and Beit HaMoked, and the Levi\'im in twenty-one.',
+    },
+    source: 'רמב"ם בית הבחירה ח, ד-ה; מידות א, א; א, ה',
+  },
+  'lishkat-pinchas': {
+    name: { he: 'לשכת פנחס המלביש', en: 'Chamber of Pinchas the Dresser' },
+    text: {
+      he: 'מימין לשער ניקנור, בעזרת ישראל. כאן שמרו את בגדי הכהונה, ופנחס הממונה על המלבוש הלביש בהם את הכהנים.',
+      en: 'On the right of Sha\'ar Nikanor, in Ezrat Yisrael. The kohanim\'s garments were kept here, and Pinchas, who was in charge of them, dressed the kohanim.',
+    },
+    source: 'רמב"ם בית הבחירה ה, יז; שקלים ה, א',
+  },
+  'lishkat-chavitin': {
+    name: { he: 'לשכת עושי חביתין', en: 'Chamber of the Chavitin Bakers' },
+    text: {
+      he: 'משמאל לשער ניקנור. כאן אפו בכל יום את מנחת החביתין של הכהן הגדול על מחבת. בכל בוקר יצאו הכהנים משער בית המוקד עם אבוקות, בשתי כתות, ובדקו את כל העזרה עד שנפגשו כאן ואמרו "שלום, הכל שלום".',
+      en: 'On the left of Sha\'ar Nikanor. Every day the Kohen Gadol\'s chavitin offering was baked here on a griddle. Each morning the kohanim came out of Beit HaMoked with torches in two groups, checked the whole Azara, and met here saying "All is well!"',
+    },
+    source: 'רמב"ם בית הבחירה ה, יז; ח, יא',
   },
   'beit-hamitbachayim': {
     name: { he: 'בית המטבחיים', en: 'The Slaughter Area' },
     text: {
-      he: 'בצפון העזרה היו טבעות ברצפה להחזיק את הקורבנות, שולחנות שיש לשטוף עליהם את הבשר, ועמודים נמוכים עם ווים לתלות עליהם.',
-      en: 'In the north of the Azara were rings in the floor to hold the animals, marble tables for washing the meat, and short pillars with hooks for hanging.',
+      he: 'בצפון העזרה, בין המזבח לכותל הצפוני: שמונה אמות מהמזבח, ואז מקום הטבעות שבהן שוחטים, אחריו מקום שמונת שולחנות השיש שעליהם מדיחים את הבשר, ובסוף בית המטבחיים, עמודים עם ווים לתלות ולהפשיט, שמונה אמות מהכותל.',
+      en: 'In the north of the Azara, between the Mizbeach and the north wall: eight amot from the Mizbeach, then the rings where animals were slaughtered, then the eight marble tables for washing the meat, and last Beit HaMitbachayim, pillars with hooks for hanging and skinning, eight amot from the wall.',
     },
-    source: 'מידות ג, ה',
+    source: 'רמב"ם בית הבחירה ה, יג-יד; מידות ג, ה',
   },
   menorah: {
     name: { he: 'המנורה', en: 'The Menorah' },
     text: {
-      he: 'מנורת זהב עם שבעה קנים, גובהה שמונה עשר טפחים. הכהן הדליק אותה בכל ערב ומילא בה שמן זית טהור. היא עמדה בצד דרום של ההיכל.',
-      en: 'A golden menorah with seven branches, eighteen tefachim tall. A kohen lit it every evening with pure olive oil. It stood on the south side of the Heichal.',
+      he: 'מנורת זהב עם שבעה קנים, גובהה שמונה עשר טפחים, ועומדת על שלוש רגליים. יש בה 22 גביעים, 11 כפתורים ו־9 פרחים, והקנים ישרים כמו בציור של הרמב"ם. ששת הנרות פונים אל הנר האמצעי, והנר האמצעי פונה למערב, אל קודש הקדשים. הכהן הדליק אותה בכל ערב בשמן זית טהור. היא עמדה בצד דרום של ההיכל, וקניה פרושים מצפון לדרום.',
+      en: 'A golden menorah with seven branches, eighteen tefachim tall, standing on three legs. It has 22 cups (gevi\'im), 11 knobs (kaftorim) and 9 flowers (perachim), and its branches are straight, as the Rambam drew them. The six outer lamps face the middle one, and the middle one faces west, toward the Kodesh HaKodashim. A kohen lit it every evening with pure olive oil. It stood on the south side of the Heichal, its branches spread from north to south.',
     },
-    source: 'שמות כה; מנחות כח ע"ב',
+    source: 'רמב"ם בית הבחירה ג, א-יא; שמות כה',
   },
   shulchan: {
     name: { he: 'השולחן ולחם הפנים', en: 'The Shulchan and the Lechem HaPanim' },
     text: {
-      he: 'על שולחן הזהב בצד צפון היו שתים עשרה חלות, בשני סדרים של שש. בכל שבת הניחו לחם חדש, ובנס הלחם הישן נשאר חם וטרי כאילו נאפה עכשיו.',
-      en: 'On the golden table on the north side were twelve loaves, in two stacks of six. New bread was put out every Shabbat, and by a miracle the old bread stayed warm and fresh.',
+      he: 'על שולחן הזהב בצד צפון היו שתים עשרה חלות, בשני סדרים של שש. בין חלה לחלה היו שלושה קנים של זהב (שניים מתחת לעליונה), ארבעה עשר לכל סדר, והם נשענו על ארבעה סניפין, עמודי זהב מפוצלים. בצד הסדרים עמדו שני בזיכי לבונה. בכל שבת הניחו לחם חדש, ובנס הלחם הישן נשאר חם וטרי כאילו נאפה עכשיו.',
+      en: 'On the golden table on the north side were twelve loaves, in two stacks of six. Between the loaves lay gold half-tubes (kanim), three under each loaf and two under the top one, fourteen to a stack, resting on four forked gold posts (senifin). Beside the stacks stood two dishes of levonah. New bread was put out every Shabbat, and by a miracle the old bread stayed warm and fresh.',
     },
-    source: 'ויקרא כד; מנחות יא, ד; חגיגה כו ע"ב',
+    source: 'רמב"ם בית הבחירה ג, יב-טו; ויקרא כד; מנחות יא, ד; חגיגה כו ע"ב',
   },
   'mizbeach-hazahav': {
     name: { he: 'מזבח הזהב (מזבח הקטורת)', en: 'The Golden Mizbeach (for Ketoret)' },
@@ -63,6 +95,46 @@ export const ITEMS: Record<string, InfoEntry> = {
       en: 'In the Second Temple there were two curtains with one amah between them, woven of blue, purple, red and white. Only the Kohen Gadol went behind them, and only on Yom Kippur.',
     },
     source: 'יומא ה, א',
+  },
+  'gate-shushan': {
+    name: { he: 'שער שושן (שער המזרח)', en: 'Shushan Gate (the East Gate)' },
+    text: {
+      he: 'השער המזרחי של הר הבית, ועליו צורת שושן הבירה. הכותל שמעליו נבנה נמוך, כדי שהכהן השורף את הפרה האדומה בהר המשחה יראה את פתח ההיכל בשעה שהוא מזה מדמה. להר הבית היו חמישה שערים, כל אחד רחב עשר אמות וגבוה עשרים, ולהם דלתות.',
+      en: 'The eastern gate of Har HaBayit, with a picture of the city of Shushan on it. The wall above it was built low, so the kohen burning the Parah Adumah on Har HaMishchah could see the door of the Heichal while sprinkling its blood. Har HaBayit had five gates, each 10 amot wide and 20 high, with doors.',
+    },
+    source: 'רמב"ם בית הבחירה ה, ב; ו, ה; מידות א, ג',
+  },
+  'gate-kiponos': {
+    name: { he: 'שער קיפונוס (שער המערב)', en: 'Kiponos Gate (the West Gate)' },
+    text: {
+      he: 'השער המערבי של הר הבית, שדרכו יצאו ובאו לעיר. בתוך כל חומות הר הבית היה סטיו לפנים מסטיו, שתי שורות של עמודים תחת גג אחד.',
+      en: 'The western gate of Har HaBayit, leading to and from the city. All around the inside of the walls ran a stav within a stav: two rows of columns under one roof.',
+    },
+    source: 'רמב"ם בית הבחירה ה, א-ב; מידות א, ג',
+  },
+  'gate-tadi': {
+    name: { he: 'שער טדי (שער הצפון)', en: 'Tadi Gate (the North Gate)' },
+    text: {
+      he: 'השער הצפוני של הר הבית. לא השתמשו בו בכל יום. כהן שנטמא בלילה יצא דרכו, במסיבה שמתחת לבית המוקד.',
+      en: 'The northern gate of Har HaBayit. It was not used every day. A kohen who became impure at night went out through it, by the tunnel under Beit HaMoked.',
+    },
+    source: 'רמב"ם בית הבחירה ה, ב; מידות א, ג; א, ט',
+  },
+  'gate-chulda-west': {
+    name: { he: 'שערי חולדה (דרום)', en: 'The Chulda Gates (South)' },
+    text: {
+      he: 'שני שערים בדרום הר הבית, שדרכם נכנסו ויצאו רוב העם. כל הנכנס להר הבית נכנס דרך ימין, מקיף ויוצא דרך שמאל, חוץ מאבל ומנודה שהקיפו לשמאל.',
+      en: 'Two gates on the south of Har HaBayit, which most people used to come and go. Everyone entered on the right, went around and left on the left, except a mourner or someone in cherem, who went around to the left.',
+    },
+    source: 'רמב"ם בית הבחירה ה, ב; ז, ג; מידות א, ג; ב, ב',
+  },
+  'gate-chulda-east': {
+    name: { he: 'שערי חולדה (דרום)', en: 'The Chulda Gates (South)' },
+    text: {
+      he: 'שני שערים בדרום הר הבית, שדרכם נכנסו ויצאו רוב העם. כל הנכנס להר הבית נכנס דרך ימין, מקיף ויוצא דרך שמאל, חוץ מאבל ומנודה שהקיפו לשמאל.',
+      en: 'Two gates on the south of Har HaBayit, which most people used to come and go. Everyone entered on the right, went around and left on the left, except a mourner or someone in cherem, who went around to the left.',
+    },
+    source: 'רמב"ם בית הבחירה ה, ב; ז, ג; מידות א, ג; ב, ב',
   },
   'gate-hadelek': {
     name: { he: "שער הדלק", en: "Sha'ar HaDelek (Gate of Kindling)" },
@@ -163,26 +235,74 @@ export const ITEMS: Record<string, InfoEntry> = {
   'gefen-zahav': {
     name: { he: 'גפן הזהב', en: 'The Golden Vine' },
     text: {
-      he: 'מעל פתח ההיכל הייתה גפן של זהב. מי שהתנדב עלה או גרגר או אשכול של זהב, הביא אותו ותלו אותו על הגפן.',
-      en: 'Above the entrance of the Heichal hung a vine made of gold. Anyone who donated a golden leaf, grape or cluster brought it, and it was hung on the vine.',
+      he: 'מעל פתח ההיכל הייתה גפן של זהב. מי שהתנדב עלה או גרגר או אשכול של זהב, הביא אותו ותלו אותו על הגפן. לשער ההיכל היו ארבע דלתות: שתיים בחוץ, שנפתחות לתוך הפתח ומכסות את עובי הכותל, ושתיים בפנים, שנפתחות לתוך הבית ומכסות את אחורי הדלתות.',
+      en: 'Above the entrance of the Heichal hung a vine made of gold. Anyone who donated a golden leaf, grape or cluster brought it, and it was hung on the vine. The gate of the Heichal had four doors: two outside, which opened into the doorway and covered the thickness of the wall, and two inside, which opened into the house and covered the backs of the doors.',
     },
-    source: 'מידות ג, ח',
+    source: 'מידות ג, ח; רמב"ם בית הבחירה ד, ז',
+  },
+  'ulam-tables': {
+    name: { he: 'שני השולחנות שבאולם', en: 'The Two Tables in the Ulam' },
+    text: {
+      he: 'באולם, ליד פתח ההיכל, עמדו שני שולחנות: אחד של שיש, שעליו הניחו את לחם הפנים החדש בדרכו פנימה, ואחד של זהב, שעליו הניחו את הלחם הישן כשהוציאו אותו, כי "מעלין בקודש ולא מורידין".',
+      en: 'In the Ulam, by the door of the Heichal, stood two tables: one of marble, where the new Lechem HaPanim was put on its way in, and one of gold, for the old bread coming out, because in holiness we go up and never down.',
+    },
+    source: 'רמב"ם בית הבחירה ג, טז; מנחות יא, ז',
+  },
+  malteraot: {
+    name: { he: 'מלתריות של מילא', en: 'The Oak Lintels' },
+    text: {
+      he: 'לפתח האולם, ארבעים אמה גובה ועשרים רוחב, לא היו דלתות. מעליו היו חמש קורות של עץ אלון (מילא), כל אחת עודפת על שמתחתיה אמה מכל צד, והעליונה ארוכה שלושים אמה. בין קורה לקורה היה נדבך של אבנים. על כותלי האולם היו רובדים: אמה חלקה ורובד של שלוש אמות, עד למעלה.',
+      en: 'The opening of the Ulam, forty amot high and twenty wide, had no doors. Above it were five oak beams, each one an amah longer on each side than the one below, the top one thirty amot long, with a course of stones between each. Up the Ulam\'s walls ran ledges: an amah plain and a three-amah ledge, all the way to the top.',
+    },
+    source: 'רמב"ם בית הבחירה ד, ח-ט; מידות ג, ז',
+  },
+  pishpashim: {
+    name: { he: 'הפשפשים', en: 'The Two Small Doors' },
+    text: {
+      he: 'משני צידי השער הגדול של ההיכל היו שני פשפשים, דלתות קטנות. בצפוני נכנס כהן בבוקר, הלך בין הכתלים עד שהגיע להיכל, ופתח את השער הגדול מבפנים. בדרומי לא נכנס אדם מעולם, ועליו אמר יחזקאל: "השער הזה סגור יהיה, לא ייפתח".',
+      en: 'On either side of the great gate of the Heichal was a small door. Each morning a kohen went in through the northern one, walked between the walls into the Heichal, and opened the great gate from inside. No one ever went through the southern one; of it Yechezkel said, "This gate shall be shut, it shall not be opened."',
+    },
+    source: 'רמב"ם בית הבחירה ד, ו; מידות ד, ב; יחזקאל מד, ב',
+  },
+  gezuztra: {
+    name: { he: 'הגזוזטרא', en: 'The Women\'s Balcony' },
+    text: {
+      he: 'עזרת הנשים הייתה מוקפת גזוזטרא, מרפסת, כדי שהנשים יראו מלמעלה והאנשים מלמטה, ולא יתערבבו, בייחוד בשמחת בית השואבה. עלו אליה במדרגות שליד השער המזרחי.',
+      en: 'Ezrat Nashim was surrounded by a balcony, so the women could watch from above and the men from below without mixing, above all at the Simchat Beit HaSho\'evah. Climb the stairs beside the east gate.',
+    },
+    source: 'רמב"ם בית הבחירה ה, ט; מידות ב, ה; סוכה נא ע"ב',
+  },
+  'lishkat-kli-shir-0': {
+    name: { he: 'לשכות כלי השיר', en: 'The Chambers of the Instruments' },
+    text: {
+      he: 'מתחת לעזרת ישראל היו לשכות שנפתחו לעזרת הנשים. שם הניחו הלויים את הכינורות, הנבלים, המצלתיים וכל כלי השיר. משם עלו לדוכן, שעליו עמדו בשעה שאמרו שירה על הקרבן.',
+      en: 'Under Ezrat Yisrael were chambers that opened into Ezrat Nashim. Here the Levi\'im kept their lyres, harps, cymbals and all the instruments of song. From here they went up to the Duchan, where they stood to sing over the korbanot.',
+    },
+    source: 'רמב"ם בית הבחירה ו, ו; מידות ב, ו',
+  },
+  'lishkat-kli-shir-1': {
+    name: { he: 'לשכות כלי השיר', en: 'The Chambers of the Instruments' },
+    text: {
+      he: 'מתחת לעזרת ישראל היו לשכות שנפתחו לעזרת הנשים. שם הניחו הלויים את הכינורות, הנבלים, המצלתיים וכל כלי השיר. משם עלו לדוכן, שעליו עמדו בשעה שאמרו שירה על הקרבן.',
+      en: 'Under Ezrat Yisrael were chambers that opened into Ezrat Nashim. Here the Levi\'im kept their lyres, harps, cymbals and all the instruments of song. From here they went up to the Duchan, where they stood to sing over the korbanot.',
+    },
+    source: 'רמב"ם בית הבחירה ו, ו; מידות ב, ו',
   },
   'lishkat-hagazit': {
     name: { he: 'לשכת הגזית', en: 'Lishkat HaGazit (Hall of Hewn Stone)' },
     text: {
-      he: 'כאן ישבה הסנהדרין הגדולה, שבעים ואחד חכמים, בחצי גורן עגולה כדי שיראו זה את זה, ופסקה את דיני התורה לכל ישראל. לפניהם ישבו שני סופרי הדיינים ושלוש שורות של עשרים ושלושה תלמידים. הלשכה הייתה גדולה כמו בסילקי, חציה בתוך העזרה וחציה מחוצה לה.',
-      en: 'The Great Sanhedrin of 71 sages sat here in a half circle, so they could all see each other, and decided Torah law for all of Israel. Before them sat two scribes and three rows of 23 students. The hall was as big as a basilica, half inside the Azara and half outside it.',
+      he: 'כאן ישבה הסנהדרין הגדולה, שבעים ואחד חכמים, בחצי גורן עגולה כדי שיראו זה את זה, ופסקה את דיני התורה לכל ישראל. לפניהם ישבו שני סופרי הדיינים ושלוש שורות של עשרים ושלושה תלמידים. הלשכה הייתה גדולה כמו בסילקי, חציה קודש וחציה חול, ולה שני פתחים, אחד לקודש ואחד לחול. הסנהדרין ישבו רק בחצי של החול, כי אסור לשבת בעזרה. בחצי של הקודש עשו הכהנים את הפייס.',
+      en: 'The Great Sanhedrin of 71 sages sat here in a half circle, so they could all see each other, and decided Torah law for all of Israel. Before them sat two scribes and three rows of 23 students. The hall was as big as a basilica, half holy and half not, with a door to each side. The Sanhedrin sat only in the outer half, because no one may sit in the Azara. In the holy half the kohanim held the payis (lottery).',
     },
-    source: 'מידות ה, ד; סנהדרין ד, ג-ד; יומא כה ע"א',
+    source: 'רמב"ם בית הבחירה ה, יז; ז, ו; סנהדרין ד, ג-ד; יומא כה ע"א',
   },
   'lishkat-hagolah': {
     name: { he: 'לשכת הגולה', en: 'Lishkat HaGolah (the Well Chamber)' },
     text: {
-      he: 'כאן היה בור מים, ועליו גלגל ששאבו בו מים לכל צורכי העזרה.',
-      en: 'There was a well here, with a wheel for drawing water for everything needed in the Azara.',
+      he: 'כאן היה בור מים, ועליו גלגל ששאבו בו מים לכל צורכי העזרה. היא עמדה בצפון העזרה, בין לשכת הגזית ללשכת העץ.',
+      en: 'There was a well here, with a wheel for drawing water for everything needed in the Azara. It stood on the north of the Azara, between Lishkat HaGazit and Lishkat HaEitz.',
     },
-    source: 'מידות ה, ד',
+    source: 'רמב"ם בית הבחירה ה, יז; מידות ה, ד',
   },
   'lishkat-haeitz': {
     name: { he: 'לשכת העץ (לשכת פרהדרין)', en: 'Lishkat HaEitz (the Kohen Gadol\'s Chamber)' },
@@ -203,18 +323,18 @@ export const ITEMS: Record<string, InfoEntry> = {
   'lishkat-hamedichin': {
     name: { he: 'לשכת המדיחין', en: 'Lishkat HaMedichin (the Washing Chamber)' },
     text: {
-      he: 'כאן שטפו את קרבי הקרבנות לפני שהעלו אותם על המזבח.',
-      en: 'Here the innards of the korbanot were washed before being brought up to the Mizbeach.',
+      he: 'כאן שטפו את קרבי הקרבנות לפני שהעלו אותם על המזבח. ממנה עלתה מסיבה (מדרגות) לגג לשכת הפרווה. נסו לעלות!',
+      en: 'Here the innards of the korbanot were washed before being brought up to the Mizbeach. From it a stair went up to the roof of Lishkat HaParvah. Try climbing it!',
     },
-    source: 'מידות ה, ג',
+    source: 'רמב"ם בית הבחירה ה, יז',
   },
   'lishkat-haparvah': {
     name: { he: 'לשכת הפרווה', en: 'Lishkat HaParvah (the Hides Chamber)' },
     text: {
-      he: 'כאן מלחו את עורות הקרבנות. על גגה היה בית הטבילה שבו טבל הכהן הגדול ביום הכיפורים.',
-      en: 'Here the hides of the korbanot were salted. On its roof was the mikveh where the Kohen Gadol immersed on Yom Kippur.',
+      he: 'כאן מלחו את עורות הקרבנות. על גגה היה בית הטבילה שבו טבל הכהן הגדול ביום הכיפורים, ועלו אליו במדרגות מלשכת המדיחין.',
+      en: 'Here the hides of the korbanot were salted. On its roof was the mikveh where the Kohen Gadol immersed on Yom Kippur, reached by the stair from Lishkat HaMedichin.',
     },
-    source: 'מידות ה, ג; יומא ג, ג',
+    source: 'רמב"ם בית הבחירה ה, יז; יומא ג, ג',
   },
   'lishkat-hamelach': {
     name: { he: 'לשכת המלח', en: 'Lishkat HaMelach (the Salt Chamber)' },
@@ -222,15 +342,15 @@ export const ITEMS: Record<string, InfoEntry> = {
       he: 'כאן שמרו את המלח, כי על כל קרבן נותנים מלח: "על כל קרבנך תקריב מלח".',
       en: 'Salt was kept here, because salt was put on every korban: "with all your offerings you shall offer salt".',
     },
-    source: 'מידות ה, ג; ויקרא ב, יג',
+    source: 'רמב"ם בית הבחירה ה, יז; ויקרא ב, יג',
   },
   'beit-hamoked': {
     name: { he: 'בית המוקד', en: 'Beit HaMoked (the Fire House)' },
     text: {
-      he: 'בית גדול עם כיפה ואש דולקת, חציו בקודש וחציו בחול. כאן ישנו הכהנים ששמרו בלילה, הזקנים על ספסלי אבן והצעירים על הרצפה. בארבע פינותיו היו ארבע לשכות קטנות.',
-      en: 'A large domed hall with a fire, half inside the holy area and half outside it. Kohanim on night watch slept here, the elders on stone benches and the young ones on the floor. Four small chambers stood in its corners.',
+      he: 'בית גדול עם כיפה ואש דולקת, בין העזרה לחיל, ומוקף רובדי אבן. היו לו שני פתחים, אחד לעזרה ואחד לחיל. כאן ישנו הכהנים ששמרו בלילה, הזקנים על רובדי האבן והצעירים על הרצפה, ומפתחות העזרה בידם. בארבע פינותיו היו ארבע לשכות קטנות, שתיים בקודש ושתיים בחול, ו"ראשי פספסין" (אבני סימון ברצפה) הבדילו בין הקודש לחול.',
+      en: 'A large domed hall with a fire, between the Azara and the Cheil, lined with stone ledges. It had two doors, one into the Azara and one out to the Cheil. Kohanim on night watch slept here, the elders on the stone ledges and the young ones on the floor, and they kept the keys of the Azara. Four small chambers stood in its corners, two holy and two not, and marker stones in the floor showed where the holy part ended.',
     },
-    source: 'מידות א, ו-ח; תמיד א, א',
+    source: 'רמב"ם בית הבחירה ה, ט-י; ח, ה; מידות א, ו-ח',
   },
   'moked-tlaim': {
     name: { he: 'לשכת טלאי קרבן', en: 'Chamber of the Lambs' },

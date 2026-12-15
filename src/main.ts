@@ -161,7 +161,7 @@ requestAnimationFrame(async () => {
   // Phase 2: the guided morning Tamid, as a Kohen, Kohen Gadol, Levi or Yisrael
   const tamid = setupTamidScenario(life, player, stage.camera, { layout: temple.layout, points: temple.points, ground: (x, z) => player.ground(x, z), guide }, say, play);
   Object.assign(window, { guide, hunt, tamid, __Box3: Box3 });
-  const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items, ...temple.gates }, temple.points, stage.renderer.domElement, touch);
+  const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items, ...temple.gates, ...site.gates }, temple.points, stage.renderer.domElement, touch);
   Object.assign(window, { explorer });
   const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? sandboxSpawn ?? site.spawn;
   player.home = start;

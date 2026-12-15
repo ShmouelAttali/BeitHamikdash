@@ -70,8 +70,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const hazahav = find('item:mizbeach-hazahav');
   const ketoretAnchor = find('anchor:ketoret-smoke');
 
-  const gazitP = w.points['lishkat-hagazit'] ?? { x: (Lo.gazitX[0] + Lo.gazitX[1]) / 2, z: Lo.ZS + 1.5, yaw: 180 };
-  const gazit = fromAnchor('anchor:payis-circle', S(gazitP.x, Lo.ZS - 1, 180));
+  const gazitP = w.points['lishkat-hagazit'] ?? { x: (Lo.gazitX[0] + Lo.gazitX[1]) / 2, z: Lo.ZN + 4, yaw: 0 };
+  const gazit = fromAnchor('anchor:payis-circle', S(gazitP.x, Lo.ZN + 5.5, 0));
   const kiyorP = kiyor ? new Box3().setFromObject(kiyor).getCenter(new Vector3()) : new Vector3(Lo.xUlamFront + 11, y0, Lo.C + 12);
   const kiyorSpot = S(kiyorP.x + 3.2, kiyorP.z, 90);
   const byFire = S(fire.x + 1, fire.z + 4.5, 0, topY);
@@ -428,7 +428,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       serve: async (c) => {
         await c.go(heichalGate, L('עלו במדרגות אל האולם, אל שער ההיכל', 'Climb the steps into the Ulam, to the gate of the Heichal'), 3.5);
         const doors = heichalDoors();
-        const leaf = find('heichal-door-north');
+        const leaf = find('heichal-door-outer-north');
         if (doors.length) {
           // the doors' own "open the gate" action
           c.sub({ hint: L('הביטו בשער ולחצו E כדי לפתוח אותו', 'Look at the gate and press E to open it'), where: heichalGate, target: leaf ?? undefined, look: leaf ? wp(leaf) : undefined });
