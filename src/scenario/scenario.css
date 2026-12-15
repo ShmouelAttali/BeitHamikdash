@@ -1,28 +1,13 @@
-/* ---------- the morning Tamid: role picker and step card ---------- */
-.tamid-btn.on { background: var(--gold) !important; color: #2a1c0c !important; }
-.tamid-picker[hidden], .tamid-card[hidden] { display: none; }
+/* ---------- quests: the step card ---------- */
+.quest-btn.on { background: var(--gold) !important; color: #2a1c0c !important; }
+.tamid-card[hidden], .quest-log[hidden] { display: none; }
 
-.tamid-picker {
-  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 20; width: min(640px, calc(100vw - 24px));
-  max-height: 88vh; overflow: auto; background: rgba(28,20,14,.96); border: 1px solid rgba(231,185,90,.6); border-radius: 18px; padding: 18px 20px;
-}
-.tamid-picker h2 { margin: 0 0 6px; color: var(--gold); }
-.tamid-picker p { margin: 0 0 12px; line-height: 1.5; }
-.tamid-picker .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-.tamid-picker .roles button {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 10px; border-radius: 14px; cursor: pointer;
-  background: rgba(255,255,255,.08); color: var(--ink); border: 1px solid rgba(231,185,90,.45); font: inherit; text-align: center;
-}
-.tamid-picker .roles button:hover { background: rgba(231,185,90,.2); border-color: var(--gold); }
-.tamid-picker .roles .ri { font-size: 34px; }
-.tamid-picker .roles b { font-size: 20px; color: var(--gold); }
-.tamid-picker .roles small { font-size: 13.5px; line-height: 1.4; opacity: .9; }
-.tamid-picker .row, .tamid-card .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.tamid-picker .row button, .tamid-card .row button {
+.tamid-card .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.tamid-card .row button {
   background: rgba(255,255,255,.12); color: var(--ink); border: 1px solid rgba(255,255,255,.3); border-radius: 10px;
   padding: 8px 14px; font: inherit; cursor: pointer;
 }
-.tamid-card .row button.go, .tamid-picker .row button.go { background: var(--gold); color: #2a1c0c; font-weight: 700; border: none; }
+.tamid-card .row button.go { background: var(--gold); color: #2a1c0c; font-weight: 700; border: none; }
 .tamid-card kbd {
   font: 12px monospace; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(255,255,255,.4); margin-inline-start: 4px; opacity: .8;
 }
@@ -49,9 +34,6 @@
 .tamid-card .garments { margin-top: 8px; font-size: 12.5px; opacity: .7; text-align: center; }
 
 @media (max-width: 600px) {
-  .tamid-picker .roles { grid-template-columns: 1fr; }
-  .tamid-picker .roles button { flex-direction: row; text-align: start; }
-  .tamid-picker .roles small { flex: 1; }
   /* below the toolbar, which wraps to two rows on phones */
   .tamid-card { top: 100px; inset-inline: 8px; width: auto; font-size: 13.5px; padding: 8px 10px; }
   /* the card, its arrow and the beacon do the map's job while the service is on */
@@ -62,4 +44,70 @@
 }
 @media (pointer: coarse) {
   .tamid-card { max-height: 46vh; overflow: auto; }
+}
+
+.tamid-card .quest { font-size: 12.5px; opacity: .8; margin-bottom: 2px; }
+
+/* ---------- the quest log ---------- */
+.quest-log {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 20; width: min(560px, calc(100vw - 20px));
+  max-height: 86vh; overflow: auto; background: rgba(28,20,14,.96); border: 1px solid rgba(231,185,90,.6); border-radius: 18px;
+  padding: 16px 18px; line-height: 1.45; box-shadow: 0 10px 40px rgba(0,0,0,.5);
+}
+.quest-log h2 { margin: 0 0 6px; color: var(--gold); }
+.quest-log h2 small { font-size: 14px; color: var(--ink); opacity: .75; font-weight: 400; }
+.quest-log p { margin: 0 0 10px; }
+.quest-log p small { opacity: .75; }
+.quest-log p.note { font-size: 14px; opacity: .85; }
+.quest-log button { font: inherit; cursor: pointer; }
+.quest-log .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+.quest-log .row button, .quest-log .roles button {
+  background: rgba(255,255,255,.12); color: var(--ink); border: 1px solid rgba(255,255,255,.3); border-radius: 10px; padding: 8px 14px;
+}
+.quest-log .row button.go { background: var(--gold); color: #2a1c0c; font-weight: 700; border: none; padding: 10px 20px; }
+.quest-log button.link { background: none !important; border: none !important; color: var(--gold); padding: 2px 0; font-size: 14px; }
+.quest-log .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.quest-log .top .x { background: none; border: none; color: var(--ink); font-size: 16px; opacity: .7; padding: 4px 6px; }
+
+.quest-log ul.quests { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 8px; }
+.quest-log ul.quests button {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; text-align: start;
+  background: rgba(255,255,255,.07); color: var(--ink); border: 1px solid rgba(231,185,90,.4);
+}
+.quest-log ul.quests button:hover { background: rgba(231,185,90,.18); border-color: var(--gold); }
+.quest-log ul.quests button.soon { opacity: .6; border-style: dashed; }
+.quest-log .qi { font-size: 28px; flex: none; }
+.quest-log .qt { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+.quest-log .qt b { color: var(--gold); font-size: 16.5px; }
+.quest-log .qt small { font-size: 12.5px; opacity: .8; }
+.quest-log .qt .bar { display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; }
+.quest-log .qt .bar i { display: block; height: 100%; background: var(--gold); }
+.quest-log .qn { flex: none; font-size: 13.5px; opacity: .85; font-variant-numeric: tabular-nums; }
+
+.quest-log .roles { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: center; margin: 4px 0 2px; font-size: 14px; }
+.quest-log .roles button { padding: 5px 10px; font-size: 14px; }
+.quest-log .roles button.on { background: rgba(231,185,90,.3); border-color: var(--gold); color: #fff; font-weight: 700; }
+
+.quest-log ol.tree { list-style: none; margin: 6px 0; padding: 0; }
+.quest-log ol.tree ol.tree { margin: 4px 0 8px; padding-inline-start: 14px; border-inline-start: 2px solid rgba(231,185,90,.35); }
+.quest-log .group .gt { display: flex; justify-content: space-between; align-items: center; padding: 6px 2px 0; }
+.quest-log .group .gt b { color: var(--gold); }
+.quest-log .group .gt span { font-size: 13px; opacity: .8; }
+.quest-log .leaf { display: flex; align-items: center; gap: 8px; padding: 4px 4px; border-radius: 8px; min-height: 34px; }
+.quest-log .leaf .ck { flex: none; width: 1.4em; text-align: center; }
+.quest-log .leaf .lt { flex: 1; font-size: 15px; }
+.quest-log .leaf.done .lt { opacity: .75; }
+.quest-log .leaf.here { background: rgba(231,185,90,.18); }
+.quest-log .leaf.here em { color: var(--gold); font-style: normal; font-size: 13px; }
+.quest-log .leaf button {
+  flex: none; width: 34px; height: 30px; border-radius: 8px; background: rgba(231,185,90,.2); color: var(--gold);
+  border: 1px solid rgba(231,185,90,.55); font-size: 14px;
+}
+.quest-log .leaf button:hover { background: var(--gold); color: #2a1c0c; }
+
+@media (max-width: 600px) {
+  .quest-log { top: 8px; transform: translateX(-50%); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); padding: 12px 12px; font-size: 14.5px; }
+  .quest-log .qi { font-size: 24px; }
+  .quest-log .leaf { min-height: 40px; }
+  .quest-log .leaf button { width: 40px; height: 36px; }
 }

@@ -63,6 +63,7 @@ const S = {
   ketoretDone: { he: '🎉 הקטרתם קטורת! הענן מילא את ההיכל, והריח הגיע עד יריחו', en: '🎉 You offered the ketoret! The cloud filled the Heichal, and its scent reached all the way to Yericho' },
   lamps: { he: 'הביטו במנורה ולחצו E כדי להיטיב כל נר', en: 'Look at the Menorah and press E to tend each lamp' },
   lampN: { he: 'הטבה והדלקה של נר', en: 'Clean, fill and light lamp' },
+  fiveDone: { he: '🕯️ חמישה נרות מוטבים. את השניים האחרונים מטיבים אחרי זריקת הדם', en: '🕯️ Five lamps done. The last two come after the blood is thrown' },
   lampsDone: { he: '🎉 כל שבעת הנרות מוטבים ודולקים!', en: '🎉 All seven lamps are clean, full and burning!' },
   blow: { he: 'תקעו: תקיעה, תרועה, תקיעה', en: 'Blow: tekiah, teruah, tekiah' },
   blowLabel: { he: 'תקיעה בחצוצרה', en: 'Blow the trumpet' },
@@ -211,31 +212,33 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
   if (menorah) {
     const m = new Box3().setFromObject(menorah);
     const c = m.getCenter(new Vector3());
-    let tended = 0;
     let busy = false;
-    tools.add({
+    // How many lamps are done, and how many this step tends (the morning Tamid does five, then two: Tamid 3:9, 6:1).
+    // The quest that is running sets them; see src/scenario/tamid.ts.
+    const kuz = tools.add({
       id: 'kuz',
       name: { he: 'כוז השמן', en: 'the oil jug' },
       model: kuzModel(),
       home: home('kuz', m.max.x + 2.5, c.z + 2),
       hold: { position: new Vector3(0.14, -0.42, -0.9), rotation: [0, Math.PI / 2 + 0.3, 0.15] },
-      onTake: () => {
-        tended = 0;
-        guide.set(A.menorah, S.lamps);
-      },
+      onTake: () => guide.set(A.menorah, S.lamps),
     });
+    kuz.state.tended = 0;
+    kuz.state.limit = 7;
+    const tended = () => kuz.state.tended as number;
+    const limit = () => Math.min(kuz.state.limit as number, lamps().length);
     const lamps = () => life.menorahFlames.get(menorah) ?? [];
     tools.target(menorah, {
       tool: 'kuz',
-      label: () => ({ he: S.lampN.he + of(tended + 1).he, en: S.lampN.en + of(tended + 1).en }),
-      enabled: () => tended < lamps().length && !busy,
+      label: () => ({ he: S.lampN.he + of(tended() + 1).he, en: S.lampN.en + of(tended() + 1).en }),
+      enabled: () => tended() < limit() && !busy,
       use: () => {
-        const lamp = lamps()[tended];
+        const lamp = lamps()[tended()];
         if (!lamp) return;
         busy = true;
         lamp.lit = false; // out with the old wick and ash
-        tended++;
-        const n = tended;
+        const n = tended() + 1;
+        kuz.state.tended = n;
         window.setTimeout(() => {
           lamp.lit = true; // fresh oil, new wick, lit again
           busy = false;
@@ -243,6 +246,9 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
           if (n >= lamps().length) {
             life.tools.putBack();
             guide.done(S.lampsDone);
+          } else if (n >= limit()) {
+            life.tools.putBack();
+            guide.done(S.fiveDone);
           } else {
             guide.set(A.menorah, { he: S.lamps.he + ` (${n}/7)`, en: S.lamps.en + ` (${n}/7)` });
           }

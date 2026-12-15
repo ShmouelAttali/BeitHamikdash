@@ -16,8 +16,7 @@ const BUTTONS: { selector: string; code: string; key: string; label: Label; leav
   { selector: '.map-btn', code: 'KeyM', key: 'M', label: { he: 'מפה', en: 'Map' } },
   { selector: '.home-btn', code: 'KeyR', key: 'R', label: { he: 'חזרה להתחלה', en: 'Back to start' } },
   { selector: '.sound-btn', code: 'KeyV', key: 'V', label: { he: 'צליל פועל / כבוי', en: 'Sound on / off' } },
-  { selector: '.hunt-btn', code: 'KeyH', key: 'H', label: { he: 'חיפוש אוצרות', en: 'Treasure hunt' }, leavesPointer: true },
-  { selector: '.tamid-btn', code: 'KeyP', key: 'P', label: { he: 'עבודת התמיד', en: 'Morning Tamid' }, leavesPointer: true },
+  { selector: '.quest-btn', code: 'KeyJ', key: 'J', label: { he: 'יומן המשימות', en: 'Quest log' }, leavesPointer: true },
   { selector: '.lang-btn', code: 'KeyL', key: 'L', label: { he: 'English / עברית', en: 'עברית / English' } },
   { selector: '.quality-pick', code: 'KeyG', key: 'G', label: { he: 'איכות גרפיקה', en: 'Graphics quality' } },
   { selector: '.keys-btn', code: 'KeyK', key: 'K', label: { he: 'רשימת המקשים', en: 'List of keys' }, leavesPointer: true },
@@ -35,8 +34,10 @@ const OTHER: Row[] = [
   },
   { keys: { he: 'E / קליק שמאלי', en: 'E / Left click' }, label: { he: 'לקחת, להשתמש, לפתוח, לקרוא על כלי', en: 'Take, use, open, read about an item' } },
   { keys: 'Q', label: { he: 'להחזיר כלי שביד', en: 'Put back the tool in your hand' } },
-  { keys: 'N', label: { he: 'עבודת התמיד: השלב הבא', en: 'Tamid: next step' } },
-  { keys: 'T', label: { he: 'עבודת התמיד: ללכת למקום', en: 'Tamid: walk me there' } },
+  { keys: 'P', label: { he: 'משימה: עבודת התמיד', en: 'Quest: the morning Tamid' } },
+  { keys: 'H', label: { he: 'משימה: חיפוש אוצרות', en: 'Quest: treasure hunt' } },
+  { keys: 'N', label: { he: 'משימה: השלב הבא', en: 'Quest: next step' } },
+  { keys: 'T', label: { he: 'משימה: קחו אותי לשם', en: 'Quest: take me there' } },
   { keys: 'Esc', label: { he: 'תפריט (והשתקה)', en: 'Menu (sound pauses)' } },
 ];
 
