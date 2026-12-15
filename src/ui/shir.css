@@ -1,0 +1,55 @@
+/* ---------- the Shir shel Yom: words of the Levi'im's song ---------- */
+.shir[hidden] { display: none; }
+.shir {
+  position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 5;
+  width: min(640px, calc(100vw - 420px)); min-width: 300px;
+  background: rgba(28,20,14,.88); border: 1px solid rgba(231,185,90,.65); border-radius: 14px;
+  padding: 8px 14px 8px; box-shadow: 0 6px 22px rgba(0,0,0,.4); font-size: 14px; line-height: 1.4;
+}
+.shir .head { display: flex; align-items: center; gap: 8px; }
+.shir .title { color: var(--gold); font-size: 16px; }
+.shir button {
+  font: inherit; cursor: pointer; color: var(--ink); background: rgba(255,255,255,.1);
+  border: 1px solid rgba(255,255,255,.28); border-radius: 8px; padding: 2px 8px;
+}
+.shir .x { margin-inline-start: auto; font-size: 13px; }
+.shir .days { display: flex; gap: 4px; margin: 6px 0 4px; flex-wrap: wrap; }
+.shir .days button { min-width: 36px; padding: 2px 6px; font-size: 13px; }
+.shir .days button.today { border-color: rgba(231,185,90,.8); }
+.shir .days button.on { background: var(--gold); color: #2a1c0c; font-weight: 700; border-color: var(--gold); }
+.shir .status { min-height: 1.4em; font-size: 13.5px; opacity: .9; }
+.shir .verse.he { font-size: 22px; line-height: 1.55; margin: 2px 0; font-family: 'Frank Ruhl Libre', 'Times New Roman', serif; }
+.shir .verse.he span { transition: color .15s, text-shadow .15s; }
+.shir .verse.he span.sung { opacity: .75; }
+.shir .verse.he span.on { color: var(--gold); text-shadow: 0 0 10px rgba(231,185,90,.6); }
+.shir .verse.en { font-size: 14px; opacity: .9; font-style: italic; }
+.shir .verse.en[hidden] { display: none; }
+.shir .bar { height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); margin: 6px 0 4px; overflow: hidden; }
+.shir .bar i { display: block; height: 100%; width: 0; background: var(--gold); }
+.shir .foot { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .8; }
+.shir .foot .inst { flex: 1; }
+.shir .foot .chalil { font-size: 12px; padding: 1px 8px; }
+.shir .foot .chalil.on { border-color: var(--gold); color: var(--gold); }
+.shir .tune { display: block; font-size: 11.5px; opacity: .65; margin-top: 2px; }
+/* the "E · ..." prompt moves up while the words are showing */
+body.shir-on .interact-prompt { bottom: calc(12% + 150px); }
+
+@media (max-width: 900px) {
+  .shir { width: calc(100vw - 220px); }
+}
+/* Phones and tablets: above the walk and look sticks */
+@media (pointer: coarse) {
+  .shir { bottom: calc(12% + 128px); width: auto; left: 8px; right: 8px; transform: none; min-width: 0; padding: 6px 10px; }
+  .shir .verse.he { font-size: 18px; }
+  .shir .tune { display: none; }
+  body.shir-on .interact-prompt { bottom: calc(12% + 70px); }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+  /* phone on its side: a slim strip at the top */
+  .shir { top: 54px; bottom: auto; left: 140px; right: 140px; }
+  .shir .days, .shir .foot { display: none; }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  .shir .foot .inst { visibility: hidden; height: 0; }
+  .shir .title { font-size: 14.5px; }
+}

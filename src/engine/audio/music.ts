@@ -1,38 +1,107 @@
 import type { Object3D } from 'three';
 import type { AudioEngine, PositionalSound } from './engine';
-import { cymbal, pluck } from './synth';
+import { cymbal, noise, pluck } from './synth';
+import { compose, isChalilDay, STYLES } from './shir/compose';
+import { PSALMS } from './shir/psalms-data';
+import type { Cue, Note, Score } from './shir/types';
+import { Choir, chalilNote, hz } from './shir/voices';
+
+export type { Cue, Score } from './shir/types';
 
 /**
- * Placeholder music for the Levi'im on the Duchan: kinnorot (lyres) and a
- * nevel (harp) playing a calm modal tune. At the end of each section the
- * tziltzal (cymbal) sounds and the two silver chatzotzrot blow
- * tekiah–teruah–tekiah (Mishnah Tamid 7:3, Arachin 2:3–5).
+ * The Shir shel Yom, sung by the Levi'im on the Duchan with the instruments
+ * the Mishnah names (Arachin 2:3–6, Tamid 7:3–4): kinnorot (lyres), nevalim
+ * (harps), Ben Arza's tziltzal (cymbal), the Kohanim's two silver chatzotzrot,
+ * Levite boys adding sweetness from below the Duchan, and on the 12 days a
+ * year it played, the chalil (pipe).
  *
- * The melody is generated, not a historical reconstruction; nobody knows how
- * the Shir shel Yom sounded. Swap in a recording with AudioEngine.loadSample.
+ * Each weekday has its own psalm and its own tune, composed from the words of
+ * the psalm (see shir/compose.ts). Nobody knows how the Levi'im really
+ * sounded; this is a respectful guess. Swap in a recording with
+ * AudioEngine.loadSample.
  */
-
-// D dorian-ish mode, as frequencies (D3 .. D5)
-const SCALE = [146.83, 164.81, 174.61, 196.0, 220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33];
-
 export class LeviimMusic {
   private source: PositionalSound | null = null;
-  private notes = new Map<number, AudioBuffer>();
+  private score: Score | null = null;
+  private plucks = new Map<string, AudioBuffer>();
   private cymbalBuf: AudioBuffer | null = null;
+  private breath: AudioBuffer | null = null;
+  private choirs: { choir: Choir; notes: Note[]; i: number }[] = [];
+  private queues: { notes: Note[]; i: number; play: (n: Note, t: number) => void }[] = [];
+  private cymbalI = 0;
+  private trumpetI = 0;
+  private cueI = 0;
+  private startAt = 0;
   private timer = 0;
-  private nextTime = 0;
-  private beat = 0;
-  private degree = 7;
   private playing = false;
-  /** Seconds per beat. */
-  tempo = 0.62;
-  /** Beats per section before the trumpets. */
-  sectionBeats = 48;
+  private listeners: ((c: Cue | { type: 'start' | 'stop'; t: number }) => void)[] = [];
+  private dayOverride: number | null = null;
+  /** Play the chalil: null follows the Hebrew calendar. */
+  chalil: boolean | null = null;
 
-  constructor(private audio: AudioEngine, private where: Object3D) {}
+  constructor(private audio: AudioEngine, private where: Object3D) {
+    const q = new URLSearchParams(location.search);
+    if (q.has('shir')) this.dayOverride = Math.max(0, Math.min(6, Number(q.get('shir')) || 0));
+    if (q.has('chalil')) this.chalil = q.get('chalil') !== '0';
+  }
 
   get isPlaying(): boolean {
     return this.playing;
+  }
+
+  /** The weekday whose song plays (0 Sunday .. 6 Shabbat). */
+  get day(): number {
+    return this.dayOverride ?? new Date().getDay();
+  }
+
+  set day(d: number) {
+    this.dayOverride = d;
+    if (this.playing) {
+      this.stop(true);
+      this.start();
+    }
+  }
+
+  get withChalil(): boolean {
+    return this.chalil ?? isChalilDay();
+  }
+
+  get current(): Score | null {
+    return this.score;
+  }
+
+  /** Seconds into the song. */
+  get elapsed(): number {
+    return this.playing ? Math.max(0, this.audio.ctx.currentTime - this.startAt) : 0;
+  }
+
+  psalm(day = this.day) {
+    return PSALMS[day];
+  }
+
+  style(day = this.day) {
+    return STYLES[day];
+  }
+
+  /** Hear about the song's progress: trumpets, verses, words, bows, end. Returns an unsubscribe function. */
+  on(fn: (c: Cue | { type: 'start' | 'stop'; t: number }) => void): () => void {
+    this.listeners.push(fn);
+    return () => {
+      const i = this.listeners.indexOf(fn);
+      if (i >= 0) this.listeners.splice(i, 1);
+    };
+  }
+
+  /** Resolves at the next cue of this type, or when the music stops. */
+  until(type: Cue['type']): Promise<boolean> {
+    return new Promise((res) => {
+      const off = this.on((c) => {
+        if (c.type === type || c.type === 'stop') {
+          off();
+          res(c.type === type);
+        }
+      });
+    });
   }
 
   start(): void {
@@ -41,27 +110,55 @@ export class LeviimMusic {
     this.audio.whenReady(() => {
       if (!this.playing) return;
       const c = this.audio.ctx;
-      if (!this.notes.size) {
-        SCALE.forEach((f, i) => this.notes.set(i, pluck(c, f, 3.2, 0.55, i)));
+      const score = compose(this.day, { chalil: this.withChalil });
+      this.score = score;
+      if (!this.cymbalBuf) {
         this.cymbalBuf = cymbal(c);
+        this.breath = noise(c, 2, 'white', 9, 1);
       }
-      this.source = this.audio.createSource(this.where, 8);
-      this.source.gain.gain.value = 0.9;
-      this.nextTime = c.currentTime + 0.2;
-      this.beat = 0;
-      this.timer = window.setInterval(() => this.schedule(), 60);
+      for (const n of score.kinor) this.pluckBuf(n.midi, 'k');
+      for (const n of score.nevel) this.pluckBuf(n.midi, 'n');
+      const src = this.audio.createSource(this.where, 8);
+      src.gain.gain.value = 0.5;
+      this.source = src;
+      const at = c.currentTime + 0.25;
+      this.startAt = at;
+      const sort = (a: Note[]) => [...a].sort((x, y) => x.t - y.t);
+      const men = new Choir(c, src.gain, { voices: 6, formantScale: 1, level: 0.55, seed: score.psalm * 31 + 7 });
+      const boys = new Choir(c, src.gain, { voices: 3, formantScale: 1.32, level: 0.28, seed: score.psalm * 17 + 3 });
+      men.start(at);
+      boys.start(at);
+      this.choirs = [
+        { choir: men, notes: score.leviim, i: 0 },
+        { choir: boys, notes: score.boys, i: 0 },
+      ];
+      this.queues = [
+        { notes: sort(score.kinor), i: 0, play: (n, t) => this.pluck(n, t, 'k') },
+        { notes: sort(score.nevel), i: 0, play: (n, t) => this.pluck(n, t, 'n') },
+        { notes: score.chalil, i: 0, play: (n, t) => this.breath && chalilNote(c, src.gain, n, t, this.breath) },
+      ];
+      this.cymbalI = this.trumpetI = this.cueI = 0;
+      this.emit({ type: 'start', t: 0 });
+      this.timer = window.setInterval(() => this.tick(), 50);
+      this.tick();
     });
   }
 
-  stop(): void {
+  stop(quiet = false): void {
+    if (!this.playing) return;
     this.playing = false;
     clearInterval(this.timer);
+    const c = this.audio.ctx;
     const s = this.source;
     if (s) {
-      s.gain.gain.setTargetAtTime(0, this.audio.ctx.currentTime, 0.4);
+      s.gain.gain.setTargetAtTime(0, c.currentTime, quiet ? 0.05 : 0.4);
       window.setTimeout(() => s.stop(), 2500);
     }
+    for (const ch of this.choirs) ch.choir.stop(c.currentTime);
+    this.choirs = [];
+    this.queues = [];
     this.source = null;
+    this.emit({ type: 'stop', t: this.elapsed });
   }
 
   toggle(): void {
@@ -69,64 +166,77 @@ export class LeviimMusic {
     else this.start();
   }
 
-  private schedule(): void {
-    const c = this.audio.ctx;
-    while (this.nextTime < c.currentTime + 0.3) {
-      const pos = this.beat % (this.sectionBeats + 12);
-      if (pos < this.sectionBeats) this.playBeat(pos, this.nextTime);
-      else if (pos === this.sectionBeats) this.pause(this.nextTime);
-      this.nextTime += this.tempo;
-      this.beat++;
-    }
+  private emit(c: Cue | { type: 'start' | 'stop'; t: number }): void {
+    for (const fn of [...this.listeners]) fn(c);
   }
 
-  private playBeat(pos: number, t: number): void {
-    // Melody: a gentle random walk on the mode, resting on the tonic at phrase ends.
-    const phraseEnd = pos % 8 === 7;
-    if (phraseEnd) this.degree = Math.random() < 0.5 ? 7 : 4;
-    else {
-      const stepOpts = [-2, -1, -1, 0, 1, 1, 2];
-      this.degree = Math.max(5, Math.min(13, this.degree + stepOpts[Math.floor(Math.random() * stepOpts.length)]));
+  private pluckBuf(midi: number, kind: 'k' | 'n'): AudioBuffer {
+    const key = kind + midi;
+    let b = this.plucks.get(key);
+    if (!b) {
+      b = kind === 'k' ? pluck(this.audio.ctx, hz(midi), 2.6, 0.62, midi) : pluck(this.audio.ctx, hz(midi), 4.2, 0.3, midi + 100);
+      this.plucks.set(key, b);
     }
-    if (pos % 8 !== 3 || Math.random() < 0.5) this.note(this.degree, t, 0.5);
-    // ornament: a quick grace note now and then
-    if (Math.random() < 0.18 && !phraseEnd) this.note(Math.min(14, this.degree + 1), t + this.tempo * 0.5, 0.28);
-    // nevel (harp): low drone of tonic and fifth on strong beats
-    if (pos % 4 === 0) {
-      this.note(0, t, 0.42);
-      this.note(4, t + 0.02, 0.3);
-    }
-    if (pos % 8 === 6) this.note(2, t, 0.25);
+    return b;
   }
 
-  private note(degree: number, t: number, vol: number): void {
-    const b = this.notes.get(degree);
-    if (!b || !this.source) return;
+  private pluck(n: Note, t: number, kind: 'k' | 'n'): void {
+    if (!this.source) return;
     const c = this.audio.ctx;
     const src = c.createBufferSource();
-    src.buffer = b;
-    src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.004;
+    src.buffer = this.pluckBuf(n.midi, kind);
+    src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.003;
     const g = c.createGain();
-    g.gain.value = vol;
+    g.gain.value = n.vol * (kind === 'k' ? 0.8 : 0.5);
     src.connect(g).connect(this.source.gain);
     src.start(t);
   }
 
-  /** End of a section: cymbal, then tekiah–teruah–tekiah on two trumpets. */
-  private pause(t: number): void {
-    if (!this.source) return;
+  private tick(): void {
+    const sc = this.score;
+    const src = this.source;
+    if (!sc || !src || !this.playing) return;
     const c = this.audio.ctx;
-    if (this.cymbalBuf) {
-      const src = c.createBufferSource();
-      src.buffer = this.cymbalBuf;
-      const g = c.createGain();
-      g.gain.value = 0.35;
-      src.connect(g).connect(this.source.gain);
-      src.start(t);
+    const now = c.currentTime - this.startAt;
+    const ahead = now + 0.7;
+    for (const ch of this.choirs) {
+      while (ch.i < ch.notes.length && ch.notes[ch.i].t < ahead) {
+        const n = ch.notes[ch.i];
+        const next = ch.notes[ch.i + 1];
+        if (n.t >= now - 0.05) ch.choir.sing(n, this.startAt + n.t, next ? this.startAt + next.t : null);
+        ch.i++;
+      }
     }
-    trumpetCall(c, this.source.gain, t + 1.2);
+    for (const q of this.queues) {
+      while (q.i < q.notes.length && q.notes[q.i].t < ahead) {
+        const n = q.notes[q.i++];
+        if (n.t >= now - 0.05) q.play(n, this.startAt + n.t);
+      }
+    }
+    while (this.cymbalI < sc.cymbal.length && sc.cymbal[this.cymbalI] < ahead) {
+      const t = sc.cymbal[this.cymbalI++];
+      if (this.cymbalBuf && t >= now - 0.05) {
+        const b = c.createBufferSource();
+        b.buffer = this.cymbalBuf;
+        const g = c.createGain();
+        g.gain.value = 0.7;
+        b.connect(g).connect(src.gain);
+        b.start(this.startAt + t);
+      }
+    }
+    while (this.trumpetI < sc.trumpets.length && sc.trumpets[this.trumpetI] < ahead) {
+      const t = sc.trumpets[this.trumpetI++];
+      if (t >= now - 0.05) trumpetCall(c, src.gain, this.startAt + t);
+    }
+    while (this.cueI < sc.cues.length && sc.cues[this.cueI].t <= now) {
+      const cue = sc.cues[this.cueI++];
+      this.emit(cue);
+      if (cue.type === 'end') {
+        this.stop();
+        return;
+      }
+    }
   }
-
 }
 
 /** One trumpet blast; returns the end time. Two silver trumpets, slightly out of tune with each other. */
