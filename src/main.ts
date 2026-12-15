@@ -1,6 +1,7 @@
 import './style.css';
 import { Box3, Object3D, Timer } from 'three';
 import { Stage } from './engine/stage';
+import { loadModels } from './world/models';
 import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
@@ -101,7 +102,7 @@ document.addEventListener('visibilitychange', () => {
 
 // Build the world on the next frame so the title screen paints first.
 requestAnimationFrame(async () => {
-  await loadPhotos();
+  await Promise.all([loadPhotos(), loadModels()]);
   const site = buildSite();
   const temple = buildTemple();
   Object.assign(window, { temple });
