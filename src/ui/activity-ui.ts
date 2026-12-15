@@ -65,7 +65,7 @@ export function addHeldBadge(tools: Tools): void {
     const h = tools.held;
     el.hidden = !h;
     if (!h) return;
-    el.innerHTML = `<span>🖐 ${t(U.holding)} <b>${t(h.name)}</b></span><button>✖ ${t(U.putBack)}${isTouchDevice() ? '' : ' (Q)'}</button>`;
+    el.innerHTML = `<span>🖐 <i>${t(U.holding)}</i> <b>${t(h.name)}</b></span><button aria-label="${t(U.putBack)}">✖<i> ${t(U.putBack)}${isTouchDevice() ? "" : " (Q)"}</i></button>`;
     const b = el.querySelector('button')!;
     b.addEventListener('click', (e) => {
       e.stopPropagation();

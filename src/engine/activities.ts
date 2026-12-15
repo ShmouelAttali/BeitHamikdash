@@ -107,7 +107,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
       name: { he: 'המחתה', en: 'the machta' },
       model: machtaModel(),
       home: home('machta', kx + 10, box.max.z - 3),
-      hold: { position: new Vector3(0.1, -0.55, -1.0), rotation: [0, Math.PI / 2 + 0.25, 0] },
+      hold: { position: new Vector3(0.1, -0.45, -1.0), rotation: [0, -Math.PI / 2 + 0.25, 0] },
       onTake: () => {
         if (!machta.state.coals) guide.set(A.ketoret, S.goUp);
       },
@@ -168,7 +168,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
       name: { he: 'כף הקטורת', en: 'the kaf of ketoret' },
       model: kafModel(),
       home: home('kaf', hz.x + 3, hz.z + 1.5, 1.4, 'gold'),
-      hold: { position: new Vector3(0.12, -0.45, -0.85), rotation: [0, Math.PI / 2 + 0.3, 0] },
+      hold: { position: new Vector3(0.1, -0.38, -0.85), rotation: [0, -Math.PI / 2 + 0.3, 0] },
       onTake: () => guide.set(A.ketoret, altarCoals ? S.putKetoret : S.needCoals),
     });
     const spice = kaf.model.getObjectByName('ketoret')!;
@@ -218,7 +218,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
       name: { he: 'כוז השמן', en: 'the oil jug' },
       model: kuzModel(),
       home: home('kuz', m.max.x + 2.5, c.z + 2),
-      hold: { position: new Vector3(0.3, -0.45, -0.8), rotation: [0, -0.4, -0.15] },
+      hold: { position: new Vector3(0.14, -0.42, -0.9), rotation: [0, Math.PI / 2 + 0.3, 0.15] },
       onTake: () => {
         tended = 0;
         guide.set(A.menorah, S.lamps);
@@ -272,7 +272,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
         spot.add(h);
         return h;
       })(),
-      hold: { position: new Vector3(0.05, -0.2, -0.35), rotation: [0, Math.PI / 2, 0] },
+      hold: { position: new Vector3(0.12, -0.3, -0.55), rotation: [0, Math.PI / 2 + 0.45, 0.12] },
       onTake: () => guide.set(A.trumpets, S.blow),
       useSelf: {
         label: S.blowLabel,

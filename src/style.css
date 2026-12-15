@@ -153,6 +153,7 @@ button.interact-prompt { pointer-events: auto; padding: 14px 26px; font-size: 20
 }
 html[dir="rtl"] .held { padding: 6px 14px 6px 8px; }
 .held b { color: var(--gold); }
+.held i { font-style: normal; }
 .held button {
   background: rgba(255,255,255,.12); color: var(--ink); border: 1px solid rgba(255,255,255,.3); border-radius: 999px;
   padding: 6px 12px; font: inherit; cursor: pointer;
@@ -172,5 +173,7 @@ html[dir="rtl"] .held { padding: 6px 14px 6px 8px; }
 @media (max-width: 600px) {
   .toolbar .txt { display: none; }
   .guide { top: 150px; font-size: 13px; }
-  .held { top: 54px; bottom: auto; left: 90px; transform: none; font-size: 13px; }
+  .held { bottom: 22px; font-size: 13px; padding: 4px 6px 4px 10px; gap: 6px; }
+  .held i { display: none; }
+  .held button { padding: 4px 9px; }
 }
