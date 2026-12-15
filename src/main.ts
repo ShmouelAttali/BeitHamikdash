@@ -1,6 +1,7 @@
 import './style.css';
 import { Box3, Object3D, Timer } from 'three';
 import { Stage } from './engine/stage';
+import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
 import { Experience } from './engine/experience';
@@ -117,6 +118,12 @@ requestAnimationFrame(async () => {
   // only the two biggest get a pin on the map, to keep it readable
   Object.assign(temple.points, { 'lishkat-hagazit': lishkot.points['lishkat-hagazit'], 'beit-hamoked': lishkot.points['beit-hamoked'] });
   stage.scene.add(site.group, temple.group, vessels.group, lishkot.group, heichalIn.group);
+  // Join plain static architecture into a few meshes per area (fewer draw calls). ?nomerge to compare.
+  if (!new URLSearchParams(location.search).has('nomerge')) {
+    const groups = [site.group, temple.group, vessels.group, lishkot.group, heichalIn.group];
+    const n = groups.map((g) => mergeStatic(g)).reduce((a, r) => ({ before: a.before + r.before, after: a.after + r.after }), { before: 0, after: 0 });
+    console.info(`mergeStatic: ${n.before} meshes -> ${n.after}`);
+  }
   let sandboxSpawn: { x: number; z: number; yaw: number } | null = null;
   if (new URLSearchParams(location.search).has('sandbox')) {
     const { buildSandbox } = await import('./sandbox/sandbox');
