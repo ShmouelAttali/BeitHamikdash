@@ -1,7 +1,7 @@
 import { Box3, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
 import type { Experience } from './experience';
 import type { Label } from './interact';
-import { trumpetCall } from './audio/music';
+import { TrumpetGame } from './trumpet-game';
 import { fireParticles, emberParticles, smokeParticles } from './fx/particles';
 import { kafModel, kuzModel, machtaModel, stand, trumpetModel } from './tool-models';
 import type { Tool } from './tools';
@@ -64,7 +64,7 @@ const S = {
   lamps: { he: 'הביטו במנורה ולחצו E כדי להיטיב כל נר', en: 'Look at the Menorah and press E to tend each lamp' },
   lampN: { he: 'הטבה והדלקה של נר', en: 'Clean, fill and light lamp' },
   lampsDone: { he: '🎉 כל שבעת הנרות מוטבים ודולקים!', en: '🎉 All seven lamps are clean, full and burning!' },
-  blow: { he: 'לחצו E כדי לתקוע: תקיעה, תרועה, תקיעה', en: 'Press E to blow: tekiah, teruah, tekiah' },
+  blow: { he: 'תקעו: תקיעה, תרועה, תקיעה', en: 'Blow: tekiah, teruah, tekiah' },
   blowLabel: { he: 'תקיעה בחצוצרה', en: 'Blow the trumpet' },
   blowDone: { he: '🎉 תקעתם! בכל תקיעה העם השתחווה', en: '🎉 You blew the trumpet! At each blast the people bowed down' },
 };
@@ -260,8 +260,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
     const other = trumpetModel();
     other.position.z = 0.22;
     spot.add(other);
-    let blowing = false;
-    let blown = false;
+    let game: TrumpetGame | null = null;
     const trumpet: Tool = tools.add({
       id: 'chatzotzrah',
       name: { he: 'החצוצרה', en: 'the trumpet' },
@@ -273,36 +272,20 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
         return h;
       })(),
       hold: { position: new Vector3(0.12, -0.3, -0.55), rotation: [0, Math.PI / 2 + 0.45, 0.12] },
-      onTake: () => guide.set(A.trumpets, S.blow),
+      // taking the trumpet starts the mini-game straight away
+      onTake: () => {
+        guide.set(A.trumpets, S.blow);
+        game?.start();
+      },
+      onPutBack: () => game?.stop(),
       useSelf: {
         label: S.blowLabel,
-        use: () => {
-          if (blowing) return;
-          blowing = true;
-          // Still works with the sound off: the trumpet is raised for the length of a call.
-          let out: GainNode | null = null;
-          let ms = 3500;
-          if (life.audio.isUnlocked) {
-            const ctx = life.audio.ctx;
-            out = ctx.createGain();
-            out.gain.value = 0.9;
-            out.connect(life.audio.sfx);
-            ms = (trumpetCall(ctx, out, ctx.currentTime + 0.05) - ctx.currentTime) * 1000;
-          }
-          // raise the trumpet while blowing
-          trumpet.model.rotation.z = 0.25;
-          window.setTimeout(() => {
-            trumpet.model.rotation.z = 0;
-            out?.disconnect();
-            blowing = false;
-            if (!blown) {
-              blown = true;
-              guide.done(S.blowDone);
-            }
-          }, ms + 300);
-        },
+        enabled: () => !game?.active,
+        use: () => game?.start(),
       },
     });
+    game = new TrumpetGame(life.audio, trumpet.model);
+    game.onDone = () => guide.done(S.blowDone);
   }
 
   tools.subscribe((held) => {
