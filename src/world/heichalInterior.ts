@@ -137,7 +137,7 @@ export function buildHeichalInterior(L: Layout): Builder {
   const zS = L.C + L.innerHalf;
   const x0 = L.kkWest; // west end of the Kodesh HaKodashim
   const x1 = L.hallEast; // east end of the Heichal hall
-  const d = 0.02; // lining stands off the stone so the two never fight
+  const d = 0.07; // lining stands off the stone (which is drawn up to 0.048 larger) so the two never fight
 
   const tex = goldPanelTextures();
   const goldPlates = new MeshStandardMaterial({

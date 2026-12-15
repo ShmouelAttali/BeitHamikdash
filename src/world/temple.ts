@@ -102,11 +102,11 @@ export function buildTemple(): Temple {
   // closed bronze doors in the north and south gates (open only the main east gate for now)
   for (const z of [ZN - t / 2, ZS + t / 2]) {
     // inset slightly so the leaf never shares a face with the jambs, sill or lintel (no flicker)
-    b.box((ENW + ENE) / 2 - gate.width / 2 + 0.02, (ENW + ENE) / 2 + gate.width / 2 - 0.02, L.ezratNashim + 0.02, L.ezratNashim + gate.height - 0.02, z - 0.4, z + 0.4, bronze, 4);
+    b.box((ENW + ENE) / 2 - gate.width / 2 + 0.06, (ENW + ENE) / 2 + gate.width / 2 - 0.06, L.ezratNashim + 0.06, L.ezratNashim + gate.height - 0.06, z - 0.4, z + 0.4, bronze, 4);
   }
   // east gate passage and the 12 steps down to the Cheil
   // a hair above the wall's sill, so the two tops don't fight
-  b.box(ENE - 0.01, ENE + t + 0.01, 0, L.ezratNashim + 0.02, C - gate.width / 2 + 0.01, C + gate.width / 2 - 0.01, floor, FLOOR_TILE, false);
+  b.box(ENE - 0.05, ENE + t + 0.05, 0, L.ezratNashim + 0.06, C - gate.width / 2 + 0.05, C + gate.width / 2 - 0.05, floor, FLOOR_TILE, false);
   b.zone(ENE, ENE + t, C - gate.width / 2, C + gate.width / 2, L.ezratNashim);
   const stepsRun = 12 * L.stepDepth;
   b.steps(ENE + t, ENE + t + stepsRun, C - gate.width / 2 - 2, C + gate.width / 2 + 2, 0, 12, L.stepRise, '-x', floor, FLOOR_TILE);
@@ -164,7 +164,7 @@ export function buildTemple(): Temple {
     b.wall(AW - t, AE + t, 0, azTop, z0, z0 + t, stone, STONE_TILE, [open]);
     for (const gx of gates) {
       // closed bronze leaf against the inner face (inset a hair from the floor)
-      b.box(gx - gate.width / 2, gx + gate.width / 2, L.ezratKohanim + 0.02, L.ezratKohanim + gate.height,
+      b.box(gx - gate.width / 2, gx + gate.width / 2, L.ezratKohanim + 0.06, L.ezratKohanim + gate.height,
         face - (face === ZN ? 0 : 0.6), face + (face === ZN ? 0.6 : 0), bronze, 4, false);
     }
   }
@@ -173,14 +173,14 @@ export function buildTemple(): Temple {
     { at: C, width: gate.width, bottom: L.ezratYisrael, top: L.ezratYisrael + gate.height },
   ]);
   // Sha'ar Nikanor passage, with a bronze lining (its doors were famously of Corinthian bronze)
-  b.box(AE - 0.01, AE + t + 0.01, 0, L.ezratYisrael + 0.02, C - gate.width / 2 + 0.01, C + gate.width / 2 - 0.01, floor, FLOOR_TILE, false);
+  b.box(AE - 0.05, AE + t + 0.05, 0, L.ezratYisrael + 0.06, C - gate.width / 2 + 0.05, C + gate.width / 2 - 0.05, floor, FLOOR_TILE, false);
   b.zone(AE, AE + t, C - gate.width / 2, C + gate.width / 2, L.ezratYisrael);
   for (const s of [-1, 1]) {
     // the lining stands just inside the opening, in front of the stone jamb (sharing its face made it flicker)
     const z = C + s * (gate.width / 2 - 0.25);
-    b.box(AE - 0.3, AE + t + 0.3, L.ezratYisrael + 0.02, L.ezratYisrael + gate.height, z - 0.27, z + 0.27, bronze, 4, false);
+    b.box(AE - 0.3, AE + t + 0.3, L.ezratYisrael + 0.06, L.ezratYisrael + gate.height, z - 0.27, z + 0.27, bronze, 4, false);
   }
-  b.box(AE - 0.3, AE + t + 0.3, L.ezratYisrael + gate.height - 0.5, L.ezratYisrael + gate.height + 0.02, C - gate.width / 2, C + gate.width / 2, bronze, 4, false);
+  b.box(AE - 0.3, AE + t + 0.3, L.ezratYisrael + gate.height - 0.5, L.ezratYisrael + gate.height + 0.06, C - gate.width / 2, C + gate.width / 2, bronze, 4, false);
 
   // the 15 semicircular steps from Ezrat Nashim up to Sha'ar Nikanor (Middot 2:5)
   b.semicircleSteps(ENW, C, L.ezratNashim, 15, L.stepRise, L.stepDepth, gate.width / 2 + 1, marble);
