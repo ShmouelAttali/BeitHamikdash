@@ -206,7 +206,8 @@ export function buildTemple(): Temple {
   // south walls above the corner chambers, and a stair climbs to it beside the east gate.
   // ASSUMPTION: its height, depth and the place of the stair.
   {
-    const by = L.ezratNashim + 15;
+    // above the tops of the 20-amah gates, so it passes over them (and over the corner chambers)
+    const by = L.ezratNashim + gate.height + 1;
     const bd = 4;
     const rail = 1.2;
     const balc = new MeshStandardMaterial({ color: 0xcdbfa6, roughness: 0.8 });
@@ -220,8 +221,9 @@ export function buildTemple(): Temple {
     slab(ENW, ENE, ZS - bd, ZS);
     // the stair comes up along the east wall just south of the gate, through an opening in the balcony
     const sz0 = C + gate.width / 2 + 2;
-    const n = Math.round(15 / 0.5);
-    const run = n * 0.55;
+    const n = Math.round((by - L.ezratNashim) / 0.5);
+    // the flight must end before the south-east corner chamber's wall
+    const run = Math.min(n * 0.55, ZS - EN.cornerChamber - 1.5 - 0.1 - sz0);
     slab(ENE - bd, ENE, ZN + bd, sz0);
     slab(ENE - bd, ENE, sz0 + run, ZS - bd);
     railing(ENW, ENE - bd, ZN + bd - 0.25, ZN + bd);
@@ -230,6 +232,7 @@ export function buildTemple(): Temple {
     railing(ENE - bd, ENE - bd + 0.25, sz0 + run, ZS - bd);
     // corbels under the balcony
     for (let x = ENW + 3; x < ENE - 1; x += 6) {
+      if (Math.abs(x - enX) < gate.width / 2 + 1) continue; // keep clear of the north and south gates
       for (const [z0, z1] of [[ZN, ZN + 1.2], [ZS - 1.2, ZS]]) g.add(b.box(x - 0.3, x + 0.3, by - 2, by - 0.6, z0, z1, balc, 2, false));
     }
     b.steps(ENE - bd + 0.3, ENE, sz0, sz0 + run, L.ezratNashim, n, 0.5, '+z', balc, 4);

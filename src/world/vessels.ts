@@ -18,6 +18,8 @@ export interface Vessels {
   group: Group;
   builder: Builder;
   items: Record<string, Object3D>;
+  /** places to jump to from the big map */
+  points: Record<string, { x: number; z: number; yaw: number }>;
 }
 
 const gold = () => new MeshPhysicalMaterial({ color: 0xf2c15a, metalness: 1, roughness: 0.16, clearcoat: 0.3, envMapIntensity: 3 });
@@ -42,6 +44,7 @@ function item(id: string): Group {
 export function buildVessels(L: Layout): Vessels {
   const b = new Builder('vessels');
   const items: Record<string, Object3D> = {};
+  const points: Vessels['points'] = {};
   const add = (g: Group) => {
     items[g.name.slice(5)] = g;
     b.group.add(g);
@@ -189,17 +192,27 @@ export function buildVessels(L: Layout): Vessels {
       // They stood apart from the Mizbeach by a hairbreadth (Rambam 2:14): the stone stops just
       // short of it, and only the walkable floor bridges the hair-thin gap.
       const HAIR = 0.06;
-      const path = (x0: number, x1: number, z0: number, z1: number, h: number, gapNorth = false) => {
-        b.box(x0, x1, y0, h, gapNorth ? z0 + HAIR : z0, z1, plaster, 6, false).userData.surface = 'stone';
+      // a slightly warmer stone than the kevesh, so the small kevashim read as their own ramps
+      const smallStone = plaster.clone();
+      smallStone.color.setHex(0xe8d6b8);
+      const path = (g: Group, x0: number, x1: number, z0: number, z1: number, h: number, gapNorth = false) => {
+        const m = b.box(x0, x1, y0, h, gapNorth ? z0 + HAIR : z0, z1, smallStone, 6, false);
+        m.userData.surface = 'stone';
+        g.add(m);
         b.zone(x0, x1, z0, z1, h);
       };
       // to the sovev: a level walkway beside the kevesh, from where the kevesh is 6 amot up, to the sovev ledge
+      const toSovev = item('kevesh-katan-sovev');
       const zs = zAt(sovevY);
-      path(cx - kw - w, cx - kw, zSouth - 1, zs + 1, sovevY, true);
+      path(toSovev, cx - kw - w, cx - kw, zSouth - 1, zs + 1, sovevY, true);
+      add(toSovev);
+      points['kevesh-katan'] = { x: cx - kw - w / 2, z: zs - 1, yaw: 0 };
       // to the yesod: from where the kevesh is 1 amah up, west, then north to the yesod at the south-west corner
+      const toYesod = item('kevesh-katan-yesod');
       const zy = zAt(yesodY);
-      path(cx - M.base / 2, cx - kw, zy - w, zy, yesodY);
-      path(cx - M.base / 2, cx - M.base / 2 + w, zSouth, zy - w, yesodY, true);
+      path(toYesod, cx - M.base / 2, cx - kw, zy - w, zy, yesodY);
+      path(toYesod, cx - M.base / 2, cx - M.base / 2 + w, zSouth, zy - w, yesodY, true);
+      add(toYesod);
     }
     // the silver machta waits on a stone block east of the kevesh foot (ASSUMPTION: its place)
     {
@@ -735,7 +748,7 @@ export function buildVessels(L: Layout): Vessels {
     b.group.add(dim);
   }
 
-  return { group: b.group, builder: b, items };
+  return { group: b.group, builder: b, items, points };
 }
 
 function buildRamp(w: number, len: number, h: number): BufferGeometry {
