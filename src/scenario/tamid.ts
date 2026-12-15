@@ -1,4 +1,4 @@
-import { Box3, Group, Object3D, Vector3 } from 'three';
+import { Box3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Guide } from '../engine/activities';
 import type { Label } from '../engine/interact';
@@ -9,6 +9,7 @@ import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import type { Layout } from '../world/temple';
 import { lambModel } from '../world/animals';
 import { ashPile, bundleModel, cupModel, mizrakModel } from './models';
+import { ashBed, ashHeap, ashPuff, charcoal } from './ash';
 import { SHIR_SHEL_YOM, type Role } from './roles';
 import type { Ctx, Spot, StepDef, Zones } from './runner';
 
@@ -108,9 +109,34 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   props.name = 'scenario:tamid';
   scene.add(props);
 
-  const deshen = ashPile(0.35, 0.25);
-  deshen.position.set(deshenSpot.x, deshenSpot.y, deshenSpot.z);
+  // the terumat hadeshen on the floor: a small heap of ash with bits of charcoal and a few live coals
+  const deshen = new Group();
+  deshen.add(ashBed(1.2, 1.1, 0.08), ashHeap(0.7, 0.4), charcoal(0.8, 0.75, 18, 7, 0.06));
+  deshen.position.set(deshenSpot.x, deshenSpot.y + 0.01, deshenSpot.z);
   props.add(deshen);
+
+  // Ash on the top of the Mizbeach: a bed of it around the tapuach and the fire, with charcoal
+  // and coals still glowing on the fire's side. Raking it onto the tapuach thins it out.
+  const tapuachAsh = tapuachModel?.children.find((o) => (o as { isMesh?: boolean }).isMesh) ?? null;
+  // dress the world's tapuach in the same speckled ash, charcoal and all (its own mesh stays, hidden, for aiming at)
+  const heap = ashHeap(1, 1);
+  if (tapuachAsh) {
+    const tb = new Box3().setFromObject(tapuachAsh);
+    const sz = tb.getSize(new Vector3());
+    heap.scale.set(sz.x / 2 + 0.1, sz.y + 0.08, sz.z / 2 + 0.1);
+    (tapuachAsh as Mesh).material = new MeshStandardMaterial({ visible: false });
+    tapuachAsh.castShadow = false;
+  } else heap.visible = false;
+  heap.position.set(tapuachP.x, topY, tapuachP.z);
+  props.add(heap);
+  const heapScale = heap.scale.clone();
+  const tapuachScale = tapuachAsh?.scale.clone();
+  const bedX = (tapuachP.x + fire.x) / 2;
+  const bedRx = Math.max(4, Math.abs(fire.x - tapuachP.x) / 2 + 3.5);
+  const topAsh = new Group();
+  topAsh.add(ashBed(bedRx, 4.5, 0.22), charcoal(bedRx, 4.5, 140, 45, 0.1, [1, 0]));
+  topAsh.position.set(bedX, topY + 0.01, (tapuachP.z + fire.z) / 2);
+  props.add(topAsh);
 
   const tapuach = tapuachModel ? null : ashPile(2.6, 1.6);
   if (tapuach) {
@@ -118,15 +144,48 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     props.add(tapuach);
   }
 
-  let secondFire = false;
-  const lightSecondFire = () => {
-    if (secondFire) return;
-    secondFire = true;
-    // the second ma'arachah, for the ketoret coals: at the south-west corner, 4 amot north of it (Tamid 2:5)
+  // The second ma'arachah, for the ketoret coals: by the south-west corner, 4 amot north of it
+  // (Tamid 2:5). The world model has its wood; it burns all the time, like the great one.
+  const secondStack = find('item:maarachah-sheniya');
+  const second = secondStack ? wp(secondStack) : new Vector3(cx - 8, topY, zSouth - 8);
+  const secondSpot = S(second.x + 3, second.z, 90, topY);
+  {
     const a = new Object3D();
-    a.position.set(cx - 8, topY + 0.6, zSouth - 7);
+    a.position.set(second.x, topY + 0.5, second.z);
     scene.add(a);
-    life.addFire(a, { width: 1.4, depth: 1.4, height: 1.6, smoke: false, light: 0 });
+    life.addFire(a, { width: 1.3, depth: 1.3, height: 1.5, smoke: 18, light: 0 });
+    const bed = new Group();
+    bed.add(ashBed(1.6, 1.6, 0.1), charcoal(1.5, 1.5, 25, 18, 0.07));
+    bed.position.set(second.x, topY + 0.01, second.z);
+    props.add(bed);
+  }
+  // fresh logs put on both fires each morning (Tamid 2:4–5)
+  const freshMat = new MeshStandardMaterial({ color: 0xa9825a, roughness: 0.8 });
+  const freshLogs = (n: number, len: number, r: number) => {
+    const g = new Group();
+    for (let i = 0; i < n; i++) {
+      const log = new Mesh(new CylinderGeometry(r, r * 1.1, len, 9), freshMat);
+      log.rotation.z = Math.PI / 2;
+      log.rotation.y = (i % 2 ? Math.PI / 2 : 0) + (Math.random() - 0.5) * 0.3;
+      log.position.set((Math.random() - 0.5) * len * 0.4, r + Math.floor(i / 2) * r * 1.8, (Math.random() - 0.5) * len * 0.4);
+      log.castShadow = true;
+      g.add(log);
+    }
+    g.traverse((o) => (o.userData.collision = 'none'));
+    g.visible = false;
+    props.add(g);
+    return g;
+  };
+  const freshBig = freshLogs(6, 4.5, 0.26);
+  freshBig.position.set(fire.x, topY + 2.1, fire.z);
+  const freshSmall = freshLogs(4, 2, 0.16);
+  freshSmall.position.set(second.x, topY + 1, second.z);
+  let raked = false;
+  const rake = () => {
+    raked = true;
+    topAsh.scale.set(0.7, 0.6, 0.7);
+    if (tapuachAsh && tapuachScale) tapuachAsh.scale.set(tapuachScale.x * 1.08, tapuachScale.y * 1.15, tapuachScale.z * 1.08);
+    heap.scale.set(heapScale.x * 1.08, heapScale.y * 1.15, heapScale.z * 1.08);
   };
 
   // the lamb, which can follow the player on a lead
@@ -155,10 +214,33 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   // the silver machta for terumat hadeshen, on a stand at the foot of the kevesh
   const deshenMachta = machtaModel();
   deshenMachta.getObjectByName('coals')!.visible = false;
-  const deshenAsh = ashPile(0.22, 0.12);
-  deshenAsh.position.y = 0.02;
+  // a panful of ash from the burnt-through coals, a few still glowing (Tamid 1:4)
+  const deshenAsh = new Group();
+  deshenAsh.add(ashHeap(0.25, 0.06), charcoal(0.22, 0.22, 8, 7, 0.045));
+  deshenAsh.position.y = 0.03;
   deshenAsh.visible = false;
   deshenMachta.add(deshenAsh);
+  /** Dip the held machta down and up again, as if scooping. */
+  const dip = (o: Object3D, depth = 0.25, ms = 900) =>
+    new Promise<void>((done) => {
+      const y0m = o.position.y;
+      const r0 = o.rotation.x;
+      let t = 0;
+      const stop = life.addUpdatable({
+        update: (dt: number) => {
+          t += dt * 1000;
+          const k = Math.sin(Math.min(1, t / ms) * Math.PI);
+          o.position.y = y0m - depth * k;
+          o.rotation.x = r0 - 0.5 * k;
+          if (t >= ms) {
+            o.position.y = y0m;
+            o.rotation.x = r0;
+            stop();
+            done();
+          }
+        },
+      });
+    });
   const machtaStand = stand(1.3);
   machtaStand.stand.position.set(cx + M.kevesh.width / 2 + 2.5, y0, keveshFootZ - 1);
   machtaStand.stand.visible = false;
@@ -305,7 +387,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         deshenAsh.visible = false;
         machtaStand.top.add(deshenMachta);
         await c.press(deshenMachta, L('לקחת את מחתת הכסף', 'Take the silver machta'), L('קחו את מחתת הכסף (ליד תחתית הכבש)', 'Take the silver machta (by the foot of the kevesh)'), { where: machtaStandSpot, hit: [1.4, 2.4, 1.4] });
-        c.carry(deshenMachta, { position: new Vector3(0.1, -0.55, -1.0), rotation: [0, Math.PI / 2 + 0.25, 0] });
+        // held like the ketoret machta: handle toward you, pan forward
+        c.carry(deshenMachta, { position: new Vector3(0.1, -0.45, -1.0), rotation: [0, -Math.PI / 2 + 0.25, 0] });
         await c.go(byFire, L('עלו בכבש לראש המזבח, אל האש', 'Walk up the kevesh to the top of the Mizbeach, to the fire'), 4);
         await c.press(mizbeach, L('חתיית אפר במחתה', 'Scoop ash into the machta'), L('הביטו באש ולחצו E כדי לחתות מן האפר', 'Look at the fire and press E to scoop up some ash'), {
           where: byFire,
@@ -313,10 +396,22 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           enabled: () => life.eye.distanceTo(fire) < 10,
           look: fire,
         });
-        deshenAsh.visible = true;
+        // into the middle of the fire, among the burnt-through coals, and out with a panful of ash
+        const dig = fire.clone().lerp(life.eye.setY(topY), 0.35).setY(topY + 0.2);
+        ashPuff(life, dig, 1.1);
+        const scoop = dip(deshenMachta);
+        window.setTimeout(() => (deshenAsh.visible = true), 450);
+        await scoop;
         c.chime(0.2);
+        c.say(L('המחתה מלאה באפר ובגחלים לוחשות מתוך המערכה', 'The machta is full of ash and glowing coals from inside the fire'));
         const s = c.spot(deshenSpot.x, deshenSpot.y, deshenSpot.z, [1.6, 3.5, 1.6]);
         await c.press(s, L('הנחת האפר על הרצפה', 'Put the ash down on the floor'), L('רדו מהכבש והניחו את האפר על הרצפה, מזרחית לכבש', 'Go down the kevesh and put the ash on the floor, east of the kevesh'), { where: deshenSpot });
+        await dip(deshenMachta, 0.35, 700);
+        deshenAsh.visible = false;
+        ashPuff(life, new Vector3(deshenSpot.x, deshenSpot.y + 0.1, deshenSpot.z), 0.8);
+        deshen.visible = true;
+        deshen.scale.setScalar(0.2);
+        await c.until(() => (deshen.scale.x = Math.min(1, deshen.scale.x + 0.06)) >= 1);
         c.drop();
       },
       result: () => {
@@ -338,22 +433,29 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const tp = S(tapuachP.x - 5, tapuachP.z, -90, topY);
         await c.go(tp, L('עלו שוב לראש המזבח', 'Go back up to the top of the Mizbeach'), 4);
         await c.press(tapuach ?? tapuachModel ?? mizbeach, L('לגרוף את האפר אל התפוח', 'Rake the ash onto the tapuach'), L('הביטו בתל האפר ולחצו E', 'Look at the mound of ash and press E'), { where: tp, range: 10 });
+        ashPuff(life, tapuachP.clone().setY(topY + 0.3), 2.2, 1800);
         if (tapuach) tapuach.scale.setScalar(1.25);
+        rake();
         c.chime(0.2);
-        await c.go(byFire, L('לכו אל האש', 'Go to the fire'), 4);
-        await c.press(mizbeach, L('סידור עצים במערכה', 'Arrange the wood on the fire'), L('הביטו באש ולחצו E כדי להוסיף עצים', 'Look at the fire and press E to add wood'), {
+        await c.go(byFire, L('לכו אל המערכה הגדולה', 'Go to the great ma\'arachah'), 4);
+        await c.press(mizbeach, L('סידור עצים במערכה הגדולה', 'Put new wood on the great ma\'arachah'), L('הביטו באש ולחצו E כדי להוסיף עצים', 'Look at the fire and press E to add wood'), {
           where: byFire,
           range: 12,
           enabled: () => life.eye.distanceTo(fire) < 10,
           look: fire,
         });
-        lightSecondFire();
-        c.say(L('🔥 המערכה הגדולה בוערת, ולידה המערכה השנייה לקטורת', '🔥 The big fire is burning, with the second one for the ketoret beside it'), 'done');
+        freshBig.visible = true;
+        c.chime(0.2);
+        const s2 = c.spot(second.x, topY, second.z, [2, 3, 2]);
+        await c.press(s2, L('סידור המערכה השנייה', 'Arrange the second ma\'arachah'), L('לכו אל המערכה השנייה, בפינה הדרומית-מערבית, והוסיפו עצים', 'Go to the second ma\'arachah, by the south-west corner, and add wood'), { where: secondSpot, range: 8 });
+        freshSmall.visible = true;
+        c.say(L('🔥 שתי המערכות בוערות: הגדולה לקרבנות, והשנייה לגחלי הקטורת', '🔥 Both fires are burning: the great one for the korbanot, and the second for the ketoret coals'), 'done');
         await c.sleep(1500);
       },
       result: () => {
         if (tapuach) tapuach.scale.setScalar(1.25);
-        lightSecondFire();
+        if (!raked) rake();
+        freshBig.visible = freshSmall.visible = true;
       },
       watch: ezratYisrael,
     },
@@ -736,6 +838,11 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const reset = () => {
     deshen.visible = false;
     if (tapuach) tapuach.scale.setScalar(1);
+    raked = false;
+    topAsh.scale.set(1, 1, 1);
+    if (tapuachAsh && tapuachScale) tapuachAsh.scale.copy(tapuachScale);
+    heap.scale.copy(heapScale);
+    freshBig.visible = freshSmall.visible = false;
     lamb.visible = false;
     lambFollows = false;
     parts.visible = false;
