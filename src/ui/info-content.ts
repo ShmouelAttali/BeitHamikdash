@@ -16,6 +16,22 @@ export const ITEMS: Record<string, InfoEntry> = {
     },
     source: 'מידות ג, א-ג; רמב"ם בית הבחירה ב, יג-יד; ה, טו',
   },
+  'kevesh-katan-sovev': {
+    name: { he: 'הכבש הקטן לסובב', en: 'The Small Ramp to the Sovev' },
+    text: {
+      he: 'כבש קטן שיוצא מצד מערב של הכבש הגדול. עולים בכבש הגדול עד שהוא בגובה הסובב (בערך באמצע הדרך), פונים שמאלה אל הכבש הקטן, והולכים בו צפונה עד הסובב, המדרכה שמסביב למזבח. משם הכהנים הלכו לקרנות לתת את דם החטאת. הכבש הקטן לא נגע במזבח: היה ביניהם רווח כמלא נימא, כחוט השערה.',
+      en: 'A small ramp that branches off the west side of the big kevesh. Walk up the big kevesh until it is level with the sovev (about halfway up), turn left onto the small ramp, and follow it north to the sovev, the ledge around the Mizbeach. From there the kohanim walked to the corners to put the blood of a chatat on them. The small ramp did not touch the Mizbeach: a gap as thin as a hair stood between them.',
+    },
+    source: 'רמב"ם בית הבחירה ב, יד',
+  },
+  'kevesh-katan-yesod': {
+    name: { he: 'הכבש הקטן ליסוד', en: 'The Small Ramp to the Yesod' },
+    text: {
+      he: 'כבש קטן שני, נמוך, שיוצא מצד מערב של הכבש הגדול סמוך לתחתיתו, ומוביל אל היסוד בפינה הדרומית מערבית של המזבח. על היסוד שפכו את שירי הדם. גם הוא היה מובדל מהמזבח כמלא נימא.',
+      en: 'A second, low small ramp that branches off the west side of the big kevesh near its foot, and leads to the yesod at the south-west corner of the Mizbeach. The leftover blood was poured out on the yesod. It too stood a hairbreadth apart from the Mizbeach.',
+    },
+    source: 'רמב"ם בית הבחירה ב, יד',
+  },
   kiyor: {
     name: { he: 'הכיור', en: 'The Kiyor (Washing Basin)' },
     text: {
@@ -443,4 +459,5 @@ export const PLACES: Record<string, Record<Lang, string>> = {
   kodeshHaKodashim: { he: 'קודש הקדשים', en: 'Kodesh HaKodashim' },
   'lishkat-hagazit': { he: 'לשכת הגזית', en: 'Lishkat HaGazit' },
   'beit-hamoked': { he: 'בית המוקד', en: 'Beit HaMoked' },
+  'kevesh-katan': { he: 'הכבש לסובב', en: 'Ramp to the Sovev' },
 };

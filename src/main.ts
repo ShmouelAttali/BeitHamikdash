@@ -116,7 +116,7 @@ requestAnimationFrame(async () => {
   const kafTable = vessels.group.getObjectByName('kaf-table');
   if (kafTable) makeIndoor(kafTable);
   // only the two biggest get a pin on the map, to keep it readable
-  Object.assign(temple.points, { 'lishkat-hagazit': lishkot.points['lishkat-hagazit'], 'beit-hamoked': lishkot.points['beit-hamoked'] });
+  Object.assign(temple.points, { 'lishkat-hagazit': lishkot.points['lishkat-hagazit'], 'beit-hamoked': lishkot.points['beit-hamoked'], 'kevesh-katan': vessels.points['kevesh-katan'] });
   stage.scene.add(site.group, temple.group, vessels.group, lishkot.group, heichalIn.group);
   // Join plain static architecture into a few meshes per area (fewer draw calls). ?nomerge to compare.
   if (!new URLSearchParams(location.search).has('nomerge')) {
