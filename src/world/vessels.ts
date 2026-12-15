@@ -147,7 +147,6 @@ export function buildVessels(L: Layout): Vessels {
       g.add(anchor('tool-machta', mx, y0 + 1.1, mz));
     }
     // west of the kevesh: a marble table for the limbs and a silver one for the vessels (Shekalim 6:4).
-    // The two trumpets rest on the silver table; kohanim stood with them by the table of fats (Tamid 7:3).
     {
       const tx = cx - M.kevesh.width / 2 - 4;
       const silver = new MeshStandardMaterial({ color: 0xd9dde2, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
@@ -159,7 +158,18 @@ export function buildVessels(L: Layout): Vessels {
       };
       table(zSouth + 12, marble, marble);
       table(zSouth + 17, silver, silver);
-      g.add(anchor('tool-chatzotzrah', tx, y0 + 1.35, zSouth + 17));
+    }
+    // The two silver trumpets have a stand of their own at the north end of the Duchan, away from
+    // the Mizbeach and beside the Levi'im, whose song they joined (Tamid 7:3).
+    // ASSUMPTION: where they were kept between uses is not given.
+    {
+      const silver = new MeshStandardMaterial({ color: 0xd9dde2, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
+      const sx = L.xYisrael - 3.5;
+      const sz = L.ZN + 14;
+      b.box(sx - 0.9, sx + 0.9, y0 + 1.2, y0 + 1.35, sz - 0.6, sz + 0.6, silver, 2);
+      b.box(sx - 0.15, sx + 0.15, y0, y0 + 1.2, sz - 0.15, sz + 0.15, silver, 2, false);
+      b.box(sx - 0.6, sx + 0.6, y0, y0 + 0.1, sz - 0.45, sz + 0.45, silver, 2, false);
+      g.add(anchor('tool-chatzotzrah', sx, y0 + 1.35, sz));
     }
     // no wall colliders: the stepped ground zones (1, then 5, then 3 amot up) already stop
     // a player from climbing anywhere except the yesod ledge and the kevesh
