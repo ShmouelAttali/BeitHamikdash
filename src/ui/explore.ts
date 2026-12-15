@@ -30,6 +30,8 @@ export class Explorer {
   private targets: Object3D[];
   private hovered: string | null = null;
   private openId: string | null = null;
+  /** True while something here can be used (take, open...): that wins over the info card and its hint. */
+  blocked: () => boolean = () => false;
   private openBox = new Box3();
   private openBoxId: string | null = null;
   private area: AreaId | null = null;
@@ -115,6 +117,7 @@ export class Explorer {
   }
 
   private openFromCentre(): void {
+    if (this.blocked()) return;
     const id = this.pick(0, 0);
     if (id) this.open(id);
     else this.close();
@@ -169,7 +172,7 @@ export class Explorer {
     }
     // hover hint (desktop: what's under the crosshair)
     if (!this.touch && this.player.enabled) {
-      const id = this.pick(0, 0);
+      const id = this.blocked() ? null : this.pick(0, 0);
       if (id !== this.hovered) {
         this.hovered = id;
         this.hint.classList.toggle('hidden', !id);

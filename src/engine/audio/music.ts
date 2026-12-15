@@ -239,44 +239,113 @@ export class LeviimMusic {
   }
 }
 
-/** One trumpet blast; returns the end time. Two silver trumpets, slightly out of tune with each other. */
-export function blast(c: BaseAudioContext, out: AudioNode, t: number, dur: number): number {
-  for (const detune of [-6, 7]) {
-    const lp = c.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.Q.value = 2;
-    lp.frequency.setValueAtTime(400, t);
-    lp.frequency.linearRampToValueAtTime(2600, t + Math.min(0.08, dur * 0.4));
-    lp.frequency.setTargetAtTime(1700, t + 0.1, 0.2);
-    const g = c.createGain();
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.16, t + Math.min(0.05, dur * 0.3));
-    g.gain.setValueAtTime(0.16, t + dur - Math.min(0.08, dur * 0.3));
-    g.gain.linearRampToValueAtTime(0, t + dur);
-    lp.connect(g).connect(out);
-    for (const mult of [1, 2.003]) {
-      const o = c.createOscillator();
-      o.type = mult === 1 ? 'sawtooth' : 'square';
-      o.frequency.value = 293.66 * mult;
-      o.detune.value = detune;
-      // a little lip vibrato on long notes
-      if (dur > 1) {
-        const lfo = c.createOscillator();
-        const lg = c.createGain();
-        lfo.frequency.value = 5.2;
-        lg.gain.value = 6;
-        lfo.connect(lg).connect(o.detune);
-        lfo.start(t + 0.4);
-        lfo.stop(t + dur);
-      }
-      const og = c.createGain();
-      og.gain.value = mult === 1 ? 1 : 0.25;
-      o.connect(og).connect(lp);
-      o.start(t);
-      o.stop(t + dur + 0.05);
+let brassCurve: Float32Array | null = null;
+/** A soft-clipping curve: gives the tone a brassy edge when played loud. */
+function brass(): Float32Array {
+  if (!brassCurve) {
+    brassCurve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) {
+      const x = (i / 1023) * 2 - 1;
+      brassCurve[i] = Math.tanh(2.2 * x) / Math.tanh(2.2);
     }
   }
-  return t + dur;
+  return brassCurve;
+}
+
+/**
+ * One blast on a silver trumpet (a natural trumpet: no valves), from `t` for
+ * `dur` seconds. Returns the end time. What makes it sound like brass:
+ *  - the lips "scoop" up to the note at the start,
+ *  - a puff of breath at the attack,
+ *  - brightness that grows with loudness (a filter that opens on the attack)
+ *    and a soft-clipped, buzzy edge,
+ *  - bell resonances around 1.2 and 2.6 kHz,
+ *  - a slow vibrato on long notes.
+ */
+export function blast(c: BaseAudioContext, out: AudioNode, t: number, dur: number, freq = 293.66): number {
+  const end = t + dur;
+  const att = Math.min(0.06, dur * 0.35);
+  const rel = Math.min(0.08, dur * 0.3);
+
+  // the tone
+  const bright = c.createBiquadFilter();
+  bright.type = 'lowpass';
+  bright.Q.value = 0.9;
+  bright.frequency.setValueAtTime(500, t);
+  bright.frequency.exponentialRampToValueAtTime(4200, t + att);
+  bright.frequency.setTargetAtTime(3000, t + att, 0.25);
+  bright.frequency.setTargetAtTime(700, end - rel, 0.03);
+  const drive = c.createGain();
+  drive.gain.value = 1.6;
+  const shaper = c.createWaveShaper();
+  shaper.curve = brass() as Float32Array<ArrayBuffer>;
+  const bell1 = c.createBiquadFilter();
+  bell1.type = 'peaking';
+  bell1.frequency.value = 1200;
+  bell1.Q.value = 1.2;
+  bell1.gain.value = 6;
+  const bell2 = c.createBiquadFilter();
+  bell2.type = 'peaking';
+  bell2.frequency.value = 2600;
+  bell2.Q.value = 1.5;
+  bell2.gain.value = 4;
+  const amp = c.createGain();
+  amp.gain.setValueAtTime(0, t);
+  amp.gain.linearRampToValueAtTime(0.22, t + att * 0.6);
+  amp.gain.setTargetAtTime(0.16, t + att, 0.12);
+  amp.gain.setValueAtTime(0.16, end - rel);
+  amp.gain.linearRampToValueAtTime(0, end);
+  drive.connect(shaper).connect(bright).connect(bell1).connect(bell2).connect(amp).connect(out);
+
+  const oscs: OscillatorNode[] = [];
+  for (const [type, mult, level, det] of [
+    ['sawtooth', 1, 0.6, -4],
+    ['sawtooth', 1, 0.6, 5],
+    ['square', 2, 0.12, 0],
+  ] as const) {
+    const o = c.createOscillator();
+    o.type = type;
+    const f = freq * mult;
+    o.frequency.setValueAtTime(f * 0.93, t); // lip scoop up to the note
+    o.frequency.exponentialRampToValueAtTime(f, t + Math.min(0.07, dur * 0.4));
+    o.detune.value = det;
+    const g = c.createGain();
+    g.gain.value = level;
+    o.connect(g).connect(drive);
+    oscs.push(o);
+  }
+  if (dur > 0.8) {
+    const lfo = c.createOscillator();
+    const lg = c.createGain();
+    lfo.frequency.value = 5.3;
+    lg.gain.setValueAtTime(0, t);
+    lg.gain.linearRampToValueAtTime(9, t + 0.9); // vibrato grows in
+    lfo.connect(lg);
+    for (const o of oscs) lg.connect(o.detune);
+    lfo.start(t);
+    lfo.stop(end + 0.05);
+  }
+  for (const o of oscs) {
+    o.start(t);
+    o.stop(end + 0.05);
+  }
+
+  // the breath at the attack
+  const nLen = Math.floor(c.sampleRate * 0.12);
+  const nb = c.createBuffer(1, nLen, c.sampleRate);
+  const nd = nb.getChannelData(0);
+  for (let i = 0; i < nLen; i++) nd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.03));
+  const ns = c.createBufferSource();
+  ns.buffer = nb;
+  const nf = c.createBiquadFilter();
+  nf.type = 'bandpass';
+  nf.frequency.value = 1800;
+  nf.Q.value = 0.8;
+  const ng = c.createGain();
+  ng.gain.value = 0.05;
+  ns.connect(nf).connect(ng).connect(out);
+  ns.start(t);
+  return end;
 }
 
 /** Tekiah – teruah – tekiah on two silver trumpets, starting at time `t`. Returns the end time. */

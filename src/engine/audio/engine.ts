@@ -1,5 +1,5 @@
 import { Vector3, type Camera, type Object3D } from 'three';
-import { chime, fireLoop, footsteps, gateSound, impulse, type StepSurface } from './synth';
+import { chime, fireLoop, footsteps, gateSound, magrefahSound, impulse, type StepSurface } from './synth';
 
 export type Space = 'open' | 'courtyard' | 'hall';
 
@@ -108,6 +108,7 @@ export class AudioEngine {
     this.buffers.set('fire', fireLoop(c));
     this.buffers.set('gate', gateSound(c, 6.5, true)); // 4 s swing + echo
     this.buffers.set('door', gateSound(c, 2, false));
+    this.buffers.set('magrefah', magrefahSound(c));
     this.buffers.set('chime', chime(c));
     this.readyFns.splice(0).forEach((fn) => fn());
   }
