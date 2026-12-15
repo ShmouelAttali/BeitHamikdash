@@ -9,6 +9,7 @@ import { Hud } from './ui/hud';
 import { addInteractPrompt, addRescueUi, addSoundButton } from './ui/sound-ui';
 import { addShirPanel } from './ui/shir-ui';
 import { addShortcuts } from './ui/shortcuts';
+import { setTrumpetSample } from './engine/audio/music';
 import { setupFreeCursor } from './ui/free-cursor';
 import { addTouchSticks } from './ui/touch-sticks';
 import { addGuideUi, addHeldBadge, addHuntUi } from './ui/activity-ui';
@@ -70,6 +71,11 @@ addSoundButton(life.audio);
 addInteractPrompt(life.interactions);
 addRescueUi(player);
 addShortcuts();
+// The silver trumpets use a recording when it loads (synthesized until then).
+life.audio
+  .loadSample('chatzotzrah', `${import.meta.env.BASE_URL}sounds/chatzotzrah.wav`)
+  .then(() => setTrumpetSample(life.audio.buffer('chatzotzrah')))
+  .catch(() => {});
 
 const showMenu = () => {
   player.enabled = false;
@@ -116,7 +122,7 @@ requestAnimationFrame(async () => {
   const kafTable = vessels.group.getObjectByName('kaf-table');
   if (kafTable) makeIndoor(kafTable);
   // only the two biggest get a pin on the map, to keep it readable
-  Object.assign(temple.points, { 'lishkat-hagazit': lishkot.points['lishkat-hagazit'], 'beit-hamoked': lishkot.points['beit-hamoked'] });
+  Object.assign(temple.points, { 'lishkat-hagazit': lishkot.points['lishkat-hagazit'], 'beit-hamoked': lishkot.points['beit-hamoked'], 'kevesh-katan': vessels.points['kevesh-katan'] });
   stage.scene.add(site.group, temple.group, vessels.group, lishkot.group, heichalIn.group);
   // Join plain static architecture into a few meshes per area (fewer draw calls). ?nomerge to compare.
   if (!new URLSearchParams(location.search).has('nomerge')) {
@@ -169,6 +175,7 @@ requestAnimationFrame(async () => {
   const tamid = setupTamidScenario(life, player, stage.camera, { layout: temple.layout, points: temple.points, ground: (x, z) => player.ground(x, z), guide }, say, play);
   Object.assign(window, { guide, hunt, tamid, __Box3: Box3 });
   const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items, ...temple.gates, ...site.gates }, temple.points, stage.renderer.domElement, touch);
+  explorer.blocked = () => !!life.interactions.current; // e.g. the trumpets on their stand by the Mizbeach
   Object.assign(window, { explorer });
   const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? sandboxSpawn ?? site.spawn;
   player.home = start;

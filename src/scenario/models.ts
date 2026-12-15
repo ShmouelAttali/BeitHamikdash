@@ -10,6 +10,7 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  TorusGeometry,
   Vector2,
 } from 'three';
 
@@ -49,6 +50,43 @@ export function mizrakModel(): Group {
   );
   bowl.material.side = DoubleSide;
   g.add(bowl);
+  // the blood inside: dark and glossy; tamid.ts lowers it after each throw
+  const blood = new Mesh(new CylinderGeometry(0.205, 0.16, 0.1, 28), BLOOD);
+  blood.name = 'blood';
+  blood.position.y = 0.12;
+  blood.visible = false;
+  g.add(blood);
+  return shade(g);
+}
+
+/** Fresh blood: deep red and wet. */
+export const BLOOD = new MeshPhysicalMaterial({ color: 0x7a0b0d, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.25 });
+
+/** A silver pitcher of wine for the nesech (Tamid 4:3; Sukkah 4:9). */
+export function jugModel(): Group {
+  const g = new Group();
+  const silver = new MeshPhysicalMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.22 });
+  const body = new Mesh(
+    new LatheGeometry(
+      [[0, 0], [0.1, 0], [0.12, 0.02], [0.17, 0.12], [0.18, 0.2], [0.14, 0.3], [0.08, 0.38], [0.08, 0.44], [0.1, 0.47], [0.09, 0.47], [0.07, 0.44], [0, 0.44]].map(([r, h]) => new Vector2(r, h)),
+      28,
+    ),
+    silver,
+  );
+  body.material.side = DoubleSide;
+  g.add(body);
+  const handle = new Mesh(new TorusGeometry(0.1, 0.018, 8, 20, Math.PI * 1.2), silver);
+  handle.rotation.z = -Math.PI / 2 - 0.1;
+  handle.position.set(-0.17, 0.27, 0);
+  g.add(handle);
+  const spout = new Mesh(new ConeGeometry(0.035, 0.12, 10, 1, true), silver);
+  spout.rotation.z = -Math.PI / 2.6;
+  spout.position.set(0.11, 0.44, 0);
+  g.add(spout);
+  const wine = new Mesh(new CylinderGeometry(0.075, 0.075, 0.01, 20), new MeshPhysicalMaterial({ color: 0x4a0b1c, roughness: 0.1, clearcoat: 1 }));
+  wine.name = 'wine';
+  wine.position.y = 0.42;
+  g.add(wine);
   return shade(g);
 }
 
