@@ -109,7 +109,7 @@ const mixers = new Set<AnimationMixer>();
  * The walking clip of a rigged model (Meshy's "Walking"), ready to blend in and out.
  * `set(speed)` with speed in amot/s: 0 stands still in the rest pose.
  */
-export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alwaysOn?: boolean } = {}): { set(speed: number): void } | null {
+export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alwaysOn?: boolean; restWhenStill?: boolean } = {}): { set(speed: number): void; stop(): void } | null {
   const clip = loaded.get(name)?.clips.find((c) => /walk/i.test(c.name)) ?? loaded.get(name)?.clips[0];
   if (!clip) return null;
   const mixer = new AnimationMixer(obj);
@@ -119,11 +119,15 @@ export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alw
   mixers.add(mixer);
   let weight = 0;
   return {
+    stop() {
+      mixers.delete(mixer);
+    },
     set(speed: number) {
       if (o.alwaysOn) {
         // stay in the clip's pose (arms down) and just stop the clock when standing
         action.weight = 1;
         action.timeScale = speed > 0.05 ? Math.max(0.3, speed / stride) : 0;
+        if (o.restWhenStill && speed <= 0.05) action.time = 0; // back to the arms-down frame
         return;
       }
       const target = speed > 0.05 ? 1 : 0;

@@ -168,9 +168,14 @@ requestAnimationFrame(async () => {
   };
   // People: the Levi'im on the Duchan, the crowds in the courts, Kohanim in the Beit HaMoked
   // (?nopeople to leave the Mikdash empty)
-  const crowds = new URLSearchParams(location.search).has('nopeople') ? null : buildCrowds(temple.layout, (x, z) => player.ground(x, z), { low: stage.tier === 'low' });
+  const crowds = new URLSearchParams(location.search).has('nopeople') ? null : buildCrowds(temple.layout, (x, z) => player.ground(x, z), { low: stage.tier === 'low', solid: [...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders] });
   if (crowds) {
     stage.scene.add(crowds.group);
+    // at every pause in the Shir shel Yom the trumpets blow and all the people bow (Tamid 7:3)
+    life.music?.on((e) => {
+      if (e.type === 'bow') crowds.bowFor(4.5);
+      if (e.type === 'stop') crowds.bow(false);
+    });
     player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders, ...crowds.colliders];
   }
   Object.assign(window, { crowds, peopleKit });
@@ -217,6 +222,7 @@ requestAnimationFrame(async () => {
     body.root.visible = body.available && bodyShown();
     if (body.root.visible) body.update(dt, player.position, stage.camera);
     updatePeople(dt);
+    crowds?.update(dt);
     updateModelAnimations(dt);
     body.afterAnimation();
     afterPeopleAnimation(dt);

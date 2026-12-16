@@ -1,7 +1,7 @@
 import { Box3, Group, Vector3 } from 'three';
-import { Crowd, seeded, type Place, type Pose } from './people';
+import { Crowd, seeded, setCrowdShadows, type Place, type Pose } from './people';
 import type { Layout } from './temple';
-import { DUCHAN, LEVELS } from './measurements';
+import { DUCHAN } from './measurements';
 
 /**
  * Where the people stand, in free roam and during the quests. The player does the avodah,
@@ -21,32 +21,45 @@ import { DUCHAN, LEVELS } from './measurements';
 export interface Crowds {
   group: Group;
   all: Crowd[];
-  /** The people of Ezrat Yisrael and Ezrat Nashim (they bow down together). */
+  /** The people of Ezrat Yisrael and Ezrat Nashim (they bow down together; the Levi'im go on singing). */
   people: Crowd[];
   leviim: Crowd;
   /** Everybody in the courts bows down (hishtachava'ah) or stands again. */
   bow(down: boolean): void;
+  /** Bow down for a few seconds, then stand. */
+  bowFor(seconds: number): void;
+  update(dt: number): void;
   /** Free spots the player should keep clear: none of the crowds stand there. */
   colliders: Box3[];
 }
 
-export function buildCrowds(L: Layout, ground: (x: number, z: number) => number, o: { low?: boolean; avoid?: { x: number; z: number; r: number }[] } = {}): Crowds {
+export function buildCrowds(L: Layout, ground: (x: number, z: number) => number, o: { low?: boolean; avoid?: { x: number; z: number; r: number }[]; solid?: Box3[] } = {}): Crowds {
   const rnd = seeded(5);
+  setCrowdShadows(!o.low);
   const thin = o.low ? 0.5 : 1;
   const avoid = o.avoid ?? [];
-  const free = (x: number, z: number) => avoid.every((a) => Math.hypot(x - a.x, z - a.z) > a.r);
+  const probe = new Box3();
+  const free = (x: number, z: number) => {
+    if (!avoid.every((a) => Math.hypot(x - a.x, z - a.z) > a.r)) return false;
+    // not inside a wall, pillar or chamber (room to lie down too, for bowing)
+    const y = ground(x, z);
+    probe.min.set(x - 1.9, (Number.isNaN(y) ? 0 : y) + 0.3, z - 0.7);
+    probe.max.set(x + 1.9, (Number.isNaN(y) ? 0 : y) + 2.8, z + 0.7);
+    return !(o.solid ?? []).some((b) => b.intersectsBox(probe));
+  };
   const at = (x: number, z: number, yaw: number, dress: Place['dress'], pose?: Pose): Place => {
     const y = ground(x, z);
     return { x, y: Number.isNaN(y) ? 0 : y, z, yaw, dress, pose };
   };
   /** Rows of people across a rectangle, with a little jitter so they don't look like soldiers. */
-  const rows = (x0: number, x1: number, z0: number, z1: number, step: number, yaw: number, dress: Place['dress'], keep: (x: number, z: number) => boolean = () => true): Place[] => {
+  // rows are deep enough (along x, the way they face) for each to bow down full length
+  const rows = (x0: number, x1: number, z0: number, z1: number, stepX: number, stepZ: number, yaw: number, dress: Place['dress'], keep: (x: number, z: number) => boolean = () => true, fill = 1): Place[] => {
     const out: Place[] = [];
-    for (let x = x0; x <= x1; x += step) {
-      for (let z = z0; z <= z1; z += step) {
-        if (rnd() > thin) continue;
-        const px = x + (rnd() - 0.5) * step * 0.45;
-        const pz = z + (rnd() - 0.5) * step * 0.45;
+    for (let x = x0; x <= x1; x += stepX) {
+      for (let z = z0; z <= z1; z += stepZ) {
+        if (rnd() > thin * fill) continue;
+        const px = x + (rnd() - 0.5) * 0.4;
+        const pz = z + (rnd() - 0.5) * stepZ * 0.4;
         if (!keep(px, pz) || !free(px, pz)) continue;
         out.push(at(px, pz, yaw + (rnd() - 0.5) * 40, dress));
       }
@@ -62,25 +75,17 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     lev.push(at(L.xYisrael + 0.75, z, 0, 'levi'));
     if (i % 2 === 0) lev.push(at(top + 0.5, z + 1.4, 0, 'levi'));
   }
-  const leviim = new Crowd('leviim', lev, ['bow'], 11);
+  const leviim = new Crowd('leviim', lev, [], 11);
 
   // --- Ezrat Yisrael: the Ma'amad and the people, facing west toward the Mizbeach and the Heichal ---
   // keep the walk from the Nikanor Gate in the middle clear, and the player's own place south of it
-  const ey = rows(L.xYisrael + 4.5, L.AE - 2, L.ZN + 6, L.ZS - 6, 2.6, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 7 && !(z > L.C && z < L.C + 15));
+  const ey = rows(L.xYisrael + 4.6, L.AE - 2, L.ZN + 6, L.ZS - 6, 4.2, 2.4, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 7 && !(z > L.C && z < L.C + 15));
   const ezratYisrael = new Crowd('ezrat-yisrael', ey, ['bow'], 3);
 
   // --- Ezrat Nashim: people standing about, more of them near the 15 steps and the Nikanor Gate ---
-  const enY = LEVELS.ezratNashim;
-  const en: Place[] = [];
   const ch = 40; // the corner chambers
-  for (let k = 0; k < 70 * thin; k++) {
-    const nearSteps = rnd() < 0.55;
-    const x = nearSteps ? L.ENW + 8 + rnd() * 30 : L.ENW + 8 + rnd() * (L.ENE - L.ENW - 16);
-    const z = L.ZN + ch + 3 + rnd() * (L.ZS - L.ZN - 2 * ch - 6);
-    if (Math.abs(z - L.C) < 6 || !free(x, z)) continue; // the way through to the steps
-    const g = ground(x, z);
-    en.push({ x, y: Number.isNaN(g) ? enY : g, z, yaw: nearSteps ? 180 + (rnd() - 0.5) * 60 : rnd() * 360, dress: 'yisrael' });
-  }
+  const en = rows(L.ENW + 5, L.ENW + 40, L.ZN + ch + 3, L.ZS - ch - 3, 4.2, 2.6, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 6, 0.45)
+    .concat(rows(L.ENW + 48, L.ENE - 10, L.ZN + 10, L.ZS - 10, 9, 9, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 6, 0.35));
   const ezratNashim = new Crowd('ezrat-nashim', en, ['bow'], 9);
 
   // --- Kohanim along the north and south walls of Ezrat Kohanim, east of the Mizbeach ---
@@ -136,14 +141,34 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   }
 
   const people = [ezratYisrael, ezratNashim];
-  return {
+  let bowing = 0;
+  const crowds: Crowds = {
     group,
     all,
     people,
     leviim,
     colliders,
     bow(down) {
-      for (const c of [...people, leviim]) c.setPose(down ? 'bow' : null);
+      bowing = 0;
+      for (const c of people) c.setPose(down ? 'bow' : null);
+    },
+    bowFor(seconds) {
+      this.bow(true);
+      bowing = seconds;
+    },
+    update(dt) {
+      if (bowing <= 0) return;
+      bowing -= dt;
+      if (bowing <= 0) this.bow(false);
     },
   };
+  current = crowds;
+  return crowds;
+}
+
+let current: Crowds | null = null;
+
+/** The people bow down (if there are crowds), e.g. at the trumpets in the Shir shel Yom (Tamid 7:3). */
+export function bowDown(seconds = 4): void {
+  current?.bowFor(seconds);
 }

@@ -79,7 +79,7 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
           // the white linen: bright and grey
           float white = smoothstep(0.18, 0.32, mn) * (1.0 - smoothstep(0.1, 0.22, sat));
           // the avnet's colours: strongly saturated, or bluer than skin ever is
-          float dyed = max(smoothstep(0.62, 0.75, sat) * step(c.g, c.r * 0.55), step(c.r * 1.05, c.b) * smoothstep(0.25, 0.4, sat));
+          float dyed = max(smoothstep(0.62, 0.75, sat) * step(c.g, c.r * 0.2), step(c.r * 1.05, c.b) * smoothstep(0.25, 0.4, sat));
           vec3 robe = vCloth * clamp(lum * 1.35, 0.0, 1.2);
           diffuseColor.rgb = mix(c, robe, white);
           diffuseColor.rgb = mix(diffuseColor.rgb, vSash * (0.6 + lum), dyed * (1.0 - white));
@@ -150,15 +150,21 @@ function standPose(r: Rig): void {
   }
 }
 
-/** Pose tweaks per pose, tuned by eye on the Meshy rig (bone axes are the rig's own). */
+/**
+ * Bone turns per pose, in radians, tuned by eye on the Meshy rig: on every leg and arm bone
+ * +X swings a thigh or shin backward and an arm forward, and bends the spine forward.
+ */
 export const POSE_TUNING: Record<Pose, Record<string, [number, number, number]>> = {
   stand: {},
-  // hishtachava'ah: kneeling with the forehead to the floor, hands spread forward
-  bow: {},
-  sit: {},
-  sleep: {},
-  // one hand raised (the payis finger)
-  hand: {},
+  // hishtachava'ah, "spreading out hands and feet until he lies on his face on the ground"
+  // (Rambam, Tefillah 5:13): baked standing with the arms up over the head, then laid face down
+  bow: { LeftArm: [2.9, 0, 0], RightArm: [2.9, 0, 0] },
+  // sitting on a bench: thighs forward, shins down, hands on the knees
+  sit: { LeftUpLeg: [-1.5, 0, 0], RightUpLeg: [-1.5, 0, 0], LeftLeg: [1.5, 0, 0], RightLeg: [1.5, 0, 0], LeftArm: [0.5, 0, 0], RightArm: [0.5, 0, 0], LeftForeArm: [0.6, 0, 0], RightForeArm: [0.6, 0, 0] },
+  // asleep on his back, knees a little bent (laid down after baking)
+  sleep: { LeftUpLeg: [-0.2, 0, 0], RightUpLeg: [-0.2, 0, 0], LeftLeg: [0.35, 0, 0], RightLeg: [0.35, 0, 0] },
+  // one hand held out (the payis finger)
+  hand: { RightArm: [1.3, 0, 0], RightForeArm: [0.5, 0, 0] },
 };
 
 function applyPose(r: Rig, pose: Pose): void {
@@ -206,11 +212,15 @@ function bake(pose: Pose): BufferGeometry | null {
   g.setAttribute('normal', new BufferAttribute(nor, 3));
   if (src.attributes.uv) g.setAttribute('uv', src.attributes.uv);
   g.setIndex(src.index);
-  // stand on y = 0 (a pose can lower or raise the feet)
+  // lying down: face down with the head forward (+X) to bow, on the back with the head at -X to sleep
+  if (pose === 'bow') g.rotateZ(-Math.PI / 2);
+  if (pose === 'sleep') g.rotateZ(Math.PI / 2);
+  // stand on y = 0 (a pose can lower or raise the feet); a lying body is centred on its place
   g.computeBoundingBox();
-  const minY = g.boundingBox!.min.y;
-  if (pose !== 'sleep') g.translate(0, -minY, 0);
-  else g.translate(0, -minY, 0);
+  const bb = g.boundingBox!;
+  const lying = pose === 'bow' || pose === 'sleep';
+  g.translate(lying ? -(bb.min.x + bb.max.x) / 2 : 0, -bb.min.y, lying ? -(bb.min.z + bb.max.z) / 2 : 0);
+  g.computeBoundingBox();
   g.computeBoundingSphere();
   return g;
 }
@@ -227,6 +237,12 @@ function baseMaterial(): MeshStandardMaterial | null {
 }
 
 // ---------------- crowds ----------------
+
+/** Crowds cast shadows (off on low-quality devices: each shadow pass draws everyone again). */
+let castShadows = true;
+export function setCrowdShadows(on: boolean): void {
+  castShadows = on;
+}
 
 export interface Place {
   x: number;
@@ -279,7 +295,8 @@ export class Crowd {
       if (!geo || !idx.length) return null;
       const mesh = new InstancedMesh(geo.clone(), matFor(dress), idx.length);
       mesh.name = `people:${name}:${tag}`;
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.castShadow = castShadows;
+      mesh.receiveShadow = true;
       const cloth = new Float32Array(idx.length * 3);
       const sash = new Float32Array(idx.length * 3);
       const m = new Matrix4();
@@ -343,18 +360,24 @@ const _v = new Vector3();
 /** A rigged person who can walk to a place, turn, and lift a hand. */
 export class Person {
   readonly root = new Group();
-  private walk: { set(speed: number): void } | null = null;
+  private walk: { set(speed: number): void; stop(): void } | null = null;
+  private moving = false;
+  private legs: [Bone, Quaternion][] = [];
   private target: Vector3 | null = null;
   private resolve: (() => void) | null = null;
   private yaw = 0;
   private bones: Record<string, Bone> = {};
   private arm: { bone: Bone; q0: Quaternion; up: number; t: number } | null = null;
+  /** Something held upright in the right hand (a torch), kept at the hand each frame; lives in the scene. */
+  held: Object3D | null = null;
   speed = 3.2; // amot per second, a calm walk
   ground: ((x: number, z: number) => number) | null = null;
 
-  constructor(dress: Dress = 'kohen', seed = 1) {
+  /** `lod`: the light copy (for people a few amot away, like a circle of Kohanim). */
+  constructor(dress: Dress = 'kohen', seed = 1, lod = false) {
     this.root.name = `person:${dress}`;
-    const m = model('kohen');
+    const name = lod && model('kohen-lod') ? 'kohen-lod' : 'kohen';
+    const m = model(name);
     const base = baseMaterial();
     if (!m || !base) return;
     const rnd = seeded(seed);
@@ -375,8 +398,23 @@ export class Person {
     });
     m.scale.multiplyScalar(0.95 + rnd() * 0.08);
     this.root.add(m);
-    this.walk = walkCycle('kohen', m, 2.4, { alwaysOn: true });
+    this.walk = walkCycle(name, m, 2.4, { alwaysOn: true, restWhenStill: true });
     this.walk?.set(0);
+    // standing still, the legs go back together (the clip's first frame is mid-stride)
+    for (const n of ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']) {
+      const b = this.bones[n];
+      if (b) this.legs.push([b, b.quaternion.clone()]);
+    }
+  }
+
+  /** Take him out of the world. */
+  remove(): void {
+    this.walk?.stop();
+    this.root.removeFromParent();
+    this.held?.removeFromParent();
+    people.delete(this);
+    this.resolve?.();
+    this.resolve = null;
   }
 
   get available(): boolean {
@@ -441,16 +479,24 @@ export class Person {
         if (!Number.isNaN(g)) p.y = g;
       }
     }
+    this.moving = speed > 0.05;
     this.walk?.set(speed);
   }
 
   /** After the walk clip has run this frame: the raised arm goes on top of it. */
   afterAnimation(dt: number): void {
+    if (!this.moving) for (const [b, q] of this.legs) b.quaternion.copy(q);
     const a = this.arm;
-    if (!a) return;
-    a.up += (a.t - a.up) * Math.min(1, dt * 6);
-    const [x, y, z] = POSE_TUNING.hand.RightArm ?? [0, 0, -1.2];
-    a.bone.quaternion.multiply(new Quaternion().setFromEuler(new Euler(x * a.up, y * a.up, z * a.up)));
+    if (a) {
+      a.up += (a.t - a.up) * Math.min(1, dt * 6);
+      a.bone.quaternion.multiply(new Quaternion().setFromEuler(new Euler(1.8 * a.up, 0, 0))); // held out forward
+    }
+    const hand = this.held && this.bones.RightHand;
+    if (hand) {
+      this.root.updateMatrixWorld(true);
+      hand.getWorldPosition(this.held!.position);
+      this.held!.position.y -= 0.6; // the grip is a little way up the stick
+    }
   }
 }
 
