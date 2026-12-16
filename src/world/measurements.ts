@@ -187,8 +187,9 @@ export const MIZBEACH = {
   /**
    * Two small kevashim branched off the kevesh, leading to the sovev and to the yesod,
    * separated from the Mizbeach by a hairbreadth. (Zevachim 62b; Rambam, Beit HaBechira 2:14)
-   * The yesod reached the south side only at its western end (Middot 3:1), so both lead west.
-   * ASSUMPTION: their width (2 amot) and exact path.
+   * East of the kevesh one rises to the sovev; west of it a passage comes down from the sovev and
+   * a second ramp turns back to the yesod, which reaches the south side only at its western end
+   * (Middot 3:1). Layout per the drawing the user chose. ASSUMPTION: their width (2 amot).
    */
   smallKevesh: { width: 2 },
   /**

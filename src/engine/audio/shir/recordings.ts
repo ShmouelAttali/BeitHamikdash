@@ -1,11 +1,15 @@
+import raw from './recordings.json';
+
 /**
  * Real recordings of the Shir shel Yom, one per weekday (0 Sunday .. 6 Shabbat).
  * When a day has one, it plays instead of the composed tune.
  *
+ * The timings live in recordings.json, so they are easy to edit.
+ *
  * To add a day:
  *  1. Put the whole song (MP3, M4A or OGG) in public/shir/, e.g. day0-psalm24.mp3.
  *     It should sing the whole psalm in order, from the first verse to the last.
- *  2. Add an entry below. `verses` is when each verse starts, in seconds, one
+ *  2. Add an entry to recordings.json. `verses` is when each verse starts, in seconds, one
  *     number per verse. Open the app with ?shirsync=N (N = the day) and tap
  *     Space (or the words panel) at the start of each verse; it prints the list.
  *  3. `parts` is where the trumpets blow and the people bow (Tamid 7:3): the
@@ -23,14 +27,20 @@ export interface Recording {
   credit: { he: string; en: string };
 }
 
-export const RECORDINGS: Partial<Record<number, Recording>> = {
-  3: {
-    file: 'day3-psalm94.mp3',
-    // Estimated from the song's sections (intro, verses 1–7, break, 8–15, break, 16–23),
-    // spread by the number of syllables in each verse. Replace with tapped times.
-    verses: [21, 27.7, 34.8, 43.5, 51.3, 58.8, 66.3, 77, 90.3, 106, 121, 135.1, 153.2, 167.4, 183.1, 212, 220.5, 228.2, 236.3, 244.4, 251.7, 258.7, 266],
-    parts: [74, 197],
-    synced: false,
-    credit: { he: 'שיר מוקלט (נוצר ב-Suno)', en: 'Recorded song (made with Suno)' },
-  },
-};
+/** "1:05" or "65" → seconds. */
+export function seconds(t: string | number): number {
+  if (typeof t === 'number') return t;
+  const parts = t.trim().split(':').map(Number);
+  return parts.reduce((acc, x) => acc * 60 + x, 0);
+}
+
+type RawRecording = { file: string; verses: (string | number)[]; parts: (string | number)[]; synced?: boolean; credit: { he: string; en: string } };
+
+export const RECORDINGS: Partial<Record<number, Recording>> = Object.fromEntries(
+  Object.entries(raw as Record<string, unknown>)
+    .filter(([k]) => /^[0-6]$/.test(k))
+    .map(([k, v]) => {
+      const r = v as RawRecording;
+      return [Number(k), { file: r.file, verses: r.verses.map(seconds), parts: r.parts.map(seconds), synced: !!r.synced, credit: r.credit }];
+    }),
+);

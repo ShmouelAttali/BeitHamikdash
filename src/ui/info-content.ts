@@ -17,20 +17,36 @@ export const ITEMS: Record<string, InfoEntry> = {
     source: 'מידות ג, א-ג; רמב"ם בית הבחירה ב, יג-יד; ה, טו',
   },
   'kevesh-katan-sovev': {
-    name: { he: 'הכבש הקטן לסובב', en: 'The Small Ramp to the Sovev' },
+    name: { he: 'הכבש הקטן: עלייה לסובב', en: 'Small Ramp: Up to the Sovev' },
     text: {
-      he: 'כבש קטן שיוצא מצד מערב של הכבש הגדול. עולים בכבש הגדול עד שהוא בגובה הסובב (בערך באמצע הדרך), פונים שמאלה אל הכבש הקטן, והולכים בו צפונה עד הסובב, המדרכה שמסביב למזבח. משם הכהנים הלכו לקרנות לתת את דם החטאת. הכבש הקטן לא נגע במזבח: היה ביניהם רווח כמלא נימא, כחוט השערה.',
-      en: 'A small ramp that branches off the west side of the big kevesh. Walk up the big kevesh until it is level with the sovev (about halfway up), turn left onto the small ramp, and follow it north to the sovev, the ledge around the Mizbeach. From there the kohanim walked to the corners to put the blood of a chatat on them. The small ramp did not touch the Mizbeach: a gap as thin as a hair stood between them.',
+      he: 'כבש קטן שיוצא מצד מזרח של הכבש הגדול. הוא עולה לאט מהרצפה, צמוד לכבש הגדול, עד הסובב, המדרכה שמסביב למזבח. משם הכהנים הלכו על הסובב אל הקרנות, למשל כדי לתת את דם החטאת. הכבש הקטן לא נגע במזבח: היה ביניהם רווח כמלא נימא, דק כמו שערה.',
+      en: 'A small ramp that comes out of the east side of the big kevesh. It rises slowly from the floor, right beside the big kevesh, up to the sovev, the ledge around the Mizbeach. From there the kohanim walked along the sovev to the corners, for example to put the blood of a chatat on them. The small ramp did not touch the Mizbeach: a gap as thin as a hair stood between them.',
     },
-    source: 'רמב"ם בית הבחירה ב, יד',
+    source: 'רמב"ם בית הבחירה ב, יד; זבחים סב ע"ב',
   },
   'kevesh-katan-yesod': {
-    name: { he: 'הכבש הקטן ליסוד', en: 'The Small Ramp to the Yesod' },
+    name: { he: 'הכבש הקטן: מעבר מהסובב וירידה ליסוד', en: 'Small Ramp: From the Sovev Down to the Yesod' },
     text: {
-      he: 'כבש קטן שני, נמוך, שיוצא מצד מערב של הכבש הגדול סמוך לתחתיתו, ומוביל אל היסוד בפינה הדרומית מערבית של המזבח. על היסוד שפכו את שירי הדם. גם הוא היה מובדל מהמזבח כמלא נימא.',
-      en: 'A second, low small ramp that branches off the west side of the big kevesh near its foot, and leads to the yesod at the south-west corner of the Mizbeach. The leftover blood was poured out on the yesod. It too stood a hairbreadth apart from the Mizbeach.',
+      he: 'מצד מערב של הכבש הגדול יורד מעבר מהסובב, צמוד לכבש. בסופו פונים אחורה, ובכבש קטן שני יורדים אל היסוד בפינה הדרומית מערבית של המזבח. על היסוד שפכו את שירי הדם. גם הכבשים האלה היו מובדלים מהמזבח כמלא נימא.',
+      en: 'On the west side of the big kevesh a passage comes down from the sovev, right beside the kevesh. At its end you turn back, and a second small ramp goes down to the yesod at the south-west corner of the Mizbeach. The leftover blood was poured out on the yesod. These ramps too stood a hairbreadth apart from the Mizbeach.',
     },
-    source: 'רמב"ם בית הבחירה ב, יד',
+    source: 'רמב"ם בית הבחירה ב, יד; זבחים סב ע"ב',
+  },
+  nivreshet: {
+    name: { he: 'הנברשת של הילני המלכה', en: "Queen Heleni's Golden Lamp" },
+    text: {
+      he: 'הילני המלכה עשתה נברשת של זהב ותלתה אותה מעל פתחו של ההיכל. כשהשמש זרחה, ניצוצות של אור יצאו ממנה, וכל העם ידע שהגיע זמן קריאת שמע של שחרית.',
+      en: 'Queen Heleni made a golden lamp (nivreshet) and hung it over the entrance of the Heichal. When the sun rose, sparks of light flashed from it, and everyone knew it was time to say the morning Shema.',
+    },
+    source: 'יומא ג, י; יומא לז ע"ב',
+  },
+  'tavla-sotah': {
+    name: { he: 'הטבלה של הילני: פרשת סוטה', en: "Heleni's Golden Tablet (Parashat Sotah)" },
+    text: {
+      he: 'הילני המלכה עשתה גם טבלה של זהב, שפרשת סוטה כתובה עליה. כשהכהן היה צריך לכתוב את הפרשה במגילה של סוטה, הוא העתיק ממנה. מקומה המדויק לא ידוע, ושמנו אותה בכותל האולם ליד פתח ההיכל.',
+      en: 'Queen Heleni also made a golden tablet with the parashah of Sotah written on it. When a kohen had to write that parashah on a scroll, he copied it from the tablet. Its exact place is not known; here it hangs on the wall of the Ulam beside the door of the Heichal.',
+    },
+    source: 'יומא ג, י; יומא לז ע"ב',
   },
   kiyor: {
     name: { he: 'הכיור', en: 'The Kiyor (Washing Basin)' },
@@ -467,5 +483,5 @@ export const PLACES: Record<string, Record<Lang, string>> = {
   kodeshHaKodashim: { he: 'קודש הקדשים', en: 'Kodesh HaKodashim' },
   'lishkat-hagazit': { he: 'לשכת הגזית', en: 'Lishkat HaGazit' },
   'beit-hamoked': { he: 'בית המוקד', en: 'Beit HaMoked' },
-  'kevesh-katan': { he: 'הכבש לסובב', en: 'Ramp to the Sovev' },
+  'kevesh-katan': { he: 'הכבשים הקטנים', en: 'The Small Ramps' },
 };

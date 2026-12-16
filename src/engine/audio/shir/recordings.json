@@ -1,0 +1,20 @@
+{
+  "_help": [
+    "Real recordings of the Shir shel Yom. The key is the day: 0 Sunday, 1 Monday, 2 Tuesday, 3 Wednesday, 4 Thursday, 5 Friday, 6 Shabbat.",
+    "file: the song, in public/shir/. It should sing the whole psalm in order.",
+    "verses: when each verse starts in the recording, one per verse, as minutes:seconds (\"1:05\") or seconds (\"65\"). Tip: ?shirsync=N in the app lets you tap them.",
+    "parts: where the people bow between the three parts (usually the song's instrumental breaks). The song's end is the last bow.",
+    "synced: true once the verse times were checked by ear."
+  ],
+  "3": {
+    "file": "day3-psalm94.mp3",
+    "verses": [
+      "0:22", "0:30", "0:39", "0:47", "0:56", "1:01", "1:05",
+      "1:38", "1:46", "1:54", "2:04", "2:14", "2:22", "2:27", "2:32",
+      "3:15", "3:23", "3:32", "3:40", "3:49", "3:53", "4:03", "4:10"
+    ],
+    "parts": ["1:14", "2:40"],
+    "synced": true,
+    "credit": { "he": "שיר מוקלט (נוצר ב-Suno)", "en": "Recorded song (made with Suno)" }
+  }
+}

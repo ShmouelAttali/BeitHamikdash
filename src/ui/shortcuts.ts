@@ -38,6 +38,8 @@ const OTHER: Row[] = [
   { keys: 'H', label: { he: 'משימה: חיפוש אוצרות', en: 'Quest: treasure hunt' } },
   { keys: 'N', label: { he: 'משימה: השלב הבא', en: 'Quest: next step' } },
   { keys: 'T', label: { he: 'משימה: קחו אותי לשם', en: 'Quest: take me there' } },
+  { keys: 'Alt', label: { he: 'לשחרר את העכבר כדי ללחוץ על כפתורים (ושוב Alt כדי להסתכל סביב)', en: 'Free the mouse to click buttons (Alt again to look around)' } },
+  { keys: 'Caps Lock', label: { he: 'ריצה תמידית (כבו כדי ללכת)', en: 'Always run (turn off to walk)' } },
   { keys: 'Esc', label: { he: 'תפריט (והשתקה)', en: 'Menu (sound pauses)' } },
 ];
 
