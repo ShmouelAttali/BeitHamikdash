@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
+import { Box3, BoxGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Label } from '../engine/interact';
 import { MIZBEACH as M } from '../world/measurements';
@@ -44,7 +44,7 @@ export interface MoreKit {
   cz: number;
   /** Half the width of the Mizbeach's wall above the yesod. */
   hs: number;
-  spots: Record<'ring' | 'neStand' | 'swStand' | 'byFire' | 'partsTable' | 'keveshParts' | 'hazahavSpot' | 'menorahSpot' | 'ezratYisrael' | 'duchan' | 'ulamTop' | 'between', Spot>;
+  spots: Record<'ring' | 'neStand' | 'swStand' | 'byFire' | 'partsTable' | 'keveshParts' | 'hazahavSpot' | 'menorahSpot' | 'ezratYisrael' | 'duchan' | 'ulamTop' | 'between' | 'deshenSpot', Spot>;
   lamb: Object3D;
   placeLamb: (s: Spot, yaw?: number) => void;
   tableParts: Object3D;
@@ -127,9 +127,67 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
     return { ...h, at, mark, stand: S(cx + h.x * (kx - 2), cz + h.z * (kx - 2), undefined, topY) };
   });
 
+  // A dove (tor or ben yonah) for the bird offerings, waiting in a basket-stand (Kinnim; Zevachim 6:4–5)
+  const bird = (() => {
+    const g = new Group();
+    const feathers = new MeshStandardMaterial({ color: 0xd9d4cc, roughness: 0.9 });
+    const body = new Mesh(new SphereGeometry(0.16, 14, 10), feathers);
+    body.scale.set(1.4, 1, 1);
+    const head = new Mesh(new SphereGeometry(0.08, 12, 8), feathers);
+    head.position.set(0.2, 0.12, 0);
+    const beak = new Mesh(new ConeGeometry(0.02, 0.06, 6), new MeshStandardMaterial({ color: 0x9a6a4a }));
+    beak.rotation.z = -Math.PI / 2;
+    beak.position.set(0.3, 0.11, 0);
+    const tail = new Mesh(new BoxGeometry(0.16, 0.02, 0.12), feathers);
+    tail.position.set(-0.26, 0.04, 0);
+    tail.rotation.z = 0.3;
+    g.add(body, head, beak, tail);
+    g.traverse((o) => (o.userData.collision = 'none'));
+    g.visible = false;
+    props.add(g);
+    return g;
+  })();
+  const putBird = (s: Spot, h = 1.1) => {
+    bird.position.set(s.x, s.y + h, s.z);
+    bird.visible = true;
+  };
+  // the forty loaves of a todah: four kinds, ten of each (Menachot 7:1)
+  const todahBread = new Group();
+  for (let i = 0; i < 4; i++) {
+    const r = loaves(3);
+    r.position.x = i * 0.65;
+    todahBread.add(r);
+  }
+  todahBread.visible = false;
+  props.add(todahBread);
+  // the rest of an inner chatat's blood goes on the western yesod (Zevachim 5:1)
+  const westPool = bloodMark(new Vector3(cx - k.hs - 0.45, y0 + M.yesodHeight + 0.01, cz), new Vector3(0, 1, 0), 1.1) as Mark;
+  props.add(westPool);
+  // and a bird's blood squeezed out on the wall: above the red line for an olah, below for a chatat (Zevachim 6:4–5)
+  const seKeren = new Vector3(cx + k.hs, topY - 0.8, cz + k.hs);
+  const birdOlahMark = bloodMark(seKeren.clone().add(new Vector3(0, 0, 0.03)), new Vector3(0, 0, 1), 0.7) as Mark;
+  const swLow = new Vector3(cx - k.hs + 1, y0 + M.yesodHeight + 1.2, cz + k.hs);
+  const birdChatatMark = bloodMark(swLow.clone().add(new Vector3(0, 0, 0.03)), new Vector3(0, 0, 1), 0.8) as Mark;
+  props.add(birdOlahMark, birdChatatMark);
+  // the golden Mizbeach and the Parochet, for an inner chatat
+  const hazahav = find('item:mizbeach-hazahav');
+  const hzBox = hazahav ? new Box3().setFromObject(hazahav) : null;
+  const hzTop = hzBox ? new Vector3((hzBox.min.x + hzBox.max.x) / 2, hzBox.max.y, (hzBox.min.z + hzBox.max.z) / 2) : new Vector3(P.hazahavSpot.x - 2, Lo.heichalFloor + 3, P.hazahavSpot.z);
+  const hzHalf = hzBox ? Math.max(0.3, (hzBox.max.x - hzBox.min.x) / 2 - 0.1) : 0.45;
+  const innerKarnot = [
+    { he: 'צפונית-מזרחית', en: 'north-east', x: 1, z: -1 },
+    { he: 'צפונית-מערבית', en: 'north-west', x: -1, z: -1 },
+    { he: 'מערבית-דרומית', en: 'south-west', x: -1, z: 1 },
+    { he: 'דרומית-מזרחית', en: 'south-east', x: 1, z: 1 },
+  ].map((h) => ({ ...h, at: new Vector3(hzTop.x + h.x * hzHalf, hzTop.y - 0.05, hzTop.z + h.z * hzHalf) }));
+  const parochetAt = new Vector3(Lo.hallWest + 0.3, Lo.heichalFloor + 2.5, Lo.C);
+  const beforeParochet = S(Lo.hallWest + 4, Lo.C, -90, Lo.heichalFloor);
+
   const reset = () => {
     newBread.visible = levonah.visible = minchah.visible = false;
+    bird.visible = todahBread.visible = false;
     for (const h of karnot) h.mark.hide();
+    for (const m of [westPool, birdOlahMark, birdChatatMark]) m.hide();
   };
 
   // ---------- shared bits ----------
@@ -173,6 +231,24 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
     c.drop();
     c.say(L('🎯 "שתיים שהן ארבע": הדם הגיע לארבעת צידי המזבח, ושאר הדם נשפך על היסוד הדרומי', '🎯 "Two that are four": the blood reached all four sides, and the rest was poured on the southern yesod'), 'done');
     await c.sleep(1200);
+  };
+
+  /** A bechor or ma'aser: anywhere in the Azara, one gift of blood opposite the yesod (Zevachim 5:8). */
+  const singleGift = async (c: Ctx, where: Label, eaten: Label) => {
+    const east = S(cx + k.hs + 7, cz + 5, -90, y0);
+    await slaughter(c, east, where);
+    const mizrak = holdMizrak(c);
+    const b = k.blood;
+    for (const m of [...b.swMarks, b.pool]) m.hide();
+    const s = c.spot(b.swCorner.x, b.swCorner.y - 0.5, b.swCorner.z, [2.5, 5, 2.5]);
+    await c.press(s, L('מתנה אחת', 'One gift of blood'), L('לכו אל הפינה הדרומית-מערבית, שיש תחתיה יסוד, וזרקו מתנה אחת', 'Go to the south-west corner, where the yesod is below, and throw the blood once'), { where: P.swStand, range: 7, look: b.swCorner });
+    await flyDrops(life, mizrak.getWorldPosition(new Vector3()).add(new Vector3(0, 0.2, 0)), b.swCorner, { color: 0x7a0b0d, count: 30, arc: 0.8, spread: 0.5, ms: 500 });
+    b.swMarks[0].show(350);
+    c.drop();
+    c.chime(0.2);
+    await onFire(c, bundleModel(1), null, L('להקטיר את האימורים', 'Put the fats on the fire'));
+    c.say(eaten, 'done');
+    await c.sleep(1500);
   };
 
   /** Carry something up the kevesh and put it on the fire. */
@@ -445,6 +521,148 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
         c.say(L('🎉 החזה והשוק לכהן, ואת השאר אוכלים הבעלים בשמחה בירושלים', '🎉 The chest and thigh go to the Kohen, and the owners eat the rest joyfully in Yerushalayim'), 'done');
         await c.sleep(1500);
       },
+    }),
+    W({
+      id: 'k-chatat-pnimit',
+      title: L('חטאת פנימית', 'An inner chatat'),
+      about: L(
+        'פר כהן משיח, פר העלם דבר של ציבור ושעירי עבודה זרה: את דמם מכניסים להיכל. הכהן מזה שבע פעמים כלפי הפרוכת, נותן על ארבע קרנות מזבח הזהב, ושופך את השירים על היסוד המערבי של המזבח החיצון. הפר והשעיר נשרפים מחוץ לירושלים.',
+        'The bull of the anointed Kohen, the bull for a mistake of the community, and the goats for idol worship: their blood is brought into the Heichal. The Kohen sprinkles seven times toward the Parochet, puts blood on the four karnot of the golden Mizbeach, and pours the rest on the western yesod of the outer Mizbeach. The bull and the goats are burnt outside Yerushalayim.',
+      ),
+      source: L('זבחים ה, א; ויקרא ד, ג–כא', 'Zevachim 5:1; Vayikra 4:3–21'),
+      serve: async (c) => {
+        await slaughter(c, north.at, L('הפר ממתין ליד הטבעות, בצפון', 'The bull waits by the rings, in the north'));
+        const mizrak = holdMizrak(c);
+        westPool.hide();
+        const s = c.spot(beforeParochet.x - 2, Lo.heichalFloor, Lo.C, [1, 5, 8]);
+        for (let i = 1; i <= 7; i++) {
+          await c.press(s, L(`הזאה ${i} מתוך 7`, `Sprinkle ${i} of 7`), L('היכנסו להיכל, עמדו מול הפרוכת ולחצו E כדי להזות', 'Go into the Heichal, stand facing the Parochet and press E to sprinkle'), { where: beforeParochet, range: 9, look: parochetAt });
+          await flyDrops(life, mizrak.getWorldPosition(new Vector3()), parochetAt.clone().setY(Lo.heichalFloor + 0.05).setX(parochetAt.x + 1.2), { color: 0x7a0b0d, count: 6, arc: 0.4, spread: 0.3, ms: 350 });
+          c.chime(0.1);
+        }
+        c.say(L('"אחת, אחת ואחת, אחת ושתיים…" שבע הזאות כלפי הפרוכת, בלי לגעת בה', '"One, one and one, one and two…" seven sprinklings toward the Parochet, without touching it'));
+        const hzSpot = P.hazahavSpot;
+        for (const h of innerKarnot) {
+          const box = c.spot(h.at.x, h.at.y - 0.4, h.at.z, [0.6, 0.8, 0.6]);
+          await c.press(box, L(`מתן דם על הקרן ה${h.he}`, `Blood on the ${h.en} keren`), L('לכו אל מזבח הזהב ותנו מהדם באצבע על קרנותיו', 'Go to the golden Mizbeach and put blood on its karnot with your finger'), { where: hzSpot, range: 6, look: h.at });
+          await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.at, { color: 0x7a0b0d, count: 6, arc: 0.05, spread: 0.05, ms: 250 });
+          c.chime(0.15);
+        }
+        const west = S(cx - k.hs - 2, cz, 90, y0);
+        const sp = c.spot(cx - k.hs - 0.5, y0, cz, [1.5, 2, 3]);
+        await c.press(sp, L('שפיכת השירים', 'Pour out the rest'), L('צאו אל המזבח החיצון ושפכו את שאר הדם על היסוד המערבי', 'Go out to the outer Mizbeach and pour the rest of the blood on the western yesod'), { where: west, range: 7, look: westPool.position });
+        await flyDrops(life, mizrak.getWorldPosition(new Vector3()), westPool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, spread: 0.3, ms: 600, stream: true });
+        westPool.show(500);
+        c.drop();
+        c.say(L('🔥 האימורים עולים על המזבח, והפר נשרף מחוץ לירושלים, בבית הדשן', '🔥 The fats go on the Mizbeach, and the bull is burnt outside Yerushalayim, at the place of the ashes'), 'done');
+        await c.sleep(1800);
+      },
+      result: () => westPool.show(1),
+    }),
+    W({
+      id: 'k-olat-haof',
+      title: L('עולת העוף', 'A bird olah'),
+      about: L(
+        'עולת העוף נעשית למעלה, בראש המזבח, בקרן הדרומית-מזרחית. הכהן מולק בציפורן, מבדיל את הראש וממצה את הדם על קיר המזבח. את המוראה (הזפק) משליך לבית הדשן, ממזרח לכבש, ואת העוף מעלה על האש.',
+        'A bird olah is done up on top of the Mizbeach, at the south-east corner. The Kohen does melikah with his thumbnail, separates the head and squeezes the blood out on the Mizbeach wall. He throws the crop to the place of the ashes, east of the kevesh, and puts the bird on the fire.',
+      ),
+      source: L('זבחים ו, ה; ויקרא א, יד–יז', 'Zevachim 6:5; Vayikra 1:14–17'),
+      serve: async (c) => {
+        birdOlahMark.hide();
+        const se = karnot[0];
+        putBird(se.stand, 1.1);
+        bird.position.y = topY + 1.1;
+        await c.press(bird, L('מליקה', 'Melikah'), L('עלו לראש המזבח, אל הקרן הדרומית-מזרחית. הביטו בעוף ולחצו E', 'Go up to the top of the Mizbeach, to the south-east corner. Look at the bird and press E'), { where: se.stand, range: 6, hit: [0.8, 0.8, 0.8] });
+        c.chime(0.12);
+        await c.press(bird, L('מיצוי הדם', 'Squeeze out the blood'), L('ממצים את הדם על קיר המזבח, למעלה, מעל החוט. לחצו E', 'Squeeze the blood out on the Mizbeach wall, high up, above the red line. Press E'), { where: se.stand, range: 6, hit: [0.8, 0.8, 0.8] });
+        await flyDrops(life, bird.getWorldPosition(new Vector3()), seKeren, { color: 0x7a0b0d, count: 14, arc: 0.1, spread: 0.2, ms: 400, stream: true });
+        birdOlahMark.show(400);
+        const ds = P.deshenSpot;
+        const s = c.spot(ds.x, ds.y, ds.z, [3, 3, 3]);
+        await c.press(s, L('להשליך את המוראה', 'Throw down the crop'), L('השליכו את המוראה לבית הדשן, ממזרח לכבש', 'Throw the crop down to the place of the ashes, east of the kevesh'), { where: se.stand, range: 40, look: new Vector3(ds.x, ds.y, ds.z) });
+        c.chime(0.12);
+        bird.visible = false;
+        await onFire(c, bundleModel(1), null, L('להעלות את העוף על האש', 'Put the bird on the fire'));
+        c.say(L('🕊️ עולת העוף עלתה על המזבח', '🕊️ The bird olah went up on the Mizbeach'), 'done');
+        await c.sleep(1200);
+      },
+      result: () => {
+        bird.visible = false;
+        birdOlahMark.show(1);
+      },
+    }),
+    W({
+      id: 'k-chatat-haof',
+      title: L('חטאת העוף', 'A bird chatat'),
+      about: L(
+        'חטאת העוף נעשית למטה, בקרן הדרומית-מערבית. הכהן מולק בלי להבדיל את הראש, מזה מהדם על קיר המזבח מתחת לחוט הסיקרא, ושאר הדם מתמצה על היסוד. אין בה הקטרה: כולה נאכלת לכהנים.',
+        'A bird chatat is done down below, at the south-west corner. The Kohen does melikah without separating the head, sprinkles blood on the Mizbeach wall below the red line, and the rest drains onto the yesod. Nothing of it is burnt: the Kohanim eat it all.',
+      ),
+      source: L('זבחים ו, ד; ויקרא ה, ח–ט', 'Zevachim 6:4; Vayikra 5:8–9'),
+      serve: async (c) => {
+        birdChatatMark.hide();
+        const at = P.swStand;
+        putBird(at, 1.1);
+        await c.press(bird, L('מליקה', 'Melikah'), L('לכו אל הקרן הדרומית-מערבית, למטה. הביטו בעוף ולחצו E', 'Go to the south-west corner, down below. Look at the bird and press E'), { where: at, range: 6, hit: [0.8, 0.8, 0.8] });
+        c.chime(0.12);
+        await c.press(bird, L('הזאת הדם', 'Sprinkle the blood'), L('מזים מהדם על הקיר, מתחת לחוט הסיקרא. לחצו E', 'Sprinkle blood on the wall, below the red line. Press E'), { where: at, range: 6, hit: [0.8, 0.8, 0.8] });
+        await flyDrops(life, bird.getWorldPosition(new Vector3()), swLow, { color: 0x7a0b0d, count: 16, arc: 0.3, spread: 0.3, ms: 400 });
+        birdChatatMark.show(400);
+        await flyDrops(life, bird.getWorldPosition(new Vector3()), k.blood.pool.position, { color: 0x7a0b0d, count: 12, arc: 0.05, spread: 0.15, ms: 500, stream: true });
+        k.blood.pool.show(400);
+        bird.visible = false;
+        c.say(L('🕊️ שאר הדם התמצה על היסוד, ואת חטאת העוף אוכלים הכהנים', '🕊️ The rest of the blood drained onto the yesod, and the Kohanim eat the bird chatat'), 'done');
+        await c.sleep(1500);
+      },
+      result: () => {
+        bird.visible = false;
+        birdChatatMark.show(1);
+      },
+    }),
+    W({
+      id: 'k-todah',
+      title: L('תודה', 'A todah'),
+      about: L(
+        'מי שניצל מסכנה מביא קרבן תודה: שלמים, ועמם ארבעים לחמים מארבעה מינים. מכל מין הכהן מקבל אחד, תרומה. התודה נאכלת יום ולילה בלבד, עד חצות.',
+        'Someone saved from danger brings a todah: shelamim, with forty loaves of four kinds. The Kohen gets one of each kind, as terumah. A todah is eaten for only a day and a night, until midnight.',
+      ),
+      source: L('זבחים ה, ו; מנחות ז, א–ב', 'Zevachim 5:6; Menachot 7:1–2'),
+      serve: async (c) => {
+        const east = S(cx + k.hs + 7, cz + 5, -90, y0);
+        todahBread.position.set(east.x + 2, east.y + 1, east.z + 2.5);
+        todahBread.visible = true;
+        await slaughter(c, east, L('את התודה שוחטים בכל מקום בעזרה. הבעלים מחכים ממזרח למזבח, עם הלחמים', 'A todah may be slaughtered anywhere in the Azara. The owner waits east of the Mizbeach, with the loaves'));
+        await twoThatAreFour(c);
+        await c.press(todahBread, L('להרים תרומה מהלחמים', 'Take the terumah from the loaves'), L('קחו לחם אחד מכל אחד מארבעת המינים. הביטו בלחמים ולחצו E', 'Take one loaf of each of the four kinds. Look at the loaves and press E'), { where: east, range: 7, hit: [3, 1.5, 1.5] });
+        c.chime(0.2);
+        todahBread.visible = false;
+        await onFire(c, bundleModel(1), null, L('להקטיר את האימורים', 'Put the fats on the fire'));
+        c.say(L('🙏 ארבעה לחמים לכהן, ואת השאר אוכלים הבעלים עם הבשר, עד חצות הלילה', '🙏 Four loaves for the Kohen, and the owner eats the rest with the meat, until midnight'), 'done');
+        await c.sleep(1500);
+      },
+      result: () => {
+        todahBread.visible = false;
+      },
+    }),
+    W({
+      id: 'k-bechor',
+      title: L('בכור', 'A bechor'),
+      about: L(
+        'בכור של בקר או צאן שייך לכהן. שוחטים אותו בכל מקום בעזרה, ונותנים מדמו מתנה אחת, כנגד היסוד. האימורים עולים על המזבח, והכהנים אוכלים את הבשר בירושלים שני ימים ולילה אחד.',
+        'The firstborn of cattle or sheep belongs to the Kohen. It is slaughtered anywhere in the Azara, and its blood is put on once, opposite the yesod. The fats go on the Mizbeach, and the Kohanim eat the meat in Yerushalayim for two days and a night.',
+      ),
+      source: L('זבחים ה, ח; במדבר יח, יז–יח', 'Zevachim 5:8; Bamidbar 18:17–18'),
+      serve: async (c) => singleGift(c, L('הבכור ממתין ממזרח למזבח', 'The bechor waits east of the Mizbeach'), L('🐑 את הבכור אוכלים הכהנים בירושלים', '🐑 The Kohanim eat the bechor in Yerushalayim')),
+    }),
+    W({
+      id: 'k-maaser',
+      title: L('מעשר בהמה', 'Ma\'aser behemah'),
+      about: L(
+        'מעשר בהמה: מעבירים את הטלאים בפתח אחד אחרי השני, וכל עשירי מסומן בצבע אדום. עבודתו כמו של בכור: מתנה אחת כנגד היסוד. אבל את הבשר אוכלים הבעלים בירושלים, שני ימים ולילה אחד.',
+        'Ma\'aser behemah: the lambs pass through a gate one by one, and every tenth is marked in red. Its service is like a bechor\'s: one gift of blood opposite the yesod. But the owners eat the meat in Yerushalayim, for two days and a night.',
+      ),
+      source: L('זבחים ה, ח; בכורות ט, ז; ויקרא כז, לב', 'Zevachim 5:8; Bechorot 9:7; Vayikra 27:32'),
+      serve: async (c) => singleGift(c, L('העשירי, המסומן באדום, ממתין ממזרח למזבח', 'The tenth, marked in red, waits east of the Mizbeach'), L('🐑 את המעשר אוכלים הבעלים בשמחה בירושלים', '🐑 The owners eat the ma\'aser joyfully in Yerushalayim')),
     }),
     W({
       id: 'k-minchah',

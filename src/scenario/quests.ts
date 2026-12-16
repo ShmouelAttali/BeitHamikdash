@@ -26,8 +26,8 @@ export interface Quest {
   title: Label;
   blurb: Label;
   source?: Label;
-  /** `scenario`: steps of the scenario; `hunt`: the treasure hunt. */
-  kind: 'scenario' | 'hunt';
+  /** `scenario`: steps of the scenario; `hunt`: the treasure hunt; `soon`: planned, not playable yet. */
+  kind: 'scenario' | 'hunt' | 'soon';
   tree: QuestNode[];
   /** Shown when the whole quest is played through. */
   done?: Label;
@@ -164,12 +164,40 @@ export const QUESTS: Quest[] = [
       G('kodshei-kodashim', 'קדשי קדשים', 'Most holy offerings', [
         T('k-olah', 'עולה', 'An olah'),
         T('k-chatat', 'חטאת', 'A chatat'),
+        T('k-chatat-pnimit', 'חטאת פנימית', 'An inner chatat'),
         T('k-asham', 'אשם', 'An asham'),
       ]),
-      G('kodashim-kalim', 'קדשים קלים', 'Lighter offerings', [T('k-shelamim', 'שלמים', 'Shelamim')]),
+      G('kodashim-kalim', 'קדשים קלים', 'Lighter offerings', [
+        T('k-shelamim', 'שלמים', 'Shelamim'),
+        T('k-todah', 'תודה', 'A todah'),
+        T('k-bechor', 'בכור', 'A bechor'),
+        T('k-maaser', 'מעשר בהמה', "Ma'aser behemah"),
+      ]),
+      G('of', 'קרבנות העוף', 'Bird offerings', [
+        T('k-olat-haof', 'עולת העוף', 'A bird olah'),
+        T('k-chatat-haof', 'חטאת העוף', 'A bird chatat'),
+      ]),
       G('menachot', 'מנחות', 'Menachot', [T('k-minchah', 'מנחה', 'A minchah')]),
     ],
     done: L('🐑 הקרבתם את כל סוגי הקרבנות!', '🐑 You offered every kind of korban!'),
+  },
+  {
+    id: 'pesach',
+    icon: '🍷',
+    title: L('חג הפסח', 'Pesach'),
+    blurb: L(
+      'ערב פסח במקדש: קרבן הפסח נשחט בשלוש כתות, הלויים קוראים את ההלל, והכהנים עומדים בשורות עם בזיכי כסף וזהב. בחג עצמו: מוסף, חגיגה ועומר.',
+      "Erev Pesach in the Mikdash: the korban Pesach is slaughtered in three groups while the Levi'im sing Hallel, and the Kohanim stand in rows with silver and gold bowls. On the festival: the Musaf, the chagigah and the omer.",
+    ),
+    source: L('פסחים ה, ה–י; מנחות י', 'Pesachim 5:5–10; Menachot 10'),
+    kind: 'soon',
+    tree: [
+      T('p-tamid', 'תמיד של ערב פסח', 'The Tamid on erev Pesach'),
+      T('p-pesach', 'שחיטת הפסח בשלוש כתות', 'The Pesach in three groups'),
+      T('p-hallel', 'הלל', 'Hallel'),
+      T('p-musaf', 'מוסף החג', 'The festival Musaf'),
+      T('p-omer', 'קצירת העומר והנפתו', 'Reaping and waving the omer'),
+    ],
   },
   {
     id: 'hunt',
