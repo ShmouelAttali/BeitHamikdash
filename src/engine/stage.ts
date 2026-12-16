@@ -24,6 +24,8 @@ const EXPOSURE = 0.5;
 const SUN = 3.2;
 const HEMI = 0.2;
 const ENV = 0.5;
+const ENV_SKY_TURBIDITY = 10;
+const ENV_SKY_RAYLEIGH = 0.5;
 /** Half-width of the shadow box around the player, in amot (tall walls at a low sun need it wide). */
 const SHADOW_SPAN = 160;
 
@@ -103,6 +105,11 @@ export class Stage {
       const src = this.sky.material.uniforms[k].value;
       skyCopy.material.uniforms[k].value = src?.clone ? src.clone() : src;
     }
+    // Reflections see a hazier, paler sky than the one drawn: the saturated blue made shiny
+    // tools (and the blood in them) look blue-purple when held up. Real reflections of a sunny
+    // sky are mostly bright haze near the horizon and around the sun.
+    skyCopy.material.uniforms.turbidity.value = ENV_SKY_TURBIDITY;
+    skyCopy.material.uniforms.rayleigh.value = ENV_SKY_RAYLEIGH;
     envScene.add(skyCopy);
     // Sunlit limestone all around: reflections and shade pick up warm light bounced off the
     // courtyards instead of only blue sky.

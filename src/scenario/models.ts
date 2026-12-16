@@ -60,7 +60,9 @@ export function mizrakModel(): Group {
 }
 
 /** Fresh blood: deep red and wet. */
-export const BLOOD = new MeshPhysicalMaterial({ color: 0x7a0b0d, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.25 });
+// Wet but not mirror-like: a strong clearcoat reflected the blue sky over the dark red and
+// turned it purple when held up.
+export const BLOOD = new MeshPhysicalMaterial({ color: 0x8a0d10, roughness: 0.35, specularIntensity: 0.5, envMapIntensity: 0.12 });
 
 /** A silver pitcher of wine for the nesech (Tamid 4:3; Sukkah 4:9). */
 export function jugModel(): Group {
