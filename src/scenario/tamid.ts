@@ -9,7 +9,8 @@ import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import type { Layout } from '../world/temple';
 import { lambModel } from '../world/animals';
 import { ashPile, bundleModel, cupModel, jugModel, mizrakModel } from './models';
-import { bloodMark, flyDrops } from './blood';
+import { bloodMark, liquid } from './blood';
+import { blessingHands, payisHand, raiseIn } from './hands';
 import { ashBed, ashHeap, ashPuff, charcoal } from './ash';
 import { SHIR_SHEL_YOM, type Role } from './roles';
 import type { Ctx, Spot, StepDef, Zones } from './runner';
@@ -216,15 +217,16 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   // poured on the southern yesod (Zevachim 5:4; Middot 3:1).
   const hs = (M.base - 2) / 2; // the wall above the yesod
   const markY = y0 + M.yesodHeight + 1.9;
+  let markN = 0;
   const mark = (x: number, z: number, nx: number, nz: number, flip = false) => {
-    const m = bloodMark(new Vector3(x, markY, z), new Vector3(nx, 0, nz), 3);
+    const m = bloodMark(new Vector3(x, markY, z), new Vector3(nx, 0, nz), 3, markN++);
     if (flip) m.scale.set(-0.85, 0.9, 1); // so the two sides of a corner don't match
     props.add(m);
     return m;
   };
   const neMarks = [mark(cx + hs, cz - hs + 0.8, 1, 0), mark(cx + hs - 0.8, cz - hs, 0, -1, true)];
   const swMarks = [mark(cx - hs, cz + hs - 0.8, -1, 0), mark(cx - hs + 0.8, cz + hs, 0, 1, true)];
-  const pool = bloodMark(new Vector3(cx - hs - 0.45, y0 + M.yesodHeight + 0.01, cz + hs + 0.5), new Vector3(0, 1, 0), 1.1);
+  const pool = bloodMark(new Vector3(cx - hs - 0.45, y0 + M.yesodHeight + 0.01, cz + hs + 0.5), new Vector3(0, 1, 0), 1.1, 4);
   props.add(pool);
   const bloodMarks = [...neMarks, ...swMarks, pool];
   const neCorner = new Vector3(cx + hs, markY + 0.5, cz - hs);
@@ -389,12 +391,16 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     await c.go(gazit, L('לכו אל לשכת הגזית, למקום הפייס', 'Walk to Lishkat HaGazit, to the payis'), 4);
     const s = c.spot(gazit.x, gazit.y, gazit.z, [3, 4, 3]);
     await c.press(s, L('הוציאו אצבע', 'Hold out a finger'), L('עומדים במעגל. הביטו באמצע ולחצו E כדי להוציא אצבע', 'Stand in the circle. Look at the middle and press E to hold out a finger'), { where: gazit });
+    const hand = payisHand();
+    c.carry(hand, { position: new Vector3(0.2, -0.32, -0.95) });
+    raiseIn(life, hand, 0.3);
     const n = 20 + Math.floor(Math.random() * 60);
     c.say(L(`הממונה אומר: ${n}! וסופר את האצבעות סביב המעגל…`, `The memuneh calls ${n}! and counts the fingers round the circle…`));
     await c.sleep(2600);
     c.chime(0.4);
     c.say({ he: `🎉 המספר נפל עליכם! ${won.he}`, en: `🎉 The count stopped on you! ${won.en}` }, 'done');
     await c.sleep(1800);
+    c.drop();
   };
 
   const lambFollow = new Vector3();
@@ -692,9 +698,21 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const throwAt = async (corner: Vector3, marks: { show: (ms?: number) => void }[], left: number) => {
           const from = mizrak.getWorldPosition(new Vector3()).add(new Vector3(0, 0.2, 0));
           level(left);
-          await flyDrops(life, from, corner, { color: 0x7a0b0d, count: 40, arc: 0.9, spread: 0.6, ms: 500 });
-          marks.forEach((m) => m.show(350));
-          c.chime(0.2);
+          // a flick of the wrist: the mizrak tips forward and back
+          mizrak.rotation.x = -0.7;
+          window.setTimeout(() => (mizrak.rotation.x = 0), 350);
+          await liquid(life, from, corner, {
+            color: 0x5a0709,
+            ms: 380,
+            arc: 0.7,
+            width: 0.075,
+            drops: 16,
+            splash: 26,
+            onLand: () => {
+              marks.forEach((m) => m.show(250));
+              c.chime(0.2);
+            },
+          });
         };
         const ne = c.spot(cx + hs, markY, cz - hs, [2.5, 5, 2.5]);
         await c.press(ne, L('זריקה על קרן צפונית-מזרחית', 'Throw on the north-east corner'), L('לכו אל הפינה הצפונית-מזרחית של המזבח, הביטו בפינה ולחצו E', 'Go to the north-east corner of the Mizbeach, look at the corner and press E'), { where: neStand, range: 7, look: neCorner });
@@ -707,8 +725,19 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         // the rest of the blood goes on the southern yesod
         const from = mizrak.getWorldPosition(new Vector3());
         level(0);
-        await flyDrops(life, from, pool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, spread: 0.3, ms: 600, stream: true });
-        pool.show(500);
+        mizrak.rotation.x = -1.2;
+        await liquid(life, from, pool.position, {
+          color: 0x5a0709,
+          ms: 420,
+          arc: 0.15,
+          width: 0.03,
+          hold: 900,
+          drops: 6,
+          splash: 10,
+          normal: new Vector3(0, 1, 0),
+          onLand: () => pool.show(1200),
+        });
+        mizrak.rotation.x = 0;
         c.drop();
         c.say(L('🎯 "שתיים שהן ארבע": הדם הגיע לכל ארבעת צידי המזבח, ושאר הדם נשפך על היסוד', '🎯 "Two that are four": the blood reached all four sides of the Mizbeach, and the rest was poured on the yesod'), 'done');
         await c.sleep(1500);
@@ -859,6 +888,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.go(ulamTop, L('עמדו על מדרגות האולם, מול העם', 'Stand on the steps of the Ulam, facing the people'), 3.5);
         const s = c.spot(ulamTop.x + 4, ulamTop.y, ulamTop.z, [1, 4, 12]);
         await c.press(s, L('לברך את העם', 'Bless the people'), L('הביטו אל העם (מזרחה) ולחצו E', 'Face the people (east) and press E'), { where: ulamTop, range: 8 });
+        const hands = blessingHands();
+        c.carry(hands, { position: new Vector3(0, 0.3, -1.05) });
+        raiseIn(life, hands, 0.5, 700);
         for (const line of [
           L('"יברכך ה׳ וישמרך"', '"May Hashem bless you and guard you"'),
           L('"יאר ה׳ פניו אליך ויחנך"', '"May Hashem shine His face upon you and be gracious to you"'),
@@ -867,6 +899,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           c.say(line, 'note');
           await c.sleep(2600);
         }
+        c.drop();
         c.say(L('🙌 "ברוך ה׳ אלקי ישראל מן העולם ועד העולם"', '🙌 "Blessed is Hashem, G-d of Israel, forever and ever"'), 'done');
         await c.sleep(1500);
       },
@@ -949,7 +982,17 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       await c.sleep(40);
     }
     const spout = jug.localToWorld(new Vector3(0.16, 0.48, 0));
-    await flyDrops(life, spout, sefel.clone().setY(sefel.y + 0.25), { color: 0x4a0b1c, count: 40, arc: 0.05, spread: 0.05, ms: 1400, stream: true, size: 0.03 });
+    await liquid(life, spout, sefel.clone().setY(sefel.y + 0.28), {
+      color: 0x4a0b1c,
+      ms: 260,
+      arc: 0.06,
+      width: 0.016,
+      hold: 1500,
+      drops: 4,
+      splash: 6,
+      normal: new Vector3(0, 1, 0),
+      opacity: 0.92,
+    });
     jug.getObjectByName('wine')!.visible = false;
     jug.rotation.z = r0;
   }

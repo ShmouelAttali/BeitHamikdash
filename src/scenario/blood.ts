@@ -1,9 +1,10 @@
 import {
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   Color,
   DynamicDrawUsage,
   InstancedMesh,
-  Matrix4,
   Mesh,
   MeshPhysicalMaterial,
   Object3D,
@@ -18,15 +19,16 @@ import type { Experience } from '../engine/experience';
  * wall of the Mizbeach, the splash they leave there, and a pour of wine.
  */
 
-let splashTex: CanvasTexture | null = null;
-/** A splash with drips running down, drawn once on a canvas (alpha = blood). */
-function splashTexture(): CanvasTexture {
-  if (splashTex) return splashTex;
+const splashTex = new Map<number, CanvasTexture>();
+/** A splash with drips running down, drawn once per seed on a canvas (alpha = blood). */
+function splashTexture(variant: number): CanvasTexture {
+  const cached = splashTex.get(variant);
+  if (cached) return cached;
   const n = 256;
   const cv = document.createElement('canvas');
   cv.width = cv.height = n;
   const g = cv.getContext('2d')!;
-  let seed = 7;
+  let seed = 7 + variant * 7919;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const blob = (x: number, y: number, r: number, a: number) => {
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
@@ -65,15 +67,16 @@ function splashTexture(): CanvasTexture {
     g.stroke();
     blob(x, cy + len, g.lineWidth * 0.9, 0.95);
   }
-  splashTex = new CanvasTexture(cv);
-  return splashTex;
+  const tex = new CanvasTexture(cv);
+  splashTex.set(variant, tex);
+  return tex;
 }
 
-const markMat = () =>
+const markMat = (variant: number) =>
   new MeshPhysicalMaterial({
     color: 0x7a0b0d,
     envMapIntensity: 0.25,
-    alphaMap: splashTexture(),
+    alphaMap: splashTexture(variant),
     transparent: true,
     opacity: 0,
     depthWrite: false,
@@ -86,8 +89,8 @@ const markMat = () =>
  * A blood mark on a wall, `size` amot wide. It is created invisible
  * (opacity 0); `show()` fades it in. Face it with `normal`.
  */
-export function bloodMark(at: Vector3, normal: Vector3, size: number): Mesh & { show: (ms?: number) => void; hide: () => void } {
-  const m = new Mesh(new PlaneGeometry(size, size), markMat()) as unknown as Mesh & { show: (ms?: number) => void; hide: () => void };
+export function bloodMark(at: Vector3, normal: Vector3, size: number, variant = 0): Mesh & { show: (ms?: number) => void; hide: () => void } {
+  const m = new Mesh(new PlaneGeometry(size, size), markMat(variant)) as unknown as Mesh & { show: (ms?: number) => void; hide: () => void };
   m.position.copy(at).addScaledVector(normal, 0.03);
   m.lookAt(m.position.clone().add(normal));
   m.renderOrder = 2;
@@ -118,61 +121,174 @@ export function bloodPool(radius: number): Mesh & { show: (ms?: number) => void;
 }
 
 const dropGeo = new SphereGeometry(1, 8, 6);
+const G = 19.6; // gravity, amot per second squared
+
+type LiquidOpts = {
+  color: number;
+  /** Flight time of the front of the stream, ms. */
+  ms?: number;
+  /** How high the stream bows above the straight line, amot. */
+  arc?: number;
+  /** Thickness of the stream, amot. */
+  width?: number;
+  /** How long the stream keeps running once it reaches the target, ms (a pour). 0 = a single throw. */
+  hold?: number;
+  /** Loose drops along the way, and splash drops at the end. */
+  drops?: number;
+  splash?: number;
+  /** Which way the splash bounces (away from the wall or up from the floor). */
+  normal?: Vector3;
+  opacity?: number;
+  /** Called the moment the stream reaches the target. */
+  onLand?: () => void;
+};
 
 /**
- * Drops flying from `from` to `to` in an arc (thrown blood or poured wine).
- * Resolves when they land. `spread` scatters the landing points.
+ * A stream of liquid from `from` to `to`: a wobbling, tapering tube along an arc, with drops
+ * that break off and fall, and a splash where it lands. Used for the zerikah of the blood,
+ * the rest of the blood poured on the yesod and the wine poured into the sefel.
+ * Resolves when the stream has landed and gone.
  */
-export function flyDrops(
-  life: Experience,
-  from: Vector3,
-  to: Vector3,
-  o: { color: number; count?: number; size?: number; ms?: number; arc?: number; spread?: number; stream?: boolean },
-): Promise<void> {
-  const count = o.count ?? 34;
+export function liquid(life: Experience, from: Vector3, to: Vector3, o: LiquidOpts): Promise<void> {
   const ms = o.ms ?? 450;
-  const arc = o.arc ?? 0.8;
-  const spread = o.spread ?? 0.35;
-  const size = o.size ?? 0.035;
-  const mat = new MeshPhysicalMaterial({ color: new Color(o.color), roughness: 0.35, envMapIntensity: 0.25 });
-  const mesh = new InstancedMesh(dropGeo, mat, count);
-  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-  mesh.frustumCulled = false;
-  mesh.userData.collision = 'none';
-  life.scene.add(mesh);
-  const drops = Array.from({ length: count }, (_, i) => ({
-    delay: o.stream ? (i / count) * ms * 0.8 : Math.random() * ms * 0.25,
-    end: to.clone().add(new Vector3((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread)),
-    s: size * (0.5 + Math.random()),
-  }));
-  const m4 = new Matrix4();
-  const p = new Vector3();
-  const sc = new Vector3();
+  const arc = o.arc ?? 0.6;
+  const width = o.width ?? 0.05;
+  const hold = o.hold ?? 0;
+  const N = 40; // rings along the stream
+  const R = 8; // vertices around
+  const mat = new MeshPhysicalMaterial({
+    color: new Color(o.color),
+    roughness: 0.22,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 0.2,
+    transparent: (o.opacity ?? 1) < 1,
+    opacity: o.opacity ?? 1,
+  });
+  // the tube: positions rewritten every frame
+  const pos = new Float32Array((N + 1) * R * 3);
+  const idx: number[] = [];
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < R; j++) {
+      const a = i * R + j;
+      const b = i * R + ((j + 1) % R);
+      const c = a + R;
+      const d = b + R;
+      idx.push(a, c, b, b, c, d);
+    }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(pos, 3).setUsage(DynamicDrawUsage));
+  geo.setIndex(idx);
+  const tube = new Mesh(geo, mat);
+  tube.frustumCulled = false;
+  tube.userData.collision = 'none';
+  life.scene.add(tube);
+
+  // loose drops and the splash share one instanced mesh
+  const nDrops = (o.drops ?? 14) + (o.splash ?? 16);
+  const dm = new InstancedMesh(dropGeo, mat, nDrops);
+  dm.instanceMatrix.setUsage(DynamicDrawUsage);
+  dm.frustumCulled = false;
+  dm.userData.collision = 'none';
+  life.scene.add(dm);
+  type Drop = { p: Vector3; v: Vector3; s: number; life: number; born: number };
+  const drops: Drop[] = [];
+  const normal = (o.normal ?? from.clone().sub(to).setY(0)).clone().normalize();
+
+  const path = (t: number, out: Vector3) => out.lerpVectors(from, to, t).setY(from.y + (to.y - from.y) * t + arc * 4 * t * (1 - t));
+  const travel = ms;
+  const total = hold ? travel + hold + travel * 0.6 : travel * 1.45;
+  const c = new Vector3();
+  const n = new Vector3();
+  const tan = new Vector3();
+  const side = new Vector3();
+  const up = new Vector3();
+  const UP = new Vector3(0, 1, 0);
   const dummy = new Object3D();
+  let t = 0;
+  let spawned = 0;
+  let splashed = false;
   return new Promise((done) => {
-    let t = 0;
     const stop = life.addUpdatable({
       update: (dt: number) => {
         t += dt * 1000;
-        let landed = 0;
+        const head = Math.min(1, t / travel);
+        const tail = hold ? Math.max(0, (t - travel - hold) / (travel * 0.6)) : Math.max(0, (t - travel * 0.45) / travel);
+        const len = Math.max(0.0001, head - tail);
+        for (let i = 0; i <= N; i++) {
+          const u = i / N;
+          const s = tail + len * u;
+          path(s, c);
+          path(Math.min(1, s + 0.01), n);
+          tan.subVectors(n, c);
+          if (tan.lengthSq() < 1e-10) tan.set(0, -1, 0);
+          tan.normalize();
+          side.crossVectors(tan, Math.abs(tan.y) > 0.95 ? normal : UP).normalize();
+          up.crossVectors(side, tan).normalize();
+          // a throw is a blob in front and thins behind; a pour is even, narrowing as it falls
+          const taper = hold ? 0.55 + 0.45 * (1 - s) : Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.8 + 0.1)), 0.7) * (0.4 + 0.6 * u);
+          const wob = 1 + 0.22 * Math.sin(t * 0.03 + i * 1.7) * Math.sin(i * 0.9 + t * 0.011);
+          const r = width * taper * wob * (len < 0.02 ? len / 0.02 : 1);
+          for (let j = 0; j < R; j++) {
+            const a = (j / R) * Math.PI * 2;
+            const k = (i * R + j) * 3;
+            const sx = Math.cos(a) * r * 1.25; // a little flattened, like a sheet
+            const sy = Math.sin(a) * r * 0.8;
+            pos[k] = c.x + side.x * sx + up.x * sy;
+            pos[k + 1] = c.y + side.y * sx + up.y * sy;
+            pos[k + 2] = c.z + side.z * sx + up.z * sy;
+          }
+        }
+        geo.attributes.position.needsUpdate = true;
+        geo.computeVertexNormals();
+        tube.visible = head > tail + 0.001;
+
+        // drops that break off the stream
+        const want = Math.floor((o.drops ?? 14) * Math.min(1, t / (hold ? travel + hold : travel)));
+        while (spawned < want && drops.length < nDrops) {
+          const s = tail + Math.random() * len;
+          path(s, c);
+          path(Math.min(1, s + 0.01), n);
+          const vel = n.clone().sub(c).multiplyScalar((1000 / travel) * 100).add(new Vector3((Math.random() - 0.5) * 1.2, Math.random() * 0.8, (Math.random() - 0.5) * 1.2));
+          drops.push({ p: c.clone(), v: vel, s: width * (0.25 + Math.random() * 0.45), life: 0.5 + Math.random() * 0.4, born: t });
+          spawned++;
+        }
+        // the splash where it lands
+        if (!splashed && t >= travel) {
+          splashed = true;
+          o.onLand?.();
+          for (let i = 0; i < (o.splash ?? 16) && drops.length < nDrops; i++) {
+            const out = normal.clone().multiplyScalar(0.6 + Math.random() * 1.6);
+            out.add(new Vector3((Math.random() - 0.5) * 2.2, Math.random() * 1.6, (Math.random() - 0.5) * 2.2));
+            drops.push({ p: to.clone(), v: out, s: width * (0.15 + Math.random() * 0.35), life: 0.3 + Math.random() * 0.35, born: t });
+          }
+        }
         drops.forEach((d, i) => {
-          const k = Math.max(0, Math.min(1, (t - d.delay) / (ms * (o.stream ? 0.35 : 0.75))));
-          if (k >= 1) landed++;
-          p.lerpVectors(from, d.end, k);
-          p.y += Math.sin(k * Math.PI) * arc;
-          const visible = k > 0 && k < 1;
-          sc.setScalar(visible ? d.s : 0);
-          dummy.position.copy(p);
-          dummy.scale.copy(sc);
+          const age = (t - d.born) / 1000;
+          if (age < d.life) {
+            d.v.y -= G * dt;
+            d.p.addScaledVector(d.v, dt);
+          }
+          const alive = age < d.life;
+          dummy.position.copy(d.p);
+          dummy.lookAt(d.p.clone().add(d.v));
+          const stretch = 1 + Math.min(3, d.v.length() * 0.12);
+          dummy.scale.set(d.s, d.s, d.s * stretch).multiplyScalar(alive ? 1 : 0);
           dummy.updateMatrix();
-          m4.copy(dummy.matrix);
-          mesh.setMatrixAt(i, m4);
+          dm.setMatrixAt(i, dummy.matrix);
         });
-        mesh.instanceMatrix.needsUpdate = true;
-        if (landed === count || t > ms * 3) {
+        for (let i = drops.length; i < nDrops; i++) {
+          dummy.scale.setScalar(0);
+          dummy.updateMatrix();
+          dm.setMatrixAt(i, dummy.matrix);
+        }
+        dm.instanceMatrix.needsUpdate = true;
+        if (t > total + 700) {
           stop();
-          mesh.removeFromParent();
-          mesh.dispose();
+          tube.removeFromParent();
+          dm.removeFromParent();
+          geo.dispose();
+          dm.dispose();
           mat.dispose();
           done();
         }
