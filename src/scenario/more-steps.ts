@@ -6,6 +6,7 @@ import { bloodMark, liquid } from './blood';
 import { bundleModel, cupModel, mizrakModel } from './models';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { TamidWorld } from './tamid';
+import { bowDown } from '../world/crowds';
 
 /**
  * The steps of the other quests, built on the places and props of the morning Tamid:
@@ -44,7 +45,9 @@ export interface MoreKit {
   cz: number;
   /** Half the width of the Mizbeach's wall above the yesod. */
   hs: number;
-  spots: Record<'ring' | 'neStand' | 'swStand' | 'byFire' | 'partsTable' | 'keveshParts' | 'hazahavSpot' | 'menorahSpot' | 'ezratYisrael' | 'duchan' | 'ulamTop' | 'between' | 'deshenSpot', Spot>;
+  spots: Record<'ring' | 'neStand' | 'swStand' | 'byFire' | 'partsTable' | 'keveshParts' | 'hazahavSpot' | 'menorahSpot' | 'ezratYisrael' | 'duchan' | 'ulamTop' | 'between' | 'deshenSpot' | 'nikanor', Spot>;
+  /** Put the world back as it is before dawn (for a new day). */
+  resetMorning: () => void;
   lamb: Object3D;
   placeLamb: (s: Spot, yaw?: number) => void;
   tableParts: Object3D;
@@ -54,10 +57,18 @@ export interface MoreKit {
   sound: (name: string, v?: number) => void;
 }
 
+/** A map point as a Spot on the floor. */
+function w2s(p: { x: number; z: number; yaw: number } | undefined, Lo: TamidWorld['layout']): Spot {
+  if (!p) return { x: (Lo.mokedX[0] + Lo.mokedX[1]) / 2, z: Lo.ZN - 8, y: Lo.azaraFloor };
+  return { x: p.x, z: p.z, y: NaN, yaw: p.yaw };
+}
+
 export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
   const { life, L, S, wp, find, props, mizbeach, fire, topY, y0, cx, cz, spots: P, lamb } = k;
   const Lo = k.w.layout;
-  const step = (id: string) => k.steps.find((s) => s.id === id)!;
+  /** A step by id: the morning's, or one built here already. */
+  const built: StepDef[] = [];
+  const step = (id: string) => (k.steps.find((s) => s.id === id) ?? built.find((s) => s.id === id))!;
 
   // ---------- props ----------
   /** Twelve loaves in two rows of six, each a flat box with folded-up sides (Menachot 11:4). */
@@ -184,6 +195,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
   const beforeParochet = S(Lo.hallWest + 4, Lo.C, -90, Lo.heichalFloor);
 
   const reset = () => {
+    for (const o of props.children) if (o.name === 'life:bread') o.visible = false;
     newBread.visible = levonah.visible = minchah.visible = false;
     bird.visible = todahBread.visible = false;
     for (const h of karnot) h.mark.hide();
@@ -428,6 +440,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
           await c.sleep(3200);
         }
         k.trumpets();
+        bowDown(4.5);
         c.say(L('🎺 תקיעה, תרועה, תקיעה! וכל העם משתחווים', '🎺 Tekiah, teruah, tekiah! And all the people bow down'), 'done');
         await c.sleep(2500);
       },
@@ -688,5 +701,126 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
     }),
   ];
 
-  return { steps: [...bein, ...shabbat, ...korbanot], reset };
+  built.push(...shabbat);
+
+  // ---------- Life in the Mikdash ----------
+  // A Kohen of the incoming mishmar: arrives on Friday, shares the Lechem HaPanim on Shabbat,
+  // sleeps in Beit HaMoked and serves on Sunday (Sukkah 56a–b; Tamid 1:1–2; Middot 1:8–9).
+  const mp = w2s(k.w.points['beit-hamoked'], Lo);
+  const moked = S(mp.x, mp.z, 0);
+  const mikvehRoom = find('item:moked-mikveh');
+  const mikveh = mikvehRoom ? (() => {
+    const b = new Box3().setFromObject(mikvehRoom);
+    return S((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, 0);
+  })() : moked;
+  const eatSpot = S(P.between.x + 3, P.between.z - 4, 90, y0);
+  const shareBread = new Group();
+  const sb1 = loaves(4);
+  const sb2 = loaves(3);
+  sb2.position.x = 0.65;
+  shareBread.add(sb1, sb2);
+  shareBread.name = 'life:bread';
+  shareBread.visible = false;
+  props.add(shareBread);
+  const life2: StepDef[] = [
+    W({
+      id: 'lm-arrive',
+      title: L('ערב שבת: המשמר הנכנס מגיע', 'Friday: the incoming mishmar arrives'),
+      about: L(
+        'הכהנים מחולקים לעשרים וארבעה משמרות, וכל משמר עובד שבוע אחד. ביום שישי מגיעים כהני המשמר החדש לירושלים, ובשבת המשמרות מתחלפים: המשמר היוצא עושה את עבודת הבוקר, והנכנס את עבודת בין הערביים.',
+        'The Kohanim are divided into twenty-four mishmarot, and each serves for one week. On Friday the Kohanim of the new mishmar come up to Yerushalayim, and on Shabbat the mishmarot change: the outgoing one does the morning service and the incoming one the afternoon.',
+      ),
+      source: L('סוכה נו ב; תענית ד, ב', 'Sukkah 56b; Ta\'anit 4:2'),
+      serve: async (c) => {
+        await c.go(P.nikanor, L('אתם כהן מהמשמר הנכנס. עלו להר הבית ולכו אל שער ניקנור', 'You are a Kohen of the incoming mishmar. Go up to Har HaBayit and walk to the Nikanor Gate'), 4);
+        const s = c.spot(P.nikanor.x - 2, P.nikanor.y, P.nikanor.z, [1, 6, 10]);
+        await c.press(s, L('להיכנס לעזרה', 'Enter the Azara'), L('הביטו בשער ולחצו E כדי להיכנס עם המשמר', 'Look at the gate and press E to go in with your mishmar'), { where: P.nikanor, range: 9 });
+        c.say(L('🙌 "ברוך השם שהביאנו לעבוד בביתו!" המשמר שלכם הגיע לשבוע של עבודה', '🙌 "Blessed is Hashem who brought us to serve in His House!" Your mishmar has come for a week of service'), 'done');
+        await c.sleep(2000);
+      },
+    }),
+    again('lm-lechem', 'sh-lechem', L('שבת: החלפת לחם הפנים', 'Shabbat: changing the Lechem HaPanim')),
+    again('lm-bazichin', 'sh-bazichin', L('הקטרת הבזיכים', 'Burning the levonah')),
+    W({
+      id: 'lm-eat',
+      title: L('אכילת לחם הפנים', 'Eating the Lechem HaPanim'),
+      about: L(
+        'את הלחם הישן מחלקים בין שני המשמרות: הנכנס לוקח שבע חלות והיוצא חמש, כי היוצא סגר את הדלתות והנכנס פותח אותן. את הלחם אוכלים בתוך העזרה. הוא עדיין חם, כמו ביום שאפו אותו!',
+        'The old bread is shared between the two mishmarot: the incoming takes seven loaves and the outgoing five, since the outgoing one closed the doors and the incoming will open them. It is eaten inside the Azara, and it is still warm, as on the day it was baked!',
+      ),
+      source: L('סוכה נו א; מנחות יא, ז; חגיגה כו ב', 'Sukkah 56a; Menachot 11:7; Chagigah 26b'),
+      serve: async (c) => {
+        shareBread.position.set(eatSpot.x - 2, eatSpot.y + 1, eatSpot.z);
+        shareBread.visible = true;
+        await c.press(shareBread, L('לקחת את חלקכם', 'Take your share'), L('לכו אל הכהנים שמחלקים את הלחם בעזרה', 'Go to the Kohanim sharing out the bread in the Azara'), { where: eatSpot, range: 7, hit: [2, 1.5, 1.5] });
+        shareBread.visible = false;
+        const piece = loaves(1);
+        c.carry(piece, { position: new Vector3(0.1, -0.45, -0.7) });
+        c.say(L('שבע חלות למשמר הנכנס, וחמש ליוצא. כל כהן מקבל חתיכה קטנה, כגודל פול', 'Seven loaves for the incoming mishmar and five for the outgoing. Each Kohen gets a small piece, about the size of a bean'));
+        await c.sleep(2200);
+        const s = c.spot(eatSpot.x - 1, eatSpot.y, eatSpot.z, [3, 3, 3]);
+        await c.press(s, L('לאכול', 'Eat'), L('לחצו E כדי לאכול את הלחם', 'Press E to eat the bread'), { where: eatSpot, range: 7 });
+        c.drop();
+        c.chime(0.25);
+        c.say(L('🍞 הלחם חם וטרי, אף שעמד על השולחן שבוע שלם!', '🍞 The bread is warm and fresh, though it stood on the Shulchan for a whole week!'), 'done');
+        await c.sleep(1800);
+      },
+      result: () => {
+        shareBread.visible = false;
+      },
+    }),
+    W({
+      id: 'lm-sleep',
+      title: L('לילה בבית המוקד', 'The night in Beit HaMoked'),
+      about: L(
+        'הכהנים ששומרים את המקדש ישנים בבית המוקד, אולם גדול עם כיפה ומדורה. הזקנים ישנים על ספסלי אבן, והצעירים על הרצפה, כל אחד עם הכר שלו. מפתחות העזרה שמורים מתחת לטבלה של שיש.',
+        'The Kohanim who guard the Mikdash sleep in Beit HaMoked, a great domed hall with a fire. The elders sleep on stone benches and the young ones on the floor, each with his own pillow. The keys of the Azara are kept under a marble slab.',
+      ),
+      source: L('תמיד א, א; מידות א, ח', 'Tamid 1:1; Middot 1:8'),
+      serve: async (c) => {
+        await c.go(moked, L('הלילה יורד. לכו לישון בבית המוקד, בצפון העזרה', 'Night is falling. Go to sleep in Beit HaMoked, on the north side of the Azara'), 4);
+        const s = c.spot(moked.x, moked.y, moked.z - 3, [4, 3, 4]);
+        await c.press(s, L('לישון', 'Go to sleep'), L('מצאו מקום על הרצפה, ליד המדורה, ולחצו E', 'Find a place on the floor by the fire and press E'), { where: moked, range: 8 });
+        await sleep(c);
+      },
+    }),
+    W({
+      id: 'lm-wake',
+      title: L('יום ראשון: השכמה וטבילה', 'Sunday: waking up and the mikveh'),
+      about: L(
+        'עוד לפני עלות השחר הממונה דופק בדלת: "מי שרוצה לתרום את המזבח, יבוא ויטבול!" יורדים במדרגות שמתחת לבית המוקד אל המקווה, טובלים, מתלבשים ומתחממים ליד המדורה.',
+        'Before dawn the memuneh knocks on the door: "Whoever wants to clear the Mizbeach, come and immerse!" Down the stairs under Beit HaMoked to the mikveh, immerse, dress, and warm up by the fire.',
+      ),
+      source: L('תמיד א, ב; מידות א, ט', 'Tamid 1:2; Middot 1:9'),
+      serve: async (c) => {
+        k.resetMorning();
+        c.say(L('✊ טוק טוק! "מי שרוצה לתרום את המזבח, יבוא ויטבול!"', '✊ Knock knock! "Whoever wants to clear the Mizbeach, come and immerse!"'), 'note');
+        await c.go(mikveh, L('רדו אל המקווה, בפינה הצפונית-מערבית של בית המוקד', 'Go down to the mikveh, in the north-west corner of Beit HaMoked'), 3.5);
+        const s = c.spot(mikveh.x, mikveh.y, mikveh.z, [4, 3, 4]);
+        await c.press(s, L('לטבול', 'Immerse'), L('לחצו E כדי לטבול במקווה', 'Press E to immerse in the mikveh'), { where: mikveh, range: 7 });
+        c.chime(0.2);
+        c.say(L('💧 טבלתם, התלבשתם בבגדי הכהונה והתחממתם ליד המדורה. עכשיו לפייס!', '💧 You immersed, put on the priestly garments and warmed up by the fire. Now to the payis!'), 'done');
+        await c.sleep(1800);
+      },
+      result: () => k.resetMorning(),
+    }),
+  ];
+
+  /** Lie down: the screen fades to night and back as the hours pass. */
+  async function sleep(c: Ctx) {
+    const veil = document.createElement('div');
+    veil.style.cssText = 'position:fixed;inset:0;background:#05060c;opacity:0;transition:opacity 1.6s;z-index:15;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#e9d9b0;font-size:22px;';
+    veil.textContent = '💤';
+    document.body.append(veil);
+    requestAnimationFrame(() => (veil.style.opacity = '1'));
+    c.say(L('💤 לילה טוב… השבת יוצאת, ואתם ישנים עד שהממונה בא לפני עלות השחר', '💤 Good night… Shabbat ends, and you sleep until the memuneh comes before dawn'), 'note');
+    try {
+      await c.sleep(3500);
+    } finally {
+      veil.style.opacity = '0';
+      window.setTimeout(() => veil.remove(), 1700);
+    }
+  }
+
+  return { steps: [...bein, ...shabbat, ...korbanot, ...life2], reset };
 }
