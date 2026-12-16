@@ -69,7 +69,7 @@ export function addHeldBadge(tools: Tools): void {
   onLangChange(render);
 }
 
-/** The "you found it!" banner for the treasure hunt (its list and score are in the quest log). */
+/** The "you found it!" banner for the treasure hunt. */
 export function addHuntBanner(hunt: TreasureHunt, show: (text: string, kind?: 'done' | 'note') => void): void {
   hunt.onFound = (x, n, total) => {
     show(n === total ? t(U.allFound) : `🔍 ${t(U.found)}: ${t(x.name)}! (${n}/${total})`, 'done');

@@ -1110,7 +1110,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   async function song(c: Ctx) {
     const m = life.music;
     if (!m || !life.audio.isUnlocked) {
-      const shir = SHIR_SHEL_YOM[new Date().getDay()];
+      const shir = SHIR_SHEL_YOM[life.music?.day ?? new Date().getDay()];
       c.say({ he: `🎶 הלויים שרים את שיר של ${shir.day.he} (תהילים ${shir.psalm}): "${shir.first.he}"`, en: `🎶 The Levi'im sing the song for ${shir.day.en} (Tehillim ${shir.psalm}): "${shir.first.en}"` }, 'note');
       await c.sleep(4000);
       trumpets();

@@ -3,6 +3,8 @@ import type { Label } from '../engine/interact';
 import { isTouchDevice } from '../engine/quality';
 import { lang, onLangChange } from '../ui/i18n';
 import type { ScenarioRunner, ScenarioState } from './runner';
+import type { Quote } from './quotes';
+import type { Voice } from './voice';
 import './scenario.css';
 
 const U = {
@@ -12,12 +14,15 @@ const U = {
   there: { he: '📍 קחו אותי לשם', en: '📍 Take me there' },
   skip: { he: '⏭ דלגו', en: '⏭ Skip' },
   next: { he: 'הבא ◂', en: 'Next ▸' },
-  stop: { he: 'יציאה מהמשימה', en: 'Leave the quest' },
+  stop: { he: 'יציאה מהתרחיש (נשמר)', en: 'Leave the scenario (saved)' },
   more: { he: 'מה קורה כאן?', en: 'What happens here?' },
   amot: { he: 'אמות', en: 'amot' },
   here: { he: 'הגעתם!', en: "You're here!" },
   done: { he: '🎉 עבודת התמיד של הבוקר הושלמה! כל הכבוד!', en: '🎉 The morning Tamid is done! Well done!' },
-  log: { he: '📜 למשימות', en: '📜 Quest log' },
+  menu: { he: 'בחרו תרחיש', en: 'Choose a scenario' },
+  say: { he: 'הקראה', en: 'Read aloud' },
+  voiceOn: { he: 'הקראה בקול: פועלת', en: 'Reading aloud: on' },
+  voiceOff: { he: 'הקראה בקול: כבויה', en: 'Reading aloud: off' },
   watching: { he: '👀 צופים', en: '👀 Watching' },
 } as const;
 
@@ -33,9 +38,20 @@ export interface ScenarioUi {
 
 /**
  * The step card (what to do now, an arrow to where, Take me there, Skip).
- * Quests are picked in the quest log (quest-ui.ts).
+ * Each step shows a short line from its source, read aloud (🔊 again, 🔈/🔇 on or off).
+ * Scenarios are picked on the start screen (menu.ts); ✖ goes back there.
  */
-export function addScenarioUi(runner: ScenarioRunner, o: { reset: () => void; openLog: (questId?: string) => void }): ScenarioUi {
+export function addScenarioUi(
+  runner: ScenarioRunner,
+  o: {
+    reset: () => void;
+    /** Show the start screen. */
+    menu: () => void;
+    quote: (stepId: string) => Quote | null;
+    readAloud: (stepId: string) => void;
+    voice: Voice;
+  },
+): ScenarioUi {
   const card = document.createElement('div');
   card.className = 'tamid-card';
   card.hidden = true;
@@ -66,18 +82,23 @@ export function addScenarioUi(runner: ScenarioRunner, o: { reset: () => void; op
         <div class="head"><span>${r.icon} ${t(r.name)}</span><button data-a="stop" class="x" aria-label="${t(U.close)}">✖</button></div>
         <h3>${t(run?.done ?? U.done)}</h3>
         ${run?.doneSub ? `<p class="about">${t(run.doneSub)}</p>` : ''}
-        <div class="row"><button data-a="log" class="go">${t(U.log)}</button><button data-a="stop">${t(U.close)}</button></div>`;
+        <div class="row"><button data-a="menu" class="go">${t(U.menu)}</button></div>`;
     } else {
       lastHint = hintText(s);
+      const q = o.quote(s.step.id);
+      const v = o.voice;
+      const canVoice = v.canSpeak(lang());
       card.innerHTML = `
         <div class="head">
           <span title="${t(r.garments)}">${r.icon} ${t(r.name)}${s.watching ? ` · ${t(U.watching)}` : ''}</span>
           <span class="n">${s.count > 1 ? `${t(U.step)} ${s.pos + 1} ${t(U.of)} ${s.count}` : ''}</span>
+          ${canVoice ? `<button data-a="voice" class="x" title="${t(v.enabled ? U.voiceOn : U.voiceOff)}" aria-label="${t(v.enabled ? U.voiceOn : U.voiceOff)}">${v.enabled ? '🔈' : '🔇'}</button>` : ''}
           <button data-a="stop" class="x" title="${t(U.stop)}" aria-label="${t(U.stop)}">✖</button>
         </div>
         ${s.count > 1 ? `<div class="bar"><i style="width:${((s.pos + (s.watching ? 0.5 : 0)) / s.count) * 100}%"></i></div>` : ''}
-        ${run && s.count > 1 ? `<div class="quest">📜 ${run.icon} ${t(run.title)}</div>` : ''}
-        <h3>${s.count > 1 ? '' : `${run?.icon ?? ''} `}${t(s.step.title)}</h3>
+        ${run ? `<div class="quest">${run.icon} ${t(run.title)}</div>` : ''}
+        <h3>${t(s.step.title)}</h3>
+        ${q ? `<blockquote class="src-q"><span class="q">${lang() === 'he' ? q.he : q.en}</span> <small>(${t(q.source)})</small>${canVoice && v.enabled ? ` <button data-a="say" class="say" title="${t(U.say)}" aria-label="${t(U.say)}">🔊</button>` : ''}</blockquote>` : ''}
         <div class="hint"><span class="arrow">➤</span><span class="txt">${lastHint}</span><span class="dist"></span></div>
         <button data-a="about" class="link">${showAbout ? '▾' : '▸'} ${t(U.more)}</button>
         ${showAbout ? `<p class="about">${t(s.step.about)}<br><small>📜 ${t(s.step.source)}</small></p>` : ''}
@@ -91,14 +112,21 @@ export function addScenarioUi(runner: ScenarioRunner, o: { reset: () => void; op
       b.addEventListener('click', () => {
         const a = b.dataset.a;
         if (a === 'stop') {
+          // the scenario stays saved: the start screen offers to continue it
           runner.stop();
           runner.life.tools.putBack();
           o.reset();
-        } else if (a === 'log') {
+          o.menu();
+        } else if (a === 'menu') {
           runner.stop();
           o.reset();
-          o.openLog();
-        } else if (a === 'next') runner.next();
+          o.menu();
+        } else if (a === 'voice') {
+          o.voice.enabled = !o.voice.enabled;
+          if (o.voice.enabled && s.step) o.readAloud(s.step.id);
+          render();
+        } else if (a === 'say') o.readAloud(s.step.id);
+        else if (a === 'next') runner.next();
         else if (a === 'there') runner.goThere();
         else if (a === 'about') {
           showAbout = !showAbout;
@@ -110,6 +138,9 @@ export function addScenarioUi(runner: ScenarioRunner, o: { reset: () => void; op
 
   runner.onChange = render;
   onLangChange(render);
+  o.voice.subscribe(() => {
+    if (runner.state && !runner.state.finished) render();
+  });
 
   const fwd = new Vector3();
   const eye = new Vector3();

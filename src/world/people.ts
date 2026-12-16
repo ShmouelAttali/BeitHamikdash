@@ -33,7 +33,7 @@ import { model, modelClips, walkCycle } from './models';
  */
 
 export type Dress = 'kohen' | 'levi' | 'yisrael';
-export type Pose = 'stand' | 'bow' | 'sit' | 'sleep' | 'hand';
+export type Pose = 'stand' | 'bow' | 'sit' | 'sleep' | 'hand' | 'play';
 
 /** Muted dyes: undyed wool, linen, madder, walnut, indigo, olive, grey. */
 const CLOTH: Record<Exclude<Dress, 'kohen'>, number[]> = {
@@ -165,7 +165,16 @@ export const POSE_TUNING: Record<Pose, Record<string, [number, number, number]>>
   sleep: { LeftUpLeg: [-0.2, 0, 0], RightUpLeg: [-0.2, 0, 0], LeftLeg: [0.35, 0, 0], RightLeg: [0.35, 0, 0] },
   // one hand held out (the payis finger)
   hand: { RightArm: [1.3, 0, 0], RightForeArm: [0.5, 0, 0] },
+  // a Levi playing: both forearms up in front of the chest, holding the instrument (src/world/instruments.ts)
+  play: { LeftArm: [0.55, 0, 0], LeftForeArm: [1.35, 0, 0], RightArm: [0.45, 0, 0], RightForeArm: [1.45, 0, 0] },
 };
+
+/** Where the hands are in a standing pose, in the baked figure's own space (it faces +X). */
+const handsAt = new Map<Pose, { left: Vector3; right: Vector3 }>();
+export function hands(pose: Pose): { left: Vector3; right: Vector3 } | null {
+  if (!posed(pose)) return null;
+  return handsAt.get(pose) ?? null;
+}
 
 function applyPose(r: Rig, pose: Pose): void {
   standPose(r);
@@ -179,6 +188,13 @@ function bake(pose: Pose): BufferGeometry | null {
   applyPose(r, pose);
   r.root.updateMatrixWorld(true);
   r.mesh.skeleton.update();
+  const rootInv = new Matrix4().copy(r.root.matrixWorld).invert();
+  const handPos = (side: 'Left' | 'Right') => {
+    const b = r.bones[`${side}Hand`] ?? r.bones[`${side}ForeArm`];
+    return b ? b.getWorldPosition(new Vector3()).applyMatrix4(rootInv) : new Vector3();
+  };
+  const leftHand = handPos('Left');
+  const rightHand = handPos('Right');
   const src = r.mesh.geometry;
   const n = src.attributes.position.count;
   const pos = new Float32Array(n * 3);
@@ -220,6 +236,7 @@ function bake(pose: Pose): BufferGeometry | null {
   const bb = g.boundingBox!;
   const lying = pose === 'bow' || pose === 'sleep';
   g.translate(lying ? -(bb.min.x + bb.max.x) / 2 : 0, -bb.min.y, lying ? -(bb.min.z + bb.max.z) / 2 : 0);
+  if (!lying) handsAt.set(pose, { left: leftHand.setY(leftHand.y - bb.min.y), right: rightHand.setY(rightHand.y - bb.min.y) });
   g.computeBoundingBox();
   g.computeBoundingSphere();
   return g;

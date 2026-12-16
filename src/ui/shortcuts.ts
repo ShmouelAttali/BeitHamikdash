@@ -16,7 +16,6 @@ const BUTTONS: { selector: string; code: string; key: string; label: Label; leav
   { selector: '.map-btn', code: 'KeyM', key: 'M', label: { he: 'מפה', en: 'Map' } },
   { selector: '.home-btn', code: 'KeyR', key: 'R', label: { he: 'חזרה להתחלה', en: 'Back to start' } },
   { selector: '.sound-btn', code: 'KeyV', key: 'V', label: { he: 'צליל פועל / כבוי', en: 'Sound on / off' } },
-  { selector: '.quest-btn', code: 'KeyJ', key: 'J', label: { he: 'יומן המשימות', en: 'Quest log' }, leavesPointer: true },
   { selector: '.lang-btn', code: 'KeyL', key: 'L', label: { he: 'English / עברית', en: 'עברית / English' } },
   { selector: '.quality-pick', code: 'KeyG', key: 'G', label: { he: 'איכות גרפיקה', en: 'Graphics quality' } },
   { selector: '.keys-btn', code: 'KeyK', key: 'K', label: { he: 'רשימת המקשים', en: 'List of keys' }, leavesPointer: true },
@@ -34,13 +33,11 @@ const OTHER: Row[] = [
   },
   { keys: { he: 'E / קליק שמאלי', en: 'E / Left click' }, label: { he: 'לקחת, להשתמש, לפתוח, לקרוא על כלי', en: 'Take, use, open, read about an item' } },
   { keys: 'Q', label: { he: 'להחזיר כלי שביד', en: 'Put back the tool in your hand' } },
-  { keys: 'P', label: { he: 'משימה: סדר השחר', en: 'Quest: Seder HaShachar' } },
-  { keys: 'H', label: { he: 'משימה: חיפוש אוצרות', en: 'Quest: treasure hunt' } },
-  { keys: 'N', label: { he: 'משימה: השלב הבא', en: 'Quest: next step' } },
-  { keys: 'T', label: { he: 'משימה: קחו אותי לשם', en: 'Quest: take me there' } },
+  { keys: 'N', label: { he: 'תרחיש: השלב הבא', en: 'Scenario: next step' } },
+  { keys: 'T', label: { he: 'תרחיש: קחו אותי לשם', en: 'Scenario: take me there' } },
   { keys: { he: 'קליק ימני / Alt', en: 'Right click / Alt' }, label: { he: 'מעבר בין הסתכלות סביב לבין סמן עכבר ללחיצה על כפתורים', en: 'Switch between looking around and a mouse cursor for clicking buttons' } },
   { keys: 'Caps Lock', label: { he: 'ריצה תמידית (כבו כדי ללכת)', en: 'Always run (turn off to walk)' } },
-  { keys: 'Esc', label: { he: 'תפריט (והשתקה)', en: 'Menu (sound pauses)' } },
+  { keys: 'Esc', label: { he: 'בחירת תרחיש (והשתקה)', en: 'Choose a scenario (sound pauses)' } },
 ];
 
 const T = {

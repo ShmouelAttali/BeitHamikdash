@@ -18,12 +18,10 @@ import { addShortcuts } from './ui/shortcuts';
 import { setTrumpetSample } from './engine/audio/music';
 import { setupFreeCursor } from './ui/free-cursor';
 import { addTouchSticks } from './ui/touch-sticks';
-import { addGuideUi, addHeldBadge, addHuntBanner } from './ui/activity-ui';
-import { ITEMS } from './ui/info-content';
+import { addGuideUi, addHeldBadge } from './ui/activity-ui';
 import { setupActivities } from './engine/activities';
 import { setupParochetPassage } from './engine/passage';
-import { setupTamidScenario } from './scenario';
-import { TreasureHunt } from './engine/hunt';
+import { setupScenarios } from './scenario';
 import { Explorer } from './ui/explore';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
@@ -56,7 +54,7 @@ const player = new PlayerController(stage.camera, stage.renderer.domElement);
 const touch = isTouchDevice();
 const life = new Experience(stage.scene, stage.camera, player);
 
-/** Leave the title screen and walk (from a click or tap). */
+/** Leave the start screen and walk (a scenario was chosen, or back to the one running). */
 const play = () => {
   hud.showOverlay(false);
   life.start();
@@ -66,7 +64,6 @@ const play = () => {
 };
 const hud = new Hud(
   {
-    onStart: play,
     onQuality: (q) => {
       stage.applyQuality(q);
       adaptive.reset();
@@ -186,25 +183,32 @@ requestAnimationFrame(async () => {
     // at every pause in the Shir shel Yom the trumpets blow and all the people bow (Tamid 7:3)
     life.music?.on((e) => {
       if (e.type === 'bow') crowds.bowFor(4.5);
-      if (e.type === 'stop') crowds.bow(false);
+      if (e.type === 'start') crowds.play(true);
+      if (e.type === 'stop') {
+        crowds.bow(false);
+        crowds.play(false);
+      }
     });
     player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders, ...crowds.colliders];
   }
   Object.assign(window, { crowds, peopleKit });
-  // Things to do: tools, activities, the way into the Kodesh HaKodashim, and the treasure hunt.
+  // Things to do: tools, activities, the way into the Kodesh HaKodashim.
   const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });
   setupParochetPassage(life, player, guide, temple.layout);
-  const hunt = new TreasureHunt();
-  for (const [id, obj] of Object.entries(vessels.items)) if (ITEMS[id] && !id.startsWith('shofar-')) hunt.add({ id, name: ITEMS[id].name, object: obj });
-  // the 13 shofarot count as one find
-  const shofarot = vessels.group.getObjectByName('shofarot');
-  if (shofarot) hunt.add({ id: 'shofarot', name: { he: 'שלושה עשר השופרות', en: 'The 13 shofarot' }, object: shofarot });
   const say = addGuideUi(guide, () => life.audio.play('chime', 0.3));
   addHeldBadge(life.tools);
-  addHuntBanner(hunt, say);
-  // Phase 2: the quests (the guided morning Tamid as a Kohen, Kohen Gadol, Levi or Yisrael, the Menorah, the Ketoret, the hunt)
-  const tamid = setupTamidScenario(life, player, stage.camera, { layout: temple.layout, points: temple.points, ground: (x, z) => player.ground(x, z), guide }, hunt, say, play, (at) => daylight.set(at[0], at[1]));
-  Object.assign(window, { guide, hunt, tamid, __Box3: Box3 });
+  // Phase 2: the scenarios, chosen on the start screen and played straight through
+  const tamid = setupScenarios(life, player, stage.camera, { layout: temple.layout, points: temple.points, ground: (x, z) => player.ground(x, z), guide }, {
+    say,
+    menuEl: hud.menu,
+    onPlay: play,
+    onMenu: () => {
+      if (!touch && document.pointerLockElement) document.exitPointerLock();
+      showMenu();
+    },
+    sun: (at) => daylight.set(at[0], at[1]),
+  });
+  Object.assign(window, { guide, tamid, __Box3: Box3 });
   // The player's own body (legs and feet when looking down): a Kohen in the white garments.
   // Shown in free roam and as a Kohen; a Levi, Yisrael or the Kohen Gadol dress differently.
   const body = new PlayerBody();
@@ -245,7 +249,6 @@ requestAnimationFrame(async () => {
     body.afterAnimation();
     afterPeopleAnimation(dt);
     daylight.update(dt);
-    hunt.update(dt, stage.camera);
     tamid.update(dt);
     explorer.update();
     stage.followSun(player.position);

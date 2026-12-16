@@ -1,13 +1,13 @@
 /**
  * On a computer the mouse is captured for looking around. Whenever a window
- * opens (an info card, the map, the quest log, the keys list) the mouse is let go so its buttons can be clicked, without showing
+ * opens (an info card, the map, the keys list) the mouse is let go so its buttons can be clicked, without showing
  * the pause menu. When the last window closes the mouse is captured again.
  * Esc closes the open window.
  */
 
 import { lang, onLangChange } from './i18n';
 
-const PANELS = ['.info-card', '.map-modal', '.quest-log', '.keys-panel'];
+const PANELS = ['.info-card', '.map-modal', '.keys-panel'];
 
 function visible(el: Element | null): el is HTMLElement {
   return !!el && !(el as HTMLElement).hidden && !el.classList.contains('hidden') && getComputedStyle(el).display !== 'none';
@@ -85,7 +85,7 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
   });
 
   // Alt: free the mouse to click something that stays on screen while you play
-  // (the Levi'im's song, the quest card...), and Alt again to look around.
+  // (the Levi'im's song, the step card...), and Alt again to look around.
   // Many games use Alt for this; right-click does the same (below). Closing a window with its ✕ also goes back.
   let cursor = false;
   let altAlone = false;
