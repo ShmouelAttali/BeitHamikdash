@@ -1,5 +1,5 @@
 import { Box3, Group, Vector3 } from 'three';
-import { Crowd, seeded, setCrowdShadows, type Place, type Pose } from './people';
+import { addPerson, Crowd, Person, seat, seeded, setCrowdShadows, type Place, type Pose } from './people';
 import type { Layout } from './temple';
 import { DUCHAN, LEVELS } from './measurements';
 
@@ -86,16 +86,100 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   }
   const leviim = new Crowd('leviim', lev, [], 11);
 
-  // --- Ezrat Yisrael: the Ma'amad and the people, facing west toward the Mizbeach and the Heichal ---
-  // keep the walk from the Nikanor Gate in the middle clear, and the player's own place south of it
-  const ey = rows(L.xYisrael + 4.6, L.AE - 2, L.ZN + 6, L.ZS - 6, 4.2, 2.4, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 7 && !(z > L.C && z < L.C + 15), 1, LEVELS.ezratYisrael);
+  /**
+   * People standing together in small groups, talking, each facing the middle of his group, with
+   * some on their own looking about. Groups are spread over the area, about `spacing` apart.
+   */
+  const groups = (x0: number, x1: number, z0: number, z1: number, spacing: number, floorY: number, keep: (x: number, z: number) => boolean, fill = 1): Place[] => {
+    const out: Place[] = [];
+    for (let gx = x0; gx <= x1; gx += spacing) {
+      for (let gz = z0; gz <= z1; gz += spacing) {
+        if (rnd() > thin * fill) continue;
+        const cx = gx + (rnd() - 0.5) * spacing * 0.5;
+        const cz = gz + (rnd() - 0.5) * spacing * 0.5;
+        const n = rnd() < 0.25 ? 1 : 2 + Math.floor(rnd() * 3); // alone, or two to four together
+        const r = n === 1 ? 0 : n === 2 ? 0.75 : 1.05;
+        const a0 = rnd() * Math.PI * 2;
+        for (let k = 0; k < n; k++) {
+          const a = a0 + (k / n) * Math.PI * 2 + (rnd() - 0.5) * 0.5;
+          const x = cx + Math.cos(a) * r;
+          const z = cz - Math.sin(a) * r;
+          if (!keep(x, z) || !free(x, z, floorY)) continue;
+          // facing the middle of the group (or anywhere, alone), not quite exactly
+          const face = n === 1 ? rnd() * 360 : (Math.atan2(-(cz - z), cx - x) * 180) / Math.PI + (rnd() - 0.5) * 35;
+          out.push(at(x, z, face, 'yisrael', undefined, floorY));
+        }
+      }
+    }
+    return out;
+  };
+
+  // --- Ezrat Yisrael: the Ma'amad stand at the front by the Duchan, watching the avodah; behind
+  // them people stand together. The walk from the Nikanor Gate and the player's place stay clear ---
+  const eyKeep = (_x: number, z: number) => Math.abs(z - L.C) > 7 && !(z > L.C && z < L.C + 15);
+  const ey = rows(L.xYisrael + 4.6, L.xYisrael + 4.6, L.ZN + 6, L.ZS - 6, 4.2, 2.6, 180, 'yisrael', eyKeep, 0.8, LEVELS.ezratYisrael)
+    .concat(groups(L.xYisrael + 8.2, L.AE - 2, L.ZN + 8, L.ZS - 8, 7, LEVELS.ezratYisrael, eyKeep));
   const ezratYisrael = new Crowd('ezrat-yisrael', ey, ['bow'], 3);
 
-  // --- Ezrat Nashim: people standing about, more of them near the 15 steps and the Nikanor Gate ---
+  // --- Ezrat Nashim: people about in groups, more of them near the 15 steps and the Nikanor Gate ---
   const ch = 40; // the corner chambers
-  const en = rows(L.ENW + 5, L.ENW + 40, L.ZN + ch + 3, L.ZS - ch - 3, 4.2, 2.6, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 6, 0.45, LEVELS.ezratNashim)
-    .concat(rows(L.ENW + 48, L.ENE - 10, L.ZN + 10, L.ZS - 10, 9, 9, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 6, 0.35, LEVELS.ezratNashim));
+  const enKeep = (_x: number, z: number) => Math.abs(z - L.C) > 5;
+  const en = groups(L.ENW + 5, L.ENW + 40, L.ZN + ch + 3, L.ZS - ch - 3, 6.5, LEVELS.ezratNashim, enKeep, 0.8)
+    .concat(groups(L.ENW + 48, L.ENE - 10, L.ZN + 10, L.ZS - 10, 12, LEVELS.ezratNashim, enKeep, 0.5));
   const ezratNashim = new Crowd('ezrat-nashim', en, ['bow'], 9);
+
+  // --- a few people walking across Ezrat Nashim: to the steps, to the gates, to the chambers ---
+  const walkers: Person[] = [];
+  /** Distance from p to the segment a-b. */
+  const toSegment = (px: number, pz: number, ax: number, az: number, bx: number, bz: number) => {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / Math.max(dx * dx + dz * dz, 1e-6)));
+    return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+  };
+  // somewhere to walk to, without walking through anyone standing on the way
+  const walkPoint = (from?: { x: number; z: number }): { x: number; z: number } | null => {
+    for (let k = 0; k < 30; k++) {
+      const x = L.ENW + 6 + rnd() * (L.ENE - L.ENW - 12);
+      const z = L.ZN + 8 + rnd() * (L.ZS - L.ZN - 16);
+      const inCorner = (x < L.ENW + ch || x > L.ENE - ch) && (z < L.ZN + ch || z > L.ZS - ch);
+      if (inCorner || !free(x, z, LEVELS.ezratNashim)) continue;
+      if (from && en.some((p) => toSegment(p.x, p.z, from.x, from.z, x, z) < 1.2)) continue;
+      if (!from && en.some((p) => Math.hypot(p.x - x, p.z - z) < 1.5)) continue;
+      return { x, z };
+    }
+    return null;
+  };
+  for (let k = 0; k < (o.low ? 3 : 7); k++) {
+    const w = new Person('yisrael', 50 + k, true);
+    if (!w.available) break;
+    w.ground = ground;
+    const p0 = walkPoint() ?? { x: (L.ENW + L.ENE) / 2, z: L.C };
+    w.place(p0.x, LEVELS.ezratNashim, p0.z, rnd() * 360);
+    w.speed = 2.6 + rnd() * 1.2;
+    addPerson(w);
+    walkers.push(w);
+  }
+  // each walks to a point, stands there a while, and walks on
+  const pause = walkers.map(() => rnd() * 4);
+  const walking = walkers.map(() => false);
+  const walkOn = (dt: number, still: boolean) => {
+    walkers.forEach((w, i) => {
+      if (walking[i] || still) return;
+      pause[i] -= dt;
+      if (pause[i] > 0) return;
+      const to = walkPoint(w.root.position);
+      if (!to) {
+        pause[i] = 1;
+        return;
+      }
+      walking[i] = true;
+      void w.walkTo(to.x, to.z).then(() => {
+        walking[i] = false;
+        pause[i] = 2 + rnd() * 8;
+      });
+    });
+  };
 
   // --- Kohanim along the north and south walls of Ezrat Kohanim, east of the Mizbeach ---
   const ek: Place[] = [];
@@ -117,12 +201,14 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const mcx = (mx0 + mx1) / 2;
   const fl = L.azaraFloor;
   const ledgeY = fl + 1.2;
+  const st = seat();
   const ledgeXs = [mx0 + t + 13, mx0 + t + 17, mcx - 7, mcx + 7, mx1 - t - 17, mx1 - t - 13];
   ledgeXs.forEach((x, i) => {
     // north ledge: asleep, lying along it
     if (i !== 2) mk.push({ x, y: ledgeY, z: mz0 + 1.25, yaw: i % 2 ? 0 : 180, dress: 'kohen', pose: 'sleep' });
     // south ledge: sitting on its edge, facing into the hall
-    if (i % 2 === 0) mk.push({ x: x + 1, y: ledgeY - 1.2, z: mz1 - 2.2, yaw: 90, dress: 'kohen', pose: 'sit' });
+    // (on its top, a little way in from the front edge, feet hanging down)
+    if (i % 2 === 0 && st) mk.push({ x: x + 1, y: ledgeY - st.height + 0.02, z: mz1 - 2.5 + 0.9 + st.back, yaw: 90, dress: 'kohen', pose: 'sit' });
   });
   for (let i = 0; i < 9; i++) {
     const x = mx0 + t + 13 + i * ((mx1 - mx0 - 2 * t - 26) / 8);
@@ -142,6 +228,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const group = new Group();
   group.name = 'people';
   for (const c of all) group.add(c.group);
+  for (const w of walkers) group.add(w.root);
 
   // people stand in the way: a small box round each standing person in the courts
   const colliders: Box3[] = [];
@@ -166,6 +253,8 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
       bowing = seconds;
     },
     update(dt) {
+      // while the people bow, the walkers stop where they are
+      walkOn(dt, bowing > 0);
       if (bowing <= 0) return;
       bowing -= dt;
       if (bowing <= 0) this.bow(false);

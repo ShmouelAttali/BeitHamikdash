@@ -205,8 +205,15 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   props.add(lamb);
   const lambWalk = walkCycle('lamb', lamb, 1.2);
   let lambFollows = false;
+  // a place the lamb walks to by itself (to the rings, when the player gets there)
+  let lambTarget: { x: number; z: number; yaw: number } | null = null;
+  const walkLambTo = (s: Spot, yaw = 0) => {
+    lambFollows = false;
+    lambTarget = { x: s.x, z: s.z, yaw };
+  };
   const placeLamb = (s: Spot, yaw = 0) => {
     lambFollows = false;
+    lambTarget = null;
     lamb.visible = true;
     lamb.position.set(s.x, s.y, s.z);
     lamb.rotation.y = yaw;
@@ -432,25 +439,39 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const lambFollow = new Vector3();
   const update = (dt: number) => {
     helpers.update();
-    if (!lambFollows) return;
+    if (!lamb.visible) return;
     const p = life.eye;
-    const dir = new Vector3();
-    lambFollow.set(p.x, 0, p.z);
-    const to = lambFollow.sub(lamb.position).setY(0);
-    const d = to.length();
+    // where the lamb is going: after the player on its lead, or to its own place
+    let goal: { x: number; z: number; stop: number } | null = null;
+    if (lambFollows) goal = { x: p.x, z: p.z, stop: 1.8 };
+    else if (lambTarget) goal = { x: lambTarget.x, z: lambTarget.z, stop: 0.05 };
     let speed = 0;
-    if (d > 1.8) {
-      dir.copy(to).normalize();
-      const step = Math.min(d - 1.8, dt * Math.max(2.5, d * 1.5));
-      speed = step / Math.max(dt, 1e-3);
-      lamb.position.addScaledVector(dir, step);
-      lamb.rotation.y = Math.atan2(-dir.z, dir.x);
-      const legs = lamb.children.filter((o) => o.name === 'leg');
-      legs.forEach((l, i) => (l.rotation.z = Math.sin(performance.now() / 90 + i * Math.PI) * 0.35));
+    if (goal) {
+      const to = lambFollow.set(goal.x - lamb.position.x, 0, goal.z - lamb.position.z);
+      const d = to.length();
+      if (d > goal.stop) {
+        const dir = to.normalize();
+        const pace = lambFollows ? Math.max(2.5, d * 1.5) : 2.2;
+        const step = Math.min(d - goal.stop, dt * pace);
+        speed = step / Math.max(dt, 1e-3);
+        lamb.position.addScaledVector(dir, step);
+        turnLamb(Math.atan2(-dir.z, dir.x), dt);
+        const legs = lamb.children.filter((o) => o.name === 'leg');
+        legs.forEach((l, i) => (l.rotation.z = Math.sin(performance.now() / 90 + i * Math.PI) * 0.35));
+      } else if (lambTarget) {
+        // arrived: turn to stand the way it should, then stay
+        turnLamb(lambTarget.yaw, dt);
+        if (Math.abs(angleDiff(lambTarget.yaw, lamb.rotation.y)) < 0.02) lambTarget = null;
+      }
     }
-    lambWalk?.set(speed); // the generated lamb's walking clip, when it has one
+    lambWalk?.set(speed); // the generated lamb's walking clip; at 0 it eases back to standing
     const g = w.ground(lamb.position.x, lamb.position.z);
     if (!Number.isNaN(g)) lamb.position.y = g;
+  };
+  const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  /** Turn smoothly instead of snapping round. */
+  const turnLamb = (yaw: number, dt: number) => {
+    lamb.rotation.y += angleDiff(yaw, lamb.rotation.y) * Math.min(1, dt * 5);
   };
 
   /** Three trumpet blasts every morning when the gates open (Sukkah 5:5). */
@@ -628,9 +649,10 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       serve: async (c) => {
         placeLamb(lambRoom, Math.PI / 2);
         // a Kohen holds up a torch, for the lamb is checked by torchlight (Tamid 3:4)
-        const bearer = helpers.kohen(lambRoom.x - 2.2, lambRoom.z - 1.5, 0, 7);
+        // he stands in the hall beside the doorway, clear of the lamb and of the player's way in
+        const bearer = helpers.kohen(lambRoom.x + 2.2, lambRoom.z - 2.2, 0, 7);
         bearer.faceTowards(lamb.position.x, lamb.position.z);
-        bearer.raiseHand(true);
+        bearer.holdUp();
         helpers.inHand(bearer, helpers.torch());
         c.onEnd(() => bearer.remove());
         await c.go(lambRoom, L('לכו אל לשכת הטלאים, בפינה המערבית-דרומית של בית המוקד', 'Walk to the lamb room, in the south-west corner of the Beit HaMoked'), 4);
@@ -644,7 +666,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.press(lamb, L('להוביל את הטלה', 'Lead the lamb'), L('הובילו את הטלה אל בית המטבחיים', 'Lead the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
         lambFollows = true;
         await c.go(ring, L('לכו עם הטלה אל הטבעות, מצפון למזבח', 'Walk with the lamb to the rings, north of the Mizbeach'), 3.5);
-        placeLamb(ring, 0);
+        walkLambTo(ring, 0); // it walks the last steps to the rings by itself
       },
       result: () => placeLamb(ring, 0),
       watch: ezratYisrael,

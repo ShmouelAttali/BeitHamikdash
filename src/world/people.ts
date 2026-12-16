@@ -231,6 +231,22 @@ function posed(pose: Pose): BufferGeometry | null {
   return baked.get(pose)!;
 }
 
+/**
+ * Where a sitting person's seat is, in his own space (facing +X): `height` of the underside of
+ * the thighs above his feet, and `back`, how far behind his place the seat reaches (negative X).
+ */
+export function seat(): { height: number; back: number } | null {
+  const g = posed('sit');
+  if (!g) return null;
+  const pos = g.attributes.position;
+  const minX = g.boundingBox!.min.x;
+  let h = Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getX(i) < minX + 0.5 && pos.getY(i) > 0.4) h = Math.min(h, pos.getY(i));
+  }
+  return { height: Number.isFinite(h) ? h : 1, back: minX };
+}
+
 function baseMaterial(): MeshStandardMaterial | null {
   const r = rig();
   return r ? (r.mesh.material as MeshStandardMaterial) : null;
@@ -305,7 +321,9 @@ export class Crowd {
       idx.forEach((pi, i) => {
         const p = places[pi];
         const l = looks[pi];
-        q.setFromAxisAngle(up, (p.yaw * Math.PI) / 180);
+        // everyone bows down toward the Heichal (west), whichever way he was standing
+        const yaw = pose === 'bow' ? 180 + (((pi * 37) % 21) - 10) : p.yaw;
+        q.setFromAxisAngle(up, (yaw * Math.PI) / 180);
         m.compose(new Vector3(p.x, p.y, p.z), q, new Vector3(l.scale, l.scale, l.scale));
         mesh.setMatrixAt(i, m);
         l.cloth.toArray(cloth, i * 3);
@@ -367,7 +385,8 @@ export class Person {
   private resolve: (() => void) | null = null;
   private yaw = 0;
   private bones: Record<string, Bone> = {};
-  private arm: { bone: Bone; q0: Quaternion; up: number; t: number } | null = null;
+  /** The right arm's pose on top of the clip: held out (the payis finger) or bent up to hold a torch. */
+  private arm: { up: number; t: number; turns: [string, number][] } | null = null;
   /** Something held upright in the right hand (a torch), kept at the hand each frame; lives in the scene. */
   held: Object3D | null = null;
   speed = 3.2; // amot per second, a calm walk
@@ -449,10 +468,13 @@ export class Person {
 
   /** Raise (or lower) the right hand, e.g. a finger held out at the payis. */
   raiseHand(up = true): void {
-    const b = this.bones.RightArm;
-    if (!b) return;
-    this.arm ??= { bone: b, q0: b.quaternion.clone(), up: 0, t: 0 };
+    this.arm ??= { up: 0, t: 0, turns: [['RightArm', 1.8]] };
     this.arm.t = up ? 1 : 0;
+  }
+
+  /** Bend the right arm up in front of the chest, the fist at shoulder height (to hold a torch). */
+  holdUp(): void {
+    this.arm = { up: 0, t: 1, turns: [['RightArm', 0.45], ['RightForeArm', 1.5]] };
   }
 
   update(dt: number): void {
@@ -489,13 +511,17 @@ export class Person {
     const a = this.arm;
     if (a) {
       a.up += (a.t - a.up) * Math.min(1, dt * 6);
-      a.bone.quaternion.multiply(new Quaternion().setFromEuler(new Euler(1.8 * a.up, 0, 0))); // held out forward
+      for (const [n, x] of a.turns) this.bones[n]?.quaternion.multiply(new Quaternion().setFromEuler(new Euler(x * a.up, 0, 0)));
     }
     const hand = this.held && this.bones.RightHand;
     if (hand) {
       this.root.updateMatrixWorld(true);
       hand.getWorldPosition(this.held!.position);
-      this.held!.position.y -= 0.6; // the grip is a little way up the stick
+      // the fist closes a hand's width past the wrist, a little way up the stick
+      const yaw = this.root.rotation.y;
+      this.held!.position.x += Math.cos(yaw) * 0.2;
+      this.held!.position.z -= Math.sin(yaw) * 0.2;
+      this.held!.position.y -= 0.3;
     }
   }
 }
