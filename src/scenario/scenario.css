@@ -66,8 +66,20 @@
 }
 .quest-log .row button.go { background: var(--gold); color: #2a1c0c; font-weight: 700; border: none; padding: 10px 20px; }
 .quest-log button.link { background: none !important; border: none !important; color: var(--gold); padding: 2px 0; font-size: 14px; }
-.quest-log .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-.quest-log .top .x { background: none; border: none; color: var(--ink); font-size: 16px; opacity: .7; padding: 4px 6px; }
+.quest-log .crumbs {
+  display: flex; align-items: center; gap: 8px; margin: -4px -6px 10px; padding: 6px 8px; border-radius: 12px;
+  background: #3a2c1c; border: 1px solid rgba(231,185,90,.45); font-size: 16px;
+  /* stays at the top while the steps scroll, so it is always clear which quest this is */
+  position: sticky; top: -16px; z-index: 1;
+}
+.quest-log .crumbs .crumb { white-space: nowrap; }
+.quest-log .crumbs button.crumb {
+  background: rgba(255,255,255,.1); color: var(--ink); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 6px 12px; font-weight: 600;
+}
+.quest-log .crumbs button.crumb:hover { background: var(--gold); color: #2a1c0c; }
+.quest-log .crumbs .sep { opacity: .6; font-size: 18px; }
+.quest-log .crumbs .here { color: var(--gold); font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.quest-log .crumbs .x { margin-inline-start: auto; background: none; border: none; color: var(--ink); font-size: 16px; opacity: .7; padding: 4px 6px; }
 
 .quest-log ul.quests { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 8px; }
 .quest-log ul.quests button {
@@ -75,7 +87,6 @@
   background: rgba(255,255,255,.07); color: var(--ink); border: 1px solid rgba(231,185,90,.4);
 }
 .quest-log ul.quests button:hover { background: rgba(231,185,90,.18); border-color: var(--gold); }
-.quest-log ul.quests button.soon { opacity: .6; border-style: dashed; }
 .quest-log .qi { font-size: 28px; flex: none; }
 .quest-log .qt { flex: 1; display: flex; flex-direction: column; gap: 5px; }
 .quest-log .qt b { color: var(--gold); font-size: 16.5px; }
@@ -106,6 +117,7 @@
 .quest-log .leaf button:hover { background: var(--gold); color: #2a1c0c; }
 
 @media (max-width: 600px) {
+  .quest-log .crumbs { top: -12px; font-size: 14.5px; }
   .quest-log { top: 8px; transform: translateX(-50%); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); padding: 12px 12px; font-size: 14.5px; }
   .quest-log .qi { font-size: 24px; }
   .quest-log .leaf { min-height: 40px; }

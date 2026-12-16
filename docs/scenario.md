@@ -13,8 +13,9 @@ Testing: open `?tamid=kohen` (or `kohenGadol`, `levi`, `yisrael`), and add `&ste
 
 ## Quests
 
-- `quests.ts`: the quest list (`QUESTS`): the morning Tamid (16 steps in 4 groups), the Menorah (`neirot5`, `neirot2`), the Ketoret (`shema`, `ketoret`), the treasure hunt, and planned quests shown as "coming soon" (Bein HaArbayim, korbanot by type, Shabbat with Musaf). A playable leaf's `id` is a step id from `tamid.ts`, so a step is the same step in every quest, and finishing it checks it everywhere (`localStorage['quest-steps']`).
-- `quest-ui.ts`: the 📜 button (J) opens the log; P opens the Tamid page, H the treasure hunt. Every step has ▶ to play it alone: the world is reset, earlier steps' `result`s run, and "Take me there" puts the player at the step's start.
-- One set of rules: a step lists the tools it uses (`tools: ['kuz']`). In free play, taking the oil jug starts the Menorah quest and taking the machta or kaf starts the Ketoret step (`ctx.joined` tells the script to skip what led up to it). During a quest, a tool that belongs to another step stays on its stand.
-- The Menorah is tended with the oil jug in the Tamid too (the activity's counter is `tools.get('kuz').state.tended` / `.limit`).
-- `?quest=menorah` opens a quest's page; `?tamid=<role>&step=N` still starts the Tamid.
+- `quests.ts`: the quest list (`QUESTS`): Seder HaShachar (16 steps in 4 groups), Seder Bein HaArbayim, On Shabbat (Musaf, Lechem HaPanim, bazichin, Haazinu), Korbanot (olah, chatat, asham, shelamim, minchah) and the treasure hunt. A playable leaf's `id` is a step id from `tamid.ts` or `more-steps.ts`; finishing it checks it off (`localStorage['quest-steps']`). `prior` names the steps whose results make the world a quest starts in (the afternoon starts after the morning's ash, fire and open gates). `sun` sets the time of day per step.
+- `more-steps.ts`: the steps of the other quests, built on the Tamid's places and props. Bein HaArbayim reuses the morning steps under its own ids, in the afternoon order (Yoma 33a).
+- `quest-ui.ts`: the 📜 button (J) opens the log; P opens Seder HaShachar, H the treasure hunt. The breadcrumb (📜 All quests › quest) stays at the top. Every step has ▶ to play it alone.
+- The Menorah and the Ketoret are done only inside the service: their tools (oil jug, machta, kaf) can't be taken in free play, and during a quest only in the step that uses them (`StepDef.tools`).
+- Time of day: `src/engine/daylight.ts` moves the sun smoothly (sky, light, fog, exposure). Seder HaShachar starts in the night and the sun rises during it; Bein HaArbayim is late afternoon; free play is mid-morning.
+- `?quest=bein-haarbayim` opens a quest's page; `?tamid=<role>&step=N` still starts Seder HaShachar.

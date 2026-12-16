@@ -7,6 +7,7 @@ import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
 import { Experience } from './engine/experience';
+import { Daylight } from './engine/daylight';
 import { Hud } from './ui/hud';
 import { addInteractPrompt, addRescueUi, addSoundButton } from './ui/sound-ui';
 import { addShirPanel } from './ui/shir-ui';
@@ -38,6 +39,7 @@ if (!probe) {
 const stage = new Stage(container, 'high');
 const tier = detectTier(stage.renderer);
 stage.applyQuality(tier);
+const daylight = new Daylight(stage);
 
 let resScale = 1;
 const adaptive = new AdaptiveResolution((s) => {
@@ -174,7 +176,7 @@ requestAnimationFrame(async () => {
   addHeldBadge(life.tools);
   addHuntBanner(hunt, say);
   // Phase 2: the quests (the guided morning Tamid as a Kohen, Kohen Gadol, Levi or Yisrael, the Menorah, the Ketoret, the hunt)
-  const tamid = setupTamidScenario(life, player, stage.camera, { layout: temple.layout, points: temple.points, ground: (x, z) => player.ground(x, z), guide }, hunt, say, play);
+  const tamid = setupTamidScenario(life, player, stage.camera, { layout: temple.layout, points: temple.points, ground: (x, z) => player.ground(x, z), guide }, hunt, say, play, (at) => daylight.set(at[0], at[1]));
   Object.assign(window, { guide, hunt, tamid, __Box3: Box3 });
   // The player's own body (legs and feet when looking down): a Kohen in the white garments.
   // Shown in free roam and as a Kohen; a Levi, Yisrael or the Kohen Gadol dress differently.
@@ -205,6 +207,7 @@ requestAnimationFrame(async () => {
     if (body.root.visible) body.update(dt, player.position, stage.camera);
     updateModelAnimations(dt);
     body.afterAnimation();
+    daylight.update(dt);
     hunt.update(dt, stage.camera);
     tamid.update(dt);
     explorer.update();
@@ -222,5 +225,5 @@ requestAnimationFrame(async () => {
 });
 
 // Handy for debugging in the browser console.
-Object.assign(window, { stage, player, life });
+Object.assign(window, { stage, player, life, daylight });
 export {};
