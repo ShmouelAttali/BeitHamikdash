@@ -1,0 +1,86 @@
+import { Color, Fog, HemisphereLight, MathUtils } from 'three';
+import type { Stage } from './stage';
+
+/**
+ * Time of day: moves the sun (and with it the sky, the light, the fog and the
+ * exposure) smoothly to a new place, e.g. before dawn for Seder HaShachar or
+ * the late afternoon for Bein HaArbayim.
+ *
+ * Below the horizon the sky turns dark blue and the sun's light fades out; the
+ * exposure goes up a little so the courtyards stay readable for kids, and the
+ * fires and the Menorah light what is near them.
+ */
+export class Daylight {
+  private elev: number;
+  private az: number;
+  private from: [number, number];
+  private to: [number, number];
+  private t = 1;
+  private dur = 1;
+  private sinceEnv = 0;
+  private hemi: HemisphereLight | null;
+  private readonly base: { exposure: number; sun: number; hemi: number; env: number; fog: Color; hemiSky: Color; hemiGround: Color; sunColor: Color; bounce: Color };
+
+  constructor(private stage: Stage, elevation = 38, azimuth = 110) {
+    this.elev = elevation;
+    this.az = azimuth;
+    this.from = this.to = [elevation, azimuth];
+    this.hemi = (stage.scene.children.find((o) => (o as HemisphereLight).isHemisphereLight) as HemisphereLight | undefined) ?? null;
+    this.base = {
+      exposure: stage.renderer.toneMappingExposure,
+      sun: stage.sun.intensity,
+      hemi: this.hemi?.intensity ?? 0,
+      env: stage.scene.environmentIntensity,
+      fog: (stage.scene.fog as Fog).color.clone(),
+      hemiSky: this.hemi?.color.clone() ?? new Color(),
+      hemiGround: this.hemi?.groundColor.clone() ?? new Color(),
+      sunColor: stage.sun.color.clone(),
+      bounce: stage.groundBounce.clone(),
+    };
+  }
+
+  /** Move the sun to (elevation, azimuth) over `seconds` (0 = at once). */
+  set(elevation: number, azimuth: number, seconds = 4): void {
+    if (Math.abs(elevation - this.to[0]) < 0.01 && Math.abs(azimuth - this.to[1]) < 0.01) return;
+    this.from = [this.elev, this.az];
+    this.to = [elevation, azimuth];
+    this.dur = Math.max(0.001, seconds);
+    this.t = seconds <= 0 ? 1 : 0;
+    if (seconds <= 0) this.apply(true);
+  }
+
+  update(dt: number): void {
+    if (this.t >= 1) return;
+    this.t = Math.min(1, this.t + dt / this.dur);
+    this.sinceEnv += dt;
+    // rebuilding the environment map is the costly part: a few times a second is plenty
+    this.apply(this.t >= 1 || this.sinceEnv > 0.35);
+  }
+
+  private apply(env: boolean): void {
+    const k = this.t * this.t * (3 - 2 * this.t);
+    this.elev = MathUtils.lerp(this.from[0], this.to[0], k);
+    this.az = MathUtils.lerp(this.from[1], this.to[1], k);
+    const s = this.stage;
+    const b = this.base;
+    const e = this.elev;
+    const day = MathUtils.smoothstep(e, -8, 14); // 0 at night, 1 by mid-morning
+    const lit = MathUtils.smoothstep(e, -1, 9); // the sun's own light
+    const warm = 1 - MathUtils.smoothstep(e, 2, 30); // low sun is orange
+    s.sun.intensity = b.sun * lit;
+    s.sun.color.copy(b.sunColor).lerp(new Color(0xff9a52), warm * 0.8);
+    s.renderer.toneMappingExposure = b.exposure * (1 + 2.2 * (1 - day));
+    if (this.hemi) {
+      this.hemi.intensity = b.hemi * day + 1.1 * (1 - day); // moonlight and torches
+      this.hemi.color.copy(new Color(0x8a9ccc)).lerp(b.hemiSky, day);
+      this.hemi.groundColor.copy(new Color(0x5a4a38)).lerp(b.hemiGround, day);
+    }
+    (s.scene.fog as Fog).color.copy(new Color(0x232a40)).lerp(b.fog, day).lerp(new Color(0xd89a70), warm * day * 0.35);
+    if (env) {
+      this.sinceEnv = 0;
+      s.groundBounce.copy(new Color(0x5a5a70)).lerp(b.bounce, day);
+      s.setSun(e, this.az); // the sky and the reflections
+      s.scene.environmentIntensity = b.env * (0.6 + 0.4 * day);
+    }
+  }
+}

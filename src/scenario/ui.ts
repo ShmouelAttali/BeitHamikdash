@@ -76,7 +76,7 @@ export function addScenarioUi(runner: ScenarioRunner, o: { reset: () => void; op
           <button data-a="stop" class="x" title="${t(U.stop)}" aria-label="${t(U.stop)}">✖</button>
         </div>
         ${s.count > 1 ? `<div class="bar"><i style="width:${((s.pos + (s.watching ? 0.5 : 0)) / s.count) * 100}%"></i></div>` : ''}
-        ${run && s.count > 1 ? `<div class="quest">${run.icon} ${t(run.title)}</div>` : ''}
+        ${run && s.count > 1 ? `<div class="quest">📜 ${run.icon} ${t(run.title)}</div>` : ''}
         <h3>${s.count > 1 ? '' : `${run?.icon ?? ''} `}${t(s.step.title)}</h3>
         <div class="hint"><span class="arrow">➤</span><span class="txt">${lastHint}</span><span class="dist"></span></div>
         <button data-a="about" class="link">${showAbout ? '▾' : '▸'} ${t(U.more)}</button>
