@@ -2,6 +2,7 @@ import { Box3, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStanda
 import { Builder } from './builder';
 import { AZARA, PLACEMENT } from './measurements';
 import { gateDoors } from './temple';
+import { plantOlives } from './trees';
 import { ashlarTexture, pavingTexture, terrainTexture } from './textures';
 import { photo, photoRepeated } from './photoTextures';
 import type { GroundFn } from '../engine/controls';
@@ -151,6 +152,8 @@ export function buildSite(): Site {
     roof(HALF - r, HALF, -HALF + r, C - le);
     roof(HALF - r, HALF, C + le, HALF - r);
   }
+
+  plantOlives(group, terrainHeight, HALF);
 
   const ground: GroundFn = (x, z) => (Math.abs(x) <= HALF && Math.abs(z) <= HALF ? 0 : terrainHeight(x, z));
 

@@ -8,6 +8,7 @@ import { smokeParticles } from '../engine/fx/particles';
 import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import type { Layout } from '../world/temple';
 import { lambModel } from '../world/animals';
+import { walkCycle } from '../world/models';
 import { ashPile, bundleModel, cupModel, jugModel, mizrakModel } from './models';
 import { bloodMark, liquid } from './blood';
 import { blessingHands, payisHand, raiseIn } from './hands';
@@ -193,6 +194,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const lamb = lambModel();
   lamb.visible = false;
   props.add(lamb);
+  const lambWalk = walkCycle('lamb', lamb, 1.2);
   let lambFollows = false;
   const placeLamb = (s: Spot, yaw = 0) => {
     lambFollows = false;
@@ -411,14 +413,17 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     lambFollow.set(p.x, 0, p.z);
     const to = lambFollow.sub(lamb.position).setY(0);
     const d = to.length();
+    let speed = 0;
     if (d > 1.8) {
       dir.copy(to).normalize();
       const step = Math.min(d - 1.8, dt * Math.max(2.5, d * 1.5));
+      speed = step / Math.max(dt, 1e-3);
       lamb.position.addScaledVector(dir, step);
       lamb.rotation.y = Math.atan2(-dir.z, dir.x);
       const legs = lamb.children.filter((o) => o.name === 'leg');
       legs.forEach((l, i) => (l.rotation.z = Math.sin(performance.now() / 90 + i * Math.PI) * 0.35));
     }
+    lambWalk?.set(speed); // the generated lamb's walking clip, when it has one
     const g = w.ground(lamb.position.x, lamb.position.z);
     if (!Number.isNaN(g)) lamb.position.y = g;
   };
