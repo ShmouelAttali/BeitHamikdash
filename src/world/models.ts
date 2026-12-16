@@ -11,9 +11,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 export const MODELS = {
   lamb: { height: 1.5, yaw: Math.PI }, // a yearling lamb: ~1 amah at the back, ~1.5 to the top of the head (~72 cm)
   firewood: { height: 0.5, yaw: 0 }, // one split log; the ma'arachah sizes each with modelBox
-  lechem: { height: 7 / 24, yaw: 0 }, // one loaf of the Lechem HaPanim (sized with modelBox)
-  machta: { height: 0.2, yaw: 0 }, // the silver fire pan (sized by length in tool-models)
-} as const satisfies Record<string, { height: number; yaw: number }>;
+  lechem: { height: 7 / 24, yaw: Math.PI / 2, tint: 0xd8a070 }, // its texture came out pale: warm it toward baked crust // one loaf of the Lechem HaPanim (sized with modelBox)
+  machta: { height: 0.2, yaw: Math.PI }, // the silver fire pan (sized by length in tool-models)
+} as const satisfies Record<string, { height: number; yaw: number; tint?: number }>;
 
 export type ModelName = keyof typeof MODELS;
 
@@ -30,7 +30,8 @@ export async function loadModels(): Promise<void> {
         const res = await fetch(base + name + '.glb', { method: 'HEAD' });
         if (!res.ok || !(res.headers.get('content-type') ?? '').match(/gltf|octet|binary/)) return;
         const gltf = await loader.loadAsync(base + name + '.glb');
-        loaded.set(name, normalise(gltf.scene, MODELS[name].yaw));
+        const spec: { yaw: number; tint?: number } = MODELS[name];
+        loaded.set(name, normalise(gltf.scene, spec.yaw, spec.tint));
       } catch (e) {
         console.warn(`model ${name} not loaded`, e);
       }
@@ -38,7 +39,7 @@ export async function loadModels(): Promise<void> {
   );
 }
 
-function normalise(scene: Object3D, yaw: number): { obj: Object3D; size: Vector3 } {
+function normalise(scene: Object3D, yaw: number, tint?: number): { obj: Object3D; size: Vector3 } {
   const turned = new Group();
   turned.add(scene);
   turned.rotation.y = yaw;
@@ -56,6 +57,7 @@ function normalise(scene: Object3D, yaw: number): { obj: Object3D; size: Vector3
     const mat = m.material as MeshStandardMaterial;
     // AI textures often bake in a little light; keep reflections modest so it sits with the stone
     if (mat?.isMeshStandardMaterial && mat.metalness < 0.5) mat.envMapIntensity = 0.8;
+    if (mat?.isMeshStandardMaterial && tint !== undefined) mat.color.setHex(tint); // multiplies the texture
   });
   const obj = new Group();
   obj.add(turned);
