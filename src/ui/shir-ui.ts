@@ -1,4 +1,4 @@
-import type { LeviimMusic, ShirEvent } from '../engine/audio/music';
+import { END_CYMBAL, type LeviimMusic, type ShirEvent } from '../engine/audio/music';
 import { lang, onLangChange } from './i18n';
 import './shir.css';
 
@@ -27,6 +27,7 @@ const T = {
   today: { he: 'היום', en: 'today' },
   trumpetsOpen: { he: '🎺 שני כהנים תוקעים: תקיעה, תרועה, תקיעה', en: '🎺 Two Kohanim blow: tekiah, teruah, tekiah' },
   cymbal: { he: '🥁 בן ארזא מקיש בצלצל, והלויים פותחים בשיר', en: '🥁 Ben Arza strikes the cymbal, and the Levi\'im begin to sing' },
+  cymbalEnd: { he: '🥁 בן ארזא מקיש בצלצל: השיר הסתיים', en: '🥁 Ben Arza strikes the cymbal: the song is over' },
   pause: { he: '🎺 הגיעו לפרק: תוקעים בחצוצרות', en: '🎺 A pause in the song: the trumpets blow' },
   bow: { he: '🙇 וכל העם משתחווים', en: '🙇 And all the people bow down' },
   part: (s: number, n: number, v: number): L => ({ he: `חלק ${s + 1} מתוך ${n} · פסוק ${v + 1}`, en: `Part ${s + 1} of ${n} · verse ${v + 1}` }),
@@ -239,6 +240,10 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
         flash(T.bow, 5000);
         break;
       case 'cymbal':
+        if (c.section === END_CYMBAL) {
+          flash(T.cymbalEnd, 4000);
+          break;
+        }
         section = c.section;
         flash(T.cymbal, 4000);
         break;

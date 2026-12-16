@@ -46,6 +46,7 @@ export class LeviimMusic {
   useRecording = true;
   private recBuffers = new Map<string, Promise<AudioBuffer>>();
   private recSource: AudioBufferSourceNode | null = null;
+  private endCymbal: AudioBufferSourceNode | null = null;
   private loading = false;
 
   constructor(private audio: AudioEngine, private where: Object3D) {
@@ -180,6 +181,25 @@ export class LeviimMusic {
     return { gain, stop: () => gain.disconnect() };
   }
 
+  /**
+   * Download and decode the recordings in the background, today's first, so
+   * the song starts at once when it is asked for. Call after the simulator
+   * has started.
+   */
+  async preload(): Promise<void> {
+    const today = this.day;
+    const days = Object.keys(RECORDINGS).map(Number).sort((a, b) => (a === today ? -1 : b === today ? 1 : a - b));
+    for (const d of days) {
+      const rec = RECORDINGS[d];
+      if (!rec) continue;
+      try {
+        await this.loadRecording(rec);
+      } catch {
+        /* it will be tried again when the song is played */
+      }
+    }
+  }
+
   private loadRecording(rec: Recording): Promise<AudioBuffer> {
     let p = this.recBuffers.get(rec.file);
     if (!p) {
@@ -229,6 +249,15 @@ export class LeviimMusic {
         cg.gain.value = 0.8;
         cy.connect(cg).connect(src.gain);
         cy.start(at);
+        // and once more when the song ends
+        const close = score.cues.find((x) => x.type === 'cymbal' && x.section === END_CYMBAL);
+        if (close) {
+          const cy2 = c.createBufferSource();
+          cy2.buffer = this.cymbalBuf;
+          cy2.connect(cg);
+          cy2.start(at + close.t);
+          this.endCymbal = cy2;
+        }
         this.choirs = [];
         this.queues = [];
         this.cymbalI = this.trumpetI = this.cueI = 0;
@@ -266,6 +295,12 @@ export class LeviimMusic {
       /* not started yet */
     }
     this.recSource = null;
+    try {
+      this.endCymbal?.stop();
+    } catch {
+      /* not started */
+    }
+    this.endCymbal = null;
     this.loading = false;
     this.choirs = [];
     this.queues = [];
@@ -359,6 +394,9 @@ export class LeviimMusic {
 /** Seconds of Ben Arza's cymbal before a recording starts. */
 export const RECORDING_LEAD_IN = 2.5;
 
+/** `section` of the cymbal cue that closes a recorded song. */
+export const END_CYMBAL = -2;
+
 /** Cues for a recording that starts `lead` seconds after the cymbal. */
 export function recordingScore(day: number, rec: Recording, fileDuration: number, lead = 0): Score {
   const sc = recordingCues(day, rec, fileDuration);
@@ -370,6 +408,16 @@ export function recordingScore(day: number, rec: Recording, fileDuration: number
   if (first) first.t = 0;
   const sec = sc.cues.find((c) => c.type === 'section');
   if (sec) sec.t = 0;
+  // the last cymbal closes the song: it sounds when the recording ends
+  const cymbals = sc.cues.filter((c) => c.type === 'cymbal');
+  const lastCymbal = cymbals.length > 1 ? cymbals[cymbals.length - 1] : null;
+  const end = sc.cues.find((c) => c.type === 'end');
+  if (lastCymbal && end) {
+    lastCymbal.t = fileDuration + lead;
+    (lastCymbal as { section: number }).section = END_CYMBAL;
+    end.t = lastCymbal.t + 3.5;
+    sc.duration = end.t;
+  }
   sc.cues.sort((a, b) => a.t - b.t);
   return sc;
 }

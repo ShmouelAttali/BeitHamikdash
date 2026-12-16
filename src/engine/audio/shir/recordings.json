@@ -7,7 +7,7 @@
     "synced: true once the verse times were checked by ear."
   ],
   "3": {
-    "file": "day3-psalm94.mp3",
+    "file": "day3-psalm94.m4a",
     "verses": [
       "0:22", "0:30", "0:39", "0:47", "0:56", "1:01", "1:05",
       "1:38", "1:46", "1:54", "2:04", "2:14", "2:22", "2:27", "2:32",
@@ -15,6 +15,6 @@
     ],
     "parts": ["1:14", "2:40"],
     "synced": true,
-    "credit": { "he": "שיר מוקלט (נוצר ב-Suno)", "en": "Recorded song (made with Suno)" }
+    "credit": { "he": "שיר מוקלט", "en": "Recorded song" }
   }
 }
