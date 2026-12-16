@@ -42,6 +42,14 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const free = (x: number, z: number, floorY?: number) => {
     if (!avoid.every((a) => Math.hypot(x - a.x, z - a.z) > a.r)) return false;
     // not inside a wall, pillar or chamber (room to lie down too, for bowing)
+    // on a court floor, stand only where the whole body (lying down too) is on that floor:
+    // not on the 15 steps or the Duchan, and not over a chamber below
+    if (floorY !== undefined) {
+      for (const [dx, dz] of [[0, 0], [-2, -0.8], [2, -0.8], [-2, 0.8], [2, 0.8]]) {
+        const g = ground(x + dx, z + dz);
+        if (Number.isNaN(g) || Math.abs(g - floorY) > 0.05) return false;
+      }
+    }
     const y = floorY ?? ground(x, z);
     probe.min.set(x - 1.9, (Number.isNaN(y) ? 0 : y) + 0.3, z - 0.7);
     probe.max.set(x + 1.9, (Number.isNaN(y) ? 0 : y) + 2.8, z + 0.7);
