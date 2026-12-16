@@ -1100,7 +1100,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   // the other quests' steps (Bein HaArbayim, Shabbat, korbanot): see more-steps.ts
   const more = moreSteps({
     life, w, L, S, wp, find, props, steps, mizbeach, menorah, fire, topY, y0, cx, cz, hs,
-    spots: { ring, neStand, swStand, byFire, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between },
+    spots: { ring, neStand, swStand, byFire, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between, deshenSpot },
     lamb, placeLamb, tableParts, blood: { neCorner, swCorner, neMarks, swMarks, pool },
     tendLamps, trumpets, sound,
   });

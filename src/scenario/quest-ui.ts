@@ -21,6 +21,8 @@ const U = {
   huntStart: { he: '▶ מתחילים לחפש!', en: "▶ Let's go!" },
   huntReset: { he: 'להתחיל מחדש', en: 'Start over' },
   huntOn: { he: 'החיפוש פעיל: התקרבו לכלי והביטו בו', en: 'The hunt is on: walk up to a vessel and look at it' },
+  soon: { he: 'בקרוב', en: 'Coming soon' },
+  soonNote: { he: 'המשימה הזאת עוד בבנייה. אלה השלבים שיהיו בה:', en: 'This quest is still being built. These are the steps it will have:' },
   resetSteps: { he: 'לנקות את הסימונים', en: 'Clear the checkmarks' },
   now: { he: 'אתם כאן', en: "You're here" },
   wrongStep: { he: 'בשלב הזה לא צריך את', en: "You don't need" },
@@ -107,11 +109,12 @@ export function addQuestLog(
     <ul class="quests">
       ${QUESTS.map((q) => {
         const [n, m] = tally(q);
-        const full = m > 0 && n === m;
-        return `<li><button data-q="${q.id}">
+        const soon = q.kind === 'soon';
+        const full = !soon && m > 0 && n === m;
+        return `<li><button data-q="${q.id}" class="${soon ? 'soon' : ''}">
           <span class="qi">${q.icon}</span>
-          <span class="qt"><b>${t(q.title)}</b><i class="bar"><i style="width:${m ? (n / m) * 100 : 0}%"></i></i></span>
-          <span class="qn">${full ? '✅' : `${n}/${m}`}</span>
+          <span class="qt"><b>${t(q.title)}</b>${soon ? `<small>${t(U.soon)}</small>` : `<i class="bar"><i style="width:${m ? (n / m) * 100 : 0}%"></i></i>`}</span>
+          <span class="qn">${soon ? '🔒' : full ? '✅' : `${n}/${m}`}</span>
         </button></li>`;
       }).join('')}
     </ul>
@@ -125,7 +128,7 @@ export function addQuestLog(
     const playable = q.kind === 'scenario' && runner.indexOf(n.id) >= 0;
     const title = q.kind === 'scenario' ? stepTitle(n) : n.title;
     return `<li class="leaf${done ? ' done' : ''}${here ? ' here' : ''}">
-      <span class="ck">${done ? '✅' : '⬜'}</span>
+      <span class="ck">${done ? '✅' : q.kind === 'soon' ? '▫️' : '⬜'}</span>
       <span class="lt">${t(title)}${here ? ` <em>· ${t(U.now)}</em>` : ''}</span>
       ${playable ? `<button data-step="${n.id}" title="${t(U.play)}" aria-label="${t(U.play)}">▶</button>` : ''}
     </li>`;
@@ -153,11 +156,12 @@ export function addQuestLog(
         <span class="crumb here">${q.icon} ${t(q.title)}</span>
         <button data-a="close" class="x" aria-label="${t(U.close)}">✖</button>
       </nav>
-      <h2>${q.icon} ${t(q.title)} <small>${n}/${m}</small></h2>
+      <h2>${q.icon} ${t(q.title)} <small>${q.kind === 'soon' ? t(U.soon) : `${n}/${m}`}</small></h2>
       <p>${t(q.blurb)}${q.source ? `<br><small>📜 ${t(q.source)}</small>` : ''}</p>
       ${q.kind === 'hunt' && hunt.active ? `<p class="note">🔍 ${t(U.huntOn)}</p>` : ''}
       ${roles.length ? `<div class="roles"><span>${t(U.as)}</span>${roles.map((r) => `<button data-role="${r.id}" class="${r.id === playRole ? 'on' : ''}" title="${t(r.blurb)}">${r.icon} ${t(r.name)}</button>`).join('')}</div>` : ''}
       ${actions ? `<div class="row">${actions}</div>` : ''}
+      ${q.kind === 'soon' ? `<p class="note">${t(U.soonNote)}</p>` : ''}
       ${tree(q, q.kind === 'hunt' ? huntLeaves() : q.tree)}
       ${q.kind === 'scenario' && n > 0 ? `<div class="row"><button data-a="clear" class="link">${t(U.resetSteps)}</button></div>` : ''}`;
   };
