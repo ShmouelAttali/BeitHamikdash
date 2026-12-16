@@ -17,6 +17,7 @@ export const MODELS = {
   olive: { height: 9, yaw: 0 }, // an old olive tree, ~4.5 m
   jar: { height: 1.8, yaw: 0 }, // a clay storage jar for oil or wine
   kohen: { height: 3.05, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
+  'kohen-lod': { height: 3.05, yaw: Math.PI / 2 }, // the same Kohen at 1,800 triangles, for crowds (scripts/lod.mjs)
 } as const satisfies Record<string, { height: number; yaw: number; tint?: number }>;
 
 export type ModelName = keyof typeof MODELS;
@@ -137,4 +138,9 @@ export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alw
 /** Advance every walk cycle (call once a frame). */
 export function updateModelAnimations(dt: number): void {
   for (const m of mixers) m.update(dt);
+}
+
+/** The animation clips that came with a model (empty if none or not loaded). */
+export function modelClips(name: ModelName): AnimationClip[] {
+  return loaded.get(name)?.clips ?? [];
 }
