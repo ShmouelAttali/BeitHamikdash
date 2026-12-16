@@ -404,6 +404,7 @@ export class Person {
   private bones: Record<string, Bone> = {};
   /** The right arm's pose on top of the clip: held out (the payis finger) or bent up to hold a torch. */
   private arm: { up: number; t: number; turns: [string, number][] } | null = null;
+  private armBase = new Map<Bone, { pre: Quaternion; post: Quaternion }>();
   /** Something held upright in the right hand (a torch), kept at the hand each frame; lives in the scene. */
   held: Object3D | null = null;
   speed = 3.2; // amot per second, a calm walk
@@ -533,7 +534,18 @@ export class Person {
     const a = this.arm;
     if (a) {
       a.up += (a.t - a.up) * Math.min(1, dt * 6);
-      for (const [n, x] of a.turns) this.bones[n]?.quaternion.multiply(new Quaternion().setFromEuler(new Euler(x * a.up, 0, 0)));
+      for (const [n, x] of a.turns) {
+        const b = this.bones[n];
+        if (!b) continue;
+        // The clip doesn't always write the arm again each frame (a paused, unchanged pose), so
+        // undo last frame's turn when the bone still holds it; otherwise turns pile up and the
+        // arm spins round. Then turn from the clip's own pose.
+        const k = this.armBase.get(b);
+        if (k && b.quaternion.equals(k.post)) b.quaternion.copy(k.pre);
+        const pre = b.quaternion.clone();
+        b.quaternion.multiply(new Quaternion().setFromEuler(new Euler(x * a.up, 0, 0)));
+        this.armBase.set(b, { pre, post: b.quaternion.clone() });
+      }
     }
     const hand = this.held && this.bones.RightHand;
     if (hand) {

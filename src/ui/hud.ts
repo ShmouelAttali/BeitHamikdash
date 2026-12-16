@@ -38,6 +38,7 @@ export class Hud {
     const toolbar = document.createElement('div');
     toolbar.className = 'toolbar';
     document.body.appendChild(toolbar);
+    addMenuToggle(toolbar);
 
     const langBtn = document.createElement('button');
     langBtn.className = 'lang-btn';
@@ -123,4 +124,42 @@ export class Hud {
   fps(value: number, scale: number): void {
     if (this.fpsEl) this.fpsEl.textContent = `${value.toFixed(0)} fps · ${(scale * 100).toFixed(0)}%`;
   }
+}
+
+const MENU = { open: { he: 'תפריט', en: 'Menu' } } as const;
+
+/**
+ * On small screens (phones) the toolbar folds into one ☰ button: tapping it opens the
+ * buttons as a list, and tapping a button or anywhere else closes it again. CSS decides
+ * when the button shows (see "compact screens" in style.css).
+ */
+function addMenuToggle(toolbar: HTMLElement): void {
+  const btn = document.createElement('button');
+  btn.className = 'menu-toggle';
+  btn.textContent = '☰';
+  const setOpen = (open: boolean) => {
+    document.body.classList.toggle('tb-open', open);
+    btn.textContent = open ? '✕' : '☰';
+    btn.setAttribute('aria-expanded', String(open));
+  };
+  const render = () => btn.setAttribute('aria-label', MENU.open[lang()]);
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setOpen(!document.body.classList.contains('tb-open'));
+  });
+  for (const ev of ['touchstart', 'touchend'] as const) btn.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  // a button in the list did its job: close the list (the quality picker stays open while choosing)
+  toolbar.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('button')) setOpen(false);
+  }, true);
+  toolbar.addEventListener('change', () => setOpen(false));
+  // a tap anywhere else closes it
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target as Node;
+    if (!toolbar.contains(el) && !btn.contains(el)) setOpen(false);
+  }, true);
+  onLangChange(render);
+  render();
+  setOpen(false);
+  document.body.appendChild(btn);
 }
