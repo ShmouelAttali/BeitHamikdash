@@ -105,3 +105,35 @@
   .sc-card { padding: 10px 12px 12px; }
   .sc-card p { font-size: 13px; }
 }
+
+/* ---------- compact screens (phones): a short step card beside the ☰ menu button ---------- */
+@media (max-width: 600px), (max-height: 500px) {
+  .tamid-card {
+    top: 8px; inset-inline-start: 8px; inset-inline-end: 56px; width: auto; max-height: 42vh; overflow: auto;
+    font-size: 13px; line-height: 1.35; padding: 6px 10px 8px; border-radius: 12px;
+  }
+  .tamid-card .head { font-size: 12px; gap: 6px; }
+  .tamid-card .head .x { font-size: 13px; padding: 0 3px; }
+  .tamid-card .bar { height: 3px; margin: 4px 0 5px; }
+  /* the scenario's name, and the source line (it is read aloud), show with "What happens here?" */
+  .tamid-card .quest, .tamid-card .garments { display: none; }
+  /* the card, its arrow and the beacon do the map's job while a scenario runs */
+  body.tamid-on .minimap, body.tamid-on .guide { display: none; }
+  .tamid-card:not(:has(.about)) .src-q { display: none; }
+  .tamid-card h3 { font-size: 15px; margin: 0 0 3px; }
+  .tamid-card .hint { font-size: 14px; gap: 8px; margin-bottom: 2px; }
+  .tamid-card .hint .arrow { font-size: 20px; }
+  .tamid-card .hint .dist { font-size: 12px; min-width: 4.6em; }
+  .tamid-card .link { font-size: 12.5px; }
+  .tamid-card .about { font-size: 13px; margin: 2px 0 6px; }
+  .tamid-card .row { gap: 6px; margin-top: 2px; }
+  .tamid-card .row button { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+  /* the place name would sit under the card */
+  body.tamid-on .area-label { display: none; }
+  /* the start screen no longer needs room for a two-row toolbar */
+  .overlay { padding-top: 56px; }
+}
+@media (max-height: 500px) {
+  /* phone on its side: a narrow card on one side, the middle of the view stays open */
+  .tamid-card { inset-inline-end: auto; width: min(340px, 45vw); inset-inline-start: 8px; max-height: 48vh; }
+}
