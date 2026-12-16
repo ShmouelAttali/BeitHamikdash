@@ -2,9 +2,7 @@ export type Lang = 'he' | 'en';
 
 const strings = {
   title: { he: 'בית המקדש', en: 'The Holy Temple' },
-  subtitle: { he: 'סיור חופשי · בית שני', en: 'Free roam · Second Temple' },
-  start: { he: 'לחצו כדי להתחיל', en: 'Click to start' },
-  startTouch: { he: 'געו כדי להתחיל', en: 'Tap to start' },
+  tagline: { he: 'חיים את המקדש', en: 'Live the Mikdash' },
   helpDesktop: {
     he: 'הליכה: W A S D או החצים · הסתכלות: הזזת העכבר · ריצה: Shift · יציאה: Esc · כל המקשים: K',
     en: 'Walk: W A S D or arrows · Look: move the mouse · Run: Shift · Exit: Esc · All keys: K',

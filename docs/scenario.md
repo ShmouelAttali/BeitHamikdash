@@ -1,25 +1,32 @@
-# Scenarios: the morning Tamid
+# Scenarios
 
 Code: `src/scenario` (its own module; it only reads from `src/world` and `src/engine`).
 
 - `roles.ts`: Kohen, Kohen Gadol, Levi, Yisrael, and the Shir shel Yom for each weekday (Tamid 7:4).
 - `runner.ts`: runs a list of steps. Each step is a small async script (`go` somewhere, `press` E on something, `carry` a thing). A Kohen or Kohen Gadol runs `serve`; a Levi or Yisrael runs `levi` / `yisrael` if the step has one, and otherwise watches while `result` makes the change happen in front of them. It also keeps each role where it may stand: a Levi or Yisrael can't go into Ezrat Kohanim, and nobody goes into the Kodesh HaKodashim (that is Yom Kippur only).
 - `tamid.ts`: the 16 steps, from Mishnah Tamid and the Rambam, with sources on every step.
-- `ui.ts`: the toolbar button, the "who are you today?" picker, and the step card with an arrow, "Take me there" (T) and "Skip" / "Next" (N).
+- `ui.ts`: the step card with the source line, an arrow, "Take me there" (T) and "Skip" / "Next" (N).
 
 Anchors it uses from the world model (placeholders if missing): `anchor:payis-circle`, `anchor:lamb-room`, `anchor:deshen-spot`, `anchor:taba'ot`, `anchor:ulam-steps-top`, `anchor:duchan`, `item:tapuach`, `item:magrefah`, and door leaves with `fx.pair = 'heichal'`.
 
-Testing: open `?tamid=kohen` (or `kohenGadol`, `levi`, `yisrael`), and add `&step=N` to start at step N. In the console, `tamid.runner.goThere()` and `life.interactions.use()` walk through a step.
 
-## Quests
+## Scenarios (they replaced the quest log)
 
-- `quests.ts`: the quest list (`QUESTS`): Seder HaShachar (16 steps in 4 groups), Seder Bein HaArbayim, On Shabbat (Musaf, Lechem HaPanim, bazichin, Haazinu), Korbanot (olah, chatat, inner chatat, asham, shelamim, todah, bechor, ma'aser, bird olah and chatat, minchah), Life in the Mikdash, Pesach (coming soon) and the treasure hunt. A playable leaf's `id` is a step id from `tamid.ts` or `more-steps.ts`; finishing it checks it off (`localStorage['quest-steps']`). `prior` names the steps whose results make the world a quest starts in (the afternoon starts after the morning's ash, fire and open gates). `sun` sets the time of day per step.
-- `more-steps.ts`: the steps of the other quests, built on the Tamid's places and props. Bein HaArbayim reuses the morning steps under its own ids, in the afternoon order (Yoma 33a).
-- `quest-ui.ts`: the 📜 button (J) opens the log; P opens Seder HaShachar, H the treasure hunt. The breadcrumb (📜 All quests › quest) stays at the top. Every step has ▶ to play it alone.
-- The Menorah and the Ketoret are done only inside the service: their tools (oil jug, machta, kaf) can't be taken in free play, and during a quest only in the step that uses them (`StepDef.tools`).
-- Time of day: `src/engine/daylight.ts` moves the sun smoothly (sky, light, fog, exposure). Seder HaShachar starts in the night and the sun rises during it; Bein HaArbayim is late afternoon; free play is mid-morning.
-- `?quest=bein-haarbayim` opens a quest's page; `?tamid=<role>&step=N` still starts Seder HaShachar.
-- Life in the Mikdash (`life`): a Kohen of the incoming mishmar. Friday arrival (`lm-arrive`), Shabbat Lechem HaPanim (`lm-lechem`, `lm-bazichin`, `lm-eat`: seven loaves to the incoming, five to the outgoing, Sukkah 56a), the night in Beit HaMoked with a fade to black (`lm-sleep`), Sunday's call to the mikveh (`lm-wake`, which resets the world to before dawn), the 16 morning steps, three korbanot picked at random once a day (`localStorage['life-korbanot']`), and Bein HaArbayim. Its `tree` is a getter, so the day's korbanot show in the log.
+The start screen says "בחרו תרחיש" (choose a scenario). A scenario is one whole stretch of time,
+played straight through from its first step to its last; there is no free roam for now.
+
+- `scenarios.ts`: the list (`SCENARIOS`). Each has a role, its steps (step ids from `tamid.ts` or `more-steps.ts`), where it starts (`startAt`), the weekday whose Shir shel Yom is sung (`day`), and the time of day per step (`sun`).
+  - `weekday`: a Kohen wakes you in Beit HaMoked (`lm-wake`), Seder HaShachar, three korbanot (picked at random once per play, until the people who bring them are built), Seder Bein HaArbayim, and sleep (`lm-sleep`).
+  - `shabbat`: the outgoing mishmar's Shabbat: Seder HaShachar, Musaf, Haazinu, Lechem HaPanim and bazichin, eating, and home (`sh-home`).
+  - `yom-kippur` and `pesach`: coming soon (no steps yet, so the menu shows them locked).
+- `menu.ts`: the cards on the start screen: Start, Continue where you left off, From the start, and Back to the scenario (Esc) while one runs.
+- Saving: where a scenario is, and its steps for this play, go in `localStorage['scenario-save']` after every step. ✖ on the step card leaves the scenario, keeps the save and goes back to the start screen.
+- Read-aloud: `quotes.ts` (made by `scripts/build_quotes.py` from Sefaria's export) has a short line from the Torah, Mishnah or Rambam for each step. The step card shows it with its source; `voice.ts` reads it with the device's own voice (the Web Speech API, a Hebrew voice in Hebrew). 🔊 reads it again, 🔈/🔇 turns reading on or off (`localStorage['voice']`). Where the device has no voice for the language, the line is only shown. The music goes quieter while a line is read.
+- The Menorah and the Ketoret tools (oil jug, machta, kaf) can be taken only in the step that uses them (`StepDef.tools`).
+- Time of day: `src/engine/daylight.ts` moves the sun smoothly. Seder HaShachar starts in the night and the sun rises during it; Bein HaArbayim is late afternoon.
+- Testing: `?scenario=weekday` (or `shabbat`) starts one at once; add `&step=N` (1-based) or `&step=<step id>`. In the console, `tamid.runner.goThere()` and `life.interactions.use()` walk through a step, and `tamid.runner.next()` skips it.
+
+The Levi'im on the Duchan hold their instruments while they play (`src/world/instruments.ts`: kinor, nevel and one pair of tziltzal, Arachin 2:3-5), in the `play` pose; `crowds.play(on)` follows the music's start and stop.
 
 ## People
 

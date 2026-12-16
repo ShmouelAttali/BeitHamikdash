@@ -2,6 +2,7 @@ import { Box3, Group, Vector3 } from 'three';
 import { addPerson, Crowd, Person, seat, seeded, setCrowdShadows, type Place, type Pose } from './people';
 import type { Layout } from './temple';
 import { DUCHAN, LEVELS } from './measurements';
+import { buildInstruments, whoPlays } from './instruments';
 
 /**
  * Where the people stand, in free roam and during the quests. The player does the avodah,
@@ -28,6 +29,8 @@ export interface Crowds {
   bow(down: boolean): void;
   /** Bow down for a few seconds, then stand. */
   bowFor(seconds: number): void;
+  /** The Levi'im take up their instruments and play (or put them down). */
+  play(on: boolean): void;
   update(dt: number): void;
   /** Free spots the player should keep clear: none of the crowds stand there. */
   colliders: Box3[];
@@ -84,7 +87,9 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     lev.push(at(L.xYisrael + 0.75, z, 0, 'levi'));
     if (i % 2 === 0) lev.push(at(top + 0.5, z + 1.4, 0, 'levi'));
   }
-  const leviim = new Crowd('leviim', lev, [], 11);
+  const leviim = new Crowd('leviim', lev, ['play'], 11);
+  // their instruments, in their hands while they play (Arachin 2:3–5)
+  const instruments = buildInstruments(lev, whoPlays(lev.length));
 
   /**
    * People standing together in small groups, talking, each facing the middle of his group, with
@@ -228,6 +233,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const group = new Group();
   group.name = 'people';
   for (const c of all) group.add(c.group);
+  group.add(instruments);
   for (const w of walkers) group.add(w.root);
 
   // people stand in the way: a small box round each standing person in the courts
@@ -251,6 +257,10 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     bowFor(seconds) {
       this.bow(true);
       bowing = seconds;
+    },
+    play(on) {
+      leviim.setPose(on ? 'play' : null);
+      instruments.visible = on;
     },
     update(dt) {
       // while the people bow, the walkers stop where they are

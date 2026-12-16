@@ -62,9 +62,9 @@ export interface StepDef {
   tools?: string[];
 }
 
-/** What a run is called on the step card and the "done" card (the whole Tamid, or one quest). */
+/** What a run is called on the step card and the "done" card (the scenario being played). */
 export interface RunInfo {
-  /** The quest being played (src/scenario/quests.ts). */
+  /** The scenario being played (src/scenario/scenarios.ts). */
   quest?: string;
   icon: string;
   title: Label;
@@ -75,6 +75,8 @@ export interface RunInfo {
 export interface RunOptions {
   /** Play only these steps (indexes), in this order; the ones before each are taken as done. */
   only?: number[];
+  /** Steps of the whole run that were played already (a run picked up where it was left): the counter counts them too. */
+  before?: number;
   /** The tool the player took to start this run (it is in their hands already). */
   joined?: string;
   /**
@@ -183,7 +185,7 @@ export class ScenarioRunner {
       const i = order[k];
       upTo(i);
       const step = this.steps[i];
-      this.state = { role: info, index: i, total: this.steps.length, pos: k, count: order.length, run: o.info ?? null, step, sub: null, watching: false, finished: false };
+      this.state = { role: info, index: i, total: this.steps.length, pos: k + (o.before ?? 0), count: order.length + (o.before ?? 0), run: o.info ?? null, step, sub: null, watching: false, finished: false };
       this.emit();
       const script = info.serves ? step.serve : role === 'levi' ? step.levi : step.yisrael;
       let played = false;

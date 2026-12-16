@@ -2,7 +2,6 @@ import { lang, onLangChange, setLang, t, type StringKey } from './i18n';
 import { isTouchDevice, TIERS, type QualityTier } from '../engine/quality';
 
 export interface HudCallbacks {
-  onStart: () => void;
   onQuality: (tier: QualityTier) => void;
 }
 
@@ -12,6 +11,10 @@ const TIER_KEYS: Record<QualityTier, StringKey> = {
 
 export class Hud {
   private overlay: HTMLDivElement;
+  private head: HTMLDivElement;
+  private help: HTMLDivElement;
+  /** The start screen's menu: the scenarios to choose from (src/scenario/menu.ts fills it). */
+  readonly menu: HTMLDivElement;
   private joyBase: HTMLDivElement;
   private joyKnob: HTMLDivElement;
   private fpsEl: HTMLDivElement | null = null;
@@ -20,10 +23,16 @@ export class Hud {
   constructor(private cb: HudCallbacks, private tier: QualityTier) {
     this.overlay = document.createElement('div');
     this.overlay.className = 'overlay';
-    this.overlay.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (this.overlay.dataset.ready) this.cb.onStart();
-    });
+    // clicks on the menu don't reach the scene behind it
+    for (const ev of ['click', 'touchend'] as const) this.overlay.addEventListener(ev, (e) => e.stopPropagation());
+    this.overlay.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    this.head = document.createElement('div');
+    this.head.className = 'head';
+    this.menu = document.createElement('div');
+    this.menu.className = 'menu';
+    this.help = document.createElement('div');
+    this.help.className = 'help';
+    this.overlay.append(this.head, this.menu, this.help);
     document.body.appendChild(this.overlay);
 
     const toolbar = document.createElement('div');
@@ -86,11 +95,9 @@ export class Hud {
 
   private renderOverlay(): void {
     const ready = !!this.overlay.dataset.ready;
-    this.overlay.innerHTML = `
-      <h1>${t('title')}</h1>
-      <div class="sub">${t('subtitle')}</div>
-      ${ready ? `<div class="go">${t(this.touch ? 'startTouch' : 'start')}</div>` : '<div class="loading">…</div>'}
-      <div class="help">${t(this.touch ? 'helpTouch' : 'helpDesktop')}</div>`;
+    this.head.innerHTML = `<h1>${t('title')}</h1><div class="sub">${t('tagline')}</div>`;
+    this.menu.hidden = !ready;
+    this.help.innerHTML = `${ready ? '' : '<div class="loading">…</div>'}${t(this.touch ? 'helpTouch' : 'helpDesktop')}`;
   }
 
   setReady(): void {

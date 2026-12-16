@@ -786,15 +786,15 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
     }),
     W({
       id: 'lm-wake',
-      title: L('יום ראשון: השכמה וטבילה', 'Sunday: waking up and the mikveh'),
+      title: L('השכמה וטבילה', 'Waking up and the mikveh'),
       about: L(
-        'עוד לפני עלות השחר הממונה דופק בדלת: "מי שרוצה לתרום את המזבח, יבוא ויטבול!" יורדים במדרגות שמתחת לבית המוקד אל המקווה, טובלים, מתלבשים ומתחממים ליד המדורה.',
-        'Before dawn the memuneh knocks on the door: "Whoever wants to clear the Mizbeach, come and immerse!" Down the stairs under Beit HaMoked to the mikveh, immerse, dress, and warm up by the fire.',
+        'עוד לפני עלות השחר כהן מעיר אתכם: "מי שרוצה לתרום את המזבח משכים וטובל לפני שהממונה בא!" יורדים במדרגות שמתחת לבית המוקד אל המקווה, טובלים, מתלבשים ומתחממים ליד המדורה.',
+        'Before dawn a Kohen wakes you: "Whoever wants to clear the Mizbeach rises and immerses before the memuneh comes!" Down the stairs under Beit HaMoked to the mikveh, immerse, dress, and warm up by the fire.',
       ),
       source: L('תמיד א, ב; מידות א, ט', 'Tamid 1:2; Middot 1:9'),
       serve: async (c) => {
         k.resetMorning();
-        c.say(L('✊ טוק טוק! "מי שרוצה לתרום את המזבח, יבוא ויטבול!"', '✊ Knock knock! "Whoever wants to clear the Mizbeach, come and immerse!"'), 'note');
+        c.say(L('👋 "קומו, קומו! מי שרוצה לתרום את המזבח, ישכים ויטבול לפני שהממונה בא"', '👋 "Get up, get up! Whoever wants to clear the Mizbeach, rise and immerse before the memuneh comes"'), 'note');
         await c.go(mikveh, L('רדו אל המקווה, בפינה הצפונית-מערבית של בית המוקד', 'Go down to the mikveh, in the north-west corner of Beit HaMoked'), 3.5);
         const s = c.spot(mikveh.x, mikveh.y, mikveh.z, [4, 3, 4]);
         await c.press(s, L('לטבול', 'Immerse'), L('לחצו E כדי לטבול במקווה', 'Press E to immerse in the mikveh'), { where: mikveh, range: 7 });
@@ -803,6 +803,23 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
         await c.sleep(1800);
       },
       result: () => k.resetMorning(),
+    }),
+    W({
+      id: 'sh-home',
+      title: L('הביתה', 'Going home'),
+      about: L(
+        'אחרי המוסף וחלוקת לחם הפנים, המשמר היוצא מסיים את השבוע שלו. בשבת מוסיפים ברכה אחת למשמר היוצא: "מי ששיכן את שמו בבית הזה, הוא ישכין ביניכם אהבה ואחווה ושלום וריעות". יוצאים מהעזרה אל הר הבית והביתה, והמשמר הנכנס נשאר לעבודת בין הערביים.',
+        'After the Musaf and the sharing of the Lechem HaPanim, the outgoing mishmar ends its week. On Shabbat one more blessing is said for the outgoing mishmar: "May He who made His Name dwell in this House make love, brotherhood, peace and friendship dwell among you." Out of the Azara to Har HaBayit and home, while the incoming mishmar stays for the afternoon service.',
+      ),
+      source: L('תמיד ה, א; ברכות יב א', 'Tamid 5:1; Berachot 12a'),
+      serve: async (c) => {
+        const gate = S(Lo.ENE - 4, Lo.C, -90);
+        c.say(L('🤝 "מי ששיכן את שמו בבית הזה, הוא ישכין ביניכם אהבה ואחווה ושלום וריעות"', '🤝 "May He who made His Name dwell in this House make love, brotherhood, peace and friendship dwell among you"'), 'note');
+        await c.go(gate, L('צאו דרך שער ניקנור ועזרת הנשים אל השער המזרחי', 'Go out through the Nikanor Gate and Ezrat Nashim to the eastern gate'), 4);
+        const s2 = c.spot(gate.x + 2.5, gate.y, gate.z, [1, 6, 10]);
+        await c.press(s2, L('לצאת הביתה', 'Go home'), L('הביטו בשער ולחצו E כדי לצאת אל הר הבית', 'Look at the gate and press E to go out to Har HaBayit'), { where: gate, range: 9 });
+        c.chime(0.25);
+      },
     }),
   ];
 
@@ -813,7 +830,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
     veil.textContent = '💤';
     document.body.append(veil);
     requestAnimationFrame(() => (veil.style.opacity = '1'));
-    c.say(L('💤 לילה טוב… השבת יוצאת, ואתם ישנים עד שהממונה בא לפני עלות השחר', '💤 Good night… Shabbat ends, and you sleep until the memuneh comes before dawn'), 'note');
+    c.say(L('💤 לילה טוב… ישנים עד שיעירו אתכם שוב לפני עלות השחר', '💤 Good night… you sleep until they wake you again before dawn'), 'note');
     try {
       await c.sleep(3500);
     } finally {
