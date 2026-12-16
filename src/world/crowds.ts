@@ -1,7 +1,7 @@
 import { Box3, Group, Vector3 } from 'three';
 import { Crowd, seeded, setCrowdShadows, type Place, type Pose } from './people';
 import type { Layout } from './temple';
-import { DUCHAN } from './measurements';
+import { DUCHAN, LEVELS } from './measurements';
 
 /**
  * Where the people stand, in free roam and during the quests. The player does the avodah,
@@ -39,29 +39,30 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const thin = o.low ? 0.5 : 1;
   const avoid = o.avoid ?? [];
   const probe = new Box3();
-  const free = (x: number, z: number) => {
+  const free = (x: number, z: number, floorY?: number) => {
     if (!avoid.every((a) => Math.hypot(x - a.x, z - a.z) > a.r)) return false;
     // not inside a wall, pillar or chamber (room to lie down too, for bowing)
-    const y = ground(x, z);
+    const y = floorY ?? ground(x, z);
     probe.min.set(x - 1.9, (Number.isNaN(y) ? 0 : y) + 0.3, z - 0.7);
     probe.max.set(x + 1.9, (Number.isNaN(y) ? 0 : y) + 2.8, z + 0.7);
     return !(o.solid ?? []).some((b) => b.intersectsBox(probe));
   };
-  const at = (x: number, z: number, yaw: number, dress: Place['dress'], pose?: Pose): Place => {
-    const y = ground(x, z);
+  const at = (x: number, z: number, yaw: number, dress: Place['dress'], pose?: Pose, floorY?: number): Place => {
+    const y = floorY ?? ground(x, z);
     return { x, y: Number.isNaN(y) ? 0 : y, z, yaw, dress, pose };
   };
   /** Rows of people across a rectangle, with a little jitter so they don't look like soldiers. */
   // rows are deep enough (along x, the way they face) for each to bow down full length
-  const rows = (x0: number, x1: number, z0: number, z1: number, stepX: number, stepZ: number, yaw: number, dress: Place['dress'], keep: (x: number, z: number) => boolean = () => true, fill = 1): Place[] => {
+  // `floorY`: stand on this floor (the courts have chambers under them, and ground() finds those)
+  const rows = (x0: number, x1: number, z0: number, z1: number, stepX: number, stepZ: number, yaw: number, dress: Place['dress'], keep: (x: number, z: number) => boolean = () => true, fill = 1, floorY?: number): Place[] => {
     const out: Place[] = [];
     for (let x = x0; x <= x1; x += stepX) {
       for (let z = z0; z <= z1; z += stepZ) {
         if (rnd() > thin * fill) continue;
         const px = x + (rnd() - 0.5) * 0.4;
         const pz = z + (rnd() - 0.5) * stepZ * 0.4;
-        if (!keep(px, pz) || !free(px, pz)) continue;
-        out.push(at(px, pz, yaw + (rnd() - 0.5) * 40, dress));
+        if (!keep(px, pz) || !free(px, pz, floorY)) continue;
+        out.push(at(px, pz, yaw + (rnd() - 0.5) * 40, dress, undefined, floorY));
       }
     }
     return out;
@@ -79,13 +80,13 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
 
   // --- Ezrat Yisrael: the Ma'amad and the people, facing west toward the Mizbeach and the Heichal ---
   // keep the walk from the Nikanor Gate in the middle clear, and the player's own place south of it
-  const ey = rows(L.xYisrael + 4.6, L.AE - 2, L.ZN + 6, L.ZS - 6, 4.2, 2.4, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 7 && !(z > L.C && z < L.C + 15));
+  const ey = rows(L.xYisrael + 4.6, L.AE - 2, L.ZN + 6, L.ZS - 6, 4.2, 2.4, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 7 && !(z > L.C && z < L.C + 15), 1, LEVELS.ezratYisrael);
   const ezratYisrael = new Crowd('ezrat-yisrael', ey, ['bow'], 3);
 
   // --- Ezrat Nashim: people standing about, more of them near the 15 steps and the Nikanor Gate ---
   const ch = 40; // the corner chambers
-  const en = rows(L.ENW + 5, L.ENW + 40, L.ZN + ch + 3, L.ZS - ch - 3, 4.2, 2.6, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 6, 0.45)
-    .concat(rows(L.ENW + 48, L.ENE - 10, L.ZN + 10, L.ZS - 10, 9, 9, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 6, 0.35));
+  const en = rows(L.ENW + 5, L.ENW + 40, L.ZN + ch + 3, L.ZS - ch - 3, 4.2, 2.6, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 6, 0.45, LEVELS.ezratNashim)
+    .concat(rows(L.ENW + 48, L.ENE - 10, L.ZN + 10, L.ZS - 10, 9, 9, 180, 'yisrael', (_x, z) => Math.abs(z - L.C) > 6, 0.35, LEVELS.ezratNashim));
   const ezratNashim = new Crowd('ezrat-nashim', en, ['bow'], 9);
 
   // --- Kohanim along the north and south walls of Ezrat Kohanim, east of the Mizbeach ---
