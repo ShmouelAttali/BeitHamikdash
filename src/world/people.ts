@@ -1,0 +1,520 @@
+import {
+  AnimationMixer,
+  Bone,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Euler,
+  Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  MeshStandardMaterial,
+  Object3D,
+  Quaternion,
+  SkinnedMesh,
+  Vector3,
+  type Material,
+} from 'three';
+import { model, modelClips, walkCycle } from './models';
+
+/**
+ * People in the Mikdash, all made from the one generated Kohen (public/models/kohen.glb).
+ *
+ * - Crowds are baked: the rig is posed once (standing, bowed down, sitting, asleep), the skin is
+ *   frozen into a plain mesh, and each crowd is one InstancedMesh per pose (one draw call for a
+ *   whole courtyard). Each person gets his own clothes colour, height and turn.
+ * - The few who move (a Kohen beside the player at the payis, at the gate) are `Person`s:
+ *   a full rigged copy with the walking clip, that can walk to a spot and lift an arm.
+ *
+ * Clothes: Kohanim wear the white linen garments as the model has them. Everyone else gets the
+ * white of the robe recoloured to wool and linen colours of the time, and the coloured avnet
+ * (which only Kohanim wear) turned into a plain sash. Skin and hair keep the texture's colours.
+ */
+
+export type Dress = 'kohen' | 'levi' | 'yisrael';
+export type Pose = 'stand' | 'bow' | 'sit' | 'sleep' | 'hand';
+
+/** Muted dyes: undyed wool, linen, madder, walnut, indigo, olive, grey. */
+const CLOTH: Record<Exclude<Dress, 'kohen'>, number[]> = {
+  // ASSUMPTION: the Levi'im in plain light garments, all alike, so they read as one choir
+  levi: [0xd9cfb8, 0xd4c9ae, 0xdcd2bd],
+  yisrael: [0xb9a283, 0x8c6a4c, 0x6d6255, 0x5b6476, 0x7d7656, 0x9b8f7a, 0xc8b99a, 0x7a4f3f, 0x4f5a66, 0xa59a86, 0x8f7f63, 0x6a5040],
+};
+const SASH = [0x5a4632, 0x3f352b, 0x6b5a45, 0x4a4038, 0x70553a];
+
+// ---------------- clothes ----------------
+
+/**
+ * The model's own material with the robe recoloured. `instanced`: the colours come from
+ * per-instance attributes (aCloth, aSash); otherwise from the given colours.
+ */
+function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: boolean, cloth = 0xffffff, sash = 0xffffff): MeshStandardMaterial {
+  const m = base.clone();
+  if (dress === 'kohen') return m;
+  const uCloth = { value: new Color(cloth) };
+  const uSash = { value: new Color(sash) };
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uCloth = uCloth;
+    s.uniforms.uSash = uSash;
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vCloth; varying vec3 vSash;
+        ${instanced ? 'attribute vec3 aCloth; attribute vec3 aSash;' : 'uniform vec3 uCloth; uniform vec3 uSash;'}`,
+      )
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${instanced ? 'vCloth = aCloth; vSash = aSash;' : 'vCloth = uCloth; vSash = uSash;'}`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCloth; varying vec3 vSash;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          vec3 c = diffuseColor.rgb;
+          float mx = max(c.r, max(c.g, c.b));
+          float mn = min(c.r, min(c.g, c.b));
+          float sat = (mx - mn) / max(mx, 1e-3);
+          float lum = dot(c, vec3(0.3, 0.55, 0.15));
+          // the white linen: bright and grey
+          float white = smoothstep(0.18, 0.32, mn) * (1.0 - smoothstep(0.1, 0.22, sat));
+          // the avnet's colours: strongly saturated, or bluer than skin ever is
+          float dyed = max(smoothstep(0.62, 0.75, sat) * step(c.g, c.r * 0.2), step(c.r * 1.05, c.b) * smoothstep(0.25, 0.4, sat));
+          vec3 robe = vCloth * clamp(lum * 1.35, 0.0, 1.2);
+          diffuseColor.rgb = mix(c, robe, white);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vSash * (0.6 + lum), dyed * (1.0 - white));
+        }`,
+      );
+  };
+  m.customProgramCacheKey = () => `dress-${dress}-${instanced}`;
+  return m;
+}
+
+// ---------------- poses ----------------
+
+interface Rig {
+  root: Object3D;
+  mesh: SkinnedMesh;
+  bones: Record<string, Bone>;
+  rest: Map<Bone, Quaternion>;
+  hips0: Vector3;
+  mixer: AnimationMixer | null;
+}
+
+let rigCache: Rig | null = null;
+function rig(): Rig | null {
+  if (rigCache) return rigCache;
+  const root = model('kohen-lod') ?? model('kohen');
+  if (!root) return null;
+  let mesh: SkinnedMesh | null = null;
+  const bones: Record<string, Bone> = {};
+  root.traverse((o) => {
+    if ((o as SkinnedMesh).isSkinnedMesh) mesh = o as SkinnedMesh;
+    if ((o as Bone).isBone) bones[o.name] = o as Bone;
+  });
+  if (!mesh) return null;
+  const rest = new Map<Bone, Quaternion>();
+  for (const b of Object.values(bones)) rest.set(b, b.quaternion.clone());
+  rigCache = { root, mesh, bones, rest, hips0: bones.Hips?.position.clone() ?? new Vector3(), mixer: null };
+  return rigCache;
+}
+
+/** Rotate a bone by small Euler angles (radians) on top of where it is. */
+function turn(b: Bone | undefined, x: number, y = 0, z = 0): void {
+  if (!b) return;
+  b.quaternion.multiply(new Quaternion().setFromEuler(new Euler(x, y, z)));
+}
+
+/** The arms-down pose from the walking clip, with the legs back together. */
+function standPose(r: Rig): void {
+  for (const [b, q] of r.rest) b.quaternion.copy(q);
+  r.bones.Hips?.position.copy(r.hips0);
+  // the clip's first frame has the arms down at the sides
+  const clip = modelClips('kohen')[0];
+  if (clip) {
+    r.mixer ??= new AnimationMixer(r.root);
+    r.mixer.stopAllAction();
+    const a = r.mixer.clipAction(clip);
+    a.reset().play();
+    r.mixer.setTime(0);
+    // keep only the upper body from the clip; the legs go back to standing
+    for (const n of ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase']) {
+      const b = r.bones[n];
+      if (b) b.quaternion.copy(r.rest.get(b)!);
+    }
+    r.bones.Hips?.position.copy(r.hips0);
+    for (const n of ['Spine', 'Spine01', 'Spine02', 'neck', 'Head']) {
+      const b = r.bones[n];
+      if (b) b.quaternion.copy(r.rest.get(b)!);
+    }
+  }
+}
+
+/**
+ * Bone turns per pose, in radians, tuned by eye on the Meshy rig: on every leg and arm bone
+ * +X swings a thigh or shin backward and an arm forward, and bends the spine forward.
+ */
+export const POSE_TUNING: Record<Pose, Record<string, [number, number, number]>> = {
+  stand: {},
+  // hishtachava'ah, "spreading out hands and feet until he lies on his face on the ground"
+  // (Rambam, Tefillah 5:13): baked standing with the arms up over the head, then laid face down
+  bow: { LeftArm: [2.9, 0, 0], RightArm: [2.9, 0, 0] },
+  // sitting on a bench: thighs forward, shins down, hands on the knees
+  sit: { LeftUpLeg: [-1.5, 0, 0], RightUpLeg: [-1.5, 0, 0], LeftLeg: [1.5, 0, 0], RightLeg: [1.5, 0, 0], LeftArm: [0.5, 0, 0], RightArm: [0.5, 0, 0], LeftForeArm: [0.6, 0, 0], RightForeArm: [0.6, 0, 0] },
+  // asleep on his back, knees a little bent (laid down after baking)
+  sleep: { LeftUpLeg: [-0.2, 0, 0], RightUpLeg: [-0.2, 0, 0], LeftLeg: [0.35, 0, 0], RightLeg: [0.35, 0, 0] },
+  // one hand held out (the payis finger)
+  hand: { RightArm: [1.3, 0, 0], RightForeArm: [0.5, 0, 0] },
+};
+
+function applyPose(r: Rig, pose: Pose): void {
+  standPose(r);
+  for (const [n, [x, y, z]] of Object.entries(POSE_TUNING[pose])) turn(r.bones[n], x, y, z);
+}
+
+/** Freeze the skinned mesh in a pose into a plain geometry, in the model's own (catalogue-sized) space. */
+function bake(pose: Pose): BufferGeometry | null {
+  const r = rig();
+  if (!r) return null;
+  applyPose(r, pose);
+  r.root.updateMatrixWorld(true);
+  r.mesh.skeleton.update();
+  const src = r.mesh.geometry;
+  const n = src.attributes.position.count;
+  const pos = new Float32Array(n * 3);
+  const nor = new Float32Array(n * 3);
+  const p = new Vector3();
+  const q = new Vector3();
+  const toRoot = new Matrix4().copy(r.root.matrixWorld).invert().multiply(r.mesh.matrixWorld);
+  const srcPos = src.attributes.position;
+  const srcNor = src.attributes.normal;
+  // skinning is linear: skin(p + n) - skin(p) is the turned normal
+  const shifted = new BufferAttribute(new Float32Array(n * 3), 3);
+  for (let i = 0; i < n; i++) shifted.setXYZ(i, srcPos.getX(i) + srcNor.getX(i) * 0.01, srcPos.getY(i) + srcNor.getY(i) * 0.01, srcPos.getZ(i) + srcNor.getZ(i) * 0.01);
+  for (let i = 0; i < n; i++) {
+    r.mesh.getVertexPosition(i, p);
+    p.applyMatrix4(toRoot);
+    pos.set([p.x, p.y, p.z], i * 3);
+  }
+  src.setAttribute('position', shifted);
+  for (let i = 0; i < n; i++) {
+    r.mesh.getVertexPosition(i, q);
+    q.applyMatrix4(toRoot);
+    q.x -= pos[i * 3];
+    q.y -= pos[i * 3 + 1];
+    q.z -= pos[i * 3 + 2];
+    q.normalize();
+    nor.set([q.x, q.y, q.z], i * 3);
+  }
+  src.setAttribute('position', srcPos);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('normal', new BufferAttribute(nor, 3));
+  if (src.attributes.uv) g.setAttribute('uv', src.attributes.uv);
+  g.setIndex(src.index);
+  // lying down: face down with the head forward (+X) to bow, on the back with the head at -X to sleep
+  if (pose === 'bow') g.rotateZ(-Math.PI / 2);
+  if (pose === 'sleep') g.rotateZ(Math.PI / 2);
+  // stand on y = 0 (a pose can lower or raise the feet); a lying body is centred on its place
+  g.computeBoundingBox();
+  const bb = g.boundingBox!;
+  const lying = pose === 'bow' || pose === 'sleep';
+  g.translate(lying ? -(bb.min.x + bb.max.x) / 2 : 0, -bb.min.y, lying ? -(bb.min.z + bb.max.z) / 2 : 0);
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+
+const baked = new Map<Pose, BufferGeometry | null>();
+function posed(pose: Pose): BufferGeometry | null {
+  if (!baked.has(pose)) baked.set(pose, bake(pose));
+  return baked.get(pose)!;
+}
+
+function baseMaterial(): MeshStandardMaterial | null {
+  const r = rig();
+  return r ? (r.mesh.material as MeshStandardMaterial) : null;
+}
+
+// ---------------- crowds ----------------
+
+/** Crowds cast shadows (off on low-quality devices: each shadow pass draws everyone again). */
+let castShadows = true;
+export function setCrowdShadows(on: boolean): void {
+  castShadows = on;
+}
+
+export interface Place {
+  x: number;
+  y: number;
+  z: number;
+  /** Degrees; 0 faces +X (east), 90 faces north (-Z), like the scenario spots. */
+  yaw: number;
+  dress: Dress;
+  pose?: Pose;
+  /** 1 = the catalogue height. */
+  scale?: number;
+}
+
+/** A deterministic random for repeatable crowds. */
+export function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/**
+ * A crowd: one InstancedMesh per dress and pose. `setPose` switches everybody between poses
+ * that were baked for them (e.g. standing and bowing).
+ */
+export class Crowd {
+  readonly group = new Group();
+  /** Everyone in their own pose. */
+  private own: InstancedMesh[] = [];
+  /** Everyone in one pose, shown instead by setPose. */
+  private shared = new Map<Pose, InstancedMesh[]>();
+  private places: Place[];
+
+  constructor(name: string, places: Place[], extraPoses: Pose[] = [], seed = 7) {
+    this.group.name = `people:${name}`;
+    this.places = places;
+    const base = baseMaterial();
+    if (!base) return;
+    const rnd = seeded(seed);
+    const looks = places.map((p) => ({
+      cloth: new Color(p.dress === 'kohen' ? 0xffffff : CLOTH[p.dress][Math.floor(rnd() * CLOTH[p.dress].length)]),
+      sash: new Color(SASH[Math.floor(rnd() * SASH.length)]),
+      scale: (p.scale ?? 1) * (0.94 + rnd() * 0.1),
+    }));
+    const mats = new Map<Dress, MeshStandardMaterial>();
+    const matFor = (d: Dress) => mats.get(d) ?? mats.set(d, dressMaterial(base, d, true)).get(d)!;
+    const build = (idx: number[], pose: Pose, dress: Dress, tag: string) => {
+      const geo = posed(pose);
+      if (!geo || !idx.length) return null;
+      const mesh = new InstancedMesh(geo.clone(), matFor(dress), idx.length);
+      mesh.name = `people:${name}:${tag}`;
+      mesh.castShadow = castShadows;
+      mesh.receiveShadow = true;
+      const cloth = new Float32Array(idx.length * 3);
+      const sash = new Float32Array(idx.length * 3);
+      const m = new Matrix4();
+      const q = new Quaternion();
+      const up = new Vector3(0, 1, 0);
+      idx.forEach((pi, i) => {
+        const p = places[pi];
+        const l = looks[pi];
+        q.setFromAxisAngle(up, (p.yaw * Math.PI) / 180);
+        m.compose(new Vector3(p.x, p.y, p.z), q, new Vector3(l.scale, l.scale, l.scale));
+        mesh.setMatrixAt(i, m);
+        l.cloth.toArray(cloth, i * 3);
+        l.sash.toArray(sash, i * 3);
+      });
+      mesh.geometry.setAttribute('aCloth', new InstancedBufferAttribute(cloth, 3));
+      mesh.geometry.setAttribute('aSash', new InstancedBufferAttribute(sash, 3));
+      mesh.computeBoundingSphere();
+      this.group.add(mesh);
+      return mesh;
+    };
+    const groups = new Map<string, number[]>();
+    places.forEach((p, i) => {
+      const k = `${p.dress}:${p.pose ?? 'stand'}`;
+      groups.set(k, [...(groups.get(k) ?? []), i]);
+    });
+    for (const [k, idx] of groups) {
+      const [dress, pose] = k.split(':') as [Dress, Pose];
+      const m = build(idx, pose, dress, k);
+      if (m) this.own.push(m);
+    }
+    for (const pose of extraPoses) {
+      const list: InstancedMesh[] = [];
+      for (const dress of new Set(places.map((p) => p.dress))) {
+        const idx = places.map((p, i) => (p.dress === dress ? i : -1)).filter((i) => i >= 0);
+        const m = build(idx, pose, dress, `${dress}:${pose}:all`);
+        if (m) {
+          m.visible = false;
+          list.push(m);
+        }
+      }
+      this.shared.set(pose, list);
+    }
+  }
+
+  get count(): number {
+    return this.places.length;
+  }
+
+  /** Everyone in one of the extra poses at once, or back to their own (null). */
+  setPose(pose: Pose | null): void {
+    const extra = pose ? this.shared.get(pose) : undefined;
+    for (const m of this.own) m.visible = !extra;
+    for (const [p, list] of this.shared) for (const m of list) m.visible = !!extra && p === pose;
+  }
+}
+
+// ---------------- one person who moves ----------------
+
+const _v = new Vector3();
+
+/** A rigged person who can walk to a place, turn, and lift a hand. */
+export class Person {
+  readonly root = new Group();
+  private walk: { set(speed: number): void; stop(): void } | null = null;
+  private moving = false;
+  private legs: [Bone, Quaternion][] = [];
+  private target: Vector3 | null = null;
+  private resolve: (() => void) | null = null;
+  private yaw = 0;
+  private bones: Record<string, Bone> = {};
+  private arm: { bone: Bone; q0: Quaternion; up: number; t: number } | null = null;
+  /** Something held upright in the right hand (a torch), kept at the hand each frame; lives in the scene. */
+  held: Object3D | null = null;
+  speed = 3.2; // amot per second, a calm walk
+  ground: ((x: number, z: number) => number) | null = null;
+
+  /** `lod`: the light copy (for people a few amot away, like a circle of Kohanim). */
+  constructor(dress: Dress = 'kohen', seed = 1, lod = false) {
+    this.root.name = `person:${dress}`;
+    const name = lod && model('kohen-lod') ? 'kohen-lod' : 'kohen';
+    const m = model(name);
+    const base = baseMaterial();
+    if (!m || !base) return;
+    const rnd = seeded(seed);
+    const mat = dressMaterial(
+      base,
+      dress,
+      false,
+      dress === 'kohen' ? 0xffffff : CLOTH[dress][Math.floor(rnd() * CLOTH[dress].length)],
+      SASH[Math.floor(rnd() * SASH.length)],
+    );
+    m.traverse((o) => {
+      if ((o as Bone).isBone) this.bones[o.name] = o as Bone;
+      const mesh = o as SkinnedMesh;
+      if (!mesh.isMesh) return;
+      mesh.material = mat as Material;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false; // skinned bounds don't follow the walk
+    });
+    m.scale.multiplyScalar(0.95 + rnd() * 0.08);
+    this.root.add(m);
+    this.walk = walkCycle(name, m, 2.4, { alwaysOn: true, restWhenStill: true });
+    this.walk?.set(0);
+    // standing still, the legs go back together (the clip's first frame is mid-stride)
+    for (const n of ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']) {
+      const b = this.bones[n];
+      if (b) this.legs.push([b, b.quaternion.clone()]);
+    }
+  }
+
+  /** Take him out of the world. */
+  remove(): void {
+    this.walk?.stop();
+    this.root.removeFromParent();
+    this.held?.removeFromParent();
+    people.delete(this);
+    this.resolve?.();
+    this.resolve = null;
+  }
+
+  get available(): boolean {
+    return this.root.children.length > 0;
+  }
+
+  place(x: number, y: number, z: number, yawDeg: number): this {
+    this.root.position.set(x, y, z);
+    this.face(yawDeg);
+    this.target = null;
+    this.resolve?.();
+    this.resolve = null;
+    return this;
+  }
+
+  /** Turn to face a direction (degrees, 0 = east, 90 = north). */
+  face(yawDeg: number): void {
+    this.yaw = (yawDeg * Math.PI) / 180;
+    this.root.rotation.y = this.yaw;
+  }
+
+  faceTowards(x: number, z: number): void {
+    this.face((Math.atan2(-(z - this.root.position.z), x - this.root.position.x) * 180) / Math.PI);
+  }
+
+  /** Walk in a straight line to (x, z); resolves on arrival. */
+  walkTo(x: number, z: number): Promise<void> {
+    this.resolve?.();
+    this.target = new Vector3(x, 0, z);
+    return new Promise((r) => (this.resolve = r));
+  }
+
+  /** Raise (or lower) the right hand, e.g. a finger held out at the payis. */
+  raiseHand(up = true): void {
+    const b = this.bones.RightArm;
+    if (!b) return;
+    this.arm ??= { bone: b, q0: b.quaternion.clone(), up: 0, t: 0 };
+    this.arm.t = up ? 1 : 0;
+  }
+
+  update(dt: number): void {
+    if (!this.available) return;
+    let speed = 0;
+    if (this.target) {
+      const p = this.root.position;
+      _v.set(this.target.x - p.x, 0, this.target.z - p.z);
+      const d = _v.length();
+      if (d < 0.05) {
+        this.target = null;
+        const r = this.resolve;
+        this.resolve = null;
+        r?.();
+      } else {
+        const step = Math.min(d, this.speed * dt);
+        _v.multiplyScalar(1 / d);
+        p.addScaledVector(_v, step);
+        this.root.rotation.y = Math.atan2(-_v.z, _v.x);
+        speed = step / Math.max(dt, 1e-3);
+      }
+      if (this.ground) {
+        const g = this.ground(p.x, p.z);
+        if (!Number.isNaN(g)) p.y = g;
+      }
+    }
+    this.moving = speed > 0.05;
+    this.walk?.set(speed);
+  }
+
+  /** After the walk clip has run this frame: the raised arm goes on top of it. */
+  afterAnimation(dt: number): void {
+    if (!this.moving) for (const [b, q] of this.legs) b.quaternion.copy(q);
+    const a = this.arm;
+    if (a) {
+      a.up += (a.t - a.up) * Math.min(1, dt * 6);
+      a.bone.quaternion.multiply(new Quaternion().setFromEuler(new Euler(1.8 * a.up, 0, 0))); // held out forward
+    }
+    const hand = this.held && this.bones.RightHand;
+    if (hand) {
+      this.root.updateMatrixWorld(true);
+      hand.getWorldPosition(this.held!.position);
+      this.held!.position.y -= 0.6; // the grip is a little way up the stick
+    }
+  }
+}
+
+/** Everyone who moves; call `updatePeople` once a frame after `updateModelAnimations`. */
+export const people = new Set<Person>();
+export function addPerson(p: Person): Person {
+  people.add(p);
+  return p;
+}
+export function updatePeople(dt: number): void {
+  for (const p of people) p.update(dt);
+}
+export function afterPeopleAnimation(dt: number): void {
+  for (const p of people) p.afterAnimation(dt);
+}
+
+/** For tuning poses in the console: re-bake a pose after editing POSE_TUNING. */
+export function rebake(pose: Pose): BufferGeometry | null {
+  baked.delete(pose);
+  return posed(pose);
+}

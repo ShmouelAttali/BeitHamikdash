@@ -16,6 +16,8 @@ import { ashBed, ashHeap, ashPuff, charcoal } from './ash';
 import { SHIR_SHEL_YOM, type Role } from './roles';
 import type { Ctx, Spot, StepDef, Zones } from './runner';
 import { moreSteps } from './more-steps';
+import { bowDown } from '../world/crowds';
+import { Helpers } from './helpers';
 
 /**
  * The morning Tamid, step by step, following Mishnah Tamid and the Rambam
@@ -89,7 +91,10 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const ring = fromAnchor("anchor:taba'ot", S(cx - 12, ringsZ0 - 3, 180, y0));
   const neStand = S(cx + M.base / 2 + 1.5, mzNorth - 1.5, undefined, y0);
   const swStand = S(cx - M.base / 2 - 1.5, zSouth + 1.5, undefined, y0);
-  const heichalGate = S(Lo.hallEast + 11, Lo.C, 90, Lo.heichalFloor);
+  // the small northern door in the Ulam's west wall, and inside the Heichal behind the great gate
+  // (out of the way of the inner leaves, which swing into the house)
+  const pishpashSpot = S(Lo.hallEast + 6 + 2.5, Lo.C - 16, 90, Lo.heichalFloor);
+  const insideGate = S(Lo.hallEast - 7.5, Lo.C - 1.5, -90, Lo.heichalFloor);
   const hz = hazahav ? wp(hazahav) : new Vector3((Lo.hallEast + Lo.hallWest) / 2 + 6, Lo.heichalFloor, Lo.C);
   const hazahavSpot = S(hz.x + 2, hz.z, 90, Lo.heichalFloor);
   const mn = menorah ? new Box3().setFromObject(menorah).getCenter(new Vector3()) : new Vector3(hz.x - 6, Lo.heichalFloor, Lo.C + 5);
@@ -106,6 +111,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const duchanAt = duchanA ? wp(duchanA) : new Vector3(Lo.xYisrael + 1.25, y0, Lo.C);
   const duchan = S(duchanAt.x + 3, duchanAt.z + 6, 90);
   const nikanor = S(Lo.AE - 2.5, Lo.C, -90);
+
+  // the other Kohanim, beside the player where the Mishnah has more than one
+  const helpers = new Helpers(life, w.ground);
 
   // ---------- things that change in the world ----------
   const props = new Group();
@@ -392,22 +400,38 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   /** A payis: everyone holds out a finger, the memuneh picks a number and counts round the circle. */
   const payis = async (c: Ctx, won: Label) => {
     await c.go(gazit, L('לכו אל לשכת הגזית, למקום הפייס', 'Walk to Lishkat HaGazit, to the payis'), 4);
+    // the Kohanim of the beit av stand round in a circle, the memuneh in the middle
+    const me = life.eye;
+    const away = Math.hypot(me.x - gazit.x, me.z - gazit.z) > 1 ? me : { x: gazit.x + 3, z: gazit.z };
+    const circle = helpers.payisCircle(gazit.x, gazit.z, away.x, away.z);
+    c.onEnd(() => circle.remove());
     const s = c.spot(gazit.x, gazit.y, gazit.z, [3, 4, 3]);
     await c.press(s, L('הוציאו אצבע', 'Hold out a finger'), L('עומדים במעגל. הביטו באמצע ולחצו E כדי להוציא אצבע', 'Stand in the circle. Look at the middle and press E to hold out a finger'), { where: gazit });
     const hand = payisHand();
     c.carry(hand, { position: new Vector3(0.2, -0.32, -0.95) });
     raiseIn(life, hand, 0.3);
+    // everyone who wants the avodah holds out a finger (one each, Yoma 22a)
+    circle.kohanim.forEach((k, i) => setTimeout(() => k.raiseHand(true), 150 + i * 90));
     const n = 20 + Math.floor(Math.random() * 60);
     c.say(L(`הממונה אומר: ${n}! וסופר את האצבעות סביב המעגל…`, `The memuneh calls ${n}! and counts the fingers round the circle…`));
-    await c.sleep(2600);
+    // the memuneh turns round the circle as he counts, and stops at you
+    const all = [...circle.kohanim, { root: { position: new Vector3(away.x, 0, away.z) } }];
+    for (let k = 0; k < all.length * 2; k++) {
+      const p = all[k % all.length].root.position;
+      circle.memuneh.faceTowards(p.x, p.z);
+      await c.sleep(2600 / (all.length * 2));
+    }
+    circle.memuneh.faceTowards(away.x, away.z);
     c.chime(0.4);
     c.say({ he: `🎉 המספר נפל עליכם! ${won.he}`, en: `🎉 The count stopped on you! ${won.en}` }, 'done');
+    for (const k of circle.kohanim) k.raiseHand(false);
     await c.sleep(1800);
     c.drop();
   };
 
   const lambFollow = new Vector3();
   const update = (dt: number) => {
+    helpers.update();
     if (!lambFollows) return;
     const p = life.eye;
     const dir = new Vector3();
@@ -603,6 +627,12 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       source: L('תמיד ג, ג–ד', 'Tamid 3:3–4'),
       serve: async (c) => {
         placeLamb(lambRoom, Math.PI / 2);
+        // a Kohen holds up a torch, for the lamb is checked by torchlight (Tamid 3:4)
+        const bearer = helpers.kohen(lambRoom.x - 2.2, lambRoom.z - 1.5, 0, 7);
+        bearer.faceTowards(lamb.position.x, lamb.position.z);
+        bearer.raiseHand(true);
+        helpers.inHand(bearer, helpers.torch());
+        c.onEnd(() => bearer.remove());
         await c.go(lambRoom, L('לכו אל לשכת הטלאים, בפינה המערבית-דרומית של בית המוקד', 'Walk to the lamb room, in the south-west corner of the Beit HaMoked'), 4);
         await c.press(lamb, L('בדיקת הטלה', 'Check the lamb'), L('הביטו בטלה ולחצו E כדי לבדוק שאין בו מום', 'Look at the lamb and press E to check it has no blemish'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
         c.say(L('✅ הטלה שלם, אין בו שום מום', '✅ The lamb is perfect, without a single blemish'), 'done');
@@ -623,26 +653,46 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       id: 'gates',
       title: L('פתיחת השערים', 'Opening the gates'),
       about: L(
-        'שני כהנים נכנסים עם המפתח ופותחים את השער הגדול של ההיכל. קול השער נשמע עד יריחו! רק כשהשער נפתח מותר לשחוט.',
-        'Two Kohanim go in with the key and open the great gate of the Heichal. The sound of that gate was heard all the way to Yericho! Only when it is open may the lamb be slaughtered.',
+        'השער הגדול של ההיכל נפתח מבפנים. כהן לוקח את המפתח, פותח את הפשפש הצפוני, נכנס לתא ומן התא להיכל, ועם חברו פותחים את השער. קול השער נשמע עד יריחו! רק כשהשער נפתח מותר לשחוט.',
+        'The great gate of the Heichal is opened from inside. A Kohen takes the key, opens the small northern door (the pishpash), goes into the cell and from the cell into the Heichal, and with another Kohen opens the gate. Its sound was heard all the way to Yericho! Only when it is open may the lamb be slaughtered.',
       ),
-      source: L('תמיד ג, ז–ח', 'Tamid 3:7–8'),
+      source: L('תמיד ג, ו–ח; מידות ד, ב', 'Tamid 3:6–8; Middot 4:2'),
       result: () => openHeichal(),
       serve: async (c) => {
-        await c.go(heichalGate, L('עלו במדרגות אל האולם, אל שער ההיכל', 'Climb the steps into the Ulam, to the gate of the Heichal'), 3.5);
         const doors = heichalDoors();
-        const leaf = find('heichal-door-outer-north');
+        // the second Kohen waits by the small northern door, in the Ulam
+        const friend = helpers.kohen(pishpashSpot.x + 1.5, pishpashSpot.z + 3, 180, 3);
+        c.onEnd(() => friend.remove());
+        await c.go(pishpashSpot, L('עלו במדרגות אל האולם, אל הפשפש הצפוני שליד השער הגדול', 'Climb the steps into the Ulam, to the small northern door beside the great gate'), 3);
+        if (doors.length && doors.every((d) => d.isOpen)) {
+          // played on its own, after the gate was already open: nothing to go in for
+          c.say(L('🚪 השער כבר פתוח', '🚪 The gate is already open'), 'done');
+          await c.sleep(1500);
+          return;
+        }
+        const door = c.spot(Lo.hallEast + 6 + 0.3, Lo.heichalFloor, pishpashSpot.z, [0.8, 7, 4]);
+        friend.faceTowards(door.position.x, door.position.z);
+        await c.press(door, L('לפתוח את הפשפש במפתח', 'Open the small door with the key'), L('הביטו בפשפש ולחצו E כדי לפתוח אותו במפתח', 'Look at the small door and press E to open it with the key'), { where: pishpashSpot, range: 7 });
+        sound('door', 0.8);
+        await c.teleport(insideGate, L('🗝️ נכנסתם בפשפש אל התא, ומן התא אל ההיכל. חברכם נכנס אחריכם', '🗝️ You go in through the small door into the cell, and from the cell into the Heichal. Your friend comes in after you'));
+        friend.place(insideGate.x + 0.5, Lo.heichalFloor, insideGate.z + 4, 0);
+        friend.faceTowards(Lo.hallEast, Lo.C + 2);
+        const leaf = find('heichal-door-inner-north');
         if (doors.length) {
-          // the doors' own "open the gate" action
-          c.sub({ hint: L('הביטו בשער ולחצו E כדי לפתוח אותו', 'Look at the gate and press E to open it'), where: heichalGate, target: leaf ?? undefined, look: leaf ? wp(leaf) : undefined });
+          // the doors' own "open the gate" action, from inside: you take one leaf, he takes the other
+          c.sub({ hint: L('העבירו את הבריח ופתחו: הביטו בשער ולחצו E', 'Slide back the bar and open: look at the gate and press E'), where: insideGate, target: leaf ?? undefined, look: leaf ? wp(leaf) : undefined });
+          await c.until(() => doors.some((d) => d.isOpen));
+          friend.raiseHand(true);
           await c.until(() => doors.every((d) => d.isOpen));
         } else {
           const s = c.spot(Lo.hallEast + 0.8, Lo.heichalFloor, Lo.C, [1, 8, 10]);
-          await c.press(s, L('לפתוח את השער הגדול', 'Open the great gate'), L('הביטו בשער ולחצו E כדי לפתוח אותו', 'Look at the gate and press E to open it'), { where: heichalGate, range: 9 });
+          await c.press(s, L('לפתוח את השער הגדול', 'Open the great gate'), L('הביטו בשער ולחצו E כדי לפתוח אותו', 'Look at the gate and press E to open it'), { where: insideGate, range: 9 });
+          friend.raiseHand(true);
           openHeichal();
         }
-        c.say(L('🚪 השער נפתח! הקול נשמע עד יריחו', '🚪 The gate is open! It was heard all the way to Yericho'), 'done');
+        c.say(L('🚪 פתחתם את השער מבפנים! הקול נשמע עד יריחו', '🚪 You opened the gate from inside! It was heard all the way to Yericho'), 'done');
         await c.sleep(1800);
+        friend.raiseHand(false);
         await gateBlasts(c);
       },
       levi: async (c) => {
@@ -1042,6 +1092,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       c.say({ he: `🎶 הלויים שרים את שיר של ${shir.day.he} (תהילים ${shir.psalm}): "${shir.first.he}"`, en: `🎶 The Levi'im sing the song for ${shir.day.en} (Tehillim ${shir.psalm}): "${shir.first.en}"` }, 'note');
       await c.sleep(4000);
       trumpets();
+      bowDown(4.5);
       c.say(L('🎺 תקיעה, תרועה, תקיעה! וכל העם משתחווים', '🎺 Tekiah, teruah, tekiah! And all the people bow down'), 'note');
       await c.sleep(3500);
       return;

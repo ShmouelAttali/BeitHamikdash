@@ -3,6 +3,9 @@ import { Box3, Object3D, Timer } from 'three';
 import { Stage } from './engine/stage';
 import { PlayerBody } from './engine/player-body';
 import { loadModels, updateModelAnimations } from './world/models';
+import { afterPeopleAnimation, updatePeople } from './world/people';
+import * as peopleKit from './world/people';
+import { buildCrowds } from './world/crowds';
 import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
@@ -163,6 +166,19 @@ requestAnimationFrame(async () => {
     const h = temple.ground(x, z);
     return Number.isNaN(h) ? site.ground(x, z) : h;
   };
+  // People: the Levi'im on the Duchan, the crowds in the courts, Kohanim in the Beit HaMoked
+  // (?nopeople to leave the Mikdash empty)
+  const crowds = new URLSearchParams(location.search).has('nopeople') ? null : buildCrowds(temple.layout, (x, z) => player.ground(x, z), { low: stage.tier === 'low', solid: [...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders] });
+  if (crowds) {
+    stage.scene.add(crowds.group);
+    // at every pause in the Shir shel Yom the trumpets blow and all the people bow (Tamid 7:3)
+    life.music?.on((e) => {
+      if (e.type === 'bow') crowds.bowFor(4.5);
+      if (e.type === 'stop') crowds.bow(false);
+    });
+    player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders, ...crowds.colliders];
+  }
+  Object.assign(window, { crowds, peopleKit });
   // Things to do: tools, activities, the way into the Kodesh HaKodashim, and the treasure hunt.
   const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });
   setupParochetPassage(life, player, guide, temple.layout);
@@ -205,8 +221,11 @@ requestAnimationFrame(async () => {
     life.update(dt);
     body.root.visible = body.available && bodyShown();
     if (body.root.visible) body.update(dt, player.position, stage.camera);
+    updatePeople(dt);
+    crowds?.update(dt);
     updateModelAnimations(dt);
     body.afterAnimation();
+    afterPeopleAnimation(dt);
     daylight.update(dt);
     hunt.update(dt, stage.camera);
     tamid.update(dt);

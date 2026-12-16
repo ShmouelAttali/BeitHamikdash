@@ -17,6 +17,7 @@ export const MODELS = {
   olive: { height: 9, yaw: 0 }, // an old olive tree, ~4.5 m
   jar: { height: 1.8, yaw: 0 }, // a clay storage jar for oil or wine
   kohen: { height: 3.05, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
+  'kohen-lod': { height: 3.05, yaw: Math.PI / 2 }, // the same Kohen at 1,800 triangles, for crowds (scripts/lod.mjs)
 } as const satisfies Record<string, { height: number; yaw: number; tint?: number }>;
 
 export type ModelName = keyof typeof MODELS;
@@ -108,7 +109,7 @@ const mixers = new Set<AnimationMixer>();
  * The walking clip of a rigged model (Meshy's "Walking"), ready to blend in and out.
  * `set(speed)` with speed in amot/s: 0 stands still in the rest pose.
  */
-export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alwaysOn?: boolean } = {}): { set(speed: number): void } | null {
+export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alwaysOn?: boolean; restWhenStill?: boolean } = {}): { set(speed: number): void; stop(): void } | null {
   const clip = loaded.get(name)?.clips.find((c) => /walk/i.test(c.name)) ?? loaded.get(name)?.clips[0];
   if (!clip) return null;
   const mixer = new AnimationMixer(obj);
@@ -118,11 +119,15 @@ export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alw
   mixers.add(mixer);
   let weight = 0;
   return {
+    stop() {
+      mixers.delete(mixer);
+    },
     set(speed: number) {
       if (o.alwaysOn) {
         // stay in the clip's pose (arms down) and just stop the clock when standing
         action.weight = 1;
         action.timeScale = speed > 0.05 ? Math.max(0.3, speed / stride) : 0;
+        if (o.restWhenStill && speed <= 0.05) action.time = 0; // back to the arms-down frame
         return;
       }
       const target = speed > 0.05 ? 1 : 0;
@@ -137,4 +142,9 @@ export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alw
 /** Advance every walk cycle (call once a frame). */
 export function updateModelAnimations(dt: number): void {
   for (const m of mixers) m.update(dt);
+}
+
+/** The animation clips that came with a model (empty if none or not loaded). */
+export function modelClips(name: ModelName): AnimationClip[] {
+  return loaded.get(name)?.clips ?? [];
 }

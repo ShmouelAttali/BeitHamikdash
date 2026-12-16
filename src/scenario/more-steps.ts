@@ -6,6 +6,7 @@ import { bloodMark, liquid } from './blood';
 import { bundleModel, cupModel, mizrakModel } from './models';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { TamidWorld } from './tamid';
+import { bowDown } from '../world/crowds';
 
 /**
  * The steps of the other quests, built on the places and props of the morning Tamid:
@@ -439,6 +440,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
           await c.sleep(3200);
         }
         k.trumpets();
+        bowDown(4.5);
         c.say(L('🎺 תקיעה, תרועה, תקיעה! וכל העם משתחווים', '🎺 Tekiah, teruah, tekiah! And all the people bow down'), 'done');
         await c.sleep(2500);
       },

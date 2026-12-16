@@ -324,6 +324,8 @@ export class ScenarioRunner {
       say: (text, kind) => id === this.runId && c.say(text, kind),
       role: () => c.role(),
       chime: (v) => id === this.runId && c.chime(v),
+      teleport: (to, text) => later(() => c.teleport(to, text)),
+      onEnd: (f) => (alive(), c.onEnd(f)),
       joined,
     };
   }
@@ -458,6 +460,24 @@ export class ScenarioRunner {
     say: (text, kind = 'note') => this.onSay?.(text, kind),
     role: () => this.state?.role.id ?? 'kohen',
     chime: (v = 0.3) => this.life.audio.play('chime', v),
+    teleport: async (to, text) => {
+      // the screen goes dark, the player is moved, and it comes back
+      const veil = document.createElement('div');
+      veil.className = 'scenario-veil';
+      document.body.append(veil);
+      if (text) this.onSay?.(text, 'note');
+      await this.ctx.sleep(30);
+      veil.classList.add('dark');
+      await this.ctx.sleep(700);
+      this.player.setPose(to.x, to.z, to.yaw ?? 0, to.y + 0.5);
+      await this.ctx.sleep(text ? 1800 : 400);
+      veil.classList.remove('dark');
+      await this.ctx.sleep(700);
+      veil.remove();
+    },
+    onEnd: (f) => {
+      this.cleanup.push(f);
+    },
     joined: null,
   };
 
@@ -498,6 +518,10 @@ export interface Ctx {
   say(text: Label, kind?: 'done' | 'note'): void;
   role(): Role;
   chime(volume?: number): void;
+  /** Fade out, move the player to `to` (saying `text` while it is dark), and fade back in. */
+  teleport(to: Spot, text?: Label): Promise<void>;
+  /** Run `f` when this step ends (finished or skipped), e.g. to send helpers away. */
+  onEnd(f: () => void): void;
   /** The tool the player took that started this step (from free play), so the script can skip what led up to it. */
   readonly joined: string | null;
 }

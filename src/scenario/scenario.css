@@ -124,3 +124,17 @@
   .quest-log .leaf { min-height: 40px; }
   .quest-log .leaf button { width: 40px; height: 36px; }
 }
+
+/* the screen going dark while the player is moved (through the pishpash, between the walls) */
+.scenario-veil {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+  z-index: 5; /* under the scenario panel, so its words show in the dark */
+}
+.scenario-veil.dark {
+  opacity: 1;
+}
