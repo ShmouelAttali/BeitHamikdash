@@ -64,7 +64,13 @@ export class Daylight {
     const s = this.stage;
     const b = this.base;
     const e = this.elev;
-    const day = MathUtils.smoothstep(e, -8, 14); // 0 at night, 1 by mid-morning
+    // The sky shader goes black once the sun is 2.3° below the horizon, but the real sky
+    // lights up long before sunrise: by Barkai the whole east is bright, up to Chevron
+    // (Tamid 3:2). So the sky (and the soft light) see a twilight sun that rises earlier,
+    // and the sun disc itself only shows once the real sun is up.
+    const twilight = -3 + 7 * MathUtils.smoothstep(e, -11, -2);
+    const skyE = Math.max(e, twilight);
+    const day = MathUtils.smoothstep(skyE, -3, 14); // 0 at night, 1 by mid-morning
     const lit = MathUtils.smoothstep(e, -1, 9); // the sun's own light
     const warm = 1 - MathUtils.smoothstep(e, 2, 30); // low sun is orange
     s.sun.intensity = b.sun * lit;
@@ -79,7 +85,7 @@ export class Daylight {
     if (env) {
       this.sinceEnv = 0;
       s.groundBounce.copy(new Color(0x5a5a70)).lerp(b.bounce, day);
-      s.setSun(e, this.az); // the sky and the reflections
+      s.setSun(skyE, this.az, e > 0.5); // the sky and the reflections
       s.scene.environmentIntensity = b.env * (0.6 + 0.4 * day);
     }
   }
