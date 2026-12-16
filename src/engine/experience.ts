@@ -98,7 +98,9 @@ export class Experience {
       },
       true,
     );
-    this.interactions.onUse = () => this.audio.play('chime', 0.15);
+    // each action has its own sound (a door its creak, a tool the rustle of being taken), no generic ding
+    this.tools.onTaken = () => this.audio.play('take', 0.35);
+    this.tools.onReturned = () => this.audio.play('place', 0.3);
   }
 
   /** Call from the Start click: browsers only allow sound after a user gesture. */

@@ -1,5 +1,6 @@
 import { Vector3, type Camera, type Object3D } from 'three';
-import { chime, fireLoop, footsteps, gateSound, magrefahSound, impulse, type StepSurface } from './synth';
+import { fireLoop, footsteps, gateSound, magrefahSound, impulse, type StepSurface } from './synth';
+import { ACTION_SOUNDS, actionSound } from './actions';
 
 export type Space = 'open' | 'courtyard' | 'hall';
 
@@ -109,7 +110,9 @@ export class AudioEngine {
     this.buffers.set('gate', gateSound(c, 6.5, true)); // 4 s swing + echo
     this.buffers.set('door', gateSound(c, 2, false));
     this.buffers.set('magrefah', magrefahSound(c));
-    this.buffers.set('chime', chime(c));
+    // a sound for each kind of action; the old generic 'chime' now plays the soft step sound
+    for (const k of ACTION_SOUNDS) this.buffers.set(k, actionSound(c, k));
+    this.buffers.set('chime', this.buffers.get('step')!);
     this.readyFns.splice(0).forEach((fn) => fn());
   }
 
