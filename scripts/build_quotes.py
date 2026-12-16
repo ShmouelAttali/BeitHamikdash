@@ -23,6 +23,7 @@ WORKS = {
     'Bamidbar': ('Tanakh/Torah/Numbers', 'במדבר', 'Bamidbar'),
     'Devarim': ('Tanakh/Torah/Deuteronomy', 'דברים', 'Devarim'),
     'Tamid': ('Mishnah/Seder Kodashim/Mishnah Tamid', 'משנה תמיד', 'Mishnah Tamid'),
+    'DivreiHayamimB': ('Tanakh/Writings/II Chronicles', 'דברי הימים ב', 'II Divrei HaYamim'),
 }
 
 # step ids, place (work chapter:verse), first words, last words, English
@@ -65,7 +66,8 @@ LINES = [
     (['sh-bazichin'], 'Vayikra 24:7', 'ונתת', 'לאזכרה', 'You shall put pure levonah on each row, and it shall be for the bread a remembrance.'),
     (['sh-shir'], 'Devarim 32:1', 'האזינו', 'אמרי פי', 'Listen, O heavens, and I will speak; hear, O earth, the words of my mouth.'),
     (['lm-eat'], 'Vayikra 24:9', 'והיתה', 'במקום קדש', 'It shall be for Aharon and his sons, and they shall eat it in a holy place.'),
-    (['sh-home'], 'Tamid 5:1', 'ובשבת', 'היוצא', 'And on Shabbat they add one blessing for the outgoing mishmar.'),
+    (['sh-bracha'], 'Tamid 5:1', 'ובשבת', 'היוצא', 'And on Shabbat they add one blessing for the outgoing mishmar.'),
+    (['sh-home'], 'DivreiHayamimB 23:8', 'באי השבת', 'יוצאי השבת', 'Those coming in on Shabbat with those going out on Shabbat.'),
 ]
 
 NAME = re.compile('י[֑-ׇ]*ה[֑-ׇ]*ו[֑-ׇ]*ה[֑-ׇ]*')

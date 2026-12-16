@@ -4,10 +4,12 @@ import type { Label } from '../engine/interact';
 import { MIZBEACH as M } from '../world/measurements';
 import { bloodMark, liquid } from './blood';
 import { korbanotDay, type OwnerHook } from './korbanot-day';
-import { bundleModel, cupModel, mizrakModel } from './models';
+import { bundleModel, cupModel, jugModel, mizrakModel } from './models';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { TamidWorld } from './tamid';
-import { bowDown } from '../world/crowds';
+import { bowDown, leviimPlay } from '../world/crowds';
+import type { Helpers } from './helpers';
+import type { Sources } from './sources';
 import { addPerson, Person } from '../world/people';
 
 /**
@@ -25,6 +27,19 @@ import { addPerson, Person } from '../world/people';
 /** Blood thrown, sprinkled or poured: the Tamid's liquid streams (blood.ts). */
 const flyDrops = (life: Experience, from: Vector3, to: Vector3, o: { color: number; count?: number; arc?: number; spread?: number; ms?: number; stream?: boolean }) =>
   liquid(life, from, to, { color: o.color, ms: o.ms, arc: o.arc, width: o.stream ? 0.06 : 0.045, hold: o.stream ? o.ms ?? 500 : 0, drops: Math.round((o.count ?? 20) / 3) });
+
+/**
+ * Haazinu, sung at the Shabbat Musaf in six parts, one part each Shabbat: HaZiV LaKh
+ * (Rosh Hashanah 31a; Rambam Temidin uMusafin 6:9). The first words of each part (Devarim 32:1, 7, 13, 19, 29, 40).
+ */
+const HAAZINU: { he: [string, string]; en: [string, string] }[] = [
+  { he: ['ה', 'הַאֲזִינוּ הַשָּׁמַיִם וַאֲדַבֵּרָה, וְתִשְׁמַע הָאָרֶץ אִמְרֵי פִי'], en: ['Heh', 'Listen, O heavens, and I will speak; hear, O earth, the words of my mouth'] },
+  { he: ['ז', 'זְכֹר יְמוֹת עוֹלָם, בִּינוּ שְׁנוֹת דֹּר וָדֹר'], en: ['Zayin', 'Remember the days of old, consider the years of generation after generation'] },
+  { he: ['י', 'יַרְכִּבֵהוּ עַל בָּמֳתֵי אָרֶץ, וַיֹּאכַל תְּנוּבֹת שָׂדָי'], en: ['Yod', 'He made him ride on the heights of the land, and he ate the produce of the field'] },
+  { he: ['ו', 'וַיַּרְא ה׳ וַיִּנְאָץ, מִכַּעַס בָּנָיו וּבְנֹתָיו'], en: ['Vav', 'Hashem saw and was angered, by the provoking of His sons and daughters'] },
+  { he: ['ל', 'לוּ חָכְמוּ יַשְׂכִּילוּ זֹאת, יָבִינוּ לְאַחֲרִיתָם'], en: ['Lamed', 'If they were wise they would understand this, they would see their end'] },
+  { he: ['ך', 'כִּי אֶשָּׂא אֶל שָׁמַיִם יָדִי, וְאָמַרְתִּי חַי אָנֹכִי לְעֹלָם'], en: ['Final Khaf', 'For I lift My hand to the heavens and say: As I live forever'] },
+];
 
 type Mark = Mesh & { show: (ms?: number) => void; hide: () => void };
 
@@ -59,6 +74,16 @@ export interface MoreKit {
   tendLamps: (c: Ctx, from: number, upTo: number) => Promise<void>;
   trumpets: () => void;
   sound: (name: string, v?: number) => void;
+  /** Bring a lamb from Lishkat HaTla'im to the rings (with a torch before dawn). */
+  bringLamb: (c: Ctx, torch: boolean) => Promise<void>;
+  /** Pour the wine held in `jug` into the silver cup at the south-west corner. */
+  nesech: (c: Ctx, jug: Object3D) => Promise<void>;
+  helpers: Helpers;
+  src: Sources;
+  gazit: Spot;
+  /** The second ma'arachah (for the ketoret coals, and the levonah on Shabbat), and where to stand by it. */
+  second: Vector3;
+  secondSpot: Spot;
 }
 
 /** A map point as a Spot on the floor. */
@@ -105,23 +130,75 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     return g;
   };
 
-  // The Shulchan's bread: new loaves wait on the marble table in the Ulam, the old go to the gold one (Menachot 11:7).
+  // The Shulchan's bread (Menachot 11:7): baked on Friday in the bakers' chamber of Beit HaMoked
+  // (Middot 1:6), put on the marble table in the Ulam on its way in, and on the gold one on its way out.
   const shulchan = find('item:shulchan');
   const sh = shulchan ? wp(shulchan) : new Vector3(P.hazahavSpot.x - 6, Lo.heichalFloor, Lo.C - 5);
-  const shulchanSpot = S(sh.x + 2.2, sh.z + 1, 90, Lo.heichalFloor);
-  const ulamIn = S(P.ulamTop.x - 4, Lo.C + 4, -90, Lo.heichalFloor);
-  const newBread = new Group();
-  const r1 = loaves();
-  const r2 = loaves();
-  r2.position.x = 0.7;
-  newBread.add(r1, r2);
-  newBread.position.set(ulamIn.x - 1, ulamIn.y + 1.1, ulamIn.z + 1.5);
-  newBread.visible = false;
-  props.add(newBread);
-  const levonah = bowl(0xf2ecd8);
-  levonah.position.set(ulamIn.x - 1.5, ulamIn.y + 1.1, ulamIn.z + 1.5);
-  levonah.visible = false;
-  props.add(levonah);
+  const shulchanSouth = S(sh.x - 0.6, sh.z + 3.2, 0, Lo.heichalFloor);
+  /** Both rows, six loaves each, as carried. */
+  const twoRows = (carried = false) => {
+    const g = new Group();
+    if (carried) g.scale.setScalar(0.55);
+    const b = loaves();
+    b.position.x = 0.65;
+    g.add(loaves(), b);
+    return g;
+  };
+  // the two tables "inside the Ulam, at the entrance of the house" (vessels.ts): marble on the north, gold on the south
+  const ulamTables = find('item:ulam-tables');
+  const tx = Lo.hallEast + 6 + 2.5;
+  const tTop = ulamTables ? new Box3().setFromObject(ulamTables).max.y : Lo.heichalFloor + 1.5;
+  const marble = { x: tx, y: tTop, z: Lo.C - 8 };
+  const gold = { x: tx, y: tTop, z: Lo.C + 8 };
+  const marbleSpot = S(tx + 2.6, marble.z, 90, Lo.heichalFloor);
+  const goldSpot = S(tx + 2.6, gold.z, 90, Lo.heichalFloor);
+  const onTable = (t: { x: number; y: number; z: number }, o: Object3D, dz = 0) => {
+    o.position.set(t.x, t.y + 0.02, t.z + dz);
+    o.rotation.y = Math.PI / 2;
+    o.visible = false;
+    props.add(o);
+    return o;
+  };
+  const newBread = onTable(marble, twoRows(), -0.3);
+  const oldBread = onTable(gold, twoRows(), -0.5);
+  const levonah = new Group();
+  {
+    const b2 = bowl(0xf2ecd8);
+    b2.position.z = 0.4;
+    levonah.add(bowl(0xf2ecd8), b2);
+    levonah.position.set(gold.x, gold.y + 0.07, gold.z + 0.6);
+    levonah.visible = false;
+    props.add(levonah);
+  }
+  // the bakers' chamber: the new rows wait on its table (lishkot.ts puts a table east of the oven)
+  const bakeryRoom = find('item:moked-lechem');
+  const bk = bakeryRoom ? new Box3().setFromObject(bakeryRoom).getCenter(new Vector3()) : new Vector3(Lo.mokedX[1] - 8, y0, Lo.ZN - 6);
+  const bakeryFloor = bakeryRoom ? new Box3().setFromObject(bakeryRoom).min.y : y0;
+  const bakery = twoRows();
+  bakery.position.set(bk.x + 2, bakeryFloor + 1.15, bk.z - 0.3);
+  bakery.rotation.y = Math.PI / 2;
+  bakery.visible = false;
+  props.add(bakery);
+  const bakerySpot = S(bk.x + 2, bk.z - 2.6, 180, bakeryFloor);
+
+  // The two mishmarot: the incoming stands on the north of the Azara, the outgoing on the south (Sukkah 5:8).
+  let mish: Person[] = [];
+  const mishmarot = (on: boolean) => {
+    if (!on) {
+      mish.forEach((p) => p.remove());
+      mish = [];
+      return;
+    }
+    if (mish.length) return;
+    for (let i = 0; i < 16; i++) {
+      const north = i < 8;
+      // east of the Ulam steps; the outgoing south of the Kiyor
+      const x = P.between.x - 2 + (i % 4) * 2.6;
+      const z = north ? Lo.C - 15 - Math.floor((i % 8) / 4) * 2.4 : Lo.C + 18.5 + Math.floor((i % 8) / 4) * 2.4;
+      mish.push(k.helpers.kohen(x, z, north ? -90 : 90, 120 + i, true));
+    }
+  };
+
   // a minchah of fine flour, oil and levonah, waiting on a stand by the south-west corner (Menachot 5:5–6)
   const minchah = bowl(0xf4efe2);
   minchah.scale.setScalar(1.8);
@@ -203,7 +280,8 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
 
   const reset = () => {
     for (const o of props.children) if (o.name === 'life:bread') o.visible = false;
-    newBread.visible = levonah.visible = minchah.visible = false;
+    newBread.visible = oldBread.visible = bakery.visible = levonah.visible = minchah.visible = false;
+    mishmarot(false);
     bird.visible = todahBread.visible = false;
     for (const h of karnot) h.mark.hide();
     for (const m of [westPool, birdOlahMark, birdChatatMark]) m.hide();
@@ -368,96 +446,202 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   // ---------- Shabbat ----------
   const shabbat: StepDef[] = [
     W({
+      id: 'sh-bracha',
+      title: L('ברכה למשמר הנכנס', 'A blessing for the incoming mishmar'),
+      about: L(
+        'בשבת מתחלפים המשמרות. כהני המשמר החדש כבר הגיעו, ובלשכת הגזית, אחרי קריאת שמע, אנשי המשמר היוצא מוסיפים ברכה אחת בשבילם. מעכשיו המשמר הנכנס עומד בצפון העזרה, ואתם, המשמר היוצא, בדרום.',
+        'On Shabbat the mishmarot change. The Kohanim of the new mishmar have already come, and in Lishkat HaGazit, after Shema, the men of the outgoing mishmar add one blessing for them. From now on the incoming mishmar stands on the north side of the Azara, and you, the outgoing one, on the south.',
+      ),
+      source: L('תמיד ה, א; רמב"ם תמידין ומוספין ו, ד; סוכה ה, ח', 'Tamid 5:1; Rambam Temidin uMusafin 6:4; Sukkah 5:8'),
+      serve: async (c) => {
+        await c.go(k.gazit, L('חזרו אל לשכת הגזית', 'Go back to Lishkat HaGazit'), 4);
+        // a row of the incoming Kohanim, in front of you (the payis circle stands on the same floor)
+        const g = k.gazit;
+        const row: Person[] = [];
+        for (let i = 0; i < 5; i++) {
+          const p = k.helpers.kohen(g.x + (i - 2) * 1.6, g.z - 4.5 + Math.abs(i - 2) * 0.5, -90, 60 + i, true);
+          p.faceTowards(g.x, g.z);
+          row.push(p);
+        }
+        c.onEnd(() => row.forEach((p) => p.remove()));
+        await c.talk({
+          who: L('כהן מהמשמר הנכנס', 'A Kohen of the incoming mishmar'),
+          icon: '🙋',
+          text: L('"שבת שלום! הגענו לשבוע העבודה שלנו. מהיום בערב אנחנו נעשה את העבודה."', '"Shabbat shalom! We have come for our week of service. From this afternoon on we will do the avodah."'),
+        });
+        await c.ask(
+          { who: L('הממונה', 'The memuneh'), icon: '🧔', text: L('"אנשי המשמר היוצא, ברכו את אחיכם!"', '"Men of the outgoing mishmar, bless your brothers!"') },
+          [{ id: 'bless', label: L('"מי ששכן את שמו בבית הזה…"', '"May He who made His Name dwell in this House…"') }],
+        );
+        c.chime(0.25);
+        c.say(L('🤝 "מי ששכן את שמו בבית הזה, ישכין ביניכם אהבה ואחווה ושלום ורעות"', '🤝 "May He who made His Name dwell in this House make love, brotherhood, peace and friendship dwell among you"'), 'done');
+        for (const p of row) p.raiseHand(true);
+        await c.sleep(2600);
+        mishmarot(true);
+      },
+      result: () => mishmarot(true),
+    }),
+    W({
       id: 'sh-musaf',
       title: L('מוסף שבת: שני כבשים', 'Shabbat Musaf: two lambs'),
       about: L(
-        'אחרי התמיד של שחר מקריבים את מוסף השבת: "וביום השבת שני כבשים בני שנה תמימים". הם עולות, כמו התמיד.',
-        'After the morning Tamid comes the Shabbat Musaf: "And on the Shabbat day, two lambs in their first year, without blemish". They are olot, like the Tamid.',
+        'אחרי התמיד של שחר מקריבים את מוסף השבת: "וביום השבת שני כבשים בני שנה תמימים". גם הם באים מלשכת הטלאים, ומי שזכה בעבודה בתמיד של שחר עושה אותה גם בכבשי המוסף. הם עולות, כמו התמיד, ועמם מנחת סולת בלולה בשמן ויין לנסך.',
+        'After the morning Tamid comes the Shabbat Musaf: "And on the Shabbat day, two lambs in their first year, without blemish". They too come from Lishkat HaTla\'im, and whoever won a task in the morning Tamid does it for the Musaf lambs too. They are olot, like the Tamid, with a minchah of fine flour mixed with oil, and wine to pour.',
       ),
-      source: L('במדבר כח, ט–י', 'Bamidbar 28:9–10'),
+      source: L('במדבר כח, ט–י; רמב"ם תמידין ומוספין ד, ט', 'Bamidbar 28:9–10; Rambam Temidin uMusafin 4:9'),
       serve: async (c) => {
-        await slaughter(c, north.at, L('הכבש הראשון ממתין ליד הטבעות', 'The first lamb waits by the rings'));
+        mishmarot(true);
+        await k.bringLamb(c, false);
+        await slaughter(c, north.at, L('שחטו את הכבש ליד הטבעות', 'Slaughter the lamb by the rings'));
         await twoThatAreFour(c);
-        c.say(L('את הכבש השני מקריבים כהנים אחרים, בדיוק באותו אופן', 'Other Kohanim offer the second lamb in just the same way'));
+        c.say(L('את הכבש השני מקריבים כהנים אחרים מהמשמר, בדיוק באותו אופן', 'Other Kohanim of your mishmar offer the second lamb in just the same way'));
         await onFire(c, parts(), takeParts, L('להעלות את האיברים על האש', 'Put the parts on the fire'));
         c.say(L('🔥 שני כבשי המוסף עלו על המזבח', '🔥 Both Musaf lambs are on the Mizbeach'), 'done');
         await c.sleep(1200);
-      },
-    }),
-    W({
-      id: 'sh-lechem',
-      title: L('החלפת לחם הפנים', 'Changing the Lechem HaPanim'),
-      about: L(
-        'ארבעה כהנים נכנסים עם הלחם החדש, וארבעה מוציאים את הישן. מושכים את הישן ומניחים את החדש בבת אחת, טפח מול טפח, כך שהשולחן אף פעם לא נשאר בלי לחם: "לפני תמיד".',
-        'Four Kohanim come in with the new bread and four take out the old. The old is slid off as the new goes on, a handbreadth at a time, so the table is never without bread: "before Me always".',
-      ),
-      source: L('מנחות יא, ז; שמות כה, ל', 'Menachot 11:7; Shemot 25:30'),
-      serve: async (c) => {
-        newBread.visible = true;
-        levonah.visible = true;
-        await c.press(newBread, L('לקחת את הלחם החדש', 'Take the new bread'), L('הלחם החדש מחכה על שולחן השיש שבאולם', 'The new bread waits on the marble table in the Ulam'), { where: ulamIn, range: 7, hit: [2, 1.5, 1.5] });
-        newBread.visible = false;
-        const carried = new Group();
-        const a = loaves();
-        const b = loaves();
-        b.position.x = 0.65;
-        carried.add(a, b);
-        c.carry(carried, { position: new Vector3(-0.3, -0.6, -1.0) });
-        const target = shulchan ?? c.spot(sh.x, Lo.heichalFloor, sh.z, [2, 2, 2]);
-        await c.press(target, L('להחליף את הלחם', 'Change the bread'), L('לכו אל השולחן שבהיכל. הביטו בו ולחצו E כדי להחליף', 'Go to the Shulchan in the Heichal. Look at it and press E to change the bread'), { where: shulchanSpot, range: 8, hit: shulchan ? [2.5, 2, 1.5] : undefined });
-        c.chime(0.25);
-        c.say(L('🍞 הלחם הישן יצא והחדש נכנס, טפח מול טפח. הלחם עדיין חם, כמו ביום שאפו אותו!', '🍞 The old bread slid out as the new slid in. The old bread is still warm, as on the day it was baked!'), 'done');
-        await c.sleep(1800);
-        c.say(L('את הלחם הישן מחלקים בין הכהנים של המשמר היוצא והמשמר הנכנס', 'The old bread is shared between the Kohanim of the outgoing and the incoming mishmar'));
+        // the minchah and the wine, from the one in charge of the nesachim (Shekalim 5:1, 5:4)
+        const o = k.src.oilSpot;
+        const at = o ? S(o.x, o.z, 90) : P.nikanor;
+        const giver = o ? k.helpers.kohen(o.x - 1, o.z - 2.2, 90, 41) : null;
+        if (giver) {
+          giver.faceTowards(at.x + 3, at.z);
+          c.onEnd(() => giver.remove());
+        }
+        await c.go(at, L('לכו אל לשכת בית שמניה, בפינה הדרומית-מערבית של עזרת הנשים, לקבל את המנחה והנסכים', 'Go to Lishkat Beit HaShemaniyah, in the south-west corner of Ezrat Nashim, for the minchah and the wine'), 3.5);
+        await c.talk({
+          who: L('הממונה על הנסכים', 'The one in charge of the nesachim'),
+          icon: '🧔',
+          text: L('"לשני כבשי המוסף: שני עשרונים סולת בלולה בשמן, וחצי הין יין. בבקשה!"', '"For the two Musaf lambs: two tenths of fine flour mixed with oil, and half a hin of wine. Here you are!"'),
+        });
+        const flour = bowl(0xf4efe2);
+        flour.scale.setScalar(1.6);
+        await onFire(c, flour, null, L('להקטיר את המנחה', 'Burn the minchah'));
+        c.say(L('🔥 מנחת נסכים עולה כולה על האש. אין בה קמיצה, והכהנים לא אוכלים ממנה', '🔥 A minchah of nesachim goes wholly onto the fire. Nothing is taken out, and the Kohanim eat none of it'), 'done');
         await c.sleep(1500);
-      },
-      result: () => {
-        newBread.visible = false;
-      },
-    }),
-    W({
-      id: 'sh-bazichin',
-      title: L('הקטרת הבזיכים', 'Burning the levonah'),
-      about: L(
-        'על השולחן היו שני בזיכים של לבונה, ליד הלחם. אחרי החלפת הלחם מקטירים את הלבונה הישנה על המזבח, ורק אז מותר לכהנים לאכול את הלחם.',
-        'On the Shulchan, beside the bread, stood two bowls of levonah. Once the bread is changed, the old levonah is burnt on the Mizbeach, and only then may the Kohanim eat the bread.',
-      ),
-      source: L('ויקרא כד, ז; מנחות יא, ז', 'Vayikra 24:7; Menachot 11:7'),
-      serve: async (c) => {
-        levonah.visible = true;
-        await c.press(levonah, L('לקחת את הבזיכים', 'Take the bowls of levonah'), L('קחו את בזיכי הלבונה הישנים מהשולחן שבאולם', 'Take the old bowls of levonah from the table in the Ulam'), { where: ulamIn, range: 7, hit: [1, 1, 1] });
-        levonah.visible = false;
-        await onFire(c, bowl(0xf2ecd8), null, L('להקטיר את הלבונה', 'Burn the levonah'));
-        c.say(L('💨 הלבונה עלתה באש, ועכשיו הכהנים יכולים לאכול את הלחם', '💨 The levonah went up in the fire, and now the Kohanim may eat the bread'), 'done');
+        const wine = jugModel();
+        wine.scale.setScalar(0.7);
+        c.carry(wine, { position: new Vector3(0.38, -0.62, -0.95) });
+        c.say(L('את היין הבאתם איתכם מבית שמניה', 'You brought the wine with you from Beit HaShemaniyah'));
+        await k.nesech(c, wine);
+        c.drop();
+        c.say(L('🍷 היין זורם אל השיתין. עכשיו הלויים שרים את שירת המוסף', '🍷 The wine flows down into the shitin. Now the Levi\'im sing the song of the Musaf'), 'done');
         await c.sleep(1500);
-      },
-      result: () => {
-        levonah.visible = false;
       },
     }),
     W({
       id: 'sh-shir',
       title: L('שירת האזינו במוסף', 'Haazinu at the Musaf'),
       about: L(
-        'בשבת, בשחר שרים "מזמור שיר ליום השבת". במוסף שרים את שירת "האזינו", מחולקת לשישה חלקים: כל שבת חלק אחד, וסימנם הזי"ו ל"ך.',
-        'On Shabbat the Levi\'im sing "A psalm, a song for the Shabbat day" at the morning Tamid. At the Musaf they sing the song of Haazinu, in six parts, one each Shabbat, remembered as HaZiV LaKh.',
+        'בשבת, בשחר שרים "מזמור שיר ליום השבת". במוסף שרים את שירת "האזינו", מחולקת לשישה פרקים: כל שבת פרק אחד, וסימנם הזי"ו ל"ך. כשגומרים את ששת הפרקים חוזרים לראש. הלויים מנגנים בכלים, ובסוף הכהנים תוקעים וכל העם משתחווים.',
+        'On Shabbat the Levi\'im sing "A psalm, a song for the Shabbat day" at the morning Tamid. At the Musaf they sing the song of Haazinu, in six parts, one each Shabbat, remembered as HaZiV LaKh; after the sixth they start again. The Levi\'im play their instruments, and at the end the Kohanim blow the trumpets and all the people bow.',
       ),
-      source: L('ראש השנה לא א', 'Rosh Hashanah 31a'),
+      source: L('ראש השנה לא א; רמב"ם תמידין ומוספין ו, ט', 'Rosh Hashanah 31a; Rambam Temidin uMusafin 6:9'),
       serve: async (c) => {
         await c.go(P.duchan, L('לכו אל הדוכן של הלויים', 'Go to the Duchan of the Levi\'im'), 4);
         const s = c.spot(P.duchan.x - 3, P.duchan.y, P.duchan.z - 6, [10, 6, 6]);
         await c.press(s, L('להקשיב לשירה', 'Listen to the song'), L('הביטו בדוכן ולחצו E', 'Look at the Duchan and press E'), { where: P.duchan, range: 12 });
-        for (const line of [
-          L('🎶 "האזינו השמים ואדברה, ותשמע הארץ אמרי פי"', '🎶 "Listen, O heavens, and I will speak; hear, O earth, the words of my mouth"'),
-          L('🎶 "כי שם ה׳ אקרא, הבו גדל לאלקינו"', '🎶 "When I call the Name of Hashem, give greatness to our G-d"'),
-        ]) {
-          c.say(line, 'note');
-          await c.sleep(3200);
-        }
+        const part = HAAZINU[Math.floor(Date.now() / (7 * 864e5)) % HAAZINU.length];
+        leviimPlay(true);
+        c.onEnd(() => leviimPlay(false));
+        c.say(L(`🎶 השבת שרים את הפרק "${part.he[0]}" מתוך הזי"ו ל"ך`, `🎶 This Shabbat they sing part "${part.en[0]}" of HaZiV LaKh`), 'note');
+        await c.sleep(2600);
+        c.say(L(`🎶 "${part.he[1]}"`, `🎶 "${part.en[1]}"`), 'note');
+        await c.sleep(4200);
+        leviimPlay(false);
         k.trumpets();
         bowDown(4.5);
         c.say(L('🎺 תקיעה, תרועה, תקיעה! וכל העם משתחווים', '🎺 Tekiah, teruah, tekiah! And all the people bow down'), 'done');
         await c.sleep(2500);
+      },
+      result: () => leviimPlay(false),
+    }),
+    W({
+      id: 'sh-lechem',
+      title: L('החלפת לחם הפנים', 'Changing the Lechem HaPanim'),
+      about: L(
+        'את הלחם החדש אפו ביום שישי בלשכת עושי לחם הפנים, בפינה הדרומית-מזרחית של בית המוקד, כי אפייתו לא דוחה את השבת. מביאים אותו אל שולחן השיש שבאולם. ארבעה כהנים מהמשמר הנכנס נושאים פנימה את שני הסדרים ושני הבזיכים, וארבעה מקדימים לפניהם להוציא את הישנים. הנכנסים עומדים בצפון והיוצאים בדרום: אלה מושכים ואלה מניחים, טפח מול טפח, כך שהשולחן אף פעם לא נשאר בלי לחם: "לפני תמיד". את הישן מניחים על שולחן הזהב שבאולם, כי מעלים בקודש ולא מורידים.',
+        'The new bread was baked on Friday in the chamber of the Lechem HaPanim bakers, in the south-east corner of Beit HaMoked, since baking it does not override Shabbat. It is brought to the marble table in the Ulam. Four Kohanim of the incoming mishmar carry in the two rows and the two bowls of levonah, and four go in ahead of them to take out the old. Those bringing in stand on the north and those taking out on the south: these slide off as those put down, a handbreadth against a handbreadth, so the table is never without bread: "before Me always". The old bread goes on the gold table in the Ulam, since holy things go up, not down.',
+      ),
+      source: L('מנחות יא, ז; רמב"ם תמידין ומוספין ה, ד, י; מידות א, ו', 'Menachot 11:7; Rambam Temidin uMusafin 5:4, 10; Middot 1:6'),
+      serve: async (c) => {
+        mishmarot(true);
+        // 1. from the bakery to the marble table
+        bakery.visible = true;
+        await c.press(bakery, L('לקחת את הלחם החדש', 'Take the new bread'), L('לכו אל לשכת עושי לחם הפנים, בפינה הדרומית-מזרחית של בית המוקד. הלחם שנאפה אתמול מחכה על השולחן', 'Go to the Lechem HaPanim bakers\' chamber, in the south-east corner of Beit HaMoked. The bread baked yesterday waits on the table'), { where: bakerySpot, range: 7, hit: [2, 1.5, 1.5] });
+        bakery.visible = false;
+        c.carry(twoRows(true), { position: new Vector3(-0.2, -0.75, -1.0) });
+        await c.press(c.spot(marble.x, marble.y - 1, marble.z, [1.6, 2.2, 2.6]), L('להניח על שולחן השיש', 'Put it on the marble table'), L('הביאו את הלחם אל שולחן השיש שבאולם, מימין לפתח ההיכל', 'Bring the bread to the marble table in the Ulam, right of the Heichal doorway'), { where: marbleSpot, range: 7 });
+        c.drop();
+        newBread.visible = true;
+        c.chime(0.2);
+        // 2. into the Heichal: you go in ahead, to the south side of the Shulchan
+        const four: Person[] = [];
+        c.onEnd(() => four.forEach((p) => p.remove()));
+        await c.go(shulchanSouth, L('היכנסו להיכל לפני הנכנסים, ועמדו בדרום השולחן, פניכם לצפון', 'Go into the Heichal ahead of the others and stand on the south side of the Shulchan, facing north'), 2.5);
+        newBread.visible = false;
+        for (let i = 0; i < 4; i++) {
+          const p = k.helpers.kohen(sh.x - 1.5 + i, sh.z - 1.7, -90, 70 + i, true);
+          p.holdUp();
+          k.helpers.inHand(p, i % 3 === 0 ? bowl(0xf2ecd8) : loaves(3));
+          four.push(p);
+        }
+        for (const [i, dx] of [-2.6, 1.2, 2.4].entries()) {
+          const p = k.helpers.kohen(sh.x + dx, sh.z + 1.9, 90, 80 + i, true);
+          four.push(p);
+        }
+        c.say(L('המשמר הנכנס עומד בצפון עם הלחם החדש, ואתם בדרום', 'The incoming mishmar stands on the north with the new bread, and you on the south'));
+        const target = shulchan ?? c.spot(sh.x, Lo.heichalFloor, sh.z, [2, 2, 2]);
+        await c.press(target, L('למשוך את הלחם הישן', 'Slide off the old bread'), L('הביטו בשולחן ולחצו E: אתם מושכים והם מניחים, טפח מול טפח', 'Look at the Shulchan and press E: you slide off as they put down, a handbreadth at a time'), { where: shulchanSouth, range: 7, hit: shulchan ? [2.5, 2, 1.5] : undefined });
+        for (const p of four.slice(0, 4)) {
+          p.held?.removeFromParent();
+          p.held = null;
+        }
+        c.chime(0.25);
+        c.carry(twoRows(true), { position: new Vector3(-0.2, -0.75, -1.0) });
+        c.say(L('🍞 הלחם הישן יצא והחדש נכנס באותו רגע. הלחם הישן עדיין חם, כמו ביום שאפו אותו!', '🍞 The old bread slid out as the new slid in, at the same moment. The old bread is still warm, as on the day it was baked!'), 'done');
+        await c.sleep(1800);
+        // 3. out to the gold table in the Ulam; the old bowls of levonah go there too
+        await c.press(c.spot(gold.x, gold.y - 1, gold.z, [1.6, 2.2, 2.6]), L('להניח על שולחן הזהב', 'Put it on the gold table'), L('צאו אל האולם והניחו את הלחם הישן על שולחן הזהב, משמאל לפתח', 'Go out to the Ulam and put the old bread on the gold table, left of the doorway'), { where: goldSpot, range: 7 });
+        c.drop();
+        oldBread.visible = levonah.visible = true;
+        c.chime(0.2);
+        c.say(L('על שולחן השיש הלחם נכנס, ועל שולחן הזהב הוא יוצא: "מעלין בקודש ולא מורידין"', 'The bread comes in on the marble table and goes out on the gold one: "holy things go up, not down"'), 'done');
+        await c.sleep(1800);
+      },
+      result: () => {
+        mishmarot(true);
+        newBread.visible = bakery.visible = false;
+        oldBread.visible = levonah.visible = true;
+      },
+    }),
+    W({
+      id: 'sh-bazichin',
+      title: L('הקטרת הבזיכים', 'Burning the levonah'),
+      about: L(
+        'ליד הלחם עמדו על השולחן שני בזיכים של לבונה. אחרי החלפת הלחם מקטירים את הלבונה הישנה על המערכה השנייה, זו של הקטורת. לכן בשבת שמים בה הרבה גחלים, כשמונה סאין. רק אחרי שהלבונה עלתה באש מותר לכהנים לאכול את הלחם.',
+        'Beside the bread on the Shulchan stood two bowls of levonah. Once the bread is changed, the old levonah is burnt on the second ma\'arachah, the one for the ketoret, which is why on Shabbat it is given extra coals, about eight se\'ah. Only once the levonah has gone up in the fire may the Kohanim eat the bread.',
+      ),
+      source: L('ויקרא כד, ז; מנחות יא, ז; רמב"ם תמידין ומוספין ב, ח', 'Vayikra 24:7; Menachot 11:7; Rambam Temidin uMusafin 2:8'),
+      serve: async (c) => {
+        mishmarot(true);
+        oldBread.visible = levonah.visible = true;
+        await c.press(levonah, L('לקחת את הבזיכים', 'Take the bowls of levonah'), L('קחו את שני בזיכי הלבונה הישנים משולחן הזהב שבאולם', 'Take the two old bowls of levonah from the gold table in the Ulam'), { where: goldSpot, range: 7, hit: [1.4, 1, 1] });
+        levonah.visible = false;
+        const two = new Group();
+        const b2 = bowl(0xf2ecd8);
+        b2.position.x = 0.4;
+        two.add(bowl(0xf2ecd8), b2);
+        c.carry(two, { position: new Vector3(0, -0.5, -0.9) });
+        const s = c.spot(k.second.x, k.topY, k.second.z, [2, 2, 2]);
+        await c.go(k.secondSpot, L('עלו בכבש אל המערכה השנייה, בפינה הדרומית-מערבית של המזבח', 'Walk up the kevesh to the second ma\'arachah, by the south-west corner of the Mizbeach'), 4);
+        await c.press(s, L('להקטיר את הלבונה', 'Burn the levonah'), L('הביטו במערכה השנייה ולחצו E', 'Look at the second ma\'arachah and press E'), { where: k.secondSpot, range: 8, look: k.second.clone().setY(k.topY + 0.6) });
+        c.drop();
+        c.chime(0.3);
+        c.say(L('💨 הלבונה עלתה באש, ועכשיו הכהנים יכולים לאכול את הלחם', '💨 The levonah went up in the fire, and now the Kohanim may eat the bread'), 'done');
+        await c.sleep(1500);
+      },
+      result: () => {
+        mishmarot(true);
+        levonah.visible = false;
       },
     }),
   ];
@@ -728,7 +912,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     const b = new Box3().setFromObject(mikvehRoom);
     return S((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, 0);
   })() : moked;
-  const eatSpot = S(P.between.x + 3, P.between.z - 4, 90, y0);
+  const eatSpot = S(P.between.x + 1.5, Lo.C + 16.2, 90, y0); // the outgoing mishmar's side, the south, just south of the Kiyor
   const shareBread = new Group();
   const sb1 = loaves(4);
   const sb2 = loaves(3);
@@ -758,20 +942,24 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     again('lm-bazichin', 'sh-bazichin', L('הקטרת הבזיכים', 'Burning the levonah')),
     W({
       id: 'lm-eat',
-      title: L('אכילת לחם הפנים', 'Eating the Lechem HaPanim'),
+      title: L('חלוקת לחם הפנים', 'Sharing the Lechem HaPanim'),
       about: L(
-        'את הלחם הישן מחלקים בין שני המשמרות: הנכנס לוקח שבע חלות והיוצא חמש, כי היוצא סגר את הדלתות והנכנס פותח אותן. את הלחם אוכלים בתוך העזרה. הוא עדיין חם, כמו ביום שאפו אותו!',
-        'The old bread is shared between the two mishmarot: the incoming takes seven loaves and the outgoing five, since the outgoing one closed the doors and the incoming will open them. It is eaten inside the Azara, and it is still warm, as on the day it was baked!',
+        'את הלחם הישן חולקים שני המשמרות, עם הכהן הגדול: המשמר הנכנס לוקח שש חלות והיוצא שש. הנכנסים חולקים בצפון, כי הם מוכנים לעבודה, והיוצאים בדרום. את הלחם אוכלים בתוך העזרה. הוא עדיין חם, כמו ביום שאפו אותו!',
+        'The old bread is shared by the two mishmarot, with the Kohen Gadol: the incoming mishmar takes six loaves and the outgoing six. The incoming share theirs on the north, since they are ready for the avodah, and the outgoing on the south. It is eaten inside the Azara, and it is still warm, as on the day it was baked!',
       ),
-      source: L('סוכה נו א; מנחות יא, ז; חגיגה כו ב', 'Sukkah 56a; Menachot 11:7; Chagigah 26b'),
+      source: L('סוכה ה, ח; רמב"ם תמידין ומוספין ד, יב; ה, ג; חגיגה כו ב', 'Sukkah 5:8; Rambam Temidin uMusafin 4:12; 5:3; Chagigah 26b'),
       serve: async (c) => {
-        shareBread.position.set(eatSpot.x - 2, eatSpot.y + 1, eatSpot.z);
-        shareBread.visible = true;
-        await c.press(shareBread, L('לקחת את חלקכם', 'Take your share'), L('לכו אל הכהנים שמחלקים את הלחם בעזרה', 'Go to the Kohanim sharing out the bread in the Azara'), { where: eatSpot, range: 7, hit: [2, 1.5, 1.5] });
-        shareBread.visible = false;
+        mishmarot(true);
+        // a Kohen of your mishmar shares out your six loaves on the south side
+        const sharer = k.helpers.kohen(eatSpot.x - 2.2, eatSpot.z, 0, 140);
+        sharer.holdUp();
+        k.helpers.inHand(sharer, loaves(6));
+        c.onEnd(() => sharer.remove());
+        const s0 = c.spot(eatSpot.x - 2.2, eatSpot.y, eatSpot.z, [1.6, 3.5, 1.6]);
+        await c.press(s0, L('לקחת את חלקכם', 'Take your share'), L('לכו אל המשמר שלכם בדרום העזרה. כהן מחלק שם את שש החלות של המשמר היוצא', 'Go to your mishmar on the south side of the Azara. A Kohen is sharing out the outgoing mishmar\'s six loaves there'), { where: eatSpot, range: 7 });
         const piece = loaves(1);
         c.carry(piece, { position: new Vector3(0.1, -0.45, -0.7) });
-        c.say(L('שבע חלות למשמר הנכנס, וחמש ליוצא. כל כהן מקבל חתיכה קטנה, כגודל פול', 'Seven loaves for the incoming mishmar and five for the outgoing. Each Kohen gets a small piece, about the size of a bean'));
+        c.say(L('שש חלות למשמר הנכנס, שם בצפון, ושש לכם. כל כהן מקבל חתיכה קטנה, כגודל פול', 'Six loaves for the incoming mishmar, over there on the north, and six for you. Each Kohen gets a small piece, about the size of a bean'));
         await c.sleep(2200);
         const s = c.spot(eatSpot.x - 1, eatSpot.y, eatSpot.z, [3, 3, 3]);
         await c.press(s, L('לאכול', 'Eat'), L('לחצו E כדי לאכול את הלחם', 'Press E to eat the bread'), { where: eatSpot, range: 7 });
@@ -780,9 +968,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         c.say(L('🍞 הלחם חם וטרי, אף שעמד על השולחן שבוע שלם!', '🍞 The bread is warm and fresh, though it stood on the Shulchan for a whole week!'), 'done');
         await c.sleep(1800);
       },
-      result: () => {
-        shareBread.visible = false;
-      },
+      result: () => mishmarot(true),
     }),
     W({
       id: 'lm-sleep',
@@ -843,13 +1029,14 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       id: 'sh-home',
       title: L('הביתה', 'Going home'),
       about: L(
-        'אחרי המוסף וחלוקת לחם הפנים, המשמר היוצא מסיים את השבוע שלו. בשבת מוסיפים ברכה אחת למשמר היוצא: "מי ששיכן את שמו בבית הזה, הוא ישכין ביניכם אהבה ואחווה ושלום וריעות". יוצאים מהעזרה אל הר הבית והביתה, והמשמר הנכנס נשאר לעבודת בין הערביים.',
-        'After the Musaf and the sharing of the Lechem HaPanim, the outgoing mishmar ends its week. On Shabbat one more blessing is said for the outgoing mishmar: "May He who made His Name dwell in this House make love, brotherhood, peace and friendship dwell among you." Out of the Azara to Har HaBayit and home, while the incoming mishmar stays for the afternoon service.',
+        'המשמר היוצא סיים את השבוע שלו. יוצאים מהעזרה אל הר הבית והביתה, והמשמר הנכנס נשאר: הוא יפיס פיסות משלו ויקריב את התמיד של בין הערביים.',
+        'The outgoing mishmar has finished its week. Out of the Azara to Har HaBayit and home, while the incoming mishmar stays: it will cast its own lots and offer the afternoon Tamid.',
       ),
-      source: L('תמיד ה, א; ברכות יב א', 'Tamid 5:1; Berachot 12a'),
+      source: L('רמב"ם תמידין ומוספין ד, ט; סוכה נו ב', 'Rambam Temidin uMusafin 4:9; Sukkah 56b'),
       serve: async (c) => {
+        mishmarot(true);
         const gate = S(Lo.ENE - 4, Lo.C, -90);
-        c.say(L('🤝 "מי ששיכן את שמו בבית הזה, הוא ישכין ביניכם אהבה ואחווה ושלום וריעות"', '🤝 "May He who made His Name dwell in this House make love, brotherhood, peace and friendship dwell among you"'), 'note');
+        c.say(L('👋 הכהנים של המשמר הנכנס נפרדים מכם: "שבת שלום, ושנזכה להיפגש בשבוע הבא שלכם!"', '👋 The Kohanim of the incoming mishmar say goodbye: "Shabbat shalom, until your next week!"'), 'note');
         await c.go(gate, L('צאו דרך שער ניקנור ועזרת הנשים אל השער המזרחי', 'Go out through the Nikanor Gate and Ezrat Nashim to the eastern gate'), 4);
         const s2 = c.spot(gate.x + 2.5, gate.y, gate.z, [1, 6, 10]);
         await c.press(s2, L('לצאת הביתה', 'Go home'), L('הביטו בשער ולחצו E כדי לצאת אל הר הבית', 'Look at the gate and press E to go out to Har HaBayit'), { where: gate, range: 9 });
