@@ -485,3 +485,28 @@ export const PLACES: Record<string, Record<Lang, string>> = {
   'beit-hamoked': { he: 'בית המוקד', en: 'Beit HaMoked' },
   'kevesh-katan': { he: 'הכבשים הקטנים', en: 'The Small Ramps' },
 };
+
+// The 13 shofarot (Shekalim 6:5): one card each, built from what was written on it
+{
+  const what: [string, string, string][] = [
+    ['תקלין חדתין', 'New Shekels', 'כאן נתנו את מחצית השקל של השנה הזאת, שממנה קנו את קרבנות הציבור.|Here people gave this year\'s half-shekel, which paid for the offerings of the whole people.'],
+    ['תקלין עתיקין', 'Old Shekels', 'כאן נתנו מי שלא נתן בשנה שעברה את מחצית השקל שלה.|Here people gave a half-shekel they still owed from last year.'],
+    ['קינין', 'Bird Pairs', 'כאן נתנו כסף לזוגות תורים או בני יונה, אחד לחטאת ואחד לעולה.|Here people gave money for pairs of birds, one for a chatat and one for an olah.'],
+    ['גוזלי עולה', 'Young Birds for an Olah', 'כאן נתנו כסף לבני יונה שכולם עולות.|Here people gave money for young birds that are all brought as olot.'],
+    ['עצים', 'Wood', 'כאן נתנו כסף לעצים למערכה שעל המזבח.|Here people gave money for wood for the fire on the Mizbeach.'],
+    ['לבונה', 'Levonah', 'כאן נתנו כסף ללבונה.|Here people gave money for levonah (frankincense).'],
+    ['זהב לכפורת', 'Gold for the Kaporet', 'כאן נתנו זהב לכלי השרת.|Here people gave gold for the vessels of the Mikdash.'],
+  ];
+  for (let k = 0; k < 13; k++) {
+    const [he, en, t] = what[k] ?? ['נדבה', 'Nedavah', 'כאן נתנו כסף לנדבה, ובו קנו עולות שכולן לה׳.|Here people gave a free-will gift, which bought olot burnt entirely on the Mizbeach.'];
+    const [the, ten] = t.split('|');
+    ITEMS[`shofar-${k}`] = {
+      name: { he: `שופר: ${he}`, en: `Collection chest: ${en}` },
+      text: {
+        he: `אחד משלושה עשר השופרות, תיבות שצורתן כמו שופר: צרות למעלה ורחבות למטה, כדי שאיש לא יוכל להכניס יד ולגנוב. ${the}`,
+        en: `One of the thirteen shofarot, chests shaped like a shofar: narrow on top and wide below, so no one could reach in and steal. ${ten}`,
+      },
+      source: 'שקלים ו, ה; רמב"ם הלכות שקלים ב, ב',
+    };
+  }
+}

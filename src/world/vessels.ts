@@ -5,7 +5,7 @@ import {
 } from 'three';
 import { Builder } from './builder';
 import { worldBox } from './geometry';
-import { KIYOR, MIZBEACH as M, SLAUGHTER, VESSELS as V } from './measurements';
+import { KIYOR, LEVELS, MIZBEACH as M, SHOFAROT, SLAUGHTER, VESSELS as V } from './measurements';
 import type { Layout } from './temple';
 import { clonePbr, fieldstoneTexture, marbleTexture } from './textures';
 import { photo } from './photoTextures';
@@ -824,10 +824,32 @@ export function buildVessels(L: Layout): Vessels {
     const h = 40;
     const mat = new MeshStandardMaterial({ map: tex, roughness: 0.9, side: DoubleSide });
     for (const [x, open] of [[L.hallWest - 0.05, 'south'], [L.kkEast + 0.05, 'north']] as const) {
-      const curtain = new Mesh(new PlaneGeometry(w, h, 40, 1), mat);
-      // gentle folds
+      const curtain = new Mesh(new PlaneGeometry(w, h, 160, 200), mat);
+      // The curtain's local +X runs north. Its bottom corner on the open side is folded back
+      // and pinned up (perufah, Yoma 5:1), leaving a way through: every point of the corner
+      // triangle is mirrored across the fold line onto the east face of the curtain (local +Z), the
+      // side the Kohen Gadol came from, so it shows.
+      const edge = open === 'north' ? w / 2 : -w / 2;
+      const sgn = Math.sign(edge);
+      const foldW = 3.5; // along the floor
+      const foldH = 9; // up the edge
+      const ax = edge, ay = -h / 2 + foldH; // fold line from (ax, ay) ...
+      const bx = edge - sgn * foldW, by = -h / 2; // ... to (bx, by)
+      const dx = bx - ax, dy = by - ay;
+      const len2 = dx * dx + dy * dy;
       const p = curtain.geometry.getAttribute('position');
-      for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 2.4) * 0.12);
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i);
+        // inside the corner triangle?
+        const u = (edge - x) * sgn; // distance in from the edge
+        const inCorner = u >= 0 && y - -h / 2 <= foldH * (1 - u / foldW);
+        if (inCorner) {
+          const t = ((x - ax) * dx + (y - ay) * dy) / len2;
+          const fx = ax + t * dx, fy = ay + t * dy;
+          const d = Math.hypot(x - fx, y - fy);
+          p.setXYZ(i, 2 * fx - x, 2 * fy - y, 0.3 + d * 0.03);
+        } else p.setZ(i, Math.sin(x * 2.4) * 0.12); // gentle folds
+      }
       curtain.geometry.computeVertexNormals();
       curtain.rotation.y = Math.PI / 2;
       curtain.position.set(x, fl + h / 2, L.C);
@@ -837,6 +859,58 @@ export function buildVessels(L: Layout): Vessels {
     }
     b.colliders.push(boxCollider(L.kkEast, L.hallWest, fl, fl + h, L.C - L.innerHalf, L.C + L.innerHalf));
     add(g);
+  }
+
+  // The 13 shofarot: collection chests shaped like a shofar, narrow above and wide below, so no
+  // hand could reach in (Shekalim 6:5; Rambam, Shekalim 2:2). Each had its name written on it.
+  // ASSUMPTION: their place, along the north wall of Ezrat Nashim on both sides of its gate.
+  {
+    const floor = LEVELS.ezratNashim;
+    const copper = new MeshStandardMaterial({ color: 0xa8683a, metalness: 0.9, roughness: 0.35, envMapIntensity: 2 });
+    const bodyGeo = new CylinderGeometry(0.32, 0.85, 1.7, 4, 1);
+    bodyGeo.rotateY(Math.PI / 4);
+    const hornPts = [new Vector3(0, 0, 0), new Vector3(0, 0.45, 0.05), new Vector3(0, 0.8, 0.25), new Vector3(0, 0.95, 0.55)];
+    const hornGeo = new TubeGeometry(new CatmullRomCurve3(hornPts), 16, 0.1, 10);
+    const mouthGeo = new CylinderGeometry(0.24, 0.1, 0.25, 14, 1, true);
+    mouthGeo.rotateX(Math.PI / 2);
+    const enX = (L.ENW + L.ENE) / 2;
+    // seven west of the north gate, six east of it
+    const xs = [...Array.from({ length: 7 }, (_, k) => enX - 7 - k * 3.1), ...Array.from({ length: 6 }, (_, k) => enX + 7 + k * 3.1)];
+    xs.forEach((x, k) => {
+      const g = item(`shofar-${k}`);
+      const z = L.ZN + 1.6;
+      const body = shadowed(new Mesh(bodyGeo, copper));
+      body.position.set(x, floor + 0.85, z);
+      g.add(body);
+      const horn = shadowed(new Mesh(hornGeo, copper));
+      horn.position.set(x, floor + 1.65, z);
+      g.add(horn);
+      const mouth = shadowed(new Mesh(mouthGeo, copper));
+      mouth.position.set(x, floor + 1.65 + 0.95, z + 0.62);
+      g.add(mouth);
+      // its name, on a board on the wall behind it
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 160;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#6b4a2b';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.strokeStyle = '#d9b26a';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
+      ctx.fillStyle = '#f3e2b8';
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 64px serif';
+      ctx.fillText(SHOFAROT[k], c.width / 2, 104);
+      const tex = new CanvasTexture(c);
+      tex.colorSpace = SRGBColorSpace;
+      const board = new Mesh(new PlaneGeometry(2.4, 0.75), new MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+      board.position.set(x, floor + 3.2, L.ZN + 0.06);
+      g.add(board);
+      b.colliders.push(boxCollider(x - 0.6, x + 0.6, floor, floor + 1.7, z - 0.6, z + 0.6));
+      add(g);
+    });
   }
 
   // Even HaShetiya in the Kodesh HaKodashim
