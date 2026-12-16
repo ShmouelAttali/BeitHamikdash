@@ -123,8 +123,8 @@ export const ITEMS: Record<string, InfoEntry> = {
   parochet: {
     name: { he: 'הפרוכת', en: 'The Parochet (Curtain)' },
     text: {
-      he: 'בבית שני היו שתי פרוכות, ואמה ביניהן. הן היו ארוגות מתכלת, ארגמן, תולעת שני ושש. רק הכהן הגדול נכנס מאחוריהן, ורק ביום הכיפורים.',
-      en: 'In the Second Temple there were two curtains with one amah between them, woven of blue, purple, red and white. Only the Kohen Gadol went behind them, and only on Yom Kippur.',
+      he: 'בבית שני היו שתי פרוכות, ואמה ביניהן. הן היו ארוגות מתכלת, ארגמן, תולעת שני ושש: כל חוט היה שזור מעשרים וארבעה חוטים, שישה מכל צבע, ובהן ארוגים כרובים. רק הכהן הגדול נכנס מאחוריהן, ורק ביום הכיפורים.',
+      en: 'In the Second Temple there were two curtains with one amah between them, woven of blue, purple, red and white: every thread was twisted of 24 strands, six of each colour, with keruvim woven into them. Only the Kohen Gadol went behind them, and only on Yom Kippur.',
     },
     source: 'יומא ה, א',
   },
@@ -275,8 +275,8 @@ export const ITEMS: Record<string, InfoEntry> = {
   'gefen-zahav': {
     name: { he: 'גפן הזהב', en: 'The Golden Vine' },
     text: {
-      he: 'מעל פתח ההיכל הייתה גפן של זהב. מי שהתנדב עלה או גרגר או אשכול של זהב, הביא אותו ותלו אותו על הגפן. לשער ההיכל היו ארבע דלתות: שתיים בחוץ, שנפתחות לתוך הפתח ומכסות את עובי הכותל, ושתיים בפנים, שנפתחות לתוך הבית ומכסות את אחורי הדלתות.',
-      en: 'Above the entrance of the Heichal hung a vine made of gold. Anyone who donated a golden leaf, grape or cluster brought it, and it was hung on the vine. The gate of the Heichal had four doors: two outside, which opened into the doorway and covered the thickness of the wall, and two inside, which opened into the house and covered the backs of the doors.',
+      he: 'מעל פתח ההיכל עמדה גפן של זהב, מודלית על גבי כלונסות (מוטות). מי שהתנדב עלה או גרגר או אשכול של זהב, הביא אותו ותלו אותו על הגפן. לשער ההיכל היו ארבע דלתות: שתיים בחוץ, שנפתחות לתוך הפתח ומכסות את עובי הכותל, ושתיים בפנים, שנפתחות לתוך הבית ומכסות את אחורי הדלתות.',
+      en: 'Above the entrance of the Heichal stood a vine made of gold, trained on poles. Anyone who donated a golden leaf, grape or cluster brought it, and it was hung on the vine. The gate of the Heichal had four doors: two outside, which opened into the doorway and covered the thickness of the wall, and two inside, which opened into the house and covered the backs of the doors.',
     },
     source: 'מידות ג, ח; רמב"ם בית הבחירה ד, ז',
   },
