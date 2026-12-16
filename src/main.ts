@@ -227,6 +227,8 @@ requestAnimationFrame(async () => {
   await stage.renderer.compileAsync(stage.scene, stage.camera).catch(() => {});
   hud.setReady();
   loadDone();
+  // The Levi'im's recorded songs download in the background, so they start at once.
+  window.setTimeout(() => void life.music?.preload(), 1500);
 
   const timer = new Timer();
   let frames = 0;

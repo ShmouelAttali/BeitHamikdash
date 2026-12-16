@@ -7,7 +7,8 @@ import raw from './recordings.json';
  * The timings live in recordings.json, so they are easy to edit.
  *
  * To add a day:
- *  1. Put the whole song (MP3, M4A or OGG) in public/shir/, e.g. day0-psalm24.mp3.
+ *  1. Put the whole song in public/shir/ as a small mono AAC file, e.g.
+ *     ffmpeg -i song.mp3 -ac 1 -c:a aac -b:a 56k -movflags +faststart day0-psalm24.m4a
  *     It should sing the whole psalm in order, from the first verse to the last.
  *  2. Add an entry to recordings.json. `verses` is when each verse starts, in seconds, one
  *     number per verse. Open the app with ?shirsync=N (N = the day) and tap
