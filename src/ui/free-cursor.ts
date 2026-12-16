@@ -59,7 +59,8 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
     if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
   });
   // a click on the scene always brings mouse-look back
-  h.canvas.addEventListener('mousedown', () => {
+  h.canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 2) return; // right-click toggles (below)
     if (h.playing() && !openPanel() && document.pointerLockElement !== h.canvas) h.lock();
   });
   // "click to look around" while the mouse is free and nothing is open
@@ -85,7 +86,7 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
 
   // Alt: free the mouse to click something that stays on screen while you play
   // (the Levi'im's song, the quest card...), and Alt again to look around.
-  // Many games use Alt for this. Closing a window with its ✕ also goes back.
+  // Many games use Alt for this; right-click does the same (below). Closing a window with its ✕ also goes back.
   let cursor = false;
   let altAlone = false;
   const setCursor = (on: boolean) => {
@@ -104,9 +105,21 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
     altAlone = false;
     setCursor(!cursor && document.pointerLockElement === h.canvas);
   });
-  h.canvas.addEventListener('mousedown', () => {
-    if (cursor) cursor = false; // the click on the scene captures the mouse again (above)
+  h.canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 2 && cursor) cursor = false; // the click on the scene captures the mouse again (above)
   });
+  // Right-click anywhere switches between looking around and the mouse cursor.
+  document.addEventListener(
+    'mousedown',
+    (e) => {
+      if (e.button !== 2 || !h.playing() || openPanel()) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      setCursor(document.pointerLockElement === h.canvas);
+    },
+    true,
+  );
   document.addEventListener(
     'click',
     (e) => {
@@ -129,7 +142,7 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
     if (tipped || !h.playing() || document.pointerLockElement !== h.canvas) return;
     if (!STAYS.some((sel) => visible(document.querySelector(sel)))) return;
     tipped = true;
-    tip.innerHTML = lang() === 'he' ? 'כדי ללחוץ על כפתורים: הקישו <kbd>Alt</kbd> (ושוב <kbd>Alt</kbd> כדי להסתכל סביב)' : 'To click buttons: press <kbd>Alt</kbd> (and <kbd>Alt</kbd> again to look around)';
+    tip.innerHTML = lang() === 'he' ? 'כדי ללחוץ על כפתורים: לחיצה ימנית בעכבר או <kbd>Alt</kbd> (ושוב כדי להסתכל סביב)' : 'To click buttons: right-click or press <kbd>Alt</kbd> (again to look around)';
     tip.hidden = false;
     setTimeout(() => (tip.hidden = true), 6000);
   }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
