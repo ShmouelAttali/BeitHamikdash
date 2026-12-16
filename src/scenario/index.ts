@@ -11,6 +11,7 @@ import { addScenarioMenu } from './menu';
 import { FREE_SUN, loadSaved, save, scenario, type SunAt } from './scenarios';
 import { QUOTES } from './quotes';
 import { Voice } from './voice';
+import { GuideKohen } from './guide-kohen';
 
 /**
  * The scenarios (scenarios.ts): the start screen lists them, and one is played straight
@@ -40,6 +41,8 @@ export function setupScenarios(
   const runner = new ScenarioRunner(life, player, camera, tamid.steps, tamid.zones);
   runner.onSay = (text: Label, kind) => o.say(text[lang()], kind);
   const voice = new Voice();
+  // people's lines are read aloud too
+  runner.talk.speak = (text) => voice.speak(text, lang());
   // the music goes quieter while a line is read
   voice.onSpeaking = (on) => {
     const g = life.audio.music.gain;
@@ -47,6 +50,8 @@ export function setupScenarios(
   };
 
   let current: { id: string; steps: string[] } | null = null;
+  // a Kohen who waves you over to where the next thing is (not at the korbanot: the people there do)
+  const guideKohen = new GuideKohen(life, runner, world.ground, (id) => id === 'lm-korbanot');
 
   const stepTitle = (id: string) => runner.steps[runner.indexOf(id)]?.title ?? null;
   const menu = addScenarioMenu(o.menuEl, {
@@ -91,16 +96,16 @@ export function setupScenarios(
     tamid.reset();
     current = { id, steps };
     if (sc.day && life.music) life.music.day = sc.day();
+    // where it starts: its own place at the beginning (before the first step looks round), or where the step played is done
+    const at = k === 0 && sc.startAt ? world.points[sc.startAt] : null;
+    if (at) player.setPose(at.x, at.z, at.yaw);
     void runner.start(sc.role, 0, {
       only,
       prior,
       before: k,
       info: { quest: id, icon: sc.icon, title: sc.title, done: sc.done, doneSub: sc.doneSub },
     });
-    // where it starts: its own place at the beginning, or where the step played is done
-    const at = k === 0 && sc.startAt ? world.points[sc.startAt] : null;
-    if (at) player.setPose(at.x, at.z, at.yaw);
-    else if (k > 0) runner.goThere();
+    if (k > 0) runner.goThere();
     o.onPlay();
   }
 
@@ -131,10 +136,10 @@ export function setupScenarios(
       save(null);
       voice.stop();
       lastStep = '';
-    } else if (s.step.id !== lastStep) {
-      lastStep = s.step.id;
+    } else if ((s.part ?? s.step).id !== lastStep) {
+      lastStep = (s.part ?? s.step).id;
       save({ id: current.id, steps: current.steps, step: s.step.id });
-      readAloud(s.step.id);
+      readAloud(lastStep);
     }
     menu.render();
   };
@@ -181,6 +186,7 @@ export function setupScenarios(
       if (go && !current) go();
       tamid.update(dt);
       runner.update(dt);
+      guideKohen.update(dt);
       ui.update(camera);
     },
   };

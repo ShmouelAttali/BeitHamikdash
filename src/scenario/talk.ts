@@ -1,0 +1,113 @@
+import type { Label } from '../engine/interact';
+import { lang } from '../ui/i18n';
+
+/**
+ * Talking with the people in the Mikdash: a speech bubble at the bottom of the screen with
+ * who is speaking and what they say, read aloud. A line goes on by itself after a while (or
+ * at a click, Enter or Space). A question shows its answers as buttons (or keys 1, 2, 3);
+ * while it waits the mouse is let go so they can be clicked (src/ui/free-cursor.ts), and Esc
+ * picks the last answer ("not now").
+ */
+
+export interface Line {
+  /** Who speaks (shown above the words). */
+  who: Label;
+  text: Label;
+  /** An emoji for the speaker. */
+  icon?: string;
+  /** As it is read aloud, if not as written (the Name is written ה׳ and read "השם"). */
+  say?: Label;
+}
+
+export interface Answer<T extends string = string> {
+  id: T;
+  label: Label;
+}
+
+export class Talk {
+  private el = document.createElement('div');
+  private done: ((id: string | null) => void) | null = null;
+  private timer = 0;
+  /** Read a line aloud (the device's voice); returns nothing. */
+  speak: (text: string) => void = () => {};
+  stopSpeaking: () => void = () => {};
+
+  constructor() {
+    this.el.className = 'talk';
+    this.el.hidden = true;
+    for (const ev of ['click', 'touchend', 'mousedown'] as const) this.el.addEventListener(ev, (e) => e.stopPropagation());
+    this.el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    document.body.append(this.el);
+    addEventListener('keydown', (e) => {
+      if (this.el.hidden || !this.done) return;
+      const buttons = [...this.el.querySelectorAll<HTMLButtonElement>('button[data-id]')];
+      const n = Number(e.key);
+      if (buttons.length && n >= 1 && n <= buttons.length) {
+        e.preventDefault();
+        buttons[n - 1].click();
+      } else if (!buttons.length && (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter')) {
+        e.preventDefault();
+        this.finish(null);
+      }
+    });
+  }
+
+  get open(): boolean {
+    return !this.el.hidden;
+  }
+
+  /** Say one line; resolves when it has been read (or clicked away). */
+  say(line: Line): Promise<void> {
+    return this.show(line, []).then(() => undefined);
+  }
+
+  /** Say a few lines one after the other. */
+  async lines(lines: Line[]): Promise<void> {
+    for (const l of lines) await this.say(l);
+  }
+
+  /** Ask: the line with answers to choose from; resolves with the chosen answer's id (the last one on Esc). */
+  ask<T extends string>(line: Line, answers: Answer<T>[]): Promise<T> {
+    return this.show(line, answers).then((id) => (id ?? answers[answers.length - 1].id) as T);
+  }
+
+  /** Close it at once (a step was skipped). */
+  close(): void {
+    this.finish(null);
+  }
+
+  private show(line: Line, answers: Answer[]): Promise<string | null> {
+    this.finish(null);
+    const t = (l: Label) => l[lang()];
+    const text = t(line.text);
+    this.el.classList.toggle('ask', answers.length > 0);
+    this.el.innerHTML = `
+      <div class="who">${line.icon ?? '🗣️'} ${t(line.who)}</div>
+      <div class="text">${text}</div>
+      ${answers.length
+        ? `<div class="answers">${answers.map((a, i) => `<button data-id="${a.id}"${i === 0 ? ' class="go"' : ''}>${t(a.label)}<kbd>${i + 1}</kbd></button>`).join('')}</div><button class="close" hidden></button>`
+        : `<div class="more">▸</div>`}`;
+    this.el.hidden = false;
+    this.speak((line.say ? t(line.say) : text).replace(/["“”]/g, ''));
+    return new Promise((resolve) => {
+      this.done = resolve;
+      this.el.querySelectorAll<HTMLButtonElement>('button[data-id]').forEach((b) => b.addEventListener('click', () => this.finish(b.dataset.id!)));
+      // Esc (free-cursor clicks .close): the last answer, "not now"
+      this.el.querySelector<HTMLButtonElement>('.close')?.addEventListener('click', () => this.finish(null));
+      if (!answers.length) {
+        this.el.addEventListener('click', () => this.finish(null), { once: true });
+        // long enough to read it: about 14 letters a second, at least 3 seconds
+        this.timer = window.setTimeout(() => this.finish(null), Math.max(3000, (text.length / 11) * 1000 + 1500));
+      }
+    });
+  }
+
+  private finish(id: string | null): void {
+    clearTimeout(this.timer);
+    const d = this.done;
+    this.done = null;
+    if (!d) return;
+    this.el.hidden = true;
+    d(id);
+  }
+}

@@ -18,6 +18,7 @@ import type { Ctx, Spot, StepDef, Zones } from './runner';
 import { moreSteps } from './more-steps';
 import { bowDown } from '../world/crowds';
 import { Helpers } from './helpers';
+import { setupSources } from './sources';
 
 /**
  * The morning Tamid, step by step, following Mishnah Tamid and the Rambam
@@ -250,6 +251,14 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const neCorner = new Vector3(cx + hs, markY + 0.5, cz - hs);
   const swCorner = new Vector3(cx - hs, markY + 0.5, cz + hs);
 
+  // Where things come from: the kaf in Beit Avtinas, the oil in Beit HaShemaniyah, the wood by the kevesh (sources.ts)
+  const src = setupSources(life, {
+    find,
+    ground: w.ground,
+    props,
+    woodAt: { x: cx + M.kevesh.width / 2 + M.smallKevesh.width + 3.5, z: keveshFootZ - 7 },
+  });
+
   // The wine for the nesech: the ninth Kohen carries it to the kevesh with the parts (Tamid 4:3),
   // and it is poured into the eastern silver cup at the south-west corner (Sukkah 4:9).
   const wineJug = jugModel();
@@ -261,7 +270,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const jugTop = new Vector3(sefel.x + 1.6, topY + 0.07, sefel.z - 1.6);
   const wineSpot = S(sefel.x + 2.5, sefel.z - 2.2, 135, topY);
 
-  // the silver machta for terumat hadeshen, on a stand at the foot of the kevesh
+  // the silver machta for terumat hadeshen: "the machta is put in the corner between the
+  // kevesh and the Mizbeach, on the west of the kevesh" (Tamid 1:4)
   const deshenMachta = machtaModel();
   deshenMachta.getObjectByName('coals')!.visible = false;
   // a panful of ash from the burnt-through coals, a few still glowing (Tamid 1:4)
@@ -292,10 +302,13 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       });
     });
   const machtaStand = stand(1.3);
-  machtaStand.stand.position.set(cx + M.kevesh.width / 2 + 2.5, y0, keveshFootZ - 1);
+  // The small kevashim fill the corner itself (vessels.ts), so it stands just past them, by the Mizbeach.
+  const machtaAt = { x: cx - M.kevesh.width / 2 - 2 * M.smallKevesh.width - 1.1, z: zSouth + 1.4 };
+  const machtaY = w.ground(machtaAt.x, machtaAt.z);
+  machtaStand.stand.position.set(machtaAt.x, Number.isNaN(machtaY) ? y0 : machtaY, machtaAt.z);
   machtaStand.stand.visible = false;
   props.add(machtaStand.stand);
-  const machtaStandSpot = S(machtaStand.stand.position.x, machtaStand.stand.position.z + 2.2, 0, y0);
+  const machtaStandSpot = S(machtaStand.stand.position.x - 1.5, machtaStand.stand.position.z + 2.4, 0, machtaStand.stand.position.y);
 
   let cloud: { stop: () => void; obj: Object3D } | null = null;
   const ketoretCloud = () => {
@@ -324,20 +337,26 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     const done = () => kuz.state.tended as number;
     kuz.state.limit = upTo;
     if (done() < from || done() >= upTo) kuz.state.tended = from;
-    const kp = wp(kuz.home);
-    const kuzSpot = S(kp.x + 1.5, kp.z, 90, Lo.heichalFloor);
+    const kuzSpot = (): Spot => {
+      const kp = wp(kuz.home);
+      return src.kuzIsAtOil() ? S(kp.x + 1.8, kp.z, -90) : S(kp.x + 1.5, kp.z, 90, Lo.heichalFloor);
+    };
     const holding = () => life.tools.held === kuz;
     c.sub({
       hint: () =>
         holding()
           ? L(`הביטו במנורה ולחצו E כדי להיטיב נר (${done()} מתוך ${upTo})`, `Look at the Menorah and press E to tend a lamp (${done()} of ${upTo})`)
-          : L('קחו את כוז השמן (על העמוד ליד המנורה)', 'Take the oil jug (on the stand by the Menorah)'),
-      where: () => (holding() ? menorahSpot : kuzSpot),
+          : src.kuzIsAtOil()
+            ? L('קודם ממלאים את הכוז בשמן זית זך. לכו ללשכת בית השמניה, בפינה הדרומית-מערבית של עזרת הנשים, וקחו את הכוז', 'First the kuz is filled with pure olive oil. Go to Lishkat Beit HaShemaniyah, in the south-west corner of Ezrat Nashim, and take the kuz')
+            : L('קחו את הכוז, שהשארתם על המעלה שלפני המנורה', 'Take the kuz you left on the step before the Menorah'),
+      where: () => (holding() ? menorahSpot : kuzSpot()),
       look: () => (holding() ? lampsAt ?? mn : wp(kuz.model)),
       target: () => (holding() ? menorah : kuz.model),
     });
     await c.until(() => done() >= upTo);
     await c.sleep(900); // the last lamp is lit again
+    // he leaves the kuz on the second step before the Menorah (Tamid 3:9)
+    src.kuzAtMenorah();
     if (life.tools.held === kuz) life.tools.putBack();
   };
 
@@ -532,7 +551,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         deshenMachta.rotation.set(0, 0, 0);
         deshenAsh.visible = false;
         machtaStand.top.add(deshenMachta);
-        await c.press(deshenMachta, L('לקחת את מחתת הכסף', 'Take the silver machta'), L('קחו את מחתת הכסף (ליד תחתית הכבש)', 'Take the silver machta (by the foot of the kevesh)'), { where: machtaStandSpot, hit: [1.4, 2.4, 1.4] });
+        await c.press(deshenMachta, L('לקחת את מחתת הכסף', 'Take the silver machta'), L('קחו את מחתת הכסף. היא מונחת בפינה בין הכבש למזבח, ממערב לכבש', 'Take the silver machta. It lies in the corner between the kevesh and the Mizbeach, west of the kevesh'), { where: machtaStandSpot, hit: [1.4, 2.4, 1.4] });
         // held like the ketoret machta: handle toward you, pan forward
         c.carry(deshenMachta, { position: new Vector3(0.1, -0.45, -1.0), rotation: [0, -Math.PI / 2 + 0.25, 0] });
         await c.go(byFire, L('עלו בכבש לראש המזבח, אל האש', 'Walk up the kevesh to the top of the Mizbeach, to the fire'), 4);
@@ -583,7 +602,11 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         if (tapuach) tapuach.scale.setScalar(1.25);
         rake();
         c.chime(0.2);
-        await c.go(byFire, L('לכו אל המערכה הגדולה', 'Go to the great ma\'arachah'), 4);
+        // the logs come from the stack beside the kevesh (sources.ts)
+        const ws = S(src.woodSpot.x, src.woodSpot.z, -90);
+        await c.press(src.woodStack, L('לקחת גזרי עצים', 'Take some logs'), L('רדו מהמזבח והביאו גזרי עצים מערימת העצים שליד הכבש, ממזרח לו. את העצים בדקו לפני כן בלשכת העצים', 'Go down and bring logs from the woodpile beside the kevesh, on its east side. They were checked first in Lishkat HaEtzim'), { where: ws, range: 7, hit: [2.6, 1.6, 2] });
+        c.carry(src.logs(), { position: new Vector3(0, -0.55, -0.9) });
+        await c.go(byFire, L('עלו בכבש אל המערכה הגדולה', 'Walk up the kevesh to the great ma\'arachah'), 4);
         await c.press(mizbeach, L('סידור עצים במערכה הגדולה', 'Put new wood on the great ma\'arachah'), L('הביטו באש ולחצו E כדי להוסיף עצים', 'Look at the fire and press E to add wood'), {
           where: byFire,
           range: 12,
@@ -591,6 +614,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           look: fire,
         });
         freshBig.visible = true;
+        c.drop();
         c.chime(0.2);
         const s2 = c.spot(second.x, topY, second.z, [2, 3, 2]);
         await c.press(s2, L('סידור המערכה השנייה', 'Arrange the second ma\'arachah'), L('לכו אל המערכה השנייה, בפינה הדרומית-מערבית, והוסיפו עצים', 'Go to the second ma\'arachah, by the south-west corner, and add wood'), { where: secondSpot, range: 8 });
@@ -748,6 +772,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await tendLamps(c, 0, 5);
         await c.sleep(600);
       },
+      result: () => src.kuzAtMenorah(),
       watch: ezratYisrael,
     },
     {
@@ -859,7 +884,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         c.drop();
         c.chime(0.2);
         wineJug.visible = true;
-        c.say(L('🍷 הכהן התשיעי הניח לידם את כד היין לניסוך', '🍷 The ninth Kohen set the jug of wine for the nesech beside them'), 'done');
+        c.say(L('🍷 הכהן התשיעי הביא את כד היין לניסוך מלשכת בית השמניה, והניח אותו לידם', '🍷 The ninth Kohen brought the jug of wine for the nesech from Lishkat Beit HaShemaniyah and set it beside them'), 'done');
         await c.sleep(1500);
       },
       result: () => {
@@ -891,8 +916,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       id: 'ketoret',
       title: L('המגרפה והקטורת', 'The magrefah and the ketoret'),
       about: L(
-        'כהן זורק את המגרפה בין האולם למזבח. הקול חזק כל כך שאדם לא שומע את חברו בירושלים! זה הסימן: הכהנים נכנסים להשתחוות, והלויים עולים לדוכן. אז מביאים גחלים מהמערכה השנייה במחתה ומקטירים קטורת על מזבח הזהב.',
-        'A Kohen throws down the magrefah between the Ulam and the Mizbeach. It is so loud that in Yerushalayim no one can hear his friend! That is the signal: the Kohanim go in to bow, and the Levi\'im go up to the Duchan. Then coals from the second ma\'arachah are brought in the machta and the ketoret is offered on the golden Mizbeach.',
+        'כהן זורק את המגרפה בין האולם למזבח. הקול חזק כל כך שאדם לא שומע את חברו בירושלים! זה הסימן: הכהנים נכנסים להשתחוות, והלויים עולים לדוכן. אז מביאים גחלים מהמערכה השנייה במחתה, ואת הקטורת מבית אבטינס, ומקטירים על מזבח הזהב.',
+        'A Kohen throws down the magrefah between the Ulam and the Mizbeach. It is so loud that in Yerushalayim no one can hear his friend! That is the signal: the Kohanim go in to bow, and the Levi\'im go up to the Duchan. Then coals from the second ma\'arachah are brought in the machta, and the ketoret from Beit Avtinas, and it is offered on the golden Mizbeach.',
       ),
       source: L('תמיד ה, ו; ו, ב–ג', 'Tamid 5:6; 6:2–3'),
       tools: ['machta', 'kaf'],
@@ -928,7 +953,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           if (h?.id === 'machta' && !h.state.coals) return L('עלו בכבש אל המערכה השנייה (משמאל, בפינה הדרומית-מערבית) ומלאו את המחתה בגחלים', 'Walk up the kevesh to the second ma\'arachah (on the left, by the south-west corner) and fill the machta with coals');
           if (guide.current && h) return guide.current.step;
           return lastGuideStep.startsWith('Take the kaf')
-            ? L('קחו את כף הקטורת, ליד מזבח הזהב', 'Take the kaf of ketoret, next to the golden Mizbeach')
+            ? L('לכו לבית אבטינס, בצד הדרומי של העזרה, שם מכינים את הקטורת. קחו משם את הכף, ובתוכה הבזך מלא קטורת', 'Go to Beit Avtinas, on the south side of the Azara, where the ketoret is made. Take the kaf from there, with the bazach full of ketoret inside it')
             : L('קחו את מחתת הכסף (על עמוד ליד הכבש) והביאו גחלים מהמערכה השנייה', 'Take the silver machta (on a stand by the kevesh) and fetch coals from the second ma\'arachah');
         };
         const look = (): Vector3 | null => {
@@ -987,10 +1012,10 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       id: 'haktarah',
       title: L('הקטרה, נסכים ושיר', 'Onto the fire, the wine and the song'),
       about: L(
-        'מעלים את האיברים לראש המזבח וזורקים אותם על האש. אחר כך מנסכים יין בקרן הדרומית-מערבית. הלויים שרים את שיר של יום, הכהנים תוקעים בחצוצרות, ובכל תקיעה כל העם משתחווה.',
-        'The parts go up to the top of the Mizbeach and onto the fire. Then wine is poured at the south-west corner. The Levi\'im sing the Shir shel Yom, the Kohanim blow the trumpets, and at every blast all the people bow down.',
+        'מעלים את האיברים לראש המזבח וזורקים אותם על האש. אחר כך מנסכים יין בקרן הדרומית-מערבית. שני כהנים תוקעים בחצוצרות, והלויים שרים את שיר של יום בשלושה פרקים. בסוף כל פרק הכהנים תוקעים תקיעה, תרועה, תקיעה, וכל העם משתחווה: תשע תקיעות לכל תמיד.',
+        'The parts go up to the top of the Mizbeach and onto the fire. Then wine is poured at the south-west corner. Two Kohanim blow the trumpets, and the Levi\'im sing the Shir shel Yom in three parts. At the end of each part the Kohanim blow tekiah, teruah, tekiah, and all the people bow: nine blasts for each Tamid.',
       ),
-      source: L('תמיד ז, ג–ד; סוכה ד, ט', 'Tamid 7:3–4; Sukkah 4:9'),
+      source: L('תמיד ז, ג–ד; סוכה ד, ט; ה, ה', 'Tamid 7:3–4; Sukkah 4:9; 5:5'),
       serve: async (c) => {
         parts.visible = true;
         await c.press(parts, L('לקחת את האיברים', 'Pick up the parts'), L('קחו את האיברים מהכבש', 'Pick up the parts from the kevesh'), { where: keveshParts, range: 7, hit: [3, 3, 2] });
@@ -1103,29 +1128,41 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   }
 
   /**
-   * The Levi'im sing the day's psalm (the music player blows the opening
-   * trumpets and strikes the cymbal), and at the first pause in the song the
-   * trumpets blow and the people bow (Tamid 7:3).
+   * The Levi'im sing the day's psalm in three parts (perakim). At the end of each part the
+   * trumpets blow tekiah, teruah, tekiah and all the people bow (Tamid 7:3): three blasts
+   * for each of three parts, the nine of each Tamid (Sukkah 5:5, Bartenura there).
    */
   async function song(c: Ctx) {
+    const PERAKIM = 3;
+    const perek = (n: number): Label =>
+      n < PERAKIM
+        ? L(`🎺 סוף פרק ${['ראשון', 'שני', 'שלישי'][n - 1]}: תקיעה, תרועה, תקיעה! וכל העם משתחווים`, `🎺 End of part ${n}: tekiah, teruah, tekiah! And all the people bow down`)
+        : L('🎺 סוף השיר, הפרק השלישי: תקיעה, תרועה, תקיעה, והשתחוויה אחרונה. תשע תקיעות לתמיד', '🎺 The end of the song, the third part: tekiah, teruah, tekiah, and a last bow. Nine blasts for the Tamid');
     const m = life.music;
     if (!m || !life.audio.isUnlocked) {
       const shir = SHIR_SHEL_YOM[life.music?.day ?? new Date().getDay()];
-      c.say({ he: `🎶 הלויים שרים את שיר של ${shir.day.he} (תהילים ${shir.psalm}): "${shir.first.he}"`, en: `🎶 The Levi'im sing the song for ${shir.day.en} (Tehillim ${shir.psalm}): "${shir.first.en}"` }, 'note');
-      await c.sleep(4000);
-      trumpets();
-      bowDown(4.5);
-      c.say(L('🎺 תקיעה, תרועה, תקיעה! וכל העם משתחווים', '🎺 Tekiah, teruah, tekiah! And all the people bow down'), 'note');
-      await c.sleep(3500);
+      c.say({ he: `🎶 הלויים שרים את שיר של ${shir.day.he} (תהילים ${shir.psalm}), בשלושה פרקים: "${shir.first.he}"`, en: `🎶 The Levi'im sing the song for ${shir.day.en} (Tehillim ${shir.psalm}), in three parts: "${shir.first.en}"` }, 'note');
+      for (let n = 1; n <= PERAKIM; n++) {
+        c.sub({ hint: L(`הלויים שרים: פרק ${n} מתוך ${PERAKIM}`, `The Levi'im sing: part ${n} of ${PERAKIM}`) });
+        await c.sleep(4000);
+        trumpets();
+        bowDown(4.5);
+        c.say(perek(n), 'note');
+        await c.sleep(3500);
+      }
       return;
     }
     if (!m.isPlaying) m.start();
     const shir = SHIR_SHEL_YOM[m.day];
-    c.say({ he: `🎶 הלויים שרים את שיר של ${shir.day.he} (תהילים ${shir.psalm}): "${shir.first.he}". הקשיבו: בכל פרק תוקעים בחצוצרות`, en: `🎶 The Levi'im sing the song for ${shir.day.en} (Tehillim ${shir.psalm}): "${shir.first.en}". Listen: at every pause the trumpets blow` }, 'note');
-    // wait for the first pause in the song (or for the music to be stopped)
-    await Promise.race([m.until('bow'), c.sleep(150000)]);
-    c.say(L('🎺 תקיעה, תרועה, תקיעה! וכל העם משתחווים', '🎺 Tekiah, teruah, tekiah! And all the people bow down'), 'note');
-    await c.sleep(3500);
+    c.say({ he: `🎶 הלויים שרים את שיר של ${shir.day.he} (תהילים ${shir.psalm}): "${shir.first.he}". השיר נחלק לשלושה פרקים, ובסוף כל פרק תוקעים בחצוצרות`, en: `🎶 The Levi'im sing the song for ${shir.day.en} (Tehillim ${shir.psalm}): "${shir.first.en}". The song has three parts, and at the end of each the trumpets blow` }, 'note');
+    // the music blows and bows at the end of each part (src/engine/audio/music.ts)
+    for (let n = 1; n <= PERAKIM; n++) {
+      c.sub({ hint: L(`הלויים שרים: פרק ${n} מתוך ${PERAKIM}. בסוף הפרק תוקעים, וכל העם משתחווה`, `The Levi'im sing: part ${n} of ${PERAKIM}. At its end the trumpets blow and all the people bow`) });
+      const ok = await Promise.race([m.until('bow'), c.sleep(150000).then(() => false)]);
+      if (!ok) break; // the music was stopped
+      c.say(perek(n), 'note');
+    }
+    await c.sleep(2500);
   }
 
   function heichalDoors() {
@@ -1138,6 +1175,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   }
 
   const reset = () => {
+    src.kuzAtOil();
     deshen.visible = false;
     if (tapuach) tapuach.scale.setScalar(1);
     raked = false;
@@ -1189,5 +1227,13 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     more.reset();
   };
 
-  return { steps, zones, reset: resetAll, update };
+  return {
+    steps,
+    zones,
+    reset: resetAll,
+    update: (dt) => {
+      update(dt);
+      more.update();
+    },
+  };
 }

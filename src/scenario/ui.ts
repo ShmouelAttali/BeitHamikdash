@@ -85,7 +85,9 @@ export function addScenarioUi(
         <div class="row"><button data-a="menu" class="go">${t(U.menu)}</button></div>`;
     } else {
       lastHint = hintText(s);
-      const q = o.quote(s.step.id);
+      // a korban played inside the day's korbanot shows as itself
+      const st = s.part ?? s.step;
+      const q = o.quote(st.id);
       const v = o.voice;
       const canVoice = v.canSpeak(lang());
       card.innerHTML = `
@@ -97,11 +99,12 @@ export function addScenarioUi(
         </div>
         ${s.count > 1 ? `<div class="bar"><i style="width:${((s.pos + (s.watching ? 0.5 : 0)) / s.count) * 100}%"></i></div>` : ''}
         ${run ? `<div class="quest">${run.icon} ${t(run.title)}</div>` : ''}
-        <h3>${t(s.step.title)}</h3>
+        ${s.part ? `<div class="quest">↳ ${t(s.step.title)}</div>` : ''}
+        <h3>${t(st.title)}</h3>
         ${q ? `<blockquote class="src-q"><span class="q">${lang() === 'he' ? q.he : q.en}</span> <small>(${t(q.source)})</small>${canVoice && v.enabled ? ` <button data-a="say" class="say" title="${t(U.say)}" aria-label="${t(U.say)}">🔊</button>` : ''}</blockquote>` : ''}
         <div class="hint"><span class="arrow">➤</span><span class="txt">${lastHint}</span><span class="dist"></span></div>
         <button data-a="about" class="link">${showAbout ? '▾' : '▸'} ${t(U.more)}</button>
-        ${showAbout ? `<p class="about">${t(s.step.about)}<br><small>📜 ${t(s.step.source)}</small></p>` : ''}
+        ${showAbout ? `<p class="about">${t(st.about)}<br><small>📜 ${t(st.source)}</small></p>` : ''}
         <div class="row">
           ${runner.where() ? `<button data-a="there">${t(U.there)}${key('T')}</button>` : ''}
           ${s.watching ? `<button data-a="next" class="go">${t(U.next)}${key('N')}</button>` : `<button data-a="next">${t(U.skip)}${key('N')}</button>`}
@@ -123,9 +126,9 @@ export function addScenarioUi(
           o.menu();
         } else if (a === 'voice') {
           o.voice.enabled = !o.voice.enabled;
-          if (o.voice.enabled && s.step) o.readAloud(s.step.id);
+          if (o.voice.enabled) o.readAloud((s.part ?? s.step).id);
           render();
-        } else if (a === 'say') o.readAloud(s.step.id);
+        } else if (a === 'say') o.readAloud((s.part ?? s.step).id);
         else if (a === 'next') runner.next();
         else if (a === 'there') runner.goThere();
         else if (a === 'about') {

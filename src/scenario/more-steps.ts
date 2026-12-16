@@ -3,10 +3,12 @@ import type { Experience } from '../engine/experience';
 import type { Label } from '../engine/interact';
 import { MIZBEACH as M } from '../world/measurements';
 import { bloodMark, liquid } from './blood';
+import { korbanotDay, type OwnerHook } from './korbanot-day';
 import { bundleModel, cupModel, mizrakModel } from './models';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { TamidWorld } from './tamid';
 import { bowDown } from '../world/crowds';
+import { addPerson, Person } from '../world/people';
 
 /**
  * The steps of the other quests, built on the places and props of the morning Tamid:
@@ -27,6 +29,8 @@ const flyDrops = (life: Experience, from: Vector3, to: Vector3, o: { color: numb
 type Mark = Mesh & { show: (ms?: number) => void; hide: () => void };
 
 export interface MoreKit {
+  /** The world model's ground height (people walk on it). */
+  ground?: (x: number, z: number) => number;
   life: Experience;
   w: TamidWorld;
   L: (he: string, en: string) => Label;
@@ -63,7 +67,9 @@ function w2s(p: { x: number; z: number; yaw: number } | undefined, Lo: TamidWorl
   return { x: p.x, z: p.z, y: NaN, yaw: p.yaw };
 }
 
-export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
+export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; update: () => void } {
+  /** The person who brought the korban being offered now (korbanot-day.ts), if any. */
+  let owner: OwnerHook | null = null;
   const { life, L, S, wp, find, props, mizbeach, fire, topY, y0, cx, cz, spots: P, lamb } = k;
   const Lo = k.w.layout;
   /** A step by id: the morning's, or one built here already. */
@@ -139,7 +145,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
   });
 
   // A dove (tor or ben yonah) for the bird offerings, waiting in a basket-stand (Kinnim; Zevachim 6:4–5)
-  const bird = (() => {
+  const makeBird = () => {
     const g = new Group();
     const feathers = new MeshStandardMaterial({ color: 0xd9d4cc, roughness: 0.9 });
     const body = new Mesh(new SphereGeometry(0.16, 14, 10), feathers);
@@ -154,10 +160,11 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
     tail.rotation.z = 0.3;
     g.add(body, head, beak, tail);
     g.traverse((o) => (o.userData.collision = 'none'));
-    g.visible = false;
-    props.add(g);
     return g;
-  })();
+  };
+  const bird = makeBird();
+  bird.visible = false;
+  props.add(bird);
   const putBird = (s: Spot, h = 1.1) => {
     bird.position.set(s.x, s.y + h, s.z);
     bird.visible = true;
@@ -208,10 +215,18 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
     watch: P.ezratYisrael,
   });
 
-  /** Slaughter an animal at a spot (no knife shown). */
+  /** Slaughter an animal at a spot (no knife shown). Its owner, if he is here, comes with it and leans his hands on it first. */
   const slaughter = async (c: Ctx, at: Spot, hint: Label) => {
     k.placeLamb(at, 0);
+    const o = owner;
+    let here = !o;
+    void o?.comeTo(at).then(() => (here = true));
     await c.go(at, hint, 3.5);
+    if (o) {
+      if (!here) c.sub({ hint: L('הבעלים בדרך, עם הבהמה…', 'The owner is on his way, with the animal…'), where: at });
+      await c.until(() => here);
+      await o.semichah(c);
+    }
     await c.press(lamb, L('שחיטה', 'Shechita'), L('הביטו בבהמה ולחצו E', 'Look at the animal and press E'), { where: at, range: 6, hit: [1.8, 2.6, 1.8] });
     lamb.visible = false;
   };
@@ -794,7 +809,27 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
       source: L('תמיד א, ב; מידות א, ט', 'Tamid 1:2; Middot 1:9'),
       serve: async (c) => {
         k.resetMorning();
-        c.say(L('👋 "קומו, קומו! מי שרוצה לתרום את המזבח, ישכים ויטבול לפני שהממונה בא"', '👋 "Get up, get up! Whoever wants to clear the Mizbeach, rise and immerse before the memuneh comes"'), 'note');
+        day.newDay();
+        // a Kohen of the beit av, standing over you
+        const eye = life.eye;
+        // the way you face (the hands hang under the camera; an Object3D's world direction is its +Z, the camera looks down -Z)
+        const fwd = life.tools.hands.getWorldDirection(new Vector3()).negate().setY(0).normalize();
+        const wx = eye.x + fwd.x * 2.2;
+        const wz = eye.z + fwd.z * 2.2;
+        const waker = addPerson(new Person('kohen', 77));
+        waker.ground = k.w.ground;
+        const gy = k.w.ground(wx, wz);
+        waker.place(wx, Number.isNaN(gy) ? eye.y - 3 : gy, wz, 0);
+        waker.faceTowards(eye.x, eye.z);
+        life.scene.add(waker.root);
+        c.onEnd(() => waker.remove());
+        waker.raiseHand(true);
+        await c.talk({
+          who: L('כהן מבית האב', 'A Kohen of the beit av'),
+          icon: '👋',
+          text: L('"קומו, קומו! מי שרוצה לתרום את המזבח, ישכים ויטבול לפני שהממונה בא!"', '"Get up, get up! Whoever wants to clear the Mizbeach, rise and immerse before the memuneh comes!"'),
+        });
+        waker.raiseHand(false);
         await c.go(mikveh, L('רדו אל המקווה, בפינה הצפונית-מערבית של בית המוקד', 'Go down to the mikveh, in the north-west corner of Beit HaMoked'), 3.5);
         const s = c.spot(mikveh.x, mikveh.y, mikveh.z, [4, 3, 4]);
         await c.press(s, L('לטבול', 'Immerse'), L('לחצו E כדי לטבול במקווה', 'Press E to immerse in the mikveh'), { where: mikveh, range: 7 });
@@ -839,5 +874,31 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void } {
     }
   }
 
-  return { steps: [...bein, ...shabbat, ...korbanot, ...life2], reset };
+  // ---------- the people who bring korbanot (korbanot-day.ts) ----------
+  const day = korbanotDay({
+    life,
+    w: k.w,
+    ground: k.ground ?? k.w.ground,
+    step,
+    setOwner: (h: OwnerHook | null) => (owner = h),
+    lamb,
+    spots: { ezratYisrael: P.ezratYisrael, nikanor: P.nikanor },
+    find,
+    flourBowl: () => {
+      const b = bowl(0xf4efe2);
+      b.scale.setScalar(1.6);
+      return b;
+    },
+    dove: makeBird,
+  });
+  built.push(...korbanot, ...life2);
+
+  return {
+    steps: [...bein, ...shabbat, ...korbanot, ...life2, ...day.steps],
+    reset: () => {
+      reset();
+      day.reset();
+    },
+    update: day.update,
+  };
 }

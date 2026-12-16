@@ -489,6 +489,11 @@ export class Person {
     this.arm.t = up ? 1 : 0;
   }
 
+  /** Lean forward with both hands held out and down: semichah, the hands on the animal's head (Menachot 9:8). */
+  semichah(on = true): void {
+    this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns: [['Spine', 0.35], ['RightArm', 1.15], ['LeftArm', 1.15]] };
+  }
+
   /** Bend the right arm up in front of the chest, the fist at shoulder height (to hold a torch). */
   holdUp(): void {
     this.arm = { up: 0, t: 1, turns: [['RightArm', 0.45], ['RightForeArm', 1.5]] };

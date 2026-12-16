@@ -57,6 +57,8 @@ LINES = [
     (['k-olat-haof'], 'Vayikra 1:15', 'והקריבו', 'קיר המזבח', 'The Kohen shall bring it to the Mizbeach, nip off its head, and its blood shall be drained on the wall of the Mizbeach.'),
     (['k-chatat-haof'], 'Vayikra 5:9', 'והזה', 'יסוד המזבח', 'He shall sprinkle of the blood of the chatat on the wall of the Mizbeach, and the rest of the blood shall be drained at the base.'),
     (['k-minchah'], 'Vayikra 2:1', 'ונפש כי תקריב', 'לבנה', 'When a person brings a minchah, his korban shall be fine flour; he shall pour oil on it and put levonah on it.'),
+    (['lm-korbanot'], 'Vayikra 1:2', 'אדם כי יקריב', 'קרבנכם', 'When any of you brings a korban to Hashem, from the cattle or from the flock you shall bring your korban.'),
+    (['k-nazir'], 'Bamidbar 6:18', 'וגלח הנזיר', 'השלמים', 'The nazir shall shave his consecrated head at the entrance of the Ohel Moed, and put the hair on the fire under the shelamim.'),
     (['lm-sleep'], 'Tamid 1:1', 'בית המוקד כפה', 'בידם', 'Beit HaMoked was a domed hall, a great house, with stone ledges all around; the elders slept there with the keys of the Azara.'),
     (['sh-musaf'], 'Bamidbar 28:9', 'וביום השבת', 'תמימם', 'And on the Shabbat day, two lambs in their first year, without blemish.'),
     (['sh-lechem'], 'Shemot 25:30', 'ונתת', 'תמיד', 'You shall put the Lechem HaPanim on the Shulchan before Me always.'),

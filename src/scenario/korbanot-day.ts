@@ -1,0 +1,450 @@
+import { Box3, Group, Vector3, type Object3D } from 'three';
+import type { Experience } from '../engine/experience';
+import type { Interactable, Label } from '../engine/interact';
+import { lambModel } from '../world/animals';
+import { addPerson, Person } from '../world/people';
+import { hitBox } from './models';
+import { Skip, type Ctx, type Spot, type StepDef } from './runner';
+import type { TamidWorld } from './tamid';
+
+/**
+ * The korbanot of one day: people who came with their korbanot wait in Ezrat Yisrael, one for
+ * each kind. Talk to one and you offer his korban with him: he leans his hands on its head
+ * and confesses (semichah, then shechita at once: Menachot 9:8; Rambam, Ma'aseh HaKorbanot
+ * 3:12–15), and when it is done he thanks you and goes. The memuneh sends you on to Seder
+ * Bein HaArbayim when you are ready.
+ *
+ * The korban steps themselves are in more-steps.ts (k-*); this plays them inside the
+ * 'lm-korbanot' step (ctx.part), and 'k-nazir' plays three of them for a nazir.
+ */
+
+const L = (he: string, en: string): Label => ({ he, en });
+
+/** What the korban step asks of the person who brought it (more-steps.ts slaughter()). */
+export interface OwnerHook {
+  /** Walk with the animal to where it is slaughtered. */
+  comeTo(at: Spot): Promise<void>;
+  /** Semichah and the confession (or the words of praise), if this korban has semichah. */
+  semichah(c: Ctx): Promise<void>;
+}
+
+type Animal = 'lamb' | 'ram' | 'ewe' | 'birds' | 'flour' | 'none';
+
+interface Owner {
+  id: string;
+  /** The korban steps played for him, in order. */
+  steps: string[];
+  name: Label;
+  animal: Animal;
+  /** What he says when you come to him. */
+  hello: Label;
+  /** Said with his hands on its head; none: no semichah (birds, minchah, bechor, ma'aser: Menachot 9:7). */
+  words?: Label;
+  wordsSay?: Label;
+  bye: Label;
+  seed: number;
+}
+
+/**
+ * The confession, as the Rambam gives it for semichah (Ma'aseh HaKorbanot 3:15): "I have sinned,
+ * done wrong and rebelled, and I did such and such; I have returned in teshuvah before You,
+ * and this is my atonement." On an olah, for a positive mitzvah left undone (3:14).
+ */
+const VIDUI = (sin: string, sinEn: string): [Label, Label] => {
+  const he = `חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: ${sin}. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי`;
+  const en = `I have sinned, done wrong and rebelled: ${sinEn}. I have returned in teshuvah before You, and this is my atonement.`;
+  return [L(`"${he}"`, `"${en}"`), L(he, en)];
+};
+const OLAH_VIDUI = VIDUI('לֹא קִיַּמְתִּי מִצְוַת עֲשֵׂה כָּרָאוּי', 'I did not keep a positive mitzvah as I should');
+/** On shelamim he does not confess but says words of praise ("it seems to me": Rambam 3:15). */
+const PRAISE: [Label, Label] = [
+  L('"הוֹדוּ לַה׳ כִּי טוֹב, כִּי לְעוֹלָם חַסְדּוֹ"', '"Give thanks to Hashem for He is good, for His kindness is forever"'),
+  L('הוֹדוּ לַשֵּׁם כִּי טוֹב, כִּי לְעוֹלָם חַסְדּוֹ', 'Give thanks to Hashem for He is good, for His kindness is forever'),
+];
+
+const OWNERS: Owner[] = [
+  {
+    id: 'olah', steps: ['k-olah'], animal: 'lamb', seed: 31,
+    name: L('ראובן', 'Reuven'),
+    hello: L('שלום כהן! אמרתי "הרי עלי עולה", וזה הכבש שהבאתי. כולו לה׳, כליל על המזבח.', 'Shalom, Kohen! I said "I take on an olah", and this is the lamb I brought. All of it is for Hashem, whole on the Mizbeach.'),
+    words: OLAH_VIDUI[0], wordsSay: OLAH_VIDUI[1],
+    bye: L('תודה! עכשיו אני הולך לבית המדרש.', 'Thank you! Now I am off to the beit midrash.'),
+  },
+  {
+    id: 'chatat', steps: ['k-chatat'], animal: 'ewe', seed: 32,
+    name: L('שמעון', 'Shimon'),
+    hello: L('כהן, אכלתי בטעות חלב, ולא ידעתי שאסור. הבאתי כשבה לחטאת.', 'Kohen, I ate chelev by mistake; I didn\'t know it was forbidden. I brought a ewe for a chatat.'),
+    ...((): Pick<Owner, 'words' | 'wordsSay'> => { const [w, s] = VIDUI('אָכַלְתִּי חֵלֶב בִּשְׁגָגָה', 'I ate chelev by mistake'); return { words: w, wordsSay: s }; })(),
+    bye: L('אני מרגיש כמו חדש. תודה רבה!', 'I feel brand new. Thank you so much!'),
+  },
+  {
+    id: 'asham', steps: ['k-asham'], animal: 'ram', seed: 33,
+    name: L('לוי', 'Levi'),
+    hello: L('חבר הפקיד אצלי כסף, ונשבעתי בטעות שאין לי. כבר החזרתי לו הכל ועוד חומש. עכשיו הבאתי איל לאשם.', 'A friend left money with me, and I swore wrongly that I didn\'t have it. I have paid it all back, and a fifth more. Now I brought a ram for an asham.'),
+    ...((): Pick<Owner, 'words' | 'wordsSay'> => { const [w, s] = VIDUI('נִשְׁבַּעְתִּי לַשֶּׁקֶר עַל פִּקָּדוֹן', 'I swore falsely about money left with me'); return { words: w, wordsSay: s }; })(),
+    bye: L('תודה. מהיום אני נזהר בכל מילה.', 'Thank you. From now on I am careful with every word.'),
+  },
+  {
+    id: 'shelamim', steps: ['k-shelamim'], animal: 'lamb', seed: 34,
+    name: L('יהודה', 'Yehudah'),
+    hello: L('שלום! נולדה לי בת, ואני כל כך שמח שהבאתי שלמים. כל המשפחה תאכל איתי בירושלים!', 'Shalom! A daughter was born to me, and I am so happy that I brought shelamim. The whole family will eat with me in Yerushalayim!'),
+    words: PRAISE[0], wordsSay: PRAISE[1],
+    bye: L('החזה והשוק לכם, ואנחנו הולכים לאכול בשמחה. מזל טוב לכולנו!', 'The chest and thigh are yours, and we are off to eat in joy. Mazal tov to us all!'),
+  },
+  {
+    id: 'todah', steps: ['k-todah'], animal: 'lamb', seed: 35,
+    name: L('יששכר', 'Yissachar'),
+    hello: L('חזרתי בשלום ממסע ארוך במדבר! לכן הבאתי קרבן תודה, וארבעים לחמים איתו.', 'I came back safe from a long journey through the desert! So I brought a todah, and forty loaves with it.'),
+    words: L('"הוֹדוּ לַה׳ כִּי טוֹב… יִזְבְּחוּ זִבְחֵי תוֹדָה וִיסַפְּרוּ מַעֲשָׂיו בְּרִנָּה"', '"Give thanks to Hashem for He is good… let them offer todah and tell His deeds in song"'),
+    wordsSay: L('הוֹדוּ לַשֵּׁם כִּי טוֹב, יִזְבְּחוּ זִבְחֵי תוֹדָה וִיסַפְּרוּ מַעֲשָׂיו בְּרִנָּה', 'Give thanks to Hashem for He is good, let them offer todah and tell His deeds in song'),
+    bye: L('את התודה צריך לאכול עד חצות. נזמין הרבה אורחים!', 'The todah must be eaten by midnight. We\'ll invite lots of guests!'),
+  },
+  {
+    id: 'bechor', steps: ['k-bechor'], animal: 'lamb', seed: 36,
+    name: L('זבולון', 'Zevulun'),
+    hello: L('בעדר שלי נולד טלה בכור. הבכור שייך לכהן, אז הבאתי אותו אליכם. בבכור אין סמיכה.', 'A firstborn lamb was born in my flock. The bechor belongs to the Kohen, so I brought it to you. A bechor has no semichah.'),
+    bye: L('בתיאבון! הבשר שלכם, הכהנים.', 'Enjoy! The meat is yours, the Kohanim\'s.'),
+  },
+  {
+    id: 'maaser', steps: ['k-maaser'], animal: 'lamb', seed: 37,
+    name: L('דן', 'Dan'),
+    hello: L('העברנו את הטלאים בפתח אחד אחד, וכל עשירי סימנו בצבע אדום. זה מעשר בהמה. בו אין סמיכה.', 'We passed the lambs through a gate one by one and marked every tenth in red. This is ma\'aser behemah. It has no semichah.'),
+    bye: L('את הבשר אנחנו אוכלים בירושלים. תודה!', 'We eat the meat in Yerushalayim. Thank you!'),
+  },
+  {
+    id: 'olat-haof', steps: ['k-olat-haof'], animal: 'birds', seed: 38,
+    name: L('נפתלי', 'Naftali'),
+    hello: L('אין לי כסף לכבש, אבל גם אני רוצה להביא עולה. הבאתי תור. בעוף אין סמיכה.', 'I don\'t have money for a lamb, but I want to bring an olah too. I brought a turtledove. A bird has no semichah.'),
+    bye: L('אמרו חכמים: אחד המרבה ואחד הממעיט, ובלבד שיכוון לבו לשמים. תודה!', 'The Sages said: whether one brings much or little, what matters is that his heart is for Heaven. Thank you!'),
+  },
+  {
+    id: 'oleh-veyored', steps: ['k-chatat-haof', 'k-olat-haof'], animal: 'birds', seed: 39,
+    name: L('גד', 'Gad'),
+    hello: L('נכנסתי למקדש בטומאה, ולא ידעתי. אני עני, אז אני מביא קרבן עולה ויורד: שתי תורים, אחת לחטאת ואחת לעולה. החטאת קודמת.', 'I came into the Mikdash while tamei, without knowing. I am poor, so I bring a korban oleh veyored: two turtledoves, one for a chatat and one for an olah. The chatat comes first.'),
+    bye: L('תודה! עכשיו אני טהור לגמרי.', 'Thank you! Now I am completely tahor.'),
+  },
+  {
+    id: 'minchah', steps: ['k-minchah'], animal: 'flour', seed: 40,
+    name: L('אשר', 'Asher'),
+    hello: L('הבאתי מנחה בכלי שלי: סולת, שמן ולבונה. תנו אותה בכלי שרת ותגישו אותה למזבח.', 'I brought a minchah in my own vessel: fine flour, oil and levonah. Put it into a kli sharet and bring it to the Mizbeach.'),
+    bye: L('תבשלו את השאר טוב, זה שלכם. שלום!', 'Cook the rest well, it is yours. Shalom!'),
+  },
+  {
+    id: 'nazir', steps: ['k-chatat', 'k-olah', 'k-shelamim', 'k-nazir'], animal: 'lamb', seed: 41,
+    name: L('שמשון הנזיר', 'Shimshon the nazir'),
+    hello: L('שלושים יום הייתי נזיר: לא שתיתי יין ולא גילחתי את שערי. היום ימי נזירותי מלאו! הבאתי כבשה לחטאת, כבש לעולה ואיל לשלמים, וסל מצות.', 'For thirty days I was a nazir: I drank no wine and did not cut my hair. Today my days are complete! I brought a ewe for a chatat, a lamb for an olah, a ram for shelamim, and a basket of matzot.'),
+    bye: L('תודה! עכשיו מותר לי שוב לשתות יין.', 'Thank you! Now I may drink wine again.'),
+  },
+];
+// the nazir's chatat: "he sinned in that he held himself back from wine" (Nazir 19a; Nedarim 10a)
+{
+  const n = OWNERS.find((o) => o.id === 'nazir')!;
+  const [w, s] = VIDUI('צִעַרְתִּי אֶת עַצְמִי מִן הַיַּיִן', 'I held myself back from wine');
+  n.words = w;
+  n.wordsSay = s;
+}
+
+export interface KorbanotKit {
+  life: Experience;
+  w: TamidWorld;
+  ground: (x: number, z: number) => number;
+  /** A step by id (the korban steps of more-steps.ts). */
+  step: (id: string) => StepDef;
+  setOwner: (h: OwnerHook | null) => void;
+  /** The shared lamb that the korban steps slaughter. */
+  lamb: Object3D;
+  spots: { ezratYisrael: Spot; nikanor: Spot };
+  find: (name: string) => Object3D | null;
+  /** A bowl of flour, for the man with the minchah. */
+  flourBowl: () => Object3D;
+  /** A dove, for the men with birds. */
+  dove: () => Object3D;
+}
+
+/** Korbanot done today, kept so a scenario picked up again remembers who has gone home. */
+const DONE = 'day-korbanot';
+const done = new Set<string>((() => {
+  try {
+    return JSON.parse(localStorage.getItem(DONE) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+})());
+const keep = () => localStorage.setItem(DONE, JSON.stringify([...done]));
+
+export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => void; update: () => void; newDay: () => void } {
+  const Lo = k.w.layout;
+  const xY = Lo.xYisrael;
+  const group = new Group();
+  group.name = 'korbanot-day';
+  k.life.scene.add(group);
+
+  // ---------- the people ----------
+  interface Here {
+    o: Owner;
+    p: Person;
+    /** What he brought, beside him (and walking with him). */
+    thing: Object3D | null;
+    hit: Object3D;
+    home: { x: number; z: number };
+  }
+  let here: Here[] = [];
+  let memuneh: { p: Person; hit: Object3D } | null = null;
+
+  const person = (dress: 'kohen' | 'yisrael', x: number, z: number, yaw: number, seed: number) => {
+    const p = addPerson(new Person(dress, seed, false));
+    p.ground = k.ground;
+    const y = k.ground(x, z);
+    p.place(x, Number.isNaN(y) ? Lo.azaraFloor : y, z, yaw);
+    k.life.scene.add(p.root);
+    // easy to aim at
+    const hit = hitBox(1.4, 3.2, 1.4);
+    hit.position.y = 1.6;
+    p.root.add(hit);
+    return { p, hit };
+  };
+
+  const thingFor = (a: Animal): Object3D | null => {
+    if (a === 'none') return null;
+    if (a === 'birds') return k.dove();
+    if (a === 'flour') return k.flourBowl();
+    const l = lambModel(); // a fresh copy each time
+    if (a === 'ram') l.scale.multiplyScalar(1.18);
+    if (a === 'ewe') l.scale.multiplyScalar(0.95);
+    return l;
+  };
+  /** Keep the animal at his side (it walks with him). */
+  const besideHim = (h: Here) => {
+    if (!h.thing) return;
+    const r = h.p.root;
+    const yaw = r.rotation.y;
+    // a little ahead and to his left; a bird or a bowl in his hands
+    const small = h.o.animal === 'birds' || h.o.animal === 'flour';
+    const ahead = small ? 0.55 : 0.9;
+    const side = small ? 0 : 0.9;
+    h.thing.position.set(r.position.x + Math.cos(yaw) * ahead - Math.sin(yaw) * side, r.position.y + (small ? 1.55 : 0), r.position.z - Math.sin(yaw) * ahead - Math.cos(yaw) * side);
+    h.thing.rotation.y = yaw;
+  };
+
+  const placeAll = () => {
+    clear();
+    // in Ezrat Yisrael, on both sides of the Duchan, looking west to the Mizbeach
+    const x = xY + 3.5;
+    const waiting = OWNERS.filter((o) => !done.has(o.id));
+    waiting.forEach((o, i) => {
+      const side = i % 2 === 0 ? 1 : -1;
+      const z = Lo.C + side * (13 + Math.floor(i / 2) * 5);
+      const { p, hit } = person('yisrael', x, z, 180, o.seed);
+      const thing = thingFor(o.animal);
+      if (thing) group.add(thing);
+      const h: Here = { o, p, thing, hit, home: { x, z } };
+      besideHim(h);
+      here.push(h);
+    });
+    // the memuneh, at the edge of Ezrat Kohanim, facing the people
+    const m = person('kohen', xY - 3, Lo.C - 8, 0, 99);
+    memuneh = m;
+  };
+
+  const clear = () => {
+    for (const h of here) {
+      h.p.remove();
+      h.thing?.removeFromParent();
+    }
+    here = [];
+    memuneh?.p.remove();
+    memuneh = null;
+  };
+
+  const follow = () => {
+    for (const h of here) besideHim(h);
+  };
+
+  /** Walk him along these points, one after the other. */
+  const walk = async (p: Person, pts: [number, number][], speed = 5) => {
+    p.speed = speed;
+    for (const [x, z] of pts) await p.walkTo(x, z);
+  };
+
+  const hookFor = (h: Here, korban: string): OwnerHook => ({
+    comeTo: async (at) => {
+      // the shared lamb stands in for his own once he gets there
+      const shared = k.lamb;
+      shared.visible = false;
+      await walk(h.p, [
+        [xY - 4, h.p.root.position.z],
+        [xY - 4, at.z + 1.4],
+        [at.x + 1.0, at.z + 1.4],
+        [at.x + 1.0, at.z],
+      ]);
+      h.p.face(180);
+      h.thing && (h.thing.visible = false);
+      shared.visible = true;
+    },
+    semichah: async (c) => {
+      // birds, a minchah, a bechor and ma'aser have no semichah (Menachot 9:7)
+      if (!h.o.words || korban === 'k-bechor' || korban === 'k-maaser') return;
+      // which words: his own on his main korban; on a nazir's olah the olah's, on shelamim praise
+      const [text, say] =
+        korban === 'k-shelamim' && h.o.id !== 'shelamim' ? PRAISE
+        : korban === 'k-olah' && h.o.id !== 'olah' ? OLAH_VIDUI
+        : [h.o.words, h.o.wordsSay ?? h.o.words];
+      // in front of you, so you see it: the animal facing west, and he stands east of it,
+      // facing west, his hands between its horns (Rambam 3:14)
+      const eye = k.life.eye;
+      const fwd = k.life.tools.hands.getWorldDirection(new Vector3()).negate().setY(0).normalize();
+      const ax = eye.x + fwd.x * 5;
+      const az = eye.z + fwd.z * 5;
+      const ay = k.ground(ax, az);
+      if (!Number.isNaN(ay) && Math.abs(ay - k.lamb.position.y) < 1) k.lamb.position.set(ax, ay, az);
+      k.lamb.rotation.y = Math.PI;
+      await walk(h.p, [[k.lamb.position.x + 1.0, k.lamb.position.z]], 3);
+      h.p.face(180);
+      h.p.semichah(true);
+      c.sub({ hint: L('הבעלים סומך את ידיו על ראש הבהמה. הקשיבו למה שהוא אומר…', 'The owner leans his hands on the animal\'s head. Listen to what he says…') });
+      c.say(L('🙌 הבעלים סומך את שתי ידיו בכל כוחו על ראש הבהמה', '🙌 The owner leans both hands with all his strength on the animal\'s head'), 'note');
+      await c.talk({ who: h.o.name, icon: '🙌', text, say });
+      h.p.semichah(false);
+      await walk(h.p, [[h.p.root.position.x, h.p.root.position.z + 1.5]], 3);
+      c.say(L('🔪 "תכף לסמיכה שחיטה": מיד אחרי הסמיכה שוחטים', '🔪 "Right after semichah, shechita": the animal is slaughtered at once'), 'note');
+    },
+  });
+
+  /** He thanks you and goes home through Sha'ar Nikanor. */
+  const leave = async (h: Here, c: Ctx) => {
+    h.p.semichah(false);
+    await c.talk({ who: h.o.name, icon: '😊', text: h.o.bye }).catch(() => {});
+    here = here.filter((x) => x !== h);
+    h.thing?.removeFromParent();
+    const p = h.p;
+    if (h.o.id === 'nazir') {
+      window.setTimeout(() => p.remove(), 1500);
+      return;
+    }
+    void walk(p, [[xY - 4, p.root.position.z], [xY + 3.5, p.root.position.z], [xY + 3.5, Lo.C], [Lo.AE + 6, Lo.C]], 4).then(() => p.remove());
+  };
+
+  const hub: StepDef = {
+    id: 'lm-korbanot',
+    title: L('הקרבנות של היום', 'The day\'s korbanot'),
+    about: L(
+      'כל היום אנשים עולים לעזרה עם קרבנות: נדבות ונדרים, חטאות ואשמות, תודות ושלמים. הם מחכים בעזרת ישראל. דברו איתם: כל אחד מספר מה הביא ולמה, ואתם מקריבים איתו. בעלי הקרבן סומכים את ידיהם על ראש הבהמה ומתוודים. כשתסיימו, לכו אל הממונה, והוא ישלח אתכם לסדר בין הערביים.',
+      'All day long people come into the Azara with korbanot: gifts and vows, chataot and ashamot, todot and shelamim. They wait in Ezrat Yisrael. Talk to them: each tells you what he brought and why, and you offer it with him. The owners lean their hands on the animal\'s head and confess. When you are done, go to the memuneh, and he will send you to Seder Bein HaArbayim.',
+    ),
+    source: L('ויקרא א, ב; מנחות ט, ח', 'Vayikra 1:2; Menachot 9:8'),
+    serve: async (c) => {
+      placeAll();
+      c.onEnd(() => {
+        clear();
+        k.setOwner(null);
+      });
+      const said = new Set<string>();
+      let chosen: Here | 'memuneh' | null = null;
+      const its: [Object3D, Interactable][] = [];
+      const register = () => {
+        for (const [o, it] of its.splice(0)) k.life.interactions.unregister(o, it);
+        for (const h of here) {
+          its.push([h.hit, k.life.interactions.register({ object: h.hit, label: L(`לדבר עם ${h.o.name.he}`, `Talk to ${h.o.name.en}`), range: 7, enabled: () => !chosen && !k.life.tools.held, use: () => (chosen = h) })]);
+        }
+        if (memuneh) its.push([memuneh.hit, k.life.interactions.register({ object: memuneh.hit, label: L('לדבר עם הממונה', 'Talk to the memuneh'), range: 7, enabled: () => !chosen, use: () => (chosen = 'memuneh') })]);
+      };
+      c.onEnd(() => {
+        for (const [o, it] of its.splice(0)) k.life.interactions.unregister(o, it);
+      });
+      const wait = k.spots.ezratYisrael;
+      for (;;) {
+        register();
+        chosen = null;
+        c.sub({
+          hint: here.length
+            ? L('אנשים מחכים עם הקרבנות שלהם בעזרת ישראל. הביטו במישהו ולחצו E כדי לדבר איתו. כשתסיימו, דברו עם הממונה', 'People are waiting with their korbanot in Ezrat Yisrael. Look at one and press E to talk to him. When you are done, talk to the memuneh')
+            : L('כל הקרבנות של היום הוקרבו! לכו אל הממונה', 'All of today\'s korbanot are offered! Go to the memuneh'),
+          where: here.length ? wait : { x: xY - 3, z: Lo.C - 6, y: NaN },
+          target: undefined,
+        });
+        await c.until(() => !!chosen);
+        const ch = chosen as Here | 'memuneh' | null;
+        if (ch === 'memuneh') {
+          const left = here.length;
+          const a = await c.ask(
+            { who: L('הממונה', 'The memuneh'), icon: '🧔', text: left ? L(`עוד ${left} אנשים מחכים עם קרבנות. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלהם.`, `${left} more people are waiting with korbanot. Go on to the Tamid of Bein HaArbayim? Other Kohanim will offer theirs.`) : L('יפה מאוד! כל הקרבנות הוקרבו. הגיע הזמן לתמיד של בין הערביים.', 'Very good! All the korbanot are offered. It is time for the Tamid of Bein HaArbayim.') },
+            [
+              { id: 'go', label: L('לסדר בין הערביים', 'To Seder Bein HaArbayim') },
+              { id: 'stay', label: L('עוד לא', 'Not yet') },
+            ],
+          );
+          if (a === 'go') break;
+          continue;
+        }
+        if (!ch) continue;
+        const h = ch;
+        h.p.faceTowards(k.life.eye.x, k.life.eye.z);
+        const first = !said.has(h.o.id);
+        said.add(h.o.id);
+        const a = await c.ask({ who: h.o.name, icon: '🙂', text: first ? h.o.hello : L('נו, נקריב?', 'Well, shall we offer it?') }, [
+          { id: 'yes', label: L('בואו נקריב!', "Let's offer it!") },
+          { id: 'later', label: L('אחר כך', 'Later') },
+        ]);
+        if (a !== 'yes') continue;
+        for (const id of h.o.steps) {
+          const s = k.step(id);
+          if (id === 'k-nazir') {
+            // he goes ahead to the Lishkat HaNezirim, to shave
+            h.thing?.removeFromParent();
+            h.thing = null;
+            void walk(h.p, [[xY - 4, h.p.root.position.z], [xY + 3.5, h.p.root.position.z], [xY + 3.5, Lo.C], [Lo.AE + 8, Lo.C], [pot.x - 2.5, pot.z]], 6).then(() => h.p.faceTowards(pot.x, pot.z));
+          }
+          c.part(s);
+          k.setOwner(hookFor(h, id));
+          try {
+            await s.serve!(c);
+          } catch (e) {
+            // "Skip" skips this korban, not the whole day
+            if (!(e instanceof Skip)) throw e;
+            s.result?.();
+            k.lamb.visible = false;
+          }
+          k.setOwner(null);
+          c.drop();
+        }
+        c.part(null);
+        done.add(h.o.id);
+        keep();
+        await leave(h, c);
+      }
+    },
+  };
+
+  // ---------- the nazir's last part ----------
+  const nz = k.find('item:lishkat-hanezirim');
+  const nzBox = nz ? new Box3().setFromObject(nz) : null;
+  const pot = nzBox ? nzBox.getCenter(new Vector3()) : new Vector3(Lo.AE + 60, Lo.azaraFloor, Lo.C + 50);
+  const nazirStep: StepDef = {
+    id: 'k-nazir',
+    title: L('גילוח הנזיר', 'The nazir shaves his hair'),
+    about: L(
+      'אחרי שלושת הקרבנות הנזיר מגלח את ראשו בלשכת הנזירים, בפינה הדרומית-מזרחית של עזרת הנשים, ומשליך את השיער לאש שמתחת לדוד שבו מתבשלים השלמים. אחר כך הכהן נותן על כפיו את הזרוע המבושלת, חלה אחת ורקיק אחד, ומניף אותם. מעכשיו הנזיר מותר ביין.',
+      'After the three korbanot the nazir shaves his head in the Lishkat HaNezirim, in the south-east corner of Ezrat Nashim, and throws the hair into the fire under the pot where his shelamim cook. Then the Kohen puts the cooked shoulder, one loaf and one wafer on his palms and waves them. From now on the nazir may drink wine.',
+    ),
+    source: L('נזיר ו, ח–ט; במדבר ו, יח–כ', 'Nazir 6:8–9; Bamidbar 6:18–20'),
+    serve: async (c) => {
+      const at: Spot = { x: pot.x - 4, z: pot.z, y: NaN, yaw: -90 };
+      const s = c.spot(pot.x, nzBox?.min.y ?? Lo.azaraFloor, pot.z, [3, 3, 3]);
+      await c.press(s, L('תנופה על כפי הנזיר', 'Wave on the nazir\'s palms'), L('צאו דרך שער ניקנור אל לשכת הנזירים, בפינה הדרומית-מזרחית של עזרת הנשים. הנזיר כבר שם, מגלח את שערו', 'Go out through the Nikanor Gate to the Lishkat HaNezirim, in the south-east corner of Ezrat Nashim. The nazir is already there, shaving his hair'), { where: at, range: 9 });
+      c.chime(0.25);
+      c.say(L('✂️ השיער נשרף תחת הדוד, והכהן הניף את הזרוע, החלה והרקיק על כפי הנזיר', '✂️ The hair burns under the pot, and the Kohen waved the shoulder, the loaf and the wafer on the nazir\'s palms'), 'done');
+      await c.sleep(1800);
+    },
+  };
+
+  return {
+    steps: [hub, nazirStep],
+    reset: clear,
+    update: follow,
+    /** A new day: new people with new korbanot. */
+    newDay: () => {
+      done.clear();
+      keep();
+    },
+  };
+}

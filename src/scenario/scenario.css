@@ -105,3 +105,28 @@
   .sc-card { padding: 10px 12px 12px; }
   .sc-card p { font-size: 13px; }
 }
+
+/* ---------- talking with people (talk.ts) ---------- */
+.talk {
+  position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 9; width: min(560px, calc(100vw - 24px));
+  background: rgba(250,244,230,.96); color: #2a1c0c; border-radius: 16px; padding: 10px 16px 12px; line-height: 1.5;
+  box-shadow: 0 8px 28px rgba(0,0,0,.45); border: 2px solid rgba(231,185,90,.9); cursor: pointer;
+}
+.talk[hidden] { display: none; }
+.talk::after {
+  content: ''; position: absolute; bottom: -12px; left: 50%; margin-left: -10px; border: 10px solid transparent; border-bottom: 0;
+  border-top-color: rgba(250,244,230,.96);
+}
+.talk .who { font-weight: 700; color: #8a5a12; font-size: 14px; margin-bottom: 2px; }
+.talk .text { font-size: 17px; }
+.talk .more { text-align: end; font-size: 13px; opacity: .55; }
+.talk.ask { cursor: default; }
+.talk .answers { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.talk .answers button {
+  border-radius: 999px; padding: 8px 18px; font: inherit; font-size: 15.5px; cursor: pointer;
+  background: #fff; color: #2a1c0c; border: 1.5px solid #b98a2e;
+}
+.talk .answers button.go { background: var(--gold); border-color: var(--gold); font-weight: 700; }
+.talk .answers kbd { font: 11px monospace; margin-inline-start: 6px; opacity: .55; }
+@media (pointer: coarse) { .talk .answers kbd { display: none; } }
+@media (max-width: 600px) { .talk { bottom: 120px; padding: 8px 12px 10px; } .talk .text { font-size: 15px; } }
