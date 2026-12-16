@@ -863,54 +863,116 @@ export function buildVessels(L: Layout): Vessels {
 
   // The 13 shofarot: collection chests shaped like a shofar, narrow above and wide below, so no
   // hand could reach in (Shekalim 6:5; Rambam, Shekalim 2:2). Each had its name written on it.
+  // Built as a banded wooden chest with a copper horn rising from its lid: wide where it meets
+  // the chest, narrowing as it climbs and curling forward to a small slot for the coins.
   // ASSUMPTION: their place, along the north wall of Ezrat Nashim on both sides of its gate.
   {
     const floor = LEVELS.ezratNashim;
-    const copper = new MeshStandardMaterial({ color: 0xa8683a, metalness: 0.9, roughness: 0.35, envMapIntensity: 2 });
-    const bodyGeo = new CylinderGeometry(0.32, 0.85, 1.7, 4, 1);
-    bodyGeo.rotateY(Math.PI / 4);
-    const hornPts = [new Vector3(0, 0, 0), new Vector3(0, 0.45, 0.05), new Vector3(0, 0.8, 0.25), new Vector3(0, 0.95, 0.55)];
-    const hornGeo = new TubeGeometry(new CatmullRomCurve3(hornPts), 16, 0.1, 10);
-    const mouthGeo = new CylinderGeometry(0.24, 0.1, 0.25, 14, 1, true);
-    mouthGeo.rotateX(Math.PI / 2);
+    const row = new Group();
+    row.name = 'shofarot'; // the treasure hunt finds the row as one
+    const copper = new MeshPhysicalMaterial({ color: 0xb87446, metalness: 1, roughness: 0.28, clearcoat: 0.4, envMapIntensity: 2.2 });
+    const brass = new MeshStandardMaterial({ color: 0xc9a04a, metalness: 1, roughness: 0.3, envMapIntensity: 2 });
+    const iron = new MeshStandardMaterial({ color: 0x2e2a26, metalness: 0.6, roughness: 0.6 });
+    const oak = new MeshStandardMaterial({
+      color: cedarPhoto ? 0x9a6a44 : 0x6e4526, map: cedarPhoto?.map, normalMap: cedarPhoto?.normalMap, roughness: 0.8,
+    });
+    const CW = 1.3; // chest width and depth
+    const CH = 0.85; // chest height
+    // the horn: a flared bell that narrows upward (lathe), then a curl forward (tapering tube)
+    const bellPts: Vector2[] = [];
+    for (let k = 0; k <= 24; k++) {
+      const t = k / 24;
+      bellPts.push(new Vector2(0.09 + 0.46 * Math.pow(1 - t, 2.6), t * 1.15));
+    }
+    const bellGeo = new LatheGeometry(bellPts, 32);
+    const curl = new CatmullRomCurve3([
+      new Vector3(0, 1.1, 0), new Vector3(0, 1.4, 0.02), new Vector3(0, 1.62, 0.16), new Vector3(0, 1.7, 0.4), new Vector3(0, 1.64, 0.6),
+    ]);
+    const curlGeo = new TubeGeometry(curl, 32, 0.09, 14);
+    {
+      // taper the curl a little toward its mouth
+      const pos = curlGeo.getAttribute('position') as BufferAttribute;
+      const pt = new Vector3();
+      for (let k = 0; k < pos.count; k++) {
+        const ring = Math.floor(k / 15) / 32;
+        curl.getPointAt(Math.min(1, ring), pt);
+        const s = 1 - 0.25 * ring;
+        pos.setXYZ(k, pt.x + (pos.getX(k) - pt.x) * s, pt.y + (pos.getY(k) - pt.y) * s, pt.z + (pos.getZ(k) - pt.z) * s);
+      }
+      curlGeo.computeVertexNormals();
+    }
+    const lipGeo = new TorusGeometry(0.075, 0.022, 8, 20);
+    const ringGeo = new TorusGeometry(1, 0.025, 8, 32);
+    ringGeo.rotateX(Math.PI / 2);
     const enX = (L.ENW + L.ENE) / 2;
-    // seven west of the north gate, six east of it
-    const xs = [...Array.from({ length: 7 }, (_, k) => enX - 7 - k * 3.1), ...Array.from({ length: 6 }, (_, k) => enX + 7 + k * 3.1)];
+    // seven west of the north gate, six east of it, close to the gate and clear of the corner chambers
+    const step = 2.6;
+    const xs = [...Array.from({ length: 7 }, (_, k) => enX - 7.5 - k * step), ...Array.from({ length: 6 }, (_, k) => enX + 7.5 + k * step)];
     xs.forEach((x, k) => {
       const g = item(`shofar-${k}`);
-      const z = L.ZN + 1.6;
-      const body = shadowed(new Mesh(bodyGeo, copper));
-      body.position.set(x, floor + 0.85, z);
-      g.add(body);
-      const horn = shadowed(new Mesh(hornGeo, copper));
-      horn.position.set(x, floor + 1.65, z);
-      g.add(horn);
-      const mouth = shadowed(new Mesh(mouthGeo, copper));
-      mouth.position.set(x, floor + 1.65 + 0.95, z + 0.62);
-      g.add(mouth);
-      // its name, on a board on the wall behind it
+      const z = L.ZN + 1.4;
+      // the chest: oak boards on four short feet, iron bands at the corners and around it
+      g.add(boxMesh(x - CW / 2, x + CW / 2, floor + 0.12, floor + CH, z - CW / 2, z + CW / 2, oak));
+      for (const [fx, fz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        g.add(boxMesh(x + fx * 0.5 - 0.09, x + fx * 0.5 + 0.09, floor, floor + 0.12, z + fz * 0.5 - 0.09, z + fz * 0.5 + 0.09, oak));
+        g.add(boxMesh(x + fx * (CW / 2) - 0.05, x + fx * (CW / 2) + 0.05, floor + 0.12, floor + CH, z + fz * (CW / 2) - 0.05, z + fz * (CW / 2) + 0.05, iron));
+      }
+      for (const by of [floor + 0.25, floor + CH - 0.13]) {
+        g.add(boxMesh(x - CW / 2 - 0.02, x + CW / 2 + 0.02, by, by + 0.07, z - CW / 2 - 0.02, z + CW / 2 + 0.02, iron));
+      }
+      // the lid, a little proud of the chest
+      g.add(boxMesh(x - CW / 2 - 0.05, x + CW / 2 + 0.05, floor + CH, floor + CH + 0.08, z - CW / 2 - 0.05, z + CW / 2 + 0.05, oak));
+      // a hasp and lock on the front: only the treasurers opened it
+      g.add(boxMesh(x - 0.07, x + 0.07, floor + CH - 0.16, floor + CH + 0.02, z + CW / 2 + 0.03, z + CW / 2 + 0.08, iron));
+      g.add(boxMesh(x - 0.1, x + 0.1, floor + CH - 0.22, floor + CH - 0.07, z + CW / 2 + 0.05, z + CW / 2 + 0.12, brass));
+      // the copper horn on the lid
+      const top = floor + CH + 0.08;
+      const bell = shadowed(new Mesh(bellGeo, copper));
+      bell.position.set(x, top, z - 0.05);
+      g.add(bell);
+      for (const [ry, rr] of [[0.05, 0.52], [0.55, 0.15]] as const) {
+        const ring = shadowed(new Mesh(ringGeo, brass));
+        ring.scale.setScalar(rr);
+        ring.position.set(x, top + ry, z - 0.05);
+        g.add(ring);
+      }
+      const c2 = shadowed(new Mesh(curlGeo, copper));
+      c2.position.set(x, top, z - 0.05);
+      g.add(c2);
+      const lip = shadowed(new Mesh(lipGeo, brass));
+      lip.position.set(x, top + 1.64, z - 0.05 + 0.6);
+      lip.rotation.x = 0.35;
+      g.add(lip);
+      const hole = new Mesh(new CircleGeometry(0.06, 14), iron);
+      hole.position.set(x, top + 1.64, z - 0.05 + 0.605);
+      hole.rotation.x = 0.35;
+      g.add(hole);
+      // its name, engraved on a brass plate on the front of the chest
       const c = document.createElement('canvas');
       c.width = 512;
       c.height = 160;
       const ctx = c.getContext('2d')!;
-      ctx.fillStyle = '#6b4a2b';
+      ctx.fillStyle = '#c9a04a';
       ctx.fillRect(0, 0, c.width, c.height);
-      ctx.strokeStyle = '#d9b26a';
+      ctx.strokeStyle = '#6b4a14';
       ctx.lineWidth = 8;
-      ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
-      ctx.fillStyle = '#f3e2b8';
+      ctx.strokeRect(10, 10, c.width - 20, c.height - 20);
+      ctx.fillStyle = '#4a320c';
       ctx.direction = 'rtl';
       ctx.textAlign = 'center';
-      ctx.font = 'bold 64px serif';
-      ctx.fillText(SHOFAROT[k], c.width / 2, 104);
+      ctx.font = 'bold 70px serif';
+      ctx.fillText(SHOFAROT[k], c.width / 2, 106);
       const tex = new CanvasTexture(c);
       tex.colorSpace = SRGBColorSpace;
-      const board = new Mesh(new PlaneGeometry(2.4, 0.75), new MeshStandardMaterial({ map: tex, roughness: 0.8 }));
-      board.position.set(x, floor + 3.2, L.ZN + 0.06);
-      g.add(board);
-      b.colliders.push(boxCollider(x - 0.6, x + 0.6, floor, floor + 1.7, z - 0.6, z + 0.6));
-      add(g);
+      tex.anisotropy = 4;
+      const plate = new Mesh(new PlaneGeometry(1.0, 0.28), new MeshStandardMaterial({ map: tex, metalness: 0.6, roughness: 0.35 }));
+      plate.position.set(x, floor + 0.49, z + CW / 2 + 0.012);
+      g.add(plate);
+      b.colliders.push(boxCollider(x - CW / 2, x + CW / 2, floor, floor + CH + 1.6, z - CW / 2, z + CW / 2));
+      items[g.name.slice(5)] = g;
+      row.add(g);
     });
+    b.group.add(row);
   }
 
   // Even HaShetiya in the Kodesh HaKodashim
