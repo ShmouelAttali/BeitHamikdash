@@ -57,6 +57,43 @@ const DAWN: Record<string, number> = {
 
 const MORNING = ['payis1', 'kiyor', 'deshen', 'maarachah', 'payis2', 'barkai', 'lamb', 'gates', 'neirot5', 'shechita', 'neirot2', 'evarim', 'shema', 'ketoret', 'birkat', 'haktarah'];
 
+const KORBANOT = ['k-olah', 'k-chatat', 'k-chatat-pnimit', 'k-asham', 'k-shelamim', 'k-todah', 'k-bechor', 'k-maaser', 'k-olat-haof', 'k-chatat-haof', 'k-minchah'];
+const KORBAN_NAME: Record<string, [string, string]> = {
+  'k-olah': ['עולה', 'An olah'], 'k-chatat': ['חטאת', 'A chatat'], 'k-chatat-pnimit': ['חטאת פנימית', 'An inner chatat'],
+  'k-asham': ['אשם', 'An asham'], 'k-shelamim': ['שלמים', 'Shelamim'], 'k-todah': ['תודה', 'A todah'], 'k-bechor': ['בכור', 'A bechor'],
+  'k-maaser': ['מעשר בהמה', "Ma'aser behemah"], 'k-olat-haof': ['עולת העוף', 'A bird olah'], 'k-chatat-haof': ['חטאת העוף', 'A bird chatat'], 'k-minchah': ['מנחה', 'A minchah'],
+};
+
+/** Three korbanot people bring today: a new pick each day (kept for the day, so the log and the play agree). */
+function todaysKorbanot(): string[] {
+  const day = new Date().toISOString().slice(0, 10);
+  try {
+    const saved = JSON.parse(localStorage.getItem('life-korbanot') ?? 'null') as { day: string; ids: string[] } | null;
+    if (saved?.day === day && saved.ids.every((x) => KORBANOT.includes(x))) return saved.ids;
+  } catch {
+    /* pick again */
+  }
+  const pool = [...KORBANOT];
+  const ids: string[] = [];
+  while (ids.length < 3) ids.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  localStorage.setItem('life-korbanot', JSON.stringify({ day, ids }));
+  return ids;
+}
+
+const MORNING_NAME: Record<string, [string, string]> = {
+  payis1: ['הפייס הראשון', 'The first payis'], kiyor: ['קידוש ידיים ורגליים', 'Washing at the Kiyor'], deshen: ['תרומת הדשן', 'Terumat hadeshen'],
+  maarachah: ['סידור המערכה', 'Arranging the fire'], payis2: ['הפייס השני', 'The second payis'], barkai: ['ברקאי!', 'Barkai!'], lamb: ['הבאת הטלה', 'Bringing the lamb'],
+  gates: ['פתיחת השערים', 'Opening the gates'], neirot5: ['מזבח הזהב וחמישה נרות', 'The golden Mizbeach and five lamps'], shechita: ['השחיטה וזריקת הדם', 'The shechita and the blood'],
+  neirot2: ['הטבת שני הנרות', 'The last two lamps'], evarim: ['הולכת האיברים לכבש', 'Carrying the parts to the kevesh'], shema: ['קריאת שמע והפייס השלישי', 'Shema and the third payis'],
+  ketoret: ['המגרפה והקטורת', 'The magrefah and the ketoret'], birkat: ['ברכת כהנים', 'Birkat Kohanim'], haktarah: ['הקטרה, נסכים ושיר', 'Onto the fire, the wine and the song'],
+};
+const BEIN_NAME: Record<string, [string, string]> = {
+  'ba-kiyor': ['קידוש ידיים ורגליים', 'Washing at the Kiyor'], 'ba-lamb': ['הבאת הכבש השני', 'Bringing the second lamb'], 'ba-shechita': ['השחיטה וזריקת הדם', 'The shechita and the blood'],
+  'ba-ketoret': ['הקטרת קטורת של בין הערביים', 'The afternoon ketoret'], 'ba-neirot': ['הדלקת הנרות', 'Lighting the lamps'], 'ba-evarim': ['הולכת האיברים לכבש', 'Carrying the parts to the kevesh'],
+  'ba-haktarah': ['הקטרה, נסכים ושיר', 'Onto the fire, the wine and the song'],
+};
+const BEIN = ['ba-kiyor', 'ba-lamb', 'ba-shechita', 'ba-ketoret', 'ba-neirot', 'ba-evarim', 'ba-haktarah'];
+
 export const QUESTS: Quest[] = [
   {
     id: 'tamid',
@@ -180,6 +217,43 @@ export const QUESTS: Quest[] = [
       G('menachot', 'מנחות', 'Menachot', [T('k-minchah', 'מנחה', 'A minchah')]),
     ],
     done: L('🐑 הקרבתם את כל סוגי הקרבנות!', '🐑 You offered every kind of korban!'),
+  },
+  {
+    id: 'life',
+    icon: '🏛️',
+    title: L('החיים במקדש', 'Life in the Mikdash'),
+    blurb: L(
+      'שבוע של כהן: מגיעים ביום שישי עם המשמר הנכנס, אוכלים מלחם הפנים בשבת, ישנים בבית המוקד, ומשכימים ביום ראשון לסדר השחר. אחר כך שלושה קרבנות שאנשים הביאו היום, ובסוף סדר בין הערביים.',
+      "A Kohen's week: arrive on Friday with the incoming mishmar, eat from the Lechem HaPanim on Shabbat, sleep in Beit HaMoked, and rise on Sunday for Seder HaShachar. Then three korbanot people brought today, and last, Seder Bein HaArbayim.",
+    ),
+    source: L('סוכה נו; תמיד א; מידות א', 'Sukkah 56; Tamid 1; Middot 1'),
+    kind: 'scenario',
+    prior: ['deshen', 'maarachah', 'gates'],
+    sun: (id, pos) => {
+      if (id === 'lm-arrive') return [16, 250]; // Friday afternoon
+      if (id === 'lm-lechem' || id === 'lm-bazichin' || id === 'lm-eat') return [48, 180]; // Shabbat
+      if (id === 'lm-sleep') return [-6, 265]; // nightfall
+      if (id === 'lm-wake') return [-14, 95]; // long before dawn
+      if (id in DAWN) return [DAWN[id], 105];
+      if (id.startsWith('k-')) return [40, 150];
+      if (id.startsWith('ba-')) return [30 - Math.max(0, BEIN.indexOf(id)) * 2, 232];
+      return [38 + pos * 0, 110];
+    },
+    get tree(): QuestNode[] {
+      return [
+        G('life-shabbat', 'שישי ושבת', 'Friday and Shabbat', [
+          T('lm-arrive', 'המשמר הנכנס מגיע', 'The incoming mishmar arrives'),
+          T('lm-lechem', 'החלפת לחם הפנים', 'Changing the Lechem HaPanim'),
+          T('lm-bazichin', 'הקטרת הבזיכים', 'Burning the levonah'),
+          T('lm-eat', 'אכילת לחם הפנים', 'Eating the Lechem HaPanim'),
+          T('lm-sleep', 'לילה בבית המוקד', 'The night in Beit HaMoked'),
+        ]),
+        G('life-shachar', 'יום ראשון: סדר השחר', 'Sunday: Seder HaShachar', [T('lm-wake', 'השכמה וטבילה', 'Waking up and the mikveh'), ...MORNING.map((id) => T(id, MORNING_NAME[id][0], MORNING_NAME[id][1]))]),
+        G('life-korbanot', 'קרבנות היום', "The day's korbanot", todaysKorbanot().map((id) => T(id, KORBAN_NAME[id][0], KORBAN_NAME[id][1]))),
+        G('life-bein', 'סדר בין הערביים', 'Seder Bein HaArbayim', BEIN.map((id) => T(id, BEIN_NAME[id][0], BEIN_NAME[id][1]))),
+      ];
+    },
+    done: L('🏛️ עבר עליכם שבוע של כהן במקדש! הנרות דולקים, והלילה שוב בבית המוקד', '🏛️ You lived through a Kohen\'s days in the Mikdash! The lamps are burning, and tonight it\'s Beit HaMoked again'),
   },
   {
     id: 'pesach',
