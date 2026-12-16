@@ -64,6 +64,8 @@ export interface StepDef {
 
 /** What a run is called on the step card and the "done" card (the whole Tamid, or one quest). */
 export interface RunInfo {
+  /** The quest being played (src/scenario/quests.ts). */
+  quest?: string;
   icon: string;
   title: Label;
   done: Label;
@@ -75,6 +77,11 @@ export interface RunOptions {
   only?: number[];
   /** The tool the player took to start this run (it is in their hands already). */
   joined?: string;
+  /**
+   * The world before the run: these steps' results (indexes), instead of every step before
+   * the first one (another quest's world, e.g. the afternoon after the morning service).
+   */
+  prior?: number[];
   info?: RunInfo;
 }
 
@@ -167,6 +174,10 @@ export class ScenarioRunner {
         this.steps[j].result?.();
       }
     };
+    if (o.prior) {
+      for (const j of o.prior) this.steps[j]?.result?.();
+      this.steps.forEach((_, j) => resulted.add(j));
+    }
     for (let k = 0; k < order.length; k++) {
       if (id !== this.runId) return;
       const i = order[k];

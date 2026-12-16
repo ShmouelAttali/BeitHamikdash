@@ -3,9 +3,8 @@ import type { Label } from '../engine/interact';
 /**
  * The quest log: every avodah in the simulator as a quest, and each quest as a
  * tree of steps. A step that can be played points at a step of the scenario
- * (its `id` in tamid.ts), so the morning Tamid, the Menorah and the Ketoret
- * share one set of rules: tending the lamps in the Menorah quest is the very
- * same step as in the whole Tamid, and finishing it checks it off in both.
+ * (its `id` in tamid.ts or more-steps.ts). The Menorah and the Ketoret are only
+ * done inside the service (Seder HaShachar, Bein HaArbayim), never on their own.
  */
 
 const L = (he: string, en: string): Label => ({ he, en });
@@ -18,34 +17,59 @@ export interface QuestNode {
   children?: QuestNode[];
 }
 
+/** Where the sun is: elevation and azimuth in degrees (azimuth 0 = north, 90 = east). */
+export type SunAt = [elevation: number, azimuth: number];
+
 export interface Quest {
   id: string;
   icon: string;
   title: Label;
   blurb: Label;
   source?: Label;
-  /** `scenario`: steps of the Tamid scenario; `hunt`: the treasure hunt; `soon`: planned, not playable yet. */
-  kind: 'scenario' | 'hunt' | 'soon';
+  /** `scenario`: steps of the scenario; `hunt`: the treasure hunt. */
+  kind: 'scenario' | 'hunt';
   tree: QuestNode[];
   /** Shown when the whole quest is played through. */
   done?: Label;
   doneSub?: Label;
+  /** Steps whose results make the world this quest starts in (default: the steps before it). */
+  prior?: string[];
+  /** Pick a role (Kohen, Kohen Gadol, Levi, Yisrael); otherwise a Kohen. */
+  roles?: boolean;
+  /** The sun while playing it, by step. */
+  sun?: (stepId: string, pos: number, count: number) => SunAt;
 }
 
 const T = (id: string, he: string, en: string): QuestNode => ({ id, title: L(he, en) });
 const G = (id: string, he: string, en: string, children: QuestNode[]): QuestNode => ({ id, title: L(he, en), children });
 
+/** The sun when no quest is running: mid-morning, from the east-south-east. */
+export const FREE_SUN: SunAt = [38, 110];
+
+/**
+ * Seder HaShachar starts in the dark, long before dawn (Tamid 1:2); the memuneh calls
+ * "Barkai!" when the east lights up (Tamid 3:2), and the sun rises during the service.
+ */
+const DAWN: Record<string, number> = {
+  payis1: -12, kiyor: -11, deshen: -10, maarachah: -9, payis2: -7, barkai: -4, lamb: -2, gates: -1,
+  neirot5: 0, shechita: 1, neirot2: 2, evarim: 3, shema: 5, ketoret: 7, birkat: 9, haktarah: 11,
+};
+
+const MORNING = ['payis1', 'kiyor', 'deshen', 'maarachah', 'payis2', 'barkai', 'lamb', 'gates', 'neirot5', 'shechita', 'neirot2', 'evarim', 'shema', 'ketoret', 'birkat', 'haktarah'];
+
 export const QUESTS: Quest[] = [
   {
     id: 'tamid',
     icon: '🌅',
-    title: L('תמיד של שחר', 'The morning Tamid'),
+    title: L('סדר השחר', 'Seder HaShachar'),
     blurb: L(
-      'בכל בוקר, עוד לפני הזריחה, מתחילה עבודת קרבן התמיד. אפשר לעבור את כל הסדר מההתחלה, או לבחור שלב אחד ולשחק רק אותו.',
-      'Every morning, before sunrise, the service of the Tamid begins. Play it all from the start, or pick one step and play just that.',
+      'עוד לפני עלות השחר מתחילה עבודת הבוקר: מהדשן ועד הקטורת, הנרות ושיר של יום. אפשר לעבור את כל הסדר מההתחלה, או לבחור שלב אחד ולשחק רק אותו.',
+      'The morning service begins long before dawn: from the ash to the ketoret, the lamps and the Shir shel Yom. Play it all from the start, or pick one step and play just that.',
     ),
     source: L('משנה תמיד; רמב"ם הלכות תמידין ומוספין', 'Mishnah Tamid; Rambam, Hilchot Temidin uMusafin'),
     kind: 'scenario',
+    roles: true,
+    sun: (id) => [DAWN[id] ?? 4, 105],
     tree: [
       G('dawn', 'לפני עלות השחר', 'Before dawn', [
         T('payis1', 'הפייס הראשון', 'The first payis'),
@@ -72,37 +96,80 @@ export const QUESTS: Quest[] = [
         T('haktarah', 'הקטרה, נסכים ושיר', 'Onto the fire, the wine and the song'),
       ]),
     ],
-    done: L('🎉 עבודת התמיד של הבוקר הושלמה! כל הכבוד!', '🎉 The morning Tamid is done! Well done!'),
+    done: L('🎉 סדר השחר הושלם! כל הכבוד!', '🎉 Seder HaShachar is done! Well done!'),
     doneSub: L(
-      'עכשיו מקריבים את מנחת החביתין של הכהן הגדול ואת הקרבנות של היום, ובערב עושים את התמיד של בין הערביים.',
-      "Next come the Kohen Gadol's chavitin offering and the day's korbanot, and in the afternoon the Tamid is brought again.",
+      'עכשיו מקריבים את מנחת החביתין של הכהן הגדול ואת הקרבנות של היום, ואחר הצהריים את סדר בין הערביים.',
+      "Next come the Kohen Gadol's chavitin offering and the day's korbanot, and in the afternoon Seder Bein HaArbayim.",
     ),
   },
   {
-    id: 'menorah',
-    icon: '🕎',
-    title: L('הטבת הנרות', 'Tending the Menorah'),
+    id: 'bein-haarbayim',
+    icon: '🌇',
+    title: L('סדר בין הערביים', 'Seder Bein HaArbayim'),
     blurb: L(
-      'בכל בוקר מנקים את המנורה ונותנים בה שמן ופתילות חדשים: חמישה נרות לפני זריקת הדם, ושניים אחריה. לוקחים את כוז השמן שליד המנורה.',
-      'Every morning the Menorah is cleaned and given fresh oil and wicks: five lamps before the blood is thrown, and two after. Take the oil jug by the Menorah.',
+      'אחר הצהריים מקריבים את הכבש השני. הפעם הסדר שונה: אחרי זריקת הדם מקטירים קטורת ומדליקים את הנרות, ורק אז מעלים את האיברים על האש.',
+      'In the afternoon the second lamb is offered. This time the order changes: after the blood come the ketoret and the lighting of the lamps, and only then do the parts go on the fire.',
     ),
-    source: L('תמיד ג, ט; ו, א; רמב"ם תמידין ומוספין ג, יב', 'Tamid 3:9; 6:1; Rambam, Temidin uMusafin 3:12'),
+    source: L('פסחים ה, א; יומא לג א', 'Pesachim 5:1; Yoma 33a'),
     kind: 'scenario',
-    tree: [T('neirot5', 'מזבח הזהב וחמישה נרות', 'The golden Mizbeach and five lamps'), T('neirot2', 'הטבת שני הנרות', 'The last two lamps')],
-    done: L('🕎 כל שבעת הנרות מוטבים ודולקים!', '🕎 All seven lamps are clean, full and burning!'),
+    roles: true,
+    prior: ['deshen', 'maarachah', 'gates'],
+    // eight and a half hours into the day, the sun low in the south-west (Pesachim 5:1)
+    sun: (_id, pos, count) => [32 - (pos / Math.max(1, count - 1)) * 12, 232],
+    tree: [
+      T('ba-kiyor', 'קידוש ידיים ורגליים', 'Washing at the Kiyor'),
+      T('ba-lamb', 'הבאת הכבש השני', 'Bringing the second lamb'),
+      T('ba-shechita', 'השחיטה וזריקת הדם', 'The shechita and the blood'),
+      T('ba-ketoret', 'הקטרת קטורת של בין הערביים', 'The afternoon ketoret'),
+      T('ba-neirot', 'הדלקת הנרות', 'Lighting the lamps'),
+      T('ba-evarim', 'הולכת האיברים לכבש', 'Carrying the parts to the kevesh'),
+      T('ba-haktarah', 'הקטרה, נסכים ושיר', 'Onto the fire, the wine and the song'),
+    ],
+    done: L('🌇 סדר בין הערביים הושלם! הנרות ידלקו כל הלילה', '🌇 Seder Bein HaArbayim is done! The lamps will burn all night'),
   },
   {
-    id: 'ketoret',
-    icon: '💨',
-    title: L('הקטרת הקטורת', 'Offering the Ketoret'),
+    id: 'shabbat',
+    icon: '🕯️',
+    title: L('ביום השבת', 'On Shabbat'),
     blurb: L(
-      'פייס מיוחד בוחר כהן שעוד לא הקטיר מעולם. הוא מביא גחלים במחתה מהמזבח החיצון, מפזר אותן על מזבח הזהב ונותן עליהן את הקטורת.',
-      'A special payis picks a Kohen who has never offered it. He brings coals in the machta from the outer Mizbeach, spreads them on the golden Mizbeach and puts the ketoret on them.',
+      'בשבת, אחרי התמיד של שחר, מקריבים את מוסף השבת: שני כבשים. מחליפים את לחם הפנים שעל השולחן, מקטירים את הלבונה, והלויים שרים את "האזינו".',
+      'On Shabbat, after the morning Tamid, comes the Musaf: two lambs. The Lechem HaPanim on the Shulchan is changed, its levonah is burnt, and the Levi\'im sing Haazinu.',
     ),
-    source: L('תמיד ה, ב; ו, ב–ג', 'Tamid 5:2; 6:2–3'),
+    source: L('במדבר כח, ט–י; מנחות יא, ז', 'Bamidbar 28:9–10; Menachot 11:7'),
     kind: 'scenario',
-    tree: [T('shema', 'קריאת שמע והפייס השלישי', 'Shema and the third payis'), T('ketoret', 'המגרפה והקטורת', 'The magrefah and the ketoret')],
-    done: L('💨 הקטרתם קטורת! הענן מילא את ההיכל', '💨 You offered the ketoret! The cloud filled the Heichal'),
+    roles: true,
+    prior: MORNING.filter((x) => x !== 'ketoret'),
+    sun: (_id, pos) => [16 + pos * 5, 118],
+    tree: [
+      T('sh-musaf', 'מוסף שבת: שני כבשים', 'Shabbat Musaf: two lambs'),
+      T('sh-lechem', 'החלפת לחם הפנים', 'Changing the Lechem HaPanim'),
+      T('sh-bazichin', 'הקטרת הבזיכים', 'Burning the levonah'),
+      T('sh-shir', 'שירת האזינו במוסף', 'Haazinu at the Musaf'),
+    ],
+    done: L('🕯️ עבודת השבת הושלמה! שבת שלום', '🕯️ The Shabbat service is done! Shabbat shalom'),
+  },
+  {
+    id: 'korbanot',
+    icon: '🐑',
+    title: L('קרבנות', 'Korbanot'),
+    blurb: L(
+      'לכל קרבן העבודה שלו: איפה שוחטים אותו, איך נותנים את הדם, מה עולה על המזבח ומי אוכל ממנו.',
+      'Each korban has its own service: where it is slaughtered, how its blood is put on the Mizbeach, what goes on the fire and who eats from it.',
+    ),
+    source: L('זבחים ה; מנחות ה–ו', 'Zevachim 5; Menachot 5–6'),
+    kind: 'scenario',
+    prior: ['deshen', 'maarachah', 'gates'],
+    sun: () => [52, 165],
+    tree: [
+      G('kodshei-kodashim', 'קדשי קדשים', 'Most holy offerings', [
+        T('k-olah', 'עולה', 'An olah'),
+        T('k-chatat', 'חטאת', 'A chatat'),
+        T('k-asham', 'אשם', 'An asham'),
+      ]),
+      G('kodashim-kalim', 'קדשים קלים', 'Lighter offerings', [T('k-shelamim', 'שלמים', 'Shelamim')]),
+      G('menachot', 'מנחות', 'Menachot', [T('k-minchah', 'מנחה', 'A minchah')]),
+    ],
+    done: L('🐑 הקרבתם את כל סוגי הקרבנות!', '🐑 You offered every kind of korban!'),
   },
   {
     id: 'hunt',
@@ -114,58 +181,6 @@ export const QUESTS: Quest[] = [
     ),
     kind: 'hunt',
     tree: [], // filled from the hunt's targets
-  },
-  {
-    id: 'bein-haarbayim',
-    icon: '🌇',
-    title: L('תמיד של בין הערביים', 'The afternoon Tamid'),
-    blurb: L(
-      'אחר הצהריים מקריבים את הכבש השני. הפעם הקטורת והדלקת הנרות באות אחרי זריקת הדם ולפני הקטרת האיברים.',
-      'In the afternoon the second lamb is offered. This time the ketoret and the lighting of the lamps come after the blood and before the parts go on the fire.',
-    ),
-    source: L('פסחים ה, א; יומא לג א', 'Pesachim 5:1; Yoma 33a'),
-    kind: 'soon',
-    tree: [
-      T('ba-shechita', 'שחיטה וזריקת הדם', 'Shechita and the blood'),
-      T('ba-ketoret', 'הקטרת הקטורת', 'The ketoret'),
-      T('ba-hadlakah', 'הדלקת הנרות', 'Lighting the lamps'),
-      T('ba-evarim', 'הקטרת האיברים', 'The parts onto the fire'),
-      T('ba-nesachim', 'נסכים ושיר', 'The wine and the song'),
-    ],
-  },
-  {
-    id: 'korbanot',
-    icon: '🐑',
-    title: L('הקרבנות', 'The korbanot'),
-    blurb: L('כל סוג קרבן והעבודה שלו: איפה שוחטים, איך זורקים את הדם, ומי אוכל ממנו.', 'Each kind of korban and its service: where it is slaughtered, how the blood is thrown, and who eats from it.'),
-    source: L('זבחים ה', 'Zevachim 5'),
-    kind: 'soon',
-    tree: [
-      T('k-olah', 'עולה', 'Olah'),
-      T('k-chatat', 'חטאת', 'Chatat'),
-      T('k-asham', 'אשם', 'Asham'),
-      T('k-shelamim', 'שלמים', 'Shelamim'),
-      T('k-todah', 'תודה', 'Todah'),
-      T('k-minchah', 'מנחה', 'Minchah'),
-    ],
-  },
-  {
-    id: 'shabbat',
-    icon: '🕯️',
-    title: L('שבת: מוסף ולחם הפנים', 'Shabbat: Musaf and the Lechem HaPanim'),
-    blurb: L(
-      'בשבת מקריבים, אחרי התמיד, את מוסף השבת: שני כבשים. מחליפים את לחם הפנים על השולחן ומקטירים את הלבונה. המשמר הישן והמשמר החדש מתחלפים.',
-      'On Shabbat, after the Tamid, comes the Musaf: two lambs. The Lechem HaPanim on the Shulchan is changed and its levonah offered. The old mishmar hands over to the new one.',
-    ),
-    source: L('במדבר כח, ט–י; מנחות יא, ז; סוכה נו ב', 'Bamidbar 28:9–10; Menachot 11:7; Sukkah 56b'),
-    kind: 'soon',
-    tree: [
-      T('sh-tamid', 'תמיד של שחר', 'The morning Tamid'),
-      T('sh-musaf', 'מוסף שבת: שני כבשים', 'Shabbat Musaf: two lambs'),
-      T('sh-lechem', 'החלפת לחם הפנים', 'Changing the Lechem HaPanim'),
-      T('sh-levonah', 'הקטרת הלבונה', 'Burning the levonah'),
-      T('sh-shir', 'מזמור שיר ליום השבת', 'The Shabbat psalm'),
-    ],
   },
 ];
 

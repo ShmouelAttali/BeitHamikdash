@@ -13,6 +13,7 @@ import { bloodMark, flyDrops } from './blood';
 import { ashBed, ashHeap, ashPuff, charcoal } from './ash';
 import { SHIR_SHEL_YOM, type Role } from './roles';
 import type { Ctx, Spot, StepDef, Zones } from './runner';
+import { moreSteps } from './more-steps';
 
 /**
  * The morning Tamid, step by step, following Mishnah Tamid and the Rambam
@@ -1053,5 +1054,18 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     },
   };
 
-  return { steps, zones, reset, update };
+  // the other quests' steps (Bein HaArbayim, Shabbat, korbanot): see more-steps.ts
+  const more = moreSteps({
+    life, w, L, S, wp, find, props, steps, mizbeach, menorah, fire, topY, y0, cx, cz, hs,
+    spots: { ring, neStand, swStand, byFire, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between },
+    lamb, placeLamb, tableParts, blood: { neCorner, swCorner, neMarks, swMarks, pool },
+    tendLamps, trumpets, sound,
+  });
+  steps.push(...more.steps);
+  const resetAll = () => {
+    reset();
+    more.reset();
+  };
+
+  return { steps, zones, reset: resetAll, update };
 }

@@ -6,6 +6,7 @@ import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
 import { Experience } from './engine/experience';
+import { Daylight } from './engine/daylight';
 import { Hud } from './ui/hud';
 import { addInteractPrompt, addRescueUi, addSoundButton } from './ui/sound-ui';
 import { addShirPanel } from './ui/shir-ui';
@@ -37,6 +38,7 @@ if (!probe) {
 const stage = new Stage(container, 'high');
 const tier = detectTier(stage.renderer);
 stage.applyQuality(tier);
+const daylight = new Daylight(stage);
 
 let resScale = 1;
 const adaptive = new AdaptiveResolution((s) => {
@@ -173,7 +175,7 @@ requestAnimationFrame(async () => {
   addHeldBadge(life.tools);
   addHuntBanner(hunt, say);
   // Phase 2: the quests (the guided morning Tamid as a Kohen, Kohen Gadol, Levi or Yisrael, the Menorah, the Ketoret, the hunt)
-  const tamid = setupTamidScenario(life, player, stage.camera, { layout: temple.layout, points: temple.points, ground: (x, z) => player.ground(x, z), guide }, hunt, say, play);
+  const tamid = setupTamidScenario(life, player, stage.camera, { layout: temple.layout, points: temple.points, ground: (x, z) => player.ground(x, z), guide }, hunt, say, play, (at) => daylight.set(at[0], at[1]));
   Object.assign(window, { guide, hunt, tamid, __Box3: Box3 });
   const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items, ...temple.gates, ...site.gates }, temple.points, stage.renderer.domElement, touch);
   explorer.blocked = () => !!life.interactions.current; // e.g. the trumpets on their stand by the Mizbeach
@@ -192,6 +194,7 @@ requestAnimationFrame(async () => {
     const dt = timer.getDelta();
     player.update(dt);
     life.update(dt);
+    daylight.update(dt);
     hunt.update(dt, stage.camera);
     tamid.update(dt);
     explorer.update();
@@ -209,5 +212,5 @@ requestAnimationFrame(async () => {
 });
 
 // Handy for debugging in the browser console.
-Object.assign(window, { stage, player, life });
+Object.assign(window, { stage, player, life, daylight });
 export {};

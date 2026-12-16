@@ -34,7 +34,7 @@ const OTHER: Row[] = [
   },
   { keys: { he: 'E / קליק שמאלי', en: 'E / Left click' }, label: { he: 'לקחת, להשתמש, לפתוח, לקרוא על כלי', en: 'Take, use, open, read about an item' } },
   { keys: 'Q', label: { he: 'להחזיר כלי שביד', en: 'Put back the tool in your hand' } },
-  { keys: 'P', label: { he: 'משימה: עבודת התמיד', en: 'Quest: the morning Tamid' } },
+  { keys: 'P', label: { he: 'משימה: סדר השחר', en: 'Quest: Seder HaShachar' } },
   { keys: 'H', label: { he: 'משימה: חיפוש אוצרות', en: 'Quest: treasure hunt' } },
   { keys: 'N', label: { he: 'משימה: השלב הבא', en: 'Quest: next step' } },
   { keys: 'T', label: { he: 'משימה: קחו אותי לשם', en: 'Quest: take me there' } },

@@ -2,7 +2,7 @@ import type { Label } from '../engine/interact';
 import type { TreasureHunt } from '../engine/hunt';
 import type { Tool } from '../engine/tools';
 import { lang, onLangChange } from '../ui/i18n';
-import { QUESTS, QuestProgress, leaves, type Quest, type QuestNode } from './quests';
+import { FREE_SUN, QUESTS, QuestProgress, leaves, type Quest, type QuestNode, type SunAt } from './quests';
 import { ROLES, type Role } from './roles';
 import type { ScenarioRunner } from './runner';
 
@@ -13,39 +13,37 @@ const U = {
     he: 'כל עבודה בבית המקדש היא משימה. בחרו משימה כדי לראות את השלבים שלה, ושחקו את כולה או רק שלב אחד.',
     en: 'Every avodah in the Beit HaMikdash is a quest. Pick one to see its steps, then play all of it or just one step.',
   },
-  back: { he: '› כל המשימות', en: '‹ All quests' },
+  back: { he: 'כל המשימות', en: 'All quests' },
   close: { he: 'סגירה', en: 'Close' },
   playAll: { he: '▶ מההתחלה', en: '▶ Play from the start' },
   play: { he: 'שחקו את השלב הזה', en: 'Play this step' },
   as: { he: 'בתפקיד:', en: 'Play as:' },
-  soon: { he: 'בקרוב', en: 'Coming soon' },
-  soonNote: { he: 'המשימה הזאת עוד בבנייה. אלה השלבים שיהיו בה:', en: 'This quest is still being built. These are the steps it will have:' },
   huntStart: { he: '▶ מתחילים לחפש!', en: "▶ Let's go!" },
   huntReset: { he: 'להתחיל מחדש', en: 'Start over' },
   huntOn: { he: 'החיפוש פעיל: התקרבו לכלי והביטו בו', en: 'The hunt is on: walk up to a vessel and look at it' },
   resetSteps: { he: 'לנקות את הסימונים', en: 'Clear the checkmarks' },
   now: { he: 'אתם כאן', en: "You're here" },
   wrongStep: { he: 'בשלב הזה לא צריך את', en: "You don't need" },
-  wrongStep2: { he: '. הוא שייך למשימה:', en: ' in this step. It belongs to the quest:' },
+  wrongStep2: { he: '.', en: ' in this step.' },
+  onlyInSeder: { he: 'נעשית רק בתוך סדר העבודה. פתחו את יומן המשימות 📜 ובחרו את סדר השחר', en: 'is only done inside the service. Open the 📜 quest log and pick Seder HaShachar' },
   onlyKohen: { he: 'רק כהנים עושים את העבודה הזאת', en: 'Only Kohanim do this avodah' },
-  started: { he: '📜 התחלתם את המשימה:', en: '📜 Quest started:' },
 } as const;
 
 const t = (l: Label) => l[lang()];
 const ROLE_KEY = 'quest-role';
 
-/** Free play with a vessel's tool starts the quest step that uses it (one set of rules). */
-const TOOL_QUEST: Record<string, { quest: string; step: string }> = {
-  kuz: { quest: 'menorah', step: 'neirot5' },
-  machta: { quest: 'ketoret', step: 'ketoret' },
-  kaf: { quest: 'ketoret', step: 'ketoret' },
+/** The vessels' tools are used only inside the service, in the step that needs them. */
+const TOOL_AVODAH: Record<string, Label> = {
+  kuz: { he: 'הטבת הנרות', en: 'Tending the lamps' },
+  machta: { he: 'הקטרת הקטורת', en: 'The ketoret' },
+  kaf: { he: 'הקטרת הקטורת', en: 'The ketoret' },
 };
 
 interface PlayOptions {
   onlyStep?: string;
   fromStep?: string;
   role?: Role;
-  /** The tool taken in free play that started it. */
+  /** The tool taken that started it (it is in their hands already). */
   joined?: string;
   /** Put the player where the first step starts (default: when playing one step). */
   teleport?: boolean;
@@ -69,7 +67,7 @@ export interface QuestLog {
 export function addQuestLog(
   runner: ScenarioRunner,
   hunt: TreasureHunt,
-  o: { reset: () => void; onPlay: () => void; say: (text: string, kind?: 'done' | 'note') => void },
+  o: { reset: () => void; onPlay: () => void; say: (text: string, kind?: 'done' | 'note') => void; sun?: (at: SunAt) => void },
 ): QuestLog {
   const progress = new QuestProgress();
   runner.onStepDone = (s) => progress.mark(s.id);
@@ -109,12 +107,11 @@ export function addQuestLog(
     <ul class="quests">
       ${QUESTS.map((q) => {
         const [n, m] = tally(q);
-        const soon = q.kind === 'soon';
-        const full = !soon && m > 0 && n === m;
-        return `<li><button data-q="${q.id}" class="${soon ? 'soon' : ''}">
+        const full = m > 0 && n === m;
+        return `<li><button data-q="${q.id}">
           <span class="qi">${q.icon}</span>
-          <span class="qt"><b>${t(q.title)}</b>${soon ? `<small>${t(U.soon)}</small>` : `<i class="bar"><i style="width:${m ? (n / m) * 100 : 0}%"></i></i>`}</span>
-          <span class="qn">${soon ? '🔒' : full ? '✅' : `${n}/${m}`}</span>
+          <span class="qt"><b>${t(q.title)}</b><i class="bar"><i style="width:${m ? (n / m) * 100 : 0}%"></i></i></span>
+          <span class="qn">${full ? '✅' : `${n}/${m}`}</span>
         </button></li>`;
       }).join('')}
     </ul>
@@ -128,7 +125,7 @@ export function addQuestLog(
     const playable = q.kind === 'scenario' && runner.indexOf(n.id) >= 0;
     const title = q.kind === 'scenario' ? stepTitle(n) : n.title;
     return `<li class="leaf${done ? ' done' : ''}${here ? ' here' : ''}">
-      <span class="ck">${done ? '✅' : q.kind === 'soon' ? '▫️' : '⬜'}</span>
+      <span class="ck">${done ? '✅' : '⬜'}</span>
       <span class="lt">${t(title)}${here ? ` <em>· ${t(U.now)}</em>` : ''}</span>
       ${playable ? `<button data-step="${n.id}" title="${t(U.play)}" aria-label="${t(U.play)}">▶</button>` : ''}
     </li>`;
@@ -144,19 +141,23 @@ export function addQuestLog(
       .join('')}</ol>`;
 
   const detailView = (q: Quest) => {
-    const roles = q.id === 'tamid' ? ROLES : [];
+    const roles = q.roles ? ROLES : [];
     const [n, m] = tally(q);
     let actions = '';
     if (q.kind === 'scenario') actions = `<button data-a="all" class="go">${t(U.playAll)}</button>`;
     else if (q.kind === 'hunt') actions = hunt.active ? `<button data-a="hunt-reset">${t(U.huntReset)}</button>` : `<button data-a="hunt" class="go">${t(U.huntStart)}</button>`;
     return `
-      <div class="top"><button data-a="back" class="link">${t(U.back)}</button><button data-a="close" class="x" aria-label="${t(U.close)}">✖</button></div>
-      <h2>${q.icon} ${t(q.title)} ${q.kind === 'soon' ? `<small>${t(U.soon)}</small>` : `<small>${n}/${m}</small>`}</h2>
+      <nav class="crumbs">
+        <button data-a="back" class="crumb">📜 ${t(U.back)}</button>
+        <span class="sep" aria-hidden="true">${lang() === 'he' ? '‹' : '›'}</span>
+        <span class="crumb here">${q.icon} ${t(q.title)}</span>
+        <button data-a="close" class="x" aria-label="${t(U.close)}">✖</button>
+      </nav>
+      <h2>${q.icon} ${t(q.title)} <small>${n}/${m}</small></h2>
       <p>${t(q.blurb)}${q.source ? `<br><small>📜 ${t(q.source)}</small>` : ''}</p>
       ${q.kind === 'hunt' && hunt.active ? `<p class="note">🔍 ${t(U.huntOn)}</p>` : ''}
       ${roles.length ? `<div class="roles"><span>${t(U.as)}</span>${roles.map((r) => `<button data-role="${r.id}" class="${r.id === playRole ? 'on' : ''}" title="${t(r.blurb)}">${r.icon} ${t(r.name)}</button>`).join('')}</div>` : ''}
       ${actions ? `<div class="row">${actions}</div>` : ''}
-      ${q.kind === 'soon' ? `<p class="note">${t(U.soonNote)}</p>` : ''}
       ${tree(q, q.kind === 'hunt' ? huntLeaves() : q.tree)}
       ${q.kind === 'scenario' && n > 0 ? `<div class="row"><button data-a="clear" class="link">${t(U.resetSteps)}</button></div>` : ''}`;
   };
@@ -178,9 +179,9 @@ export function addQuestLog(
           localStorage.setItem(ROLE_KEY, playRole);
           render();
         } else if (d.step && q) {
-          play(q.id, { onlyStep: d.step, role: q.id === 'tamid' ? playRole : 'kohen' });
+          play(q.id, { onlyStep: d.step, role: q.roles ? playRole : 'kohen' });
         } else if (d.a === 'all' && q) {
-          play(q.id, { role: q.id === 'tamid' ? playRole : 'kohen', teleport: q.id !== 'tamid' });
+          play(q.id, { role: q.roles ? playRole : 'kohen', teleport: q.id !== 'tamid' });
         } else if (d.a === 'hunt') {
           hunt.start();
           close();
@@ -213,6 +214,9 @@ export function addQuestLog(
     else if (p.fromStep) ids = ids.slice(Math.max(0, ids.indexOf(p.fromStep)));
     const only = ids.map((id) => runner.indexOf(id)).filter((i) => i >= 0);
     if (!only.length) return;
+    // the world this quest starts in, and the quest's own steps before the first one played
+    const before = leaves(q).map((n) => n.id);
+    const prior = q.prior ? [...q.prior, ...before.slice(0, Math.max(0, before.indexOf(ids[0])))].map((id) => runner.indexOf(id)).filter((i) => i >= 0) : undefined;
     // the world as it was before dawn (unless they are standing in it with a tool in hand)
     if (!p.joined) {
       if (tools.held) tools.putBack();
@@ -223,8 +227,10 @@ export function addQuestLog(
     const first = stepTitle({ id: ids[0], title: q.title });
     void runner.start(p.role ?? 'kohen', 0, {
       only,
+      prior,
       joined: p.joined,
       info: {
+        quest: q.id,
         icon: q.icon,
         title: p.onlyStep ? first : q.title,
         done: whole && q.done ? q.done : { he: `✅ השלב הושלם: ${first.he}`, en: `✅ Step done: ${first.en}` },
@@ -234,14 +240,25 @@ export function addQuestLog(
     // "as if the earlier steps were done": go straight to where this one starts
     if (p.teleport ?? !!p.onlyStep) runner.goThere();
     if (!p.joined && p.enter !== false) o.onPlay();
-    if (p.joined) o.say(`${t(U.started)} ${t(q.title)}`, 'note');
   }
+
+  /** The sky follows the quest: before dawn for Seder HaShachar, late afternoon for Bein HaArbayim. */
+  let lastSun = '';
+  const followSun = () => {
+    const s = runner.state;
+    const q = s?.run?.quest ? quest(s.run.quest) : null;
+    const at: SunAt = q?.sun && s ? q.sun(s.step.id, s.pos, s.count) : FREE_SUN;
+    const key = at.join(',');
+    if (key === lastSun) return;
+    lastSun = key;
+    o.sun?.(at);
+  };
 
   // One set of rules: a vessel's tool works only in the step that uses it,
   // and taking it in free play starts that step.
   tools.canTake = (tool: Tool) => {
-    const link = TOOL_QUEST[tool.id];
-    if (!link) return true; // e.g. the trumpets: free to play with
+    const avodah = TOOL_AVODAH[tool.id];
+    if (!avodah) return true; // e.g. the trumpets: free to play with
     const s = runner.state;
     if (s && !s.finished) {
       if (s.step.tools?.includes(tool.id)) {
@@ -249,12 +266,11 @@ export function addQuestLog(
         o.say(t(U.onlyKohen), 'note');
         return false;
       }
-      o.say(`${t(U.wrongStep)} ${t(tool.name)}${t(U.wrongStep2)} ${t(quest(link.quest).title)}`, 'note');
+      o.say(`${t(U.wrongStep)} ${t(tool.name)}${t(U.wrongStep2)}`, 'note');
       return false;
     }
-    // start at the step that uses it (the Menorah quest from its first lamps, the Ketoret at the ketoret)
-    play(link.quest, { fromStep: link.step, joined: tool.id, teleport: false });
-    return true;
+    o.say(`${t(avodah)} ${t(U.onlyInSeder)}`, 'note');
+    return false;
   };
 
   btn.addEventListener('click', (e) => {
@@ -280,6 +296,7 @@ export function addQuestLog(
   const prevChange = runner.onChange;
   runner.onChange = (s) => {
     prevChange?.(s);
+    followSun();
     render();
   };
   onLangChange(render);
