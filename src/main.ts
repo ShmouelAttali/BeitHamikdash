@@ -189,6 +189,8 @@ requestAnimationFrame(async () => {
         crowds.play(false);
       }
     });
+    // the trumpet mini-game: at each blast the people bow
+    window.addEventListener('mikdash:bow', () => crowds.bowFor(4.5));
     player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders, ...crowds.colliders];
   }
   Object.assign(window, { crowds, peopleKit });

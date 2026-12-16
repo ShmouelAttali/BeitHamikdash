@@ -89,7 +89,19 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const lookout = S(cx + M.base / 2 - 5, cz + 6, -90, topY); // the east edge, south of the fire
   const lambRoom = fromAnchor('anchor:lamb-room', S(Lo.mokedX[0] + 5, Lo.ZN - 5, 0));
   const ringsZ0 = mzNorth - SLAUGHTER.toRings;
-  const ring = fromAnchor("anchor:taba'ot", S(cx - 12, ringsZ0 - 3, 180, y0));
+  // The slaughter rings, 4 rows of 6 in the floor north of the Mizbeach (as built in world/vessels.ts).
+  // The morning Tamid is slaughtered at the north-west corner, at the second ring; the afternoon
+  // one at the north-east corner, at the second ring (Tamid 4:1). We take the row nearest the
+  // Mizbeach and the second ring from the west or the east end. Other korbanot use the west one.
+  const ringAt = (side: 'west' | 'east') => new Vector3(cx - 12 + (side === 'west' ? 1 : 4) * 4.8, y0, ringsZ0 - 3);
+  let ringSide: 'west' | 'east' = 'west';
+  /** Where the slaughterer stands: east of the animal, facing west (Tamid 4:1). */
+  const ring: Spot = S(ringAt('west').x + 3.4, ringAt('west').z, 90, y0);
+  const placeRing = () => {
+    const r = ringAt(ringSide);
+    ring.x = r.x + 3.4;
+    ring.z = r.z;
+  };
   const neStand = S(cx + M.base / 2 + 1.5, mzNorth - 1.5, undefined, y0);
   const swStand = S(cx - M.base / 2 - 1.5, zSouth + 1.5, undefined, y0);
   // the small northern door in the Ulam's west wall, and inside the Heichal behind the great gate
@@ -208,11 +220,25 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   let lambFollows = false;
   // a place the lamb walks to by itself (to the rings, when the player gets there)
   let lambTarget: { x: number; z: number; yaw: number } | null = null;
-  const walkLambTo = (s: Spot, yaw = 0) => {
+  /**
+   * At the rings the animal stands facing west with its neck at the ring (Tamid 4:1). ASSUMPTION:
+   * standing, not bound and lying with its head to the south as the Mishnah describes.
+   */
+  const atRing = (s: Spot, yaw: number): { s: Spot; yaw: number } => {
+    if (s !== ring) return { s, yaw };
+    placeRing();
+    const r = ringAt(ringSide);
+    const neck = new Box3().setFromObject(lamb).getSize(new Vector3());
+    const reach = Math.max(neck.x, neck.z) / 2 - 0.15; // from its middle to its neck
+    return { s: { x: r.x + (Number.isFinite(reach) && reach > 0 ? reach : 0.6), z: r.z, y: r.y }, yaw: Math.PI };
+  };
+  const walkLambTo = (s0: Spot, yaw0 = 0) => {
+    const { s, yaw } = atRing(s0, yaw0);
     lambFollows = false;
     lambTarget = { x: s.x, z: s.z, yaw };
   };
-  const placeLamb = (s: Spot, yaw = 0) => {
+  const placeLamb = (s0: Spot, yaw0 = 0) => {
+    const { s, yaw } = atRing(s0, yaw0);
     lambFollows = false;
     lambTarget = null;
     lamb.visible = true;
@@ -1065,6 +1091,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await song(c);
         const s = c.spot(Lo.xYisrael + 2, ezratYisrael.y, ezratYisrael.z, [1, 8, 6]);
         await c.press(s, L('להשתחוות', 'Bow down'), L('בכל תקיעה העם משתחווה. הביטו אל המזבח ולחצו E', 'At every blast the people bow. Face the Mizbeach and press E'), { where: ezratYisrael, range: 12 });
+        bowDown(4.5); // and all the people around you with you
         c.say(L('🙇 השתחוויתם עם כל העם', '🙇 You bowed down with all the people'), 'done');
         await c.sleep(1500);
       },
@@ -1160,6 +1187,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       c.sub({ hint: L(`הלויים שרים: פרק ${n} מתוך ${PERAKIM}. בסוף הפרק תוקעים, וכל העם משתחווה`, `The Levi'im sing: part ${n} of ${PERAKIM}. At its end the trumpets blow and all the people bow`) });
       const ok = await Promise.race([m.until('bow'), c.sleep(150000).then(() => false)]);
       if (!ok) break; // the music was stopped
+      bowDown(4.5); // (main.ts also bows them on the music's own cue; doing it here too is harmless)
       c.say(perek(n), 'note');
     }
     await c.sleep(2500);
@@ -1218,7 +1246,10 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     life, w, L, S, wp, find, props, steps, mizbeach, menorah, fire, topY, y0, cx, cz, hs,
     spots: { ring, neStand, swStand, byFire, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between, deshenSpot, nikanor },
     resetMorning: () => reset(),
-    lamb, placeLamb, tableParts, blood: { neCorner, swCorner, neMarks, swMarks, pool },
+    lamb, placeLamb, setRingSide: (side: 'west' | 'east') => {
+      ringSide = side;
+      placeRing();
+    }, tableParts, blood: { neCorner, swCorner, neMarks, swMarks, pool },
     tendLamps, trumpets, sound,
   });
   steps.push(...more.steps);

@@ -193,7 +193,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     ek.push(at(x, L.ZS - 3 - (i >= 3 ? 2.5 : 0), 90 + (rnd() - 0.5) * 50, 'kohen'));
     ek.push(at(x - 1, L.ZN + 3 + (i >= 3 ? 2.5 : 0), -90 + (rnd() - 0.5) * 50, 'kohen'));
   }
-  const kohanim = new Crowd('ezrat-kohanim', ek, [], 4);
+  const kohanim = new Crowd('ezrat-kohanim', ek, ['bow'], 4);
 
   // --- the Beit HaMoked (Tamid 1:1; Rambam 5:9 and 8:5): the elders of the beit av on the stone
   // ledges, some asleep and some sitting up; the young Kohanim asleep on the floor, each on his own
@@ -242,7 +242,8 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     colliders.push(new Box3(new Vector3(p.x - 0.5, p.y, p.z - 0.5), new Vector3(p.x + 0.5, p.y + 3, p.z + 0.5)));
   }
 
-  const people = [ezratYisrael, ezratNashim];
+  // everyone in the courts bows when the people bow, the Kohanim too (the Levi'im go on singing)
+  const people = [ezratYisrael, ezratNashim, kohanim];
   let bowing = 0;
   const crowds: Crowds = {
     group,

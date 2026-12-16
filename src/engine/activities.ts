@@ -291,7 +291,11 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
       },
     });
     game = new TrumpetGame(life.audio, trumpet.model);
-    game.onDone = () => guide.done(S.blowDone);
+    game.onDone = () => {
+      guide.done(S.blowDone);
+      // the crowds (src/world/crowds.ts) bow when they hear it
+      window.dispatchEvent(new Event('mikdash:bow'));
+    };
   }
 
   tools.subscribe((held) => {
