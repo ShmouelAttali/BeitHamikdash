@@ -205,8 +205,14 @@ export class LeviimMusic {
         this.loading = false;
         if (!this.playing || this.day !== day) return;
         const c = this.audio.ctx;
-        const score = recordingScore(day, rec, buf.duration);
+        // Ben Arza strikes the cymbal, then the Levi'im begin (Tamid 7:3)
+        const pre = RECORDING_LEAD_IN;
+        const score = recordingScore(day, rec, buf.duration, pre);
         this.score = score;
+        if (!this.cymbalBuf) {
+          this.cymbalBuf = cymbal(c);
+          this.breath = noise(c, 2, 'white', 9, 1);
+        }
         const src = this.output(10);
         src.gain.gain.value = 0.9;
         this.source = src;
@@ -215,8 +221,14 @@ export class LeviimMusic {
         const b = c.createBufferSource();
         b.buffer = buf;
         b.connect(src.gain);
-        b.start(at);
+        b.start(at + pre);
         this.recSource = b;
+        const cy = c.createBufferSource();
+        cy.buffer = this.cymbalBuf;
+        const cg = c.createGain();
+        cg.gain.value = 0.8;
+        cy.connect(cg).connect(src.gain);
+        cy.start(at);
         this.choirs = [];
         this.queues = [];
         this.cymbalI = this.trumpetI = this.cueI = 0;
@@ -344,7 +356,25 @@ export class LeviimMusic {
  * up when it starts, and between parts the trumpets blow and the people bow.
  * The recording has its own trumpets, so nothing extra is played over it.
  */
-export function recordingScore(day: number, rec: Recording, duration: number): Score {
+/** Seconds of Ben Arza's cymbal before a recording starts. */
+export const RECORDING_LEAD_IN = 2.5;
+
+/** Cues for a recording that starts `lead` seconds after the cymbal. */
+export function recordingScore(day: number, rec: Recording, fileDuration: number, lead = 0): Score {
+  const sc = recordingCues(day, rec, fileDuration);
+  for (const c of sc.cues) c.t += lead;
+  sc.duration += lead;
+  // the opening is the cymbal, not the recording's own intro
+  sc.cues = sc.cues.filter((c) => !(c.type === 'trumpets' && c.section === -1));
+  const first = sc.cues.find((c) => c.type === 'cymbal');
+  if (first) first.t = 0;
+  const sec = sc.cues.find((c) => c.type === 'section');
+  if (sec) sec.t = 0;
+  sc.cues.sort((a, b) => a.t - b.t);
+  return sc;
+}
+
+function recordingCues(day: number, rec: Recording, duration: number): Score {
   const n = rec.verses.length;
   const ends = [...rec.parts, duration];
   const sections: number[][] = ends.map(() => []);

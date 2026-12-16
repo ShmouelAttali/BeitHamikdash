@@ -82,5 +82,57 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
     const p = openPanel();
     if (p) closePanel(p);
   });
-  return { isFree: () => free || !!openPanel() };
+
+  // Alt: free the mouse to click something that stays on screen while you play
+  // (the Levi'im's song, the quest card...), and Alt again to look around.
+  // Many games use Alt for this. Closing a window with its ✕ also goes back.
+  let cursor = false;
+  let altAlone = false;
+  const setCursor = (on: boolean) => {
+    cursor = on;
+    if (on && document.pointerLockElement === h.canvas) document.exitPointerLock();
+    if (!on && !openPanel() && document.pointerLockElement !== h.canvas) h.lock();
+  };
+  addEventListener('keydown', (e) => {
+    altAlone = e.key === 'Alt' && !e.repeat;
+    if (e.key === 'Alt') e.preventDefault();
+  });
+  addEventListener('keyup', (e) => {
+    if (e.key !== 'Alt') return;
+    e.preventDefault(); // no browser menu
+    if (!altAlone || !h.playing() || openPanel()) return;
+    altAlone = false;
+    setCursor(!cursor && document.pointerLockElement === h.canvas);
+  });
+  h.canvas.addEventListener('mousedown', () => {
+    if (cursor) cursor = false; // the click on the scene captures the mouse again (above)
+  });
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!cursor) return;
+      const b = (e.target as HTMLElement | null)?.closest('button');
+      if (b && (b.classList.contains('x') || b.classList.contains('close') || b.textContent?.trim() === '✕' || b.textContent?.trim() === '×')) {
+        setTimeout(() => setCursor(false), 0);
+      }
+    },
+    true,
+  );
+  // tell people about Alt the first time a window like that shows up
+  const tip = document.createElement('div');
+  tip.className = 'alt-tip';
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  let tipped = false;
+  const STAYS = ['.shir', '.tamid-card'];
+  new MutationObserver(() => {
+    if (tipped || !h.playing() || document.pointerLockElement !== h.canvas) return;
+    if (!STAYS.some((sel) => visible(document.querySelector(sel)))) return;
+    tipped = true;
+    tip.innerHTML = lang() === 'he' ? 'כדי ללחוץ על כפתורים: הקישו <kbd>Alt</kbd> (ושוב <kbd>Alt</kbd> כדי להסתכל סביב)' : 'To click buttons: press <kbd>Alt</kbd> (and <kbd>Alt</kbd> again to look around)';
+    tip.hidden = false;
+    setTimeout(() => (tip.hidden = true), 6000);
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+
+  return { isFree: () => free || cursor || !!openPanel() };
 }

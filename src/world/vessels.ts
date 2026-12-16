@@ -1,9 +1,10 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, CatmullRomCurve3, CylinderGeometry, Float32BufferAttribute, DoubleSide, Group, IcosahedronGeometry,
+  Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, CatmullRomCurve3, CylinderGeometry, Float32BufferAttribute, DoubleSide, Group, IcosahedronGeometry,
   LatheGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, PointLight,
   SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material,
 } from 'three';
 import { Builder } from './builder';
+import { worldBox } from './geometry';
 import { KIYOR, MIZBEACH as M, SLAUGHTER, VESSELS as V } from './measurements';
 import type { Layout } from './temple';
 import { clonePbr, fieldstoneTexture, marbleTexture } from './textures';
@@ -68,7 +69,7 @@ export function buildVessels(L: Layout): Vessels {
   const firewood = woodPhoto
     ? new MeshStandardMaterial({ map: woodPhoto.map, normalMap: woodPhoto.normalMap, roughnessMap: woodPhoto.roughnessMap })
     : cedar;
-  const red = new MeshStandardMaterial({ color: 0xa3121a, roughness: 0.6 });
+  const red = new MeshStandardMaterial({ color: 0xb3121c, roughness: 0.55 });
   const GOLD = gold();
   const y0 = L.azaraFloor;
 
@@ -102,7 +103,9 @@ export function buildVessels(L: Layout): Vessels {
     // the sovev: a one-amah walkway around the top tier
     b.zone(cx - sovevSize / 2, cx + sovevSize / 2, cz - sovevSize / 2, cz + sovevSize / 2, y0 + M.yesodHeight + M.sovevHeight);
     // chut hasikra – red line around the middle
-    const s = M.base - 2 + 0.04;
+    // It stands a little proud of the stone (more than the builder's anti-flicker growth),
+    // or the body's faces would hide it.
+    const s = M.base - 2 + 0.16;
     b.box(cx - s / 2, cx + s / 2, y0 + M.redLineHeight - 0.15, y0 + M.redLineHeight + 0.15, cz - s / 2, cz + s / 2, red, 4, false);
     // karnot: 5 x 5 tefachim and 5 high, at the four corners of the top
     const kh = M.keren / 2;
@@ -183,48 +186,75 @@ export function buildVessels(L: Layout): Vessels {
     // the top (walkable), surrounded by the karnot
     b.zone(cx - (M.base - 4) / 2, cx + (M.base - 4) / 2, cz - (M.base - 4) / 2, cz + (M.base - 4) / 2, topY);
 
-    // the two small kevashim, on the west side of the main kevesh
+    // The two small kevashim (Rambam, Beit HaBechirah 2:14), as in the drawing the user sent:
+    // on the east of the kevesh, one rises from the floor to the sovev; on the west, a passage
+    // runs down from the sovev, and from its foot a second small ramp turns back and goes down
+    // to the yesod at the south-west corner.
     {
       const w = M.smallKevesh.width;
       const kw = M.kevesh.width / 2;
       const sovevY = y0 + M.yesodHeight + M.sovevHeight;
-      // where the main kevesh reaches each height (it rises northward from zSouth + kLen)
-      const zAt = (h: number) => zSouth + kLen - ((h - y0) / (topY - y0)) * kLen;
-      // They stood apart from the Mizbeach by a hairbreadth (Rambam 2:14): the stone stops just
-      // short of it, and only the walkable floor bridges the hair-thin gap.
+      // They stood apart from the Mizbeach by a hairbreadth: the stone stops just short of it,
+      // and only the walkable floor bridges the hair-thin gap.
       const HAIR = 0.06;
-      // a slightly warmer stone than the kevesh, so the small kevashim read as their own ramps
+      // a warmer stone than the kevesh, so the small kevashim read as their own ramps
       const smallStone = plaster.clone();
-      smallStone.color.setHex(0xe8d6b8);
-      const path = (g: Group, x0: number, x1: number, z0: number, z1: number, h: number, gapNorth = false) => {
-        const m = b.box(x0, x1, y0, h, gapNorth ? z0 + HAIR : z0, z1, smallStone, 6, false);
+      smallStone.color.setHex(0xe8c9a0);
+      // a solid slope from the floor, top at hS on its south end and hN on its north end
+      const slope = (g: Group, x0: number, x1: number, z0: number, z1: number, hN: number, hS: number, gapNorth = false) => {
+        const zn = gapNorth ? z0 + HAIR : z0;
+        const geo = worldBox(x1 - x0, 1, z1 - zn, 6);
+        const pos = geo.getAttribute('position') as BufferAttribute;
+        for (let k = 0; k < pos.count; k++) {
+          const top = pos.getY(k) > 0;
+          const south = pos.getZ(k) > 0;
+          pos.setY(k, top ? (south ? hS : hN) - y0 : 0);
+        }
+        geo.computeVertexNormals();
+        // planar UVs in world units, so the stone is not stretched on the sloped sides
+        const nor = geo.getAttribute('normal') as BufferAttribute;
+        const uv = geo.getAttribute('uv') as BufferAttribute;
+        for (let k = 0; k < pos.count; k++) {
+          const [nx, ny] = [Math.abs(nor.getX(k)), Math.abs(nor.getY(k))];
+          const [px, py, pz] = [pos.getX(k), pos.getY(k), pos.getZ(k)];
+          if (ny > 0.7) uv.setXY(k, px / 6, pz / 6);
+          else if (nx > 0.7) uv.setXY(k, pz / 6, py / 6);
+          else uv.setXY(k, px / 6, py / 6);
+        }
+        const m = shadowed(new Mesh(geo, smallStone));
+        m.position.set((x0 + x1) / 2, y0, (zn + z1) / 2);
         m.userData.surface = 'stone';
         g.add(m);
-        b.zone(x0, x1, z0, z1, h);
+        b.zone(x0, x1, z0, z1, hN === hS ? hN : (_x, z) => hN + ((z - z0) / (z1 - z0)) * (hS - hN));
       };
-      // to the sovev: a level walkway beside the kevesh, from where the kevesh is 6 amot up, to the sovev ledge
+      // east: up from the floor at the foot of the kevesh to the sovev
       const toSovev = item('kevesh-katan-sovev');
-      const zs = zAt(sovevY);
-      path(toSovev, cx - kw - w, cx - kw, zSouth - 1, zs + 1, sovevY, true);
+      slope(toSovev, cx + kw, cx + kw + w, zSouth, zSouth + kLen, sovevY, y0);
+      slope(toSovev, cx + kw, cx + kw + w, zSouth - 1, zSouth, sovevY, sovevY, true);
       add(toSovev);
-      points['kevesh-katan'] = { x: cx - kw - w / 2, z: zs - 1, yaw: 0 };
-      // to the yesod: from where the kevesh is 1 amah up, west, then north to the yesod at the south-west corner
+      points['kevesh-katan'] = { x: cx + kw + w / 2, z: zSouth + 12, yaw: 0 };
+      // west: down from the sovev beside the kevesh, then back north and down to the yesod
       const toYesod = item('kevesh-katan-yesod');
-      const zy = zAt(yesodY);
-      path(toYesod, cx - M.base / 2, cx - kw, zy - w, zy, yesodY);
-      path(toYesod, cx - M.base / 2, cx - M.base / 2 + w, zSouth, zy - w, yesodY, true);
+      const run = 14;
+      const midY = (sovevY + yesodY) / 2;
+      slope(toYesod, cx - kw - w, cx - kw, zSouth - 1, zSouth, sovevY, sovevY, true);
+      slope(toYesod, cx - kw - w, cx - kw, zSouth, zSouth + run, sovevY, midY);
+      slope(toYesod, cx - kw - 2 * w, cx - kw - w, zSouth + run - w, zSouth + run, midY, midY);
+      slope(toYesod, cx - kw - 2 * w, cx - kw - w, zSouth, zSouth + run - w, yesodY, midY);
+      // and west along the south face to the yesod's corner
+      slope(toYesod, cx - M.base / 2 + 2, cx - kw - w, zSouth - 1, zSouth, yesodY, yesodY, true);
       add(toYesod);
     }
     // the silver machta waits on a stone block east of the kevesh foot (ASSUMPTION: its place)
     {
-      const mx = cx + M.kevesh.width / 2 + 3;
+      const mx = cx + M.kevesh.width / 2 + M.smallKevesh.width + 2; // past the small kevesh
       const mz = zSouth + kLen - 3;
       b.box(mx - 0.6, mx + 0.6, y0, y0 + 1.1, mz - 0.6, mz + 0.6, plaster, 2).userData.surface = 'stone';
       g.add(anchor('tool-machta', mx, y0 + 1.1, mz));
     }
     // west of the kevesh: a marble table for the limbs and a silver one for the vessels (Shekalim 6:4).
     {
-      const tx = cx - M.kevesh.width / 2 - 4;
+      const tx = cx - M.kevesh.width / 2 - 2 * M.smallKevesh.width - 2; // past the small kevashim
       const silver = new MeshStandardMaterial({ color: 0xd9dde2, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
       const table = (z: number, top: Material, legs: Material) => {
         b.box(tx - 1, tx + 1, y0 + 1.2, y0 + 1.35, z - 0.75, z + 0.75, top, 2);
@@ -306,7 +336,7 @@ export function buildVessels(L: Layout): Vessels {
     }
     // where the terumat hadeshen is put down: on the floor east of the kevesh,
     // three tefachim from it (Tamid 1:4; Rambam, Temidin uMusafin 2:12)
-    g.add(anchor('deshen-spot', cx + M.kevesh.width / 2 + 0.5, y0, zSouth + 10));
+    g.add(anchor('deshen-spot', cx + M.kevesh.width / 2 + M.smallKevesh.width + 0.8, y0, zSouth + 10));
     // the magrefah lay between the Ulam and the Mizbeach (Tamid 5:6)
     {
       const mg = item('magrefah');
@@ -657,6 +687,84 @@ export function buildVessels(L: Layout): Vessels {
     g.position.set(x, fl, z);
     b.colliders.push(boxCollider(x - length / 2, x + length / 2, fl, fl + height + 2, z - ll / 2, z + ll / 2));
     add(g);
+  }
+
+  // Gifts of Queen Heleni (Yoma 3:10): a gold nivreshet over the entrance of the Heichal, which
+  // threw sparks when the sun rose so all knew it was time for Kriat Shema (Yoma 37b), and a gold
+  // tablet with the parashah of Sotah written on it.
+  {
+    const fl0 = L.heichalFloor;
+    const wallFace = L.hallEast + 6 + 0.15;
+    // the nivreshet: a gold lamp hung from a bracket above the vine. ASSUMPTION: its shape (Rashi:
+    // a kind of lamp) and height.
+    {
+      const g = item('nivreshet');
+      const hx = wallFace + 1.6;
+      const hy = fl0 + 25;
+      g.add(boxMesh(wallFace, hx + 0.15, fl0 + 27.3, fl0 + 27.6, L.C - 0.15, L.C + 0.15, GOLD));
+      const chain = shadowed(new Mesh(new CylinderGeometry(0.04, 0.04, 2.1, 6), GOLD));
+      chain.position.set(hx, hy + 1.25, L.C);
+      g.add(chain);
+      const bowl = shadowed(new Mesh(new LatheGeometry(
+        [new Vector2(0, -0.6), new Vector2(0.3, -0.55), new Vector2(0.75, -0.2), new Vector2(0.95, 0.15), new Vector2(0.9, 0.2), new Vector2(0.7, -0.1), new Vector2(0, -0.2)], 32), GOLD));
+      bowl.position.set(hx, hy, L.C);
+      g.add(bowl);
+      const ring = shadowed(new Mesh(new TorusGeometry(1.5, 0.05, 8, 48), GOLD));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(hx, hy + 0.1, L.C);
+      g.add(ring);
+      const cup = new LatheGeometry([new Vector2(0, 0), new Vector2(0.14, 0.02), new Vector2(0.18, 0.16), new Vector2(0.15, 0.17), new Vector2(0, 0.08)], 16);
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const arm = shadowed(new Mesh(new CylinderGeometry(0.035, 0.035, 0.7, 6), GOLD));
+        arm.rotation.z = Math.PI / 2;
+        arm.rotation.y = -a;
+        arm.position.set(hx + Math.cos(a) * 1.1, hy + 0.1, L.C + Math.sin(a) * 1.1);
+        g.add(arm);
+        const c = shadowed(new Mesh(cup, GOLD));
+        c.position.set(hx + Math.cos(a) * 1.5, hy + 0.15, L.C + Math.sin(a) * 1.5);
+        g.add(c);
+      }
+      add(g);
+    }
+    // the tablet of Sotah: ASSUMPTION: hung on the Ulam's inner wall, south of the door.
+    {
+      const g = item('tavla-sotah');
+      const z = L.C + 10;
+      const y = fl0 + 4.2;
+      const W = 2, Hh = 2.6;
+      g.add(boxMesh(wallFace, wallFace + 0.08, y - Hh / 2, y + Hh / 2, z - W / 2, z + W / 2, GOLD));
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 666;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#d9a640';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.strokeStyle = '#7a5410';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(14, 14, c.width - 28, c.height - 28);
+      ctx.fillStyle = '#6b4708';
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 44px serif';
+      ctx.fillText('פרשת סוטה', c.width / 2, 80);
+      // Bamidbar 5:19-22, the oath the kohen read to her
+      const lines = [
+        'אם לא שכב איש אתך', 'ואם לא שטית טמאה', 'תחת אישך הנקי', 'ממי המרים המאררים האלה',
+        'ואת כי שטית תחת אישך', 'וכי נטמאת ויתן איש בך', 'את שכבתו מבלעדי אישך', 'ובאו המים המאררים',
+        'האלה במעיך', 'ואמרה האשה אמן אמן',
+      ];
+      ctx.font = '30px serif';
+      lines.forEach((t, k) => ctx.fillText(t, c.width / 2, 140 + k * 50));
+      const tex = new CanvasTexture(c);
+      tex.colorSpace = SRGBColorSpace;
+      tex.anisotropy = 4;
+      const face = new Mesh(new PlaneGeometry(W - 0.08, Hh - 0.08), new MeshStandardMaterial({ map: tex, metalness: 0.7, roughness: 0.35 }));
+      face.rotation.y = Math.PI / 2;
+      face.position.set(wallFace + 0.09, y, z);
+      g.add(face);
+      add(g);
+    }
   }
 
   // Two tables inside the Ulam, at the door of the Heichal: one of marble, on which the new
