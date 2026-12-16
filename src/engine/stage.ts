@@ -87,7 +87,8 @@ export class Stage {
   }
 
   /** elevation and azimuth in degrees (azimuth 0 = north, 90 = east). */
-  setSun(elevation: number, azimuth: number): void {
+  setSun(elevation: number, azimuth: number, disc = true): void {
+    this.sky.material.uniforms.showSunDisc.value = disc ? 1 : 0;
     const phi = MathUtils.degToRad(90 - elevation);
     const theta = MathUtils.degToRad(azimuth);
     // azimuth measured clockwise from north (-Z) toward east (+X)
