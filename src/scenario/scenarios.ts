@@ -51,21 +51,10 @@ const DAWN: Record<string, number> = {
 export const MORNING = ['payis1', 'kiyor', 'deshen', 'maarachah', 'payis2', 'barkai', 'lamb', 'gates', 'neirot5', 'shechita', 'neirot2', 'evarim', 'shema', 'ketoret', 'birkat', 'haktarah'];
 export const BEIN = ['ba-kiyor', 'ba-lamb', 'ba-shechita', 'ba-ketoret', 'ba-neirot', 'ba-evarim', 'ba-haktarah'];
 
-/**
- * The korbanot of one person each (no korbanot of the tzibbur: the inner chatat is the
- * Kohen Gadol's or the Sanhedrin's). ASSUMPTION until the people who bring them are built:
- * three of them a day, picked at random when the scenario starts.
- */
-const KORBANOT = ['k-olah', 'k-chatat', 'k-asham', 'k-shelamim', 'k-todah', 'k-bechor', 'k-maaser', 'k-olat-haof', 'k-chatat-haof', 'k-minchah'];
-function threeKorbanot(): string[] {
-  const pool = [...KORBANOT];
-  return [0, 1, 2].map(() => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-}
-
 const sunOf = (id: string): SunAt | null => {
   if (id === 'lm-wake') return [-14, 95]; // long before dawn
   if (id in DAWN) return [DAWN[id], 105];
-  if (id.startsWith('k-')) return [40, 150];
+  if (id.startsWith('k-') || id === 'lm-korbanot') return [45, 160];
   if (id.startsWith('ba-')) return [30 - Math.max(0, BEIN.indexOf(id)) * 2, 232];
   if (id === 'lm-sleep') return [-6, 265]; // nightfall
   return null;
@@ -83,7 +72,7 @@ export const SCENARIOS: Scenario[] = [
     ),
     length: L('כ־40 דקות', 'About 40 minutes'),
     role: 'kohen',
-    steps: () => ['lm-wake', ...MORNING, ...threeKorbanot(), ...BEIN, 'lm-sleep'],
+    steps: () => ['lm-wake', ...MORNING, 'lm-korbanot', ...BEIN, 'lm-sleep'],
     startAt: 'beit-hamoked',
     // a weekday: today, unless today is Shabbat
     day: () => {

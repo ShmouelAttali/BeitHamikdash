@@ -5,6 +5,7 @@ import type { PlayerController } from '../engine/controls';
 import type { Interactable, Label } from '../engine/interact';
 import { beaconModel, hitBox } from './models';
 import { role as roleInfo, type Role, type RoleInfo } from './roles';
+import { Talk, type Answer, type Line } from './talk';
 
 /**
  * A scenario is a list of steps. Each step is a small async script that waits
@@ -99,6 +100,8 @@ export interface ScenarioState {
   run: RunInfo | null;
   step: StepDef;
   sub: Sub | null;
+  /** A step played inside this one (a korban someone brought, chosen at the korbanot): the card shows it. */
+  part?: StepDef | null;
   /** Waiting for the player to press "Next" (they're watching). */
   watching: boolean;
   finished: boolean;
@@ -123,6 +126,10 @@ export class ScenarioRunner {
   /** A step was played to its end (not skipped). */
   onStepDone?: (step: StepDef, role: Role) => void;
   readonly beacon = beaconModel();
+  /** The speech bubble for talking with people. */
+  readonly talk = new Talk();
+  /** Counts the steps played; a script of a step that is over can't touch the next one. */
+  private stepSerial = 0;
   private waiters: Waiter[] = [];
   private cleanup: (() => void)[] = [];
   private runId = 0;
@@ -190,7 +197,7 @@ export class ScenarioRunner {
       const script = info.serves ? step.serve : role === 'levi' ? step.levi : step.yisrael;
       let played = false;
       try {
-        const ctx = this.runCtx(id, k === 0 ? o.joined ?? null : null);
+        const ctx = this.runCtx(id, k === 0 ? o.joined ?? null : null, ++this.stepSerial);
         if (script) await script(ctx);
         else await this.watch(step, ctx);
         played = true;
@@ -300,6 +307,9 @@ export class ScenarioRunner {
   }
 
   private endStep(): void {
+    this.stepSerial++;
+    this.talk.close();
+    if (this.state?.part) this.state.part = null;
     for (const f of this.cleanup.splice(0)) f();
     this.drop();
   }
@@ -308,12 +318,14 @@ export class ScenarioRunner {
    * The ctx a run's scripts get. Once that run is stopped or replaced, every call
    * throws Skip, so a script still finishing an animation can't change the new run.
    */
-  private runCtx(id: number, joined: string | null): Ctx {
+  private runCtx(id: number, joined: string | null, serial = this.stepSerial): Ctx {
     const c = this.ctx;
+    const live = () => id === this.runId && serial === this.stepSerial;
     const alive = () => {
-      if (id !== this.runId) throw new Skip();
+      if (!live()) throw new Skip();
     };
-    const later = <T>(f: () => Promise<T>) => (id !== this.runId ? Promise.reject(new Skip()) : f());
+    // a wait that ends after its step was skipped must not go on into the next step
+    const later = <T>(f: () => Promise<T>) => (!live() ? Promise.reject(new Skip()) : f().then((v) => (alive(), v)));
     return {
       sub: (s) => (alive(), c.sub(s)),
       until: (test) => later(() => c.until(test)),
@@ -322,12 +334,15 @@ export class ScenarioRunner {
       press: (object, action, hint, o) => later(() => c.press(object, action, hint, o)),
       spot: (x, y, z, size) => (alive(), c.spot(x, y, z, size)),
       carry: (model, hold) => (alive(), c.carry(model, hold)),
-      drop: () => id === this.runId && c.drop(),
-      say: (text, kind) => id === this.runId && c.say(text, kind),
+      drop: () => live() && c.drop(),
+      say: (text, kind) => live() && c.say(text, kind),
       role: () => c.role(),
-      chime: (v) => id === this.runId && c.chime(v),
+      chime: (v) => live() && c.chime(v),
       teleport: (to, text) => later(() => c.teleport(to, text)),
       onEnd: (f) => (alive(), c.onEnd(f)),
+      talk: (lines) => later(() => c.talk(lines)),
+      ask: (line, answers) => later(() => c.ask(line, answers)),
+      part: (step) => (alive(), c.part(step)),
       joined,
     };
   }
@@ -480,6 +495,13 @@ export class ScenarioRunner {
     onEnd: (f) => {
       this.cleanup.push(f);
     },
+    talk: (lines) => this.talk.lines(Array.isArray(lines) ? lines : [lines]),
+    ask: (line, answers) => this.talk.ask(line, answers),
+    part: (step) => {
+      if (!this.state) throw new Skip();
+      this.state.part = step;
+      this.emit();
+    },
     joined: null,
   };
 
@@ -524,6 +546,12 @@ export interface Ctx {
   teleport(to: Spot, text?: Label): Promise<void>;
   /** Run `f` when this step ends (finished or skipped), e.g. to send helpers away. */
   onEnd(f: () => void): void;
+  /** Someone says a line (or a few), in a speech bubble, read aloud. */
+  talk(lines: Line | Line[]): Promise<void>;
+  /** Someone asks; resolves with the answer chosen. */
+  ask<T extends string>(line: Line, answers: Answer<T>[]): Promise<T>;
+  /** Play `step` inside this one (the card shows it), or null when it is over. */
+  part(step: StepDef | null): void;
   /** The tool the player took that started this step (from free play), so the script can skip what led up to it. */
   readonly joined: string | null;
 }

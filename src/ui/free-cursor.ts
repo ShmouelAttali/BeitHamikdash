@@ -7,7 +7,8 @@
 
 import { lang, onLangChange } from './i18n';
 
-const PANELS = ['.info-card', '.map-modal', '.keys-panel'];
+// a question someone asks (src/scenario/talk.ts) waits for a click on an answer
+const PANELS = ['.info-card', '.map-modal', '.keys-panel', '.talk.ask'];
 
 function visible(el: Element | null): el is HTMLElement {
   return !!el && !(el as HTMLElement).hidden && !el.classList.contains('hidden') && getComputedStyle(el).display !== 'none';

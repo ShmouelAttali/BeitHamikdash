@@ -16,7 +16,7 @@ The start screen says "בחרו תרחיש" (choose a scenario). A scenario is o
 played straight through from its first step to its last; there is no free roam for now.
 
 - `scenarios.ts`: the list (`SCENARIOS`). Each has a role, its steps (step ids from `tamid.ts` or `more-steps.ts`), where it starts (`startAt`), the weekday whose Shir shel Yom is sung (`day`), and the time of day per step (`sun`).
-  - `weekday`: a Kohen wakes you in Beit HaMoked (`lm-wake`), Seder HaShachar, three korbanot (picked at random once per play, until the people who bring them are built), Seder Bein HaArbayim, and sleep (`lm-sleep`).
+  - `weekday`: a Kohen wakes you in Beit HaMoked (`lm-wake`), Seder HaShachar, the day's korbanot (`lm-korbanot`), Seder Bein HaArbayim, and sleep (`lm-sleep`).
   - `shabbat`: the outgoing mishmar's Shabbat: Seder HaShachar, Musaf, Haazinu, Lechem HaPanim and bazichin, eating, and home (`sh-home`).
   - `yom-kippur` and `pesach`: coming soon (no steps yet, so the menu shows them locked).
 - `menu.ts`: the cards on the start screen: Start, Continue where you left off, From the start, and Back to the scenario (Esc) while one runs.
@@ -25,6 +25,21 @@ played straight through from its first step to its last; there is no free roam f
 - The Menorah and the Ketoret tools (oil jug, machta, kaf) can be taken only in the step that uses them (`StepDef.tools`).
 - Time of day: `src/engine/daylight.ts` moves the sun smoothly. Seder HaShachar starts in the night and the sun rises during it; Bein HaArbayim is late afternoon.
 - Testing: `?scenario=weekday` (or `shabbat`) starts one at once; add `&step=N` (1-based) or `&step=<step id>`. In the console, `tamid.runner.goThere()` and `life.interactions.use()` walk through a step, and `tamid.runner.next()` skips it.
+
+## People to talk to
+
+- `talk.ts`: the speech bubble. `ctx.talk(line)` says a line (read aloud, goes on by itself or at a click / Enter), `ctx.ask(line, answers)` asks and waits for a button (or 1, 2, 3; Esc picks the last). While it asks, the mouse is let go (`.talk.ask` in free-cursor.ts).
+- `korbanot-day.ts`: eleven people wait in Ezrat Yisrael, one for each kind of korban of one person (olah, chatat, asham, shelamim, todah, bechor, ma'aser, olat ha'of, oleh veyored, minchah, and a nazir with his three). Talk to one and his korban steps (`k-*` in more-steps.ts) are played inside `lm-korbanot` (`ctx.part(step)`; the card shows the korban, Skip skips only it). He walks his animal to where it is slaughtered, leans his hands on its head and says the vidui or words of praise (Rambam, Ma'aseh HaKorbanot 3:14–15); no semichah for birds, a minchah, a bechor or ma'aser (Menachot 9:7). Then he thanks you and goes home. Who is done is kept in `localStorage['day-korbanot']` until the next `lm-wake`. The memuneh sends you on to Bein HaArbayim.
+- `guide-kohen.ts`: an older Kohen waits beside the next spot while it is more than 12 amot away and waves you over; close up he is gone.
+- A step's script can't run on into the next step: every wait of a step that was skipped throws `Skip` (`runCtx` per step).
+
+## Where things come from
+
+`sources.ts`: nothing appears ready. The kaf of ketoret waits in Beit Avtinas; the kuz is filled in Lishkat Beit HaShemaniyah and then left on the step before the Menorah (Tamid 3:9); the wood comes from a woodpile east of the kevesh (ASSUMPTION: its place; checked in Lishkat HaEtzim, Middot 2:5); the machta of terumat hadeshen stands in the corner between the kevesh and the Mizbeach, west of the kevesh (Tamid 1:4), just past the small kevashim.
+
+## The Shir and the trumpets
+
+Three blasts when the gates open, and nine at each Tamid: the Shir is sung in three parts, and at the end of each the Kohanim blow tekiah, teruah, tekiah and the people bow (Sukkah 5:5 with Bartenura; Tamid 7:3). `song()` in tamid.ts waits for the music's three `bow` cues.
 
 The Levi'im on the Duchan hold their instruments while they play (`src/world/instruments.ts`: kinor, nevel and one pair of tziltzal, Arachin 2:3-5), in the `play` pose; `crowds.play(on)` follows the music's start and stop.
 
