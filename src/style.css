@@ -221,3 +221,12 @@ html[dir="rtl"] .held { padding: 6px 14px 6px 8px; }
   background: rgba(28,20,14,.85); border: 1px solid var(--gold); border-radius: 999px; padding: 10px 18px; font-size: 17px;
 }
 .look-hint[hidden] { display: none; }
+.alt-tip {
+  position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 9; pointer-events: none;
+  background: rgba(28,20,14,.92); border: 1px solid var(--gold); border-radius: 12px; padding: 8px 14px; font-size: 16px;
+}
+.alt-tip[hidden] { display: none; }
+.alt-tip kbd {
+  display: inline-block; min-width: 18px; padding: 1px 6px; font: 700 13px/18px system-ui, sans-serif;
+  color: #2a1c0c; background: #f3e6c4; border: 1px solid #b89550; border-radius: 5px; box-shadow: 0 2px 0 #8a6a2e;
+}

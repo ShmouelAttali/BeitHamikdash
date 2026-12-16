@@ -55,6 +55,8 @@ export class PlayerController {
 
   private yaw = 0;
   private pitch = 0;
+  /** Caps Lock is on: run without holding Shift. */
+  autoRun = false;
   private keys = new Set<string>();
   private moveTouch: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   private lookTouch: { id: number; x: number; y: number } | null = null;
@@ -90,10 +92,20 @@ export class PlayerController {
   constructor(private camera: Camera, private dom: HTMLElement, physics?: PhysicsWorld) {
     this.physics = physics ?? new PhysicsWorld();
     this.character = { position: this.position, vy: 0, grounded: true, surface: 'stone' };
+    // Caps Lock on = always run (Shift then walks). Read from every key event,
+    // since the lock can change while the page isn't focused.
+    const caps = (e: KeyboardEvent | MouseEvent) => {
+      if (typeof e.getModifierState === 'function') this.autoRun = e.getModifierState('CapsLock');
+    };
     addEventListener('keydown', (e) => {
       this.keys.add(e.code);
+      caps(e);
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+      caps(e);
+    });
+    document.addEventListener('mousedown', caps);
     addEventListener('blur', () => this.keys.clear());
     document.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== this.dom) return;
@@ -333,7 +345,8 @@ export class PlayerController {
       if (k.has('KeyS') || k.has('ArrowDown')) fwd -= 1;
       if (k.has('KeyD') || k.has('ArrowRight')) side += 1;
       if (k.has('KeyA') || k.has('ArrowLeft')) side -= 1;
-      let speed = k.has('ShiftLeft') || k.has('ShiftRight') ? RUN_SPEED : WALK_SPEED;
+      const shift = k.has('ShiftLeft') || k.has('ShiftRight');
+      let speed = shift !== this.autoRun ? RUN_SPEED : WALK_SPEED;
       const len = Math.hypot(fwd, side);
       if (len > 0) {
         fwd /= len;
