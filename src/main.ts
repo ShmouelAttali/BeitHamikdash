@@ -1,7 +1,8 @@
 import './style.css';
 import { Box3, Object3D, Timer } from 'three';
 import { Stage } from './engine/stage';
-import { loadModels } from './world/models';
+import { PlayerBody } from './engine/player-body';
+import { loadModels, updateModelAnimations } from './world/models';
 import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
@@ -177,6 +178,14 @@ requestAnimationFrame(async () => {
   // Phase 2: the quests (the guided morning Tamid as a Kohen, Kohen Gadol, Levi or Yisrael, the Menorah, the Ketoret, the hunt)
   const tamid = setupTamidScenario(life, player, stage.camera, { layout: temple.layout, points: temple.points, ground: (x, z) => player.ground(x, z), guide }, hunt, say, play, (at) => daylight.set(at[0], at[1]));
   Object.assign(window, { guide, hunt, tamid, __Box3: Box3 });
+  // The player's own body (legs and feet when looking down): a Kohen in the white garments.
+  // Shown in free roam and as a Kohen; a Levi, Yisrael or the Kohen Gadol dress differently.
+  const body = new PlayerBody();
+  stage.scene.add(body.root);
+  const bodyShown = () => {
+    const r = tamid.runner.state;
+    return !r || r.finished || r.role.id === 'kohen';
+  };
   const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items, ...temple.gates, ...site.gates }, temple.points, stage.renderer.domElement, touch);
   explorer.blocked = () => !!life.interactions.current; // e.g. the trumpets on their stand by the Mizbeach
   Object.assign(window, { explorer });
@@ -194,6 +203,10 @@ requestAnimationFrame(async () => {
     const dt = timer.getDelta();
     player.update(dt);
     life.update(dt);
+    body.root.visible = body.available && bodyShown();
+    if (body.root.visible) body.update(dt, player.position, stage.camera);
+    updateModelAnimations(dt);
+    body.afterAnimation();
     daylight.update(dt);
     hunt.update(dt, stage.camera);
     tamid.update(dt);

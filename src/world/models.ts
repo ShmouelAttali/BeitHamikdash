@@ -1,4 +1,5 @@
-import { Box3, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three';
+import { AnimationMixer, Box3, Group, LoopRepeat, Mesh, MeshStandardMaterial, Vector3, type AnimationClip, type AnimationAction, type Object3D } from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
@@ -13,12 +14,15 @@ export const MODELS = {
   firewood: { height: 0.5, yaw: 0 }, // one split log; the ma'arachah sizes each with modelBox
   lechem: { height: 7 / 24, yaw: Math.PI / 2, tint: 0xd8a070 }, // its texture came out pale: warm it toward baked crust // one loaf of the Lechem HaPanim (sized with modelBox)
   machta: { height: 0.2, yaw: Math.PI }, // the silver fire pan (sized by length in tool-models)
+  olive: { height: 9, yaw: 0 }, // an old olive tree, ~4.5 m
+  jar: { height: 1.8, yaw: 0 }, // a clay storage jar for oil or wine
+  kohen: { height: 3.05, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
 } as const satisfies Record<string, { height: number; yaw: number; tint?: number }>;
 
 export type ModelName = keyof typeof MODELS;
 
 /** Each loaded model: turned to face +X, centred, standing on y=0, at its file's own scale. */
-const loaded = new Map<ModelName, { obj: Object3D; size: Vector3 }>();
+const loaded = new Map<ModelName, { obj: Object3D; size: Vector3; clips: AnimationClip[]; skinned: boolean }>();
 
 /** Load every model that exists. Missing or broken files are skipped (callers fall back to code-built ones). */
 export async function loadModels(): Promise<void> {
@@ -31,7 +35,7 @@ export async function loadModels(): Promise<void> {
         if (!res.ok || !(res.headers.get('content-type') ?? '').match(/gltf|octet|binary/)) return;
         const gltf = await loader.loadAsync(base + name + '.glb');
         const spec: { yaw: number; tint?: number } = MODELS[name];
-        loaded.set(name, normalise(gltf.scene, spec.yaw, spec.tint));
+        loaded.set(name, { ...normalise(gltf.scene, spec.yaw, spec.tint, gltf.animations.length > 0), clips: gltf.animations, skinned: hasSkin(gltf.scene) });
       } catch (e) {
         console.warn(`model ${name} not loaded`, e);
       }
@@ -39,7 +43,13 @@ export async function loadModels(): Promise<void> {
   );
 }
 
-function normalise(scene: Object3D, yaw: number, tint?: number): { obj: Object3D; size: Vector3 } {
+function hasSkin(o: Object3D): boolean {
+  let s = false;
+  o.traverse((c) => (s ||= (c as { isSkinnedMesh?: boolean }).isSkinnedMesh === true));
+  return s;
+}
+
+function normalise(scene: Object3D, yaw: number, tint?: number, animated = false): { obj: Object3D; size: Vector3 } {
   const turned = new Group();
   turned.add(scene);
   turned.rotation.y = yaw;
@@ -49,8 +59,8 @@ function normalise(scene: Object3D, yaw: number, tint?: number): { obj: Object3D
   turned.position.set(-c.x, -box.min.y, -c.z);
   scene.traverse((o) => {
     // the file's node names mean nothing here, and unnamed meshes can be merged with
-    // their neighbours (see engine/merge-static)
-    o.name = '';
+    // their neighbours (see engine/merge-static); animated models keep them (bone names)
+    if (!animated) o.name = '';
     const m = o as Mesh;
     if (!m.isMesh) return;
     m.castShadow = m.receiveShadow = true;
@@ -67,7 +77,7 @@ function normalise(scene: Object3D, yaw: number, tint?: number): { obj: Object3D
 function copy(name: ModelName, sx: number, sy: number, sz: number): Group | null {
   const m = loaded.get(name);
   if (!m) return null;
-  const inner = m.obj.clone(true);
+  const inner = m.skinned ? cloneSkinned(m.obj) : m.obj.clone(true);
   inner.scale.set(sx, sy, sz);
   const g = new Group();
   g.add(inner);
@@ -90,4 +100,41 @@ export function modelByLength(name: ModelName, length: number): Group | null {
 export function modelBox(name: ModelName, x: number, y: number, z: number): Group | null {
   const m = loaded.get(name);
   return m ? copy(name, x / m.size.x, y / m.size.y, z / m.size.z) : null;
+}
+
+const mixers = new Set<AnimationMixer>();
+
+/**
+ * The walking clip of a rigged model (Meshy's "Walking"), ready to blend in and out.
+ * `set(speed)` with speed in amot/s: 0 stands still in the rest pose.
+ */
+export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alwaysOn?: boolean } = {}): { set(speed: number): void } | null {
+  const clip = loaded.get(name)?.clips.find((c) => /walk/i.test(c.name)) ?? loaded.get(name)?.clips[0];
+  if (!clip) return null;
+  const mixer = new AnimationMixer(obj);
+  const action: AnimationAction = mixer.clipAction(clip).setLoop(LoopRepeat, Infinity);
+  action.play();
+  action.weight = o.alwaysOn ? 1 : 0;
+  mixers.add(mixer);
+  let weight = 0;
+  return {
+    set(speed: number) {
+      if (o.alwaysOn) {
+        // stay in the clip's pose (arms down) and just stop the clock when standing
+        action.weight = 1;
+        action.timeScale = speed > 0.05 ? Math.max(0.3, speed / stride) : 0;
+        return;
+      }
+      const target = speed > 0.05 ? 1 : 0;
+      weight += (target - weight) * 0.15;
+      action.weight = weight;
+      // the clip covers about one stride at normal pace
+      action.timeScale = Math.max(0.3, speed / stride);
+    },
+  };
+}
+
+/** Advance every walk cycle (call once a frame). */
+export function updateModelAnimations(dt: number): void {
+  for (const m of mixers) m.update(dt);
 }

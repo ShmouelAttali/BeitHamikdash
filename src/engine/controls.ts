@@ -3,11 +3,11 @@ import { PhysicsWorld, type CharacterOptions, type CharacterState, type GroundFn
 import type { Surface } from './physics/tags';
 
 /** World units are amot (1 amah ≈ 48 cm). */
-export const EYE_HEIGHT = 2.8; // a child's eye level, ~1.35 m
+export const EYE_HEIGHT = 3.1; // medium eye level, ~1.5 m
 const WALK_SPEED = 4; // amot per second (~2 m/s)
 const RUN_SPEED = 18; // Shift: fast, so crossing Har HaBayit isn't a wait
 const PLAYER_RADIUS = 0.6;
-const PLAYER_HEIGHT = 3.2;
+const PLAYER_HEIGHT = 3.5; // head clears the eye level
 const LOOK_SPEED_MOUSE = 0.0022;
 const LOOK_SPEED_TOUCH = 0.004;
 const ACCEL = 16; // how quickly walking reaches full speed (1/s)

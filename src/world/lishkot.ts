@@ -3,6 +3,7 @@ import {
   Object3D, SphereGeometry, TorusGeometry, Vector2, Vector3, type Material,
 } from 'three';
 import { lambModel } from './animals';
+import { model, modelBox } from './models';
 import { Builder } from './builder';
 import { BIG_LISHKOT as BIG, EZRAT_NASHIM as EN, LEVELS, LISHKOT as LK } from './measurements';
 import { photo } from './photoTextures';
@@ -449,7 +450,16 @@ export function buildLishkot(L: Layout): Lishkot {
       for (let row = 0; row < 3; row++) {
         for (let layer = 0; layer < 4; layer++) {
           for (let i = 0; i < 8; i++) {
-            const lg = mesh(new CylinderGeometry(0.22, 0.25, 4, 8), logs, p.x - 8 + row * 8, y + 0.25 + layer * 0.45, p.z - 6 + i * 0.5 + (layer % 2) * 0.25);
+            const lx = p.x - 8 + row * 8;
+            const ly = y + 0.25 + layer * 0.45;
+            const lz = p.z - 6 + i * 0.5 + (layer % 2) * 0.25;
+            const split = modelBox('firewood', 4, 0.47, 0.47); // the generated split log, lying along X
+            if (split) {
+              split.position.set(lx, ly - 0.235, lz);
+              g.add(split);
+              continue;
+            }
+            const lg = mesh(new CylinderGeometry(0.22, 0.25, 4, 8), logs, lx, ly, lz);
             lg.rotation.x = Math.PI / 2;
             lg.rotation.z = Math.PI / 2;
             g.add(lg);
@@ -472,7 +482,16 @@ export function buildLishkot(L: Layout): Lishkot {
       const p = c(true, false);
       const g = item('lishkat-beit-shemaniyah');
       const jar = new LatheGeometry([[0, 0], [0.25, 0.05], [0.55, 0.6], [0.5, 1.2], [0.2, 1.5], [0.18, 1.75], [0.24, 1.8]].map(([a, d]) => new Vector2(a, d)), 20);
-      for (let i = 0; i < 18; i++) g.add(mesh(jar, clay, p.x - 6 + (i % 6) * 2.4, y, p.z - 3 + Math.floor(i / 6) * 3));
+      for (let i = 0; i < 18; i++) {
+        const x = p.x - 6 + (i % 6) * 2.4;
+        const z = p.z - 3 + Math.floor(i / 6) * 3;
+        const m = model('jar'); // the generated clay jar, if it loaded
+        if (m) {
+          m.position.set(x, y, z);
+          m.rotation.y = i * 1.7;
+          g.add(m);
+        } else g.add(mesh(jar, clay, x, y, z));
+      }
     }
   }
 

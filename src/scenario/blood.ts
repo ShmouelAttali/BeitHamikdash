@@ -75,7 +75,8 @@ function splashTexture(variant: number): CanvasTexture {
 const markMat = (variant: number) =>
   new MeshPhysicalMaterial({
     color: 0x7a0b0d,
-    envMapIntensity: 0.25,
+    envMapIntensity: 0.12,
+    specularIntensity: 0.5,
     alphaMap: splashTexture(variant),
     transparent: true,
     opacity: 0,
@@ -158,10 +159,9 @@ export function liquid(life: Experience, from: Vector3, to: Vector3, o: LiquidOp
   const R = 8; // vertices around
   const mat = new MeshPhysicalMaterial({
     color: new Color(o.color),
-    roughness: 0.22,
-    clearcoat: 0.3,
-    clearcoatRoughness: 0.2,
-    envMapIntensity: 0.2,
+    roughness: 0.3,
+    specularIntensity: 0.5,
+    envMapIntensity: 0.12, // keep sky reflections from turning the red purple
     transparent: (o.opacity ?? 1) < 1,
     opacity: o.opacity ?? 1,
   });

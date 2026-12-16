@@ -224,3 +224,12 @@ export const VESSELS = {
   /** Even HaShetiya rose three fingerbreadths above the floor. (Yoma 5:2) */
   evenHaShetiyaHeight: 3 / 24,
 };
+
+/**
+ * The names written on the 13 shofarot (Shekalim 6:5): new shekels, old shekels, bird pairs,
+ * young birds for olah, wood, levonah, gold for the kaporet, and six for nedavah.
+ */
+export const SHOFAROT = [
+  'תקלין חדתין', 'תקלין עתיקין', 'קינין', 'גוזלי עולה', 'עצים', 'לבונה', 'זהב לכפורת',
+  'נדבה', 'נדבה', 'נדבה', 'נדבה', 'נדבה', 'נדבה',
+];
