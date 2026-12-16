@@ -2,7 +2,7 @@ import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Objec
 import type { Experience } from '../engine/experience';
 import type { Label } from '../engine/interact';
 import { MIZBEACH as M } from '../world/measurements';
-import { bloodMark, flyDrops } from './blood';
+import { bloodMark, liquid } from './blood';
 import { bundleModel, cupModel, mizrakModel } from './models';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { TamidWorld } from './tamid';
@@ -18,6 +18,10 @@ import type { TamidWorld } from './tamid';
  *
  * Kid-friendly like the Tamid: no butchering is shown, the parts come wrapped in linen.
  */
+
+/** Blood thrown, sprinkled or poured: the Tamid's liquid streams (blood.ts). */
+const flyDrops = (life: Experience, from: Vector3, to: Vector3, o: { color: number; count?: number; arc?: number; spread?: number; ms?: number; stream?: boolean }) =>
+  liquid(life, from, to, { color: o.color, ms: o.ms, arc: o.arc, width: o.stream ? 0.06 : 0.045, hold: o.stream ? o.ms ?? 500 : 0, drops: Math.round((o.count ?? 20) / 3) });
 
 type Mark = Mesh & { show: (ms?: number) => void; hide: () => void };
 
