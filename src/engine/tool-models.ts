@@ -10,6 +10,7 @@ import {
   SphereGeometry,
   Vector2,
 } from 'three';
+import { modelByLength } from '../world/models';
 
 /**
  * Simple models of the service tools, made in code. The world model can
@@ -27,16 +28,27 @@ const shade = <T extends Object3D>(o: T): T => {
   return o;
 };
 
+const MACHTA_PAN_RADIUS = 0.34;
+const MACHTA_LENGTH = 1.35; // rim to the end of the handle
+
 /** The silver machta (fire pan) for carrying coals (Tamid 5:5). About an amah long with its handle. */
 export function machtaModel(): Group {
   const g = new Group();
   g.name = 'machta';
   const m = silver();
-  const pan = new Mesh(new LatheGeometry([[0, 0], [0.3, 0], [0.34, 0.1], [0.32, 0.11], [0.28, 0.02], [0, 0.02]].map(([r, h]) => new Vector2(r, h)), 32), m);
-  const handle = new Mesh(new CylinderGeometry(0.025, 0.03, 0.7, 10), m);
-  handle.rotation.z = Math.PI / 2;
-  handle.position.set(0.66, 0.08, 0);
-  g.add(pan, handle);
+  // the generated model (public/models/machta.glb) if it loaded: pan centred on the origin,
+  // handle toward +X, the same size as the one built here
+  const glb = modelByLength('machta', MACHTA_LENGTH);
+  if (glb) {
+    glb.position.x = MACHTA_LENGTH / 2 - MACHTA_PAN_RADIUS;
+    g.add(glb);
+  } else {
+    const pan = new Mesh(new LatheGeometry([[0, 0], [0.3, 0], [0.34, 0.1], [0.32, 0.11], [0.28, 0.02], [0, 0.02]].map(([r, h]) => new Vector2(r, h)), 32), m);
+    const handle = new Mesh(new CylinderGeometry(0.025, 0.03, 0.7, 10), m);
+    handle.rotation.z = Math.PI / 2;
+    handle.position.set(0.66, 0.08, 0);
+    g.add(pan, handle);
+  }
   const coals = new Group();
   coals.name = 'coals';
   const coalMat = new MeshStandardMaterial({ color: 0x2a1208, emissive: 0xff5a10, emissiveIntensity: 2.2, roughness: 0.9 });

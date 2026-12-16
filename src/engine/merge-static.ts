@@ -1,4 +1,4 @@
-import { BufferGeometry, Material, Matrix4, Mesh, Object3D, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Material, Matrix4, Mesh, Object3D, Vector3, type InterleavedBufferAttribute } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Objects whose plain child meshes are animated after the build (cloth), so they are never merged. */
@@ -71,7 +71,7 @@ function mergeUnder(boundary: Object3D, cell: number): void {
   for (const grp of groups.values()) {
     if (grp.meshes.length < 2) continue;
     const geos: BufferGeometry[] = grp.meshes.map((m) => {
-      const g = m.geometry.clone();
+      const g = floatAttributes(m.geometry.clone());
       g.applyMatrix4(local.multiplyMatrices(inv, m.matrixWorld));
       g.clearGroups(); // one material, so BoxGeometry's per-face groups aren't needed
       return g;
@@ -87,6 +87,23 @@ function mergeUnder(boundary: Object3D, cell: number): void {
     boundary.add(out);
     for (const m of grp.meshes) m.removeFromParent();
   }
+}
+
+/**
+ * Plain float copies of quantized or interleaved attributes. Compressed .glb models store
+ * positions as normalized 16-bit numbers in -1..1 (the node's scale makes them full size);
+ * moving them into world space would clamp every vertex to that range.
+ */
+function floatAttributes(g: BufferGeometry): BufferGeometry {
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.attributes[name] as BufferAttribute | InterleavedBufferAttribute;
+    const plain = !(a as InterleavedBufferAttribute).isInterleavedBufferAttribute && !a.normalized && a.array instanceof Float32Array;
+    if (plain) continue;
+    const out = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
+    g.setAttribute(name, new BufferAttribute(out, a.itemSize));
+  }
+  return g;
 }
 
 function mergeable(m: Mesh, local: Matrix4): boolean {

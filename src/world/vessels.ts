@@ -9,6 +9,7 @@ import { KIYOR, MIZBEACH as M, SLAUGHTER, VESSELS as V } from './measurements';
 import type { Layout } from './temple';
 import { clonePbr, fieldstoneTexture, marbleTexture } from './textures';
 import { photo } from './photoTextures';
+import { modelBox } from './models';
 
 /**
  * The Mizbeach, Kiyor, slaughter area and the vessels inside the Heichal.
@@ -284,7 +285,7 @@ export function buildVessels(L: Layout): Vessels {
     logGeo.rotateZ(Math.PI / 2);
     for (let layer = 0; layer < 4; layer++) {
       for (let i = 0; i < 6; i++) {
-        const log = shadowed(new Mesh(logGeo, firewood));
+        const log = woodLog(logGeo, firewood, 5, 0.27, layer * 6 + i);
         log.position.set(0, 0.25 + layer * 0.5, (i - 2.5) * 0.6);
         if (layer % 2) {
           log.rotation.y = Math.PI / 2;
@@ -304,7 +305,7 @@ export function buildVessels(L: Layout): Vessels {
     smallGeo.rotateZ(Math.PI / 2);
     for (let layer = 0; layer < 3; layer++) {
       for (let i = 0; i < 4; i++) {
-        const log = shadowed(new Mesh(smallGeo, firewood));
+        const log = woodLog(smallGeo, firewood, 2.2, 0.16, layer * 4 + i);
         log.position.set(layer % 2 ? (i - 1.5) * 0.45 : 0, 0.15 + layer * 0.3, layer % 2 ? 0 : (i - 1.5) * 0.45);
         if (layer % 2) log.rotation.y = Math.PI / 2;
         small.add(log);
@@ -651,7 +652,11 @@ export function buildVessels(L: Layout): Vessels {
     for (const s of [-1, 1]) {
       for (let i = 0; i < 6; i++) {
         const yb = height + i * (lh + gap);
-        g.add(boxMesh(s * 0.5 - lw / 2, s * 0.5 + lw / 2, yb, yb + lh, -ll / 2, ll / 2, bread));
+        const loaf = modelBox('lechem', lw, lh, ll);
+        if (loaf) {
+          loaf.position.set(s * 0.5, yb, 0);
+          g.add(loaf);
+        } else g.add(boxMesh(s * 0.5 - lw / 2, s * 0.5 + lw / 2, yb, yb + lh, -ll / 2, ll / 2, bread));
         if (i === 0) continue;
         const n = i === 5 ? 2 : 3;
         for (let k = 0; k < n; k++) {
@@ -887,6 +892,21 @@ function buildRamp(w: number, len: number, h: number): BufferGeometry {
 
 function boxCollider(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Box3 {
   return new Box3(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1));
+}
+
+/**
+ * One log of the ma'arachah, lying along X and centred on its axis: the generated split log
+ * (public/models/firewood.glb) if it loaded, else a plain cylinder. `seed` varies its turn.
+ */
+function woodLog(fallback: BufferGeometry, mat: Material, length: number, radius: number, seed: number): Object3D {
+  const m = modelBox('firewood', length, radius * 2, radius * 2);
+  if (!m) return shadowed(new Mesh(fallback, mat));
+  const holder = new Object3D();
+  // turn each log about its own length so the stack doesn't look copied
+  m.rotation.x = (seed * 2.39996) % (Math.PI * 2);
+  m.position.set(0, -radius * Math.cos(m.rotation.x), -radius * Math.sin(m.rotation.x));
+  holder.add(m);
+  return holder;
 }
 
 function boxMesh(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, mat: Material): Mesh {
