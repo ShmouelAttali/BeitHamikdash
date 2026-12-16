@@ -195,11 +195,10 @@ requestAnimationFrame(async () => {
   const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });
   setupParochetPassage(life, player, guide, temple.layout);
   const hunt = new TreasureHunt();
-  for (const [id, obj] of Object.entries(vessels.items)) if (ITEMS[id]) hunt.add({ id, name: ITEMS[id].name, object: obj });
-  for (let i = 0; i < 13; i++) {
-    const chest = stage.scene.getObjectByName(`anchor:shofar-${i}`);
-    if (chest) hunt.add({ id: `shofar-${i}`, name: { he: `שופר ${i + 1}`, en: `Collection chest ${i + 1}` }, object: chest });
-  }
+  for (const [id, obj] of Object.entries(vessels.items)) if (ITEMS[id] && !id.startsWith('shofar-')) hunt.add({ id, name: ITEMS[id].name, object: obj });
+  // the 13 shofarot count as one find
+  const shofarot = vessels.group.getObjectByName('shofarot');
+  if (shofarot) hunt.add({ id: 'shofarot', name: { he: 'שלושה עשר השופרות', en: 'The 13 shofarot' }, object: shofarot });
   const say = addGuideUi(guide, () => life.audio.play('chime', 0.3));
   addHeldBadge(life.tools);
   addHuntBanner(hunt, say);
