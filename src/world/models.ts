@@ -26,19 +26,48 @@ export type ModelName = keyof typeof MODELS;
 const loaded = new Map<ModelName, { obj: Object3D; size: Vector3; clips: AnimationClip[]; skinned: boolean }>();
 
 /** Load every model that exists. Missing or broken files are skipped (callers fall back to code-built ones). */
-export async function loadModels(): Promise<void> {
+export async function loadModels(onProgress?: (fraction: number) => void): Promise<void> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const base = `${import.meta.env.BASE_URL}models/`;
+  const names = Object.keys(MODELS) as ModelName[];
+  // each file's share of the download, by its size (from the HEAD request) once known
+  const bytes = new Map<ModelName, { got: number; size: number }>(names.map((n) => [n, { got: 0, size: 0 }]));
+  const report = () => {
+    if (!onProgress) return;
+    let got = 0;
+    let size = 0;
+    for (const b of bytes.values()) {
+      got += b.got;
+      size += b.size;
+    }
+    const sized = [...bytes.values()].every((b) => b.size > 0);
+    onProgress(sized && size > 0 ? got / size : 0);
+  };
+  const finish = (name: ModelName) => {
+    const b = bytes.get(name)!;
+    b.size ||= 1;
+    b.got = b.size;
+    report();
+  };
   await Promise.all(
-    (Object.keys(MODELS) as ModelName[]).map(async (name) => {
+    names.map(async (name) => {
       try {
         const res = await fetch(base + name + '.glb', { method: 'HEAD' });
         if (!res.ok || !(res.headers.get('content-type') ?? '').match(/gltf|octet|binary/)) return;
-        const gltf = await loader.loadAsync(base + name + '.glb');
+        bytes.get(name)!.size = Number(res.headers.get('content-length')) || 1;
+        report();
+        const gltf = await loader.loadAsync(base + name + '.glb', (e) => {
+          const b = bytes.get(name)!;
+          if (e.total && b.size <= 1) b.size = e.total;
+          b.got = Math.min(e.loaded, b.size);
+          report();
+        });
         const spec: { yaw: number; tint?: number } = MODELS[name];
         loaded.set(name, { ...normalise(gltf.scene, spec.yaw, spec.tint, gltf.animations.length > 0), clips: gltf.animations, skinned: hasSkin(gltf.scene) });
       } catch (e) {
         console.warn(`model ${name} not loaded`, e);
+      } finally {
+        finish(name);
       }
     }),
   );

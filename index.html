@@ -5,8 +5,63 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#1b1410" />
     <title>בית המקדש</title>
+    <!-- The loading screen is plain HTML so it shows at once, before the game's code arrives. -->
+    <style>
+      html, body { margin: 0; height: 100%; background: #1b1410; }
+      #loading {
+        position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 18px; padding: 24px; text-align: center; color: #fdf6e3; user-select: none;
+        font-family: 'Segoe UI', 'Noto Sans Hebrew', 'Arial Hebrew', system-ui, sans-serif;
+        background: radial-gradient(ellipse at 50% 40%, #3a2814 0%, #1b1410 70%);
+        transition: opacity .6s ease;
+      }
+      #loading.gone { opacity: 0; pointer-events: none; }
+      #loading svg { width: clamp(90px, 22vw, 150px); height: auto; filter: drop-shadow(0 0 18px rgba(231,185,90,.35)); }
+      #loading .flame { fill: #ffcf6a; transform-box: fill-box; transform-origin: 50% 100%; animation: flicker 1.4s ease-in-out infinite alternate; }
+      #loading .flame:nth-of-type(2n) { animation-delay: -.5s; }
+      #loading .flame:nth-of-type(3n) { animation-delay: -.9s; }
+      @keyframes flicker { from { transform: scaleY(.85); opacity: .8; } to { transform: scaleY(1.1); opacity: 1; } }
+      #loading h1 { margin: 0; font-size: clamp(38px, 8vw, 76px); color: #e7b95a; text-shadow: 0 3px 18px rgba(0,0,0,.6); }
+      #loading .bar { width: min(420px, 78vw); height: 12px; border-radius: 999px; background: rgba(231,185,90,.15); border: 1px solid rgba(231,185,90,.45); overflow: hidden; }
+      #loading .fill { height: 100%; width: 0; background: linear-gradient(90deg, #b8862e, #f3d27a); border-radius: inherit; transition: width .25s ease; }
+      #loading .status { font-size: clamp(15px, 2.4vw, 19px); opacity: .85; min-height: 1.4em; }
+      #loading .pct { font-variant-numeric: tabular-nums; opacity: .7; font-size: 14px; }
+    </style>
   </head>
   <body>
+    <div id="loading" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <svg viewBox="0 0 140 130" aria-hidden="true">
+        <g fill="none" stroke="#e7b95a" stroke-width="5" stroke-linecap="round">
+          <path d="M70 34 V110" />
+          <path d="M52 34 V52 a18 18 0 0 0 36 0 V34" />
+          <path d="M34 34 V52 a36 36 0 0 0 72 0 V34" />
+          <path d="M16 34 V52 a54 54 0 0 0 108 0 V34" />
+          <path d="M50 120 H90 M70 110 V120" />
+        </g>
+        <g>
+          <ellipse class="flame" cx="16" cy="25" rx="4" ry="8" />
+          <ellipse class="flame" cx="34" cy="25" rx="4" ry="8" />
+          <ellipse class="flame" cx="52" cy="25" rx="4" ry="8" />
+          <ellipse class="flame" cx="70" cy="25" rx="4" ry="8" />
+          <ellipse class="flame" cx="88" cy="25" rx="4" ry="8" />
+          <ellipse class="flame" cx="106" cy="25" rx="4" ry="8" />
+          <ellipse class="flame" cx="124" cy="25" rx="4" ry="8" />
+        </g>
+      </svg>
+      <h1>בית המקדש</h1>
+      <div class="bar"><div class="fill"></div></div>
+      <div class="status">טוען…</div>
+      <div class="pct">0%</div>
+    </div>
+    <script>
+      // English if the player chose it last time (the same setting the game uses).
+      if (localStorage.getItem('lang') === 'en') {
+        document.documentElement.lang = 'en';
+        document.documentElement.dir = 'ltr';
+        document.querySelector('#loading h1').textContent = 'The Holy Temple';
+        document.querySelector('#loading .status').textContent = 'Loading…';
+      }
+    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

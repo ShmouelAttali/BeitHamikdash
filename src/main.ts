@@ -31,11 +31,13 @@ import { buildVessels } from './world/vessels';
 import { buildLishkot } from './world/lishkot';
 import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { loadPhotos } from './world/photoTextures';
+import { loadDone, loadFailed, loadProgress, loadStep } from './ui/loading';
 
 const container = document.getElementById('app')!;
 const probe = document.createElement('canvas').getContext('webgl2');
 if (!probe) {
   container.textContent = 'This device does not support WebGL2 · המכשיר אינו תומך ב-WebGL2';
+  loadFailed(container.textContent);
   throw new Error('WebGL2 unavailable');
 }
 
@@ -114,10 +116,18 @@ document.addEventListener('visibilitychange', () => {
 
 // Build the world on the next frame so the title screen paints first.
 requestAnimationFrame(async () => {
-  await Promise.all([loadPhotos(), loadModels()]);
+  // The loading screen shows each step; the heavy building steps wait a frame so the bar can move.
+  loadProgress('textures', 0);
+  await Promise.all([
+    loadPhotos((done, total) => loadProgress('textures', done / total)).then(() => loadProgress('textures', 1)),
+    loadModels((f) => loadProgress('models', f)).then(() => loadProgress('models', 1)),
+  ]);
+  await loadStep('temple');
   const site = buildSite();
   const temple = buildTemple();
   Object.assign(window, { temple });
+  loadProgress('temple', 1);
+  await loadStep('vessels');
   const vessels = buildVessels(temple.layout);
   Object.assign(window, { vessels });
   const lishkot = buildLishkot(temple.layout);
@@ -166,6 +176,8 @@ requestAnimationFrame(async () => {
     const h = temple.ground(x, z);
     return Number.isNaN(h) ? site.ground(x, z) : h;
   };
+  loadProgress('vessels', 1);
+  await loadStep('people');
   // People: the Levi'im on the Duchan, the crowds in the courts, Kohanim in the Beit HaMoked
   // (?nopeople to leave the Mikdash empty)
   const crowds = new URLSearchParams(location.search).has('nopeople') ? null : buildCrowds(temple.layout, (x, z) => player.ground(x, z), { low: stage.tier === 'low', solid: [...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders] });
@@ -209,7 +221,12 @@ requestAnimationFrame(async () => {
   player.home = start;
   player.setPose(start.x, start.z, start.yaw);
   stage.applyQuality(stage.tier); // apply anisotropy to new textures
+  loadProgress('people', 1);
+  await loadStep('ready');
+  // Prepare the shaders now, behind the loading screen, so the first steps don't stutter.
+  await stage.renderer.compileAsync(stage.scene, stage.camera).catch(() => {});
   hud.setReady();
+  loadDone();
 
   const timer = new Timer();
   let frames = 0;
