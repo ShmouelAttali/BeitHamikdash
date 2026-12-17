@@ -2,7 +2,7 @@
  * On a computer the mouse is captured for looking around. Whenever a window
  * opens (an info card, the map, the keys list) the mouse is let go so its buttons can be clicked, without showing
  * the pause menu. When the last window closes the mouse is captured again.
- * Esc closes the open window.
+ * Esc (or a right-click) closes the open window; with no window open, Esc goes to the menu.
  */
 
 import { lang, onLangChange } from './i18n';
@@ -23,6 +23,9 @@ export function openPanel(): HTMLElement | null {
 }
 
 function closePanel(el: HTMLElement): void {
+  // a question: answer with its last answer ("not now")
+  const answers = el.matches('.talk.ask') ? el.querySelectorAll<HTMLElement>('button[data-id]') : null;
+  if (answers?.length) return answers[answers.length - 1].click();
   const btn = el.querySelector<HTMLElement>('.close');
   if (btn) btn.click();
   else if (el.classList.contains('map-modal')) el.classList.add('hidden');
@@ -79,10 +82,41 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
   document.addEventListener('pointerlockchange', renderHint);
   new MutationObserver(renderHint).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   onLangChange(renderHint);
-  addEventListener('keydown', (e) => {
-    if (e.code !== 'Escape' || !free) return;
+  // Esc: close the window that is open (an explanation, the map, the keys). Only when none is
+  // open does it go to the menu. The browser keeps Esc to itself while the mouse is captured (it
+  // just lets the mouse go), so that case is caught below, from the capture ending.
+  addEventListener(
+    'keydown',
+    (e) => {
+      if (e.code !== 'Escape' || !h.playing()) return;
+      const p = openPanel();
+      if (p) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        closePanel(p);
+      } else if (document.pointerLockElement !== h.canvas) {
+        h.showMenu();
+      }
+    },
+    true,
+  );
+  // Tell our own releases of the mouse (a window opening, Alt, the map key) from the browser's (Esc).
+  const exit = document.exitPointerLock.bind(document);
+  let ownExit = -1e9;
+  document.exitPointerLock = () => {
+    ownExit = performance.now();
+    exit();
+  };
+  let escClosed = false;
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement || !h.playing() || !document.hasFocus()) return;
+    if (performance.now() - ownExit < 600) return;
     const p = openPanel();
-    if (p) closePanel(p);
+    if (!p) return; // nothing to close: Esc goes to the menu as usual
+    closePanel(p);
+    // keep playing: a click on the scene captures the mouse again
+    escClosed = true;
+    setTimeout(() => (escClosed = false), 0);
   });
 
   // Alt: free the mouse to click something that stays on screen while you play
@@ -113,10 +147,18 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
   document.addEventListener(
     'mousedown',
     (e) => {
-      if (e.button !== 2 || !h.playing() || openPanel()) return;
+      if (e.button !== 2 || !h.playing()) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       e.preventDefault();
+      // a right-click closes an explanation (or the map, or the keys) and goes back to looking around
+      const p = openPanel();
+      if (p) {
+        if (p.matches('.talk.ask')) return; // a question waits for an answer
+        closePanel(p);
+        if (!free) setCursor(false);
+        return;
+      }
       setCursor(document.pointerLockElement === h.canvas);
     },
     true,
@@ -148,5 +190,5 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
     setTimeout(() => (tip.hidden = true), 6000);
   }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
 
-  return { isFree: () => free || cursor || !!openPanel() };
+  return { isFree: () => free || cursor || escClosed || !!openPanel() };
 }
