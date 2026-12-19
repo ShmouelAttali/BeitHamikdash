@@ -66,8 +66,9 @@ const KEYS: [number, [number, number, number], [number, number, number]][] = [
   [22.4, [175, 62, -84], [-40, 45, AXIS_Z]], // over Har HaBayit and the Ezrat Nashim
   [24.6, [22, 72, AXIS_Z], [-70, 52, AXIS_Z]], // whoosh: low over the Nikanor gate
   [26, [-14, 62, AXIS_Z], [-79, 86, AXIS_Z]], // over the Mizbeach as the trumpets sound
-  [29.5, [-35, 72, -150], [-6, 18, -100]], // swinging round to look back east: the people in Ezrat Yisrael bowing at the trumpets
-  [33, [60, 125, -215], [-85, 50, AXIS_Z]], // the whole Mikdash, then into the slow circle
+  [29, [-6, 25, -156], [-9, 13, -128]], // down into Ezrat Yisrael, a few amot over the people bowing at the trumpets
+  [31.5, [-5, 24, -132], [-9, 13, -104]], // gliding along their rows, the Levi'im on the Duchan beside them
+  [34, [-30, 110, -160], [-70, 40, AXIS_Z]], // up over the north wall, then into the slow circle
 ];
 
 function orbitAt(t: number, pos: Vector3, look: Vector3): void {
