@@ -67,8 +67,8 @@ export const ITEMS: Record<string, InfoEntry> = {
   'beit-hanitzotz': {
     name: { he: 'בית הניצוץ', en: 'Beit HaNitzotz' },
     text: {
-      he: 'לפני שער הניצוץ הייתה אכסדרה, ועליה בנויה עלייה. בלילה שמרו הכהנים הצעירים למעלה והלויים למטה. במקדש היו עשרים וארבעה משמרות בכל לילה: הכהנים בשלושה מקומות, בבית אבטינס, בבית הניצוץ ובבית המוקד, והלויים בעשרים ואחד.',
-      en: 'In front of Sha\'ar HaNitzotz stood a porch with an upper room built on it. At night the young kohanim kept watch above and the Levi\'im below. The Temple had twenty-four guard posts every night: the kohanim in three places, Beit Avtinas, Beit HaNitzotz and Beit HaMoked, and the Levi\'im in twenty-one.',
+      he: 'לפני שער הניצוץ הייתה אכסדרה, ועליה בנויה עלייה. בלילה שמרו הכהנים הצעירים למעלה והלויים למטה. במקדש היו עשרים וארבעה משמרות בכל לילה: הכהנים בשלושה מקומות, בבית אבטינס, בבית הניצוץ ובבית המוקד, והלויים בעשרים ואחד. מגיעים אליו מהעזרה: הוא בכותל הצפוני, בין לשכת הגזית לעזרת ישראל. השער שמאחוריו יוצא לחיל ולהר הבית.',
+      en: 'In front of Sha\'ar HaNitzotz stood a porch with an upper room built on it. At night the young kohanim kept watch above and the Levi\'im below. The Temple had twenty-four guard posts every night: the kohanim in three places, Beit Avtinas, Beit HaNitzotz and Beit HaMoked, and the Levi\'im in twenty-one. Reach it from the Azara: it is on the north wall, between Lishkat HaGazit and Ezrat Yisrael. The gate behind it leads out to the Cheil and Har HaBayit.',
     },
     source: 'רמב"ם בית הבחירה ח, ד-ה; מידות א, א; א, ה',
   },
@@ -425,12 +425,12 @@ export const ITEMS: Record<string, InfoEntry> = {
     source: 'מידות א, ו',
   },
   'moked-mikveh': {
-    name: { he: 'ירידה לבית הטבילה', en: 'The Way Down to the Mikveh' },
+    name: { he: 'בית הטבילה', en: 'Beit HaTevilah (the Mikveh)' },
     text: {
-      he: 'מכאן ירדו במדרגות מתחת לבירה אל בית הטבילה, וכהן שנטמא בלילה טבל שם וחזר להתחמם ליד האש.',
-      en: 'From here stairs went down under the Birah to the mikveh. A kohen who became impure at night immersed there and came back to warm up by the fire.',
+      he: 'מכאן ירדו במדרגות מתחת לבירה אל בית הטבילה, ונרות דולקים מכאן ומכאן. כהן שנטמא בלילה ירד, טבל כל גופו במקווה, עלה ונסתפג, וחזר להתחמם ליד המדורה. מקווה צריך להחזיק לפחות ארבעים סאה, אמה על אמה ברום שלוש אמות.',
+      en: 'From here stairs went down under the Birah to the mikveh, with lamps burning on either side. A kohen who became impure at night went down, immersed his whole body, came up and dried himself, and came back to warm up by the fire. A mikveh must hold at least forty se\'ah: one amah by one amah, three amot deep.',
     },
-    source: 'מידות א, ו, ט',
+    source: 'מידות א, ו, ט; תמיד א, א; עירובין ד ע"ב',
   },
   'lishkat-hanezirim': {
     name: { he: 'לשכת הנזירים', en: 'Chamber of the Nezirim' },
@@ -478,6 +478,7 @@ export const AREAS: Record<string, Record<Lang, string>> = {
   kodeshHaKodashim: { he: 'קודש הקדשים', en: 'Kodesh HaKodashim' },
   'lishkat-hagazit': { he: 'לשכת הגזית', en: 'Lishkat HaGazit' },
   'beit-hamoked': { he: 'בית המוקד', en: 'Beit HaMoked' },
+  'beit-hanitzotz': { he: 'בית הניצוץ', en: 'Beit HaNitzotz' },
 };
 
 export const PLACES: Record<string, Record<Lang, string>> = {
@@ -491,6 +492,7 @@ export const PLACES: Record<string, Record<Lang, string>> = {
   kodeshHaKodashim: { he: 'קודש הקדשים', en: 'Kodesh HaKodashim' },
   'lishkat-hagazit': { he: 'לשכת הגזית', en: 'Lishkat HaGazit' },
   'beit-hamoked': { he: 'בית המוקד', en: 'Beit HaMoked' },
+  'beit-hanitzotz': { he: 'בית הניצוץ', en: 'Beit HaNitzotz' },
   'kevesh-katan': { he: 'הכבשים הקטנים', en: 'The Small Ramps' },
 };
 

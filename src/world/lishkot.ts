@@ -46,7 +46,6 @@ export function buildLishkot(L: Layout): Lishkot {
   const clay = new MeshStandardMaterial({ color: 0xb5643c, roughness: 0.85 });
   const white = new MeshStandardMaterial({ color: 0xf5f2ea, roughness: 0.9 });
   const water = new MeshPhysicalMaterial({ color: 0x2f6f8f, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.85, clearcoat: 1 });
-  const dark = new MeshStandardMaterial({ color: 0x14100c, roughness: 1 });
   const salt = new MeshStandardMaterial({ color: 0xf8f8f4, roughness: 0.6 });
   const hide = new MeshStandardMaterial({ color: 0x8c5b3a, roughness: 0.9, side: DoubleSide });
   const fl = L.azaraFloor;
@@ -57,6 +56,21 @@ export function buildLishkot(L: Layout): Lishkot {
     m.castShadow = m.receiveShadow = true;
     return m;
   };
+  /**
+   * Where someone works (see workers.ts): `kind` is what he does, `yaw` the way he faces in
+   * degrees (0 east, 90 north), `dress` kohen, levi or yisrael.
+   */
+  const worker = (parent: Object3D, kind: string, x: number, y: number, z: number, yaw: number, dress = 'kohen') => {
+    const o = new Object3D();
+    o.name = 'anchor:worker';
+    o.position.set(x, y, z);
+    o.userData.worker = { kind, yaw, dress };
+    parent.add(o);
+    return o;
+  };
+  const floorP = photo('marble_01');
+  const flags = new MeshStandardMaterial({ map: floorP?.map, normalMap: floorP?.normalMap, roughnessMap: floorP?.roughnessMap, color: 0xd9d0c0 });
+  const FLOOR_TILE = floorP?.size ?? 6;
   const item = (id: string) => {
     const g = new Group();
     g.name = `item:${id}`;
@@ -80,6 +94,11 @@ export function buildLishkot(L: Layout): Lishkot {
     const g = item(id);
     const inZ0 = side === 'south' ? z0 + t : z0;
     const inZ1 = side === 'south' ? z1 : z1 - t;
+    // inside: a dressed stone floor, cedar beams under the roof, and a cedar frame round the door
+    b.box(x0 + t, x1 - t, fl, fl + 0.04, inZ0, inZ1, flags, FLOOR_TILE, false);
+    for (let bx = x0 + t + 2; bx < x1 - t - 1; bx += 3) b.box(bx - 0.25, bx + 0.25, top - 0.7, top, inZ0, inZ1, wood, 2, false);
+    for (const s of [-1, 1]) b.box(cx + s * 2 - 0.3, cx + s * 2 + 0.3, fl, fl + 7.3, doorZ - 0.15, doorZ + t + 0.15, wood, 2, false);
+    b.box(cx - 2.3, cx + 2.3, fl + 7, fl + 7.6, doorZ - 0.15, doorZ + t + 0.15, wood, 2, false);
     points[id] = { x: cx, z: side === 'south' ? z0 - 6 : z1 + 6, yaw: side === 'south' ? 180 : 0 };
     return { g, cx, cz: (inZ0 + inZ1) / 2, inZ0, inZ1 };
   };
@@ -118,7 +137,11 @@ export function buildLishkot(L: Layout): Lishkot {
     points['lishkat-hagazit'] = { x: cx, z: L.ZN + 4, yaw: 0 };
     const seatGeo = new BoxGeometry(0.8, 0.9, 0.8);
     const backGeo = new BoxGeometry(0.8, 1.1, 0.12);
+    // everyone's seat, for the sages and students who sit on them (workers.ts)
+    const seats: { x: number; y: number; z: number; yaw: number; scale: number; who: string }[] = [];
+    let who = 'sage';
     const seat = (x: number, z: number, faceX: number, faceZ: number, scale = 1, back = true) => {
+      seats.push({ x, y: fl + 0.9 * scale, z, yaw: (Math.atan2(-(faceZ - z), faceX - x) * 180) / Math.PI, scale, who });
       const s = mesh(seatGeo, wood, x, fl + 0.45 * scale, z);
       s.scale.setScalar(scale);
       const yaw = Math.atan2(faceX - x, faceZ - z);
@@ -143,11 +166,13 @@ export function buildLishkot(L: Layout): Lishkot {
     }
     // the Nasi, the 71st, at the head of the half circle
     seat(cx, ac - 6, cx, ac, 1.5);
+    who = 'scribe';
     // two scribes before them, one writing the words of those who acquit and one of those who convict
     for (const sx of [-3, 3]) {
       g.add(mesh(new BoxGeometry(1.6, 1.1, 0.9), wood, cx + sx, fl + 0.55, ac + 0.6));
       seat(cx + sx, ac + 1.6, cx + sx, ac - 5, 1, false);
     }
+    who = 'student';
     // three rows of 23 students in front of them, still in the chol half, each knowing his place
     for (let row = 0; row < 3; row++) {
       for (let i = 0; i < 23; i++) {
@@ -157,6 +182,7 @@ export function buildLishkot(L: Layout): Lishkot {
       }
     }
     // the payis: the kohanim stood in a circle in the kodesh half (Yoma 25a)
+    g.userData.seats = seats;
     const payis = new Object3D();
     payis.name = 'anchor:payis-circle';
     payis.position.set(cx, fl, L.ZN + 5.5);
@@ -168,9 +194,24 @@ export function buildLishkot(L: Layout): Lishkot {
     r.g.add(mesh(new CylinderGeometry(2, 2.2, 1.6, 32, 1, true), stone, r.cx, fl + 0.8, r.cz));
     r.g.add(mesh(new CylinderGeometry(1.8, 1.8, 0.05, 32), water, r.cx, fl + 0.9, r.cz));
     for (const s of [-1, 1]) r.g.add(mesh(new BoxGeometry(0.3, 4, 0.3), wood, r.cx + s * 2.2, fl + 2, r.cz));
-    const wheel = mesh(new TorusGeometry(1.2, 0.12, 8, 24), wood, r.cx, fl + 4, r.cz);
+    // the wheel (galgal) that drew the water, turned by a crank; it turns while he works
+    const wheel = new Group();
+    wheel.name = 'golah-wheel';
+    wheel.position.set(r.cx, fl + 4, r.cz);
+    wheel.add(mesh(new TorusGeometry(1.2, 0.12, 8, 24), wood, 0, 0, 0));
+    for (let i = 0; i < 4; i++) {
+      const spoke = mesh(new BoxGeometry(2.4, 0.12, 0.12), wood, 0, 0, 0);
+      spoke.rotation.z = (i * Math.PI) / 4;
+      wheel.add(spoke);
+    }
     r.g.add(wheel);
     r.g.add(mesh(new BoxGeometry(4.6, 0.2, 0.2), wood, r.cx, fl + 4, r.cz));
+    const crank = mesh(new BoxGeometry(0.12, 0.12, 0.9), wood, r.cx + 2.45, fl + 4, r.cz + 0.4);
+    r.g.add(crank);
+    // the rope down into the well, and a bucket on it
+    r.g.add(mesh(new CylinderGeometry(0.03, 0.03, 2.6, 6), hide, r.cx + 1.2, fl + 2.7, r.cz));
+    r.g.add(mesh(new CylinderGeometry(0.35, 0.28, 0.6, 16, 1, true), wood, r.cx + 1.2, fl + 1.3, r.cz));
+    worker(r.g, 'crank', r.cx + 3.1, fl, r.cz + 0.9, 180, 'levi');
   }
   {
     // Lishkat HaEitz / Parhedrin: where the Kohen Gadol stayed for seven days before Yom Kippur.
@@ -179,6 +220,8 @@ export function buildLishkot(L: Layout): Lishkot {
     r.g.add(mesh(new BoxGeometry(2, 0.8, 4), wood, r.cx - 4, fl + 0.4, r.cz + 3)); // bed
     r.g.add(mesh(new BoxGeometry(1.8, 0.3, 3.6), white, r.cx - 4, fl + 0.95, r.cz + 3));
     r.g.add(mesh(new BoxGeometry(2.5, 1.2, 1.5), wood, r.cx + 3, fl + 0.6, r.cz)); // table
+    // an elder reading to the Kohen Gadol from the order of the day (Yoma 1:3)
+    worker(r.g, 'read', r.cx + 3, fl, r.cz + 1.6, 90);
     // scrolls of the Yom Kippur service (Yoma 1:3)
     for (let i = 0; i < 3; i++) {
       const sc = mesh(new CylinderGeometry(0.12, 0.12, 1, 12), white, r.cx + 2.4 + i * 0.5, fl + 1.32, r.cz);
@@ -192,9 +235,16 @@ export function buildLishkot(L: Layout): Lishkot {
     const r = room('beit-avtinas', ...at(LK.avtinas), 14, 'south');
     const mortar = new LatheGeometry([[0, 0], [0.8, 0], [0.9, 0.9], [0.75, 0.9], [0.65, 0.2], [0, 0.2]].map(([a, c]) => new Vector2(a, c)), 24);
     r.g.add(mesh(mortar, stone, r.cx, fl, r.cz));
-    const pestle = mesh(new CylinderGeometry(0.12, 0.18, 1.6, 10), wood, r.cx + 0.2, fl + 1.2, r.cz);
-    pestle.rotation.z = 0.3;
-    r.g.add(pestle);
+    // "hadek heitev, heitev hadek": he pounds and says it, for the voice is good for the spices
+    // (Keritot 6b). His pestle is in his hand (workers.ts).
+    worker(r.g, 'pound', r.cx + 1.25, fl, r.cz, 180);
+    // another measures the spices out of the bowls
+    worker(r.g, 'scoop', r.cx - 3, fl, r.cz - 2.1, 90);
+    // a table with a fine sieve and a heap of ground ketoret on it
+    r.g.add(mesh(new BoxGeometry(3, 1.1, 1.4), wood, r.cx + 4.5, fl + 0.55, r.cz + 2.5));
+    r.g.add(mesh(new CylinderGeometry(0.6, 0.6, 0.18, 24, 1, true), wood, r.cx + 4, fl + 1.2, r.cz + 2.5));
+    r.g.add(mesh(new CylinderGeometry(0.58, 0.58, 0.02, 24), new MeshStandardMaterial({ color: 0xd8c8a0, roughness: 1 }), r.cx + 4, fl + 1.2, r.cz + 2.5));
+    r.g.add(mesh(new SphereGeometry(0.4, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), new MeshStandardMaterial({ color: 0x8a5a32, roughness: 1 }), r.cx + 5.3, fl + 1.1, r.cz + 2.5));
     // eleven spices in bowls (Keritot 6a)
     const colours = [0x7b3f1d, 0xc99b4a, 0x5e2b16, 0xe0c08a, 0x9b5b2a, 0x3c2a1a, 0xb8803a, 0xd9b06a, 0x6b3a22, 0xa8723b, 0xefe3c4];
     colours.forEach((c, i) => {
@@ -219,6 +269,13 @@ export function buildLishkot(L: Layout): Lishkot {
     r.g.add(mesh(new BoxGeometry(4, 1.2, 2), stone, r.cx, fl + 0.6, r.cz));
     r.g.add(mesh(new BoxGeometry(3.6, 0.05, 1.6), water, r.cx, fl + 1.21, r.cz));
     r.g.add(mesh(new BoxGeometry(3, 1.4, 1.5), white, r.cx + 4.5, fl + 0.7, r.cz));
+    const innards = new MeshPhysicalMaterial({ color: 0x9a4a42, roughness: 0.45, clearcoat: 0.6 });
+    for (let i = 0; i < 5; i++) {
+      const k = mesh(new TorusGeometry(0.28, 0.1, 8, 16), innards, r.cx + 3.6 + (i % 3) * 0.6, fl + 1.47, r.cz - 0.3 + Math.floor(i / 3) * 0.6);
+      k.rotation.x = Math.PI / 2;
+      r.g.add(k);
+    }
+    worker(r.g, 'wash', r.cx, fl, r.cz - 1.75, -90);
   }
   {
     // Lishkat HaParvah: hides were salted here; on its roof, the Kohen Gadol's Yom Kippur mikveh
@@ -229,6 +286,8 @@ export function buildLishkot(L: Layout): Lishkot {
       r.g.add(h);
     }
     r.g.add(mesh(new BoxGeometry(5, 0.6, 3), salt, r.cx, fl + 0.3, r.cz + 1));
+    r.g.add(mesh(new BoxGeometry(2.6, 0.04, 1.8), hide, r.cx - 0.8, fl + 0.62, r.cz + 1));
+    worker(r.g, 'scoop', r.cx - 0.8, fl, r.cz - 1.1, -90);
     // the Kohen Gadol's mikveh on the roof, reached by the stair from Beit HaMedichin
     const roofY = fl + 13;
     // the roof is a solid box you can stand on, so the room below stays walkable
@@ -246,6 +305,9 @@ export function buildLishkot(L: Layout): Lishkot {
       const heap = mesh(new CylinderGeometry(0.1, 1.6, 1.8, 20), salt, r.cx - 4.5 + i * 3, fl + 0.9, r.cz);
       r.g.add(heap);
     }
+    // salt was taken from here for every korban; a basket being filled
+    r.g.add(mesh(new CylinderGeometry(0.45, 0.35, 0.6, 16, 1, true), new MeshStandardMaterial({ color: 0xa88a52, roughness: 1, side: DoubleSide }), r.cx - 2.2, fl + 0.3, r.cz - 2.4));
+    worker(r.g, 'scoop', r.cx - 3, fl, r.cz - 2.2, -90);
   }
 
   // ---------- Beit HaNitzotz (Rambam 8:5; Middot 1:5) ----------
@@ -254,6 +316,8 @@ export function buildLishkot(L: Layout): Lishkot {
     // kohanim kept watch above and Levi'im below. ASSUMPTION: its size; the aliyah is not entered.
     const gx = xY - 22;
     const g = item('beit-hanitzotz');
+    // its place on the map: in the Azara, against the north wall, in front of Sha'ar HaNitzotz
+    points['beit-hanitzotz'] = { x: gx, z: L.ZN + 14, yaw: 0 };
     const d = 7;
     const colGeo = new CylinderGeometry(0.45, 0.5, 20, 16);
     for (const dx of [-8, -3.5, 3.5, 8]) {
@@ -296,6 +360,8 @@ export function buildLishkot(L: Layout): Lishkot {
         r.g.add(mesh(new BoxGeometry(1.2, 0.1, 9), wood, ex - 1, y + 0.8 + level * 1.4, r.cz));
         for (let i = 0; i < 8; i++) r.g.add(mesh(new BoxGeometry(0.8, 0.35, 0.8), white, ex - 1, y + 1.03 + level * 1.4, r.cz - 3.7 + i * 1.05));
       }
+      // Pinchas, over the garments, hands a Kohen his clothes for the day (Shekalim 5:1)
+      worker(r.g, 'offer', ex - 3.2, y, r.cz + 1, 180);
     }
     {
       const r = make('lishkat-chavitin', L.C + 5.5, L.C + 5 + 13);
@@ -304,6 +370,16 @@ export function buildLishkot(L: Layout): Lishkot {
       r.g.add(mesh(new CylinderGeometry(0.8, 0.8, 0.08, 24), bronze, r.cx, y + 0.95, r.cz - 2));
       r.g.add(mesh(new BoxGeometry(1.6, 0.6, 2.4), wood, r.cx, y + 0.3, r.cz + 2));
       r.g.add(mesh(new BoxGeometry(1.4, 0.1, 2.2), salt, r.cx, y + 0.62, r.cz + 2));
+      // a low fire under the griddle (no light of its own, the room is small)
+      const f = new Object3D();
+      f.name = 'anchor:chavitin-fire';
+      f.position.set(r.cx, y + 0.92, r.cz - 2);
+      f.userData.fx = { type: 'fire', width: 0.5, depth: 0.5, height: 0.15, smoke: false, light: 0 };
+      r.g.add(f);
+      // the Kohen Gadol's chavitin, half in the morning and half toward evening (Vayikra 6:13):
+      // one kneads, one fries them on the griddle
+      worker(r.g, 'stir', r.cx - 1.7, y, r.cz - 2, 0);
+      worker(r.g, 'knead', r.cx - 1.6, y, r.cz + 2, 0);
     }
   }
 
@@ -323,8 +399,13 @@ export function buildLishkot(L: Layout): Lishkot {
     // two doors: the small gate into the Azara (above), and one out to the Cheil (Rambam 5:9),
     // with steps down to Har HaBayit
     b.wall(x0, x1, fl, top, z0, z0 + t, stone, TILE, [{ at: cx, width: 4, bottom: fl, top: fl + 7 }]);
-    // the outer half stands on a platform across the Cheil, level with the Azara floor
-    b.box(x0, x1, 0, fl, z0, L.ZN - L.wallT, stone, TILE);
+    // the outer half stands on a platform across the Cheil, level with the Azara floor,
+    // hollowed under the north-west corner room for Beit HaTevilah (below)
+    const wallOut = L.ZN - L.wallT;
+    const hx0 = x0 + t, hx1 = x0 + t + 10, hz0 = z0 + t, hz1 = wallOut;
+    b.box(x0, hx0, 0, fl, z0, wallOut, stone, TILE);
+    b.box(hx1, x1, 0, fl, z0, wallOut, stone, TILE);
+    b.box(hx0, hx1, 0, fl, z0, hz0, stone, TILE);
     b.zone(x0 + t, x1 - t, z0 + t, z1 - t, fl);
     b.zone(cx - 2, cx + 2, z0, z0 + t, fl);
     {
@@ -395,6 +476,8 @@ export function buildLishkot(L: Layout): Lishkot {
           sub.add(lamb);
         }
         // the doorway into the hall, where the lamb for the Tamid is brought out (Tamid 3:3)
+        // the mevaker checks each lamb for a blemish
+        worker(sub, 'inspect', sx + 1.5, fl, sz + 3.2, 120);
         const door = new Object3D();
         door.name = 'anchor:lamb-room';
         door.position.set(sx, fl, wz + 0.5);
@@ -402,7 +485,21 @@ export function buildLishkot(L: Layout): Lishkot {
       } else if (id === 'moked-lechem') {
         sub.add(mesh(new CylinderGeometry(1.4, 1.6, 2.2, 24), clay, sx - 2, fl + 1.1, sz)); // oven
         sub.add(mesh(new BoxGeometry(3, 1.1, 1.6), wood, sx + 2, fl + 0.55, sz));
-        for (let i = 0; i < 4; i++) sub.add(mesh(new BoxGeometry(0.8, 0.25, 1.4), new MeshStandardMaterial({ color: 0xd19a5b, roughness: 0.9 }), sx + 1 + i * 0.7, fl + 1.23, sz));
+        for (let i = 0; i < 4; i++) {
+          const loaf = modelBox('lechem', 0.6, 0.25, 1.4);
+          if (loaf) {
+            loaf.position.set(sx + 1 + i * 0.7, fl + 1.1, sz);
+            sub.add(loaf);
+          } else sub.add(mesh(new BoxGeometry(0.6, 0.25, 1.4), new MeshStandardMaterial({ color: 0xd19a5b, roughness: 0.9 }), sx + 1 + i * 0.7, fl + 1.23, sz));
+        }
+        // the open-topped oven glows; Beit Garmu knead and shape the loaves, and put them in
+        const f = new Object3D();
+        f.name = 'anchor:lechem-oven';
+        f.position.set(sx - 2, fl + 2.1, sz);
+        f.userData.fx = { type: 'fire', width: 0.7, depth: 0.7, height: 0.2, smoke: false, light: 0 };
+        sub.add(f);
+        worker(sub, 'knead', sx + 2, fl, sz + 1.5, 90);
+        worker(sub, 'stir', sx - 2, fl, sz + 2.3, 90);
       } else if (id === 'moked-avanim') {
         for (let i = 0; i < 14; i++) {
           const s = mesh(new BoxGeometry(1 + (i % 3) * 0.3, 0.7, 0.9), stone, sx - 2.5 + (i % 5) * 1.3, fl + 0.35 + Math.floor(i / 5) * 0.7, sz + ((i * 7) % 3) - 1);
@@ -410,9 +507,52 @@ export function buildLishkot(L: Layout): Lishkot {
           sub.add(s);
         }
       } else {
-        // the opening down to the mikveh, a winding stair under the Birah (Middot 1:9)
-        sub.add(mesh(new BoxGeometry(4, 0.05, 6), dark, sx, fl + 0.03, sz));
-        for (let i = 0; i < 4; i++) sub.add(mesh(new BoxGeometry(4, 0.1, 0.7), stone, sx, fl - 0.1 - i * 0.5 + 0.08, sz - 2.6 + i * 0.7));
+        // Beit HaTevilah: "one who had a keri went out and walked down the stair that goes
+        // under the Birah, with lamps burning on either side, until he came to the house of
+        // immersion" (Middot 1:9; Tamid 1:1). ASSUMPTION: here a straight stair down from this
+        // room to a chamber under it, and the mikveh in that chamber; 1 x 1 x 3 amot is the
+        // least a mikveh holds (40 se'ah, Eruvin 4b); this one is larger.
+        const lower = fl - 7; // the chamber floor
+        const deep = 3; // the pool
+        const pz0 = hz0 + 2.3, pz1 = hz1 - 0.6; // the pool, north to south
+        const px0 = hx0 + 5, px1 = hx1 - 0.5; // west to east, its steps at the west end
+        // the chamber floor around the pool, and the pool's own floor
+        const slab = (a0: number, a1: number, c0: number, c1: number, top: number) => b.box(a0, a1, 0, top, c0, c1, flags, FLOOR_TILE, false);
+        slab(hx0, px0, hz0, hz1, lower);
+        slab(px0, hx1, hz0, pz0, lower);
+        slab(px0, hx1, pz1, hz1, lower);
+        slab(px1, hx1, pz0, pz1, lower);
+        slab(px0, px1, pz0, pz1, lower - deep);
+        b.zone(hx0, hx1, hz0, hz1, lower);
+        // the pool: six steps down into it from the west, and water up to half an amah below the rim
+        b.steps(px0, px0 + 3, pz0, pz1, lower - deep, 6, 0.5, '-x', flags, FLOOR_TILE);
+        b.zone(px0 + 3, px1, pz0, pz1, lower - deep);
+        const clear = new MeshPhysicalMaterial({ color: 0x6f9fae, roughness: 0.04, transparent: true, opacity: 0.5, clearcoat: 1 });
+        const pool = mesh(new BoxGeometry(px1 - px0, 0.04, pz1 - pz0), clear, (px0 + px1) / 2, lower - 0.55, (pz0 + pz1) / 2);
+        pool.castShadow = false;
+        sub.add(pool);
+        // the stair down from this room, along its west wall
+        b.steps(hx0, hx0 + 3, hz0, hz1, lower, 14, 0.5, '+z', stone, TILE);
+        // a railing round the opening, on the side you don't go down
+        b.box(hx0 + 3, hx1, fl, fl + 1.2, hz1, hz1 + 0.3, stone, TILE);
+        b.box(hx0 + 3, hx0 + 3.3, lower, fl + 1.2, hz0 + 2, hz1, stone, TILE); // open at the foot of the stair
+        // the lamps that burned along the way down
+        for (const [lx, ly, lz] of [[hx0 + 0.3, fl - 2, hz1 - 2.5], [hx0 + 0.3, lower + 2, hz0 + 2], [hx1 - 0.3, lower + 2, (pz0 + pz1) / 2]]) {
+          sub.add(mesh(new BoxGeometry(0.5, 0.12, 0.5), clay, lx, ly, lz));
+          const f = new Object3D();
+          f.name = 'anchor:tevilah-lamp';
+          f.position.set(lx, ly + 0.15, lz);
+          f.userData.fx = { type: 'flame', size: 0.25 };
+          sub.add(f);
+        }
+        // a Kohen goes down, immerses, comes up and goes back to the fire (workers.ts)
+        const pmz = (pz0 + pz1) / 2;
+        const w = worker(sub, 'tevilah', hx0 + 5, fl, hz1 + 1, 0);
+        w.userData.worker.path = [
+          [hx0 + 1.5, hz1 + 0.8], [hx0 + 1.5, hz0 + 0.7], [hx0 + 4, hz0 + 1.1], [hx0 + 4.2, pmz], [px0 + 4.4, pmz],
+          [hx0 + 4.2, pmz], [hx0 + 4, hz0 + 1.1], [hx0 + 1.5, hz0 + 0.7], [hx0 + 1.5, hz1 + 0.8], [hx0 + 5, hz1 + 1],
+        ];
+        w.userData.worker.dipAt = 4;
       }
     }
     // the pin lands inside the hall, facing the fire
@@ -442,6 +582,9 @@ export function buildLishkot(L: Layout): Lishkot {
       f.position.set(p.x, y + 0.2, p.z);
       f.userData.fx = { type: 'fire', width: 1.2, depth: 1.2, height: 1, smoke: 10 };
       g.add(f);
+      // a nazir stirring his shelamim, another waiting with the ram's foreleg (Nazir 6:8)
+      worker(g, 'stir', p.x - 2.7, y, p.z, 0, 'yisrael');
+      worker(g, 'offer', p.x + 1.5, y, p.z + 3.2, 110, 'yisrael');
     }
     {
       // north-east: kohanim with blemishes checked the wood for worms
@@ -465,6 +608,20 @@ export function buildLishkot(L: Layout): Lishkot {
             g.add(lg);
           }
         }
+      }
+    }
+    // Kohanim with blemishes, who could not serve, sort the wood: a log with a worm in it was
+    // unfit for the Mizbeach (Middot 2:5)
+    {
+      const p = c(false, true);
+      const g = items['lishkat-dir-haeitzim'];
+      worker(g, 'sort', p.x - 4, y, p.z + 0.5, 90);
+      worker(g, 'sort', p.x + 4.2, y, p.z + 0.8, 80);
+      // the wormy logs, put aside
+      for (let i = 0; i < 5; i++) {
+        const lg = mesh(new CylinderGeometry(0.2, 0.23, 3, 8), logs, p.x + 9 + (i % 2) * 0.3, y + 0.22 + Math.floor(i / 2) * 0.4, p.z + 4 + (i % 3) * 0.5);
+        lg.rotation.z = Math.PI / 2;
+        g.add(lg);
       }
     }
     {
@@ -492,6 +649,7 @@ export function buildLishkot(L: Layout): Lishkot {
           g.add(m);
         } else g.add(mesh(jar, clay, x, y, z));
       }
+      worker(g, 'scoop', p.x - 3.6, y, p.z + 4.6, 90);
     }
   }
 
