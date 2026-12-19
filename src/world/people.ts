@@ -144,34 +144,65 @@ interface Motion {
   /** First frame row and frame count of each clip. */
   clips: { row: number; frames: number; talk: boolean }[];
   verts: number;
+  /** Played once (bowing down), from `bowAt`, not looped. */
+  once?: boolean;
 }
 const vatTime = { value: 0 };
+/** When the crowds started to bow down (x, game seconds) or to stand up again (y); -1 = not. */
+const bowAt = { value: new Vector3(-1, -1, 0) };
+/** Crowds getting up from bowing, and when they are up. */
+const risers = new Map<{ stoodUp(): void }, number>();
 /** Advance the crowds' motions (once a frame). */
+/** For looking at a moment of the motions in the console: freeze the clock and set it. */
+export const motionClock = { time: vatTime, bowAt, frozen: false };
 function tickMotion(dt: number): void {
-  vatTime.value += dt;
+  if (!motionClock.frozen) vatTime.value += dt;
+  for (const [c, at] of risers) {
+    if (vatTime.value < at) continue;
+    risers.delete(c);
+    c.stoodUp();
+  }
+  if (!risers.size && bowAt.value.y >= 0 && vatTime.value > bowAt.value.y + BOW_SECONDS) bowAt.value.set(-1, -1, 0);
 }
 
 function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShader: string }, m: Motion, normals: boolean): void {
   s.uniforms.uVatPos = { value: m.pos };
   s.uniforms.uVatNor = { value: m.nor };
   s.uniforms.uVatTime = vatTime;
+  s.uniforms.uBowAt = bowAt;
   s.vertexShader = s.vertexShader
     .replace(
       '#include <common>',
       `#include <common>
-      uniform sampler2D uVatPos; uniform sampler2D uVatNor; uniform float uVatTime;
+      uniform sampler2D uVatPos; uniform sampler2D uVatNor; uniform float uVatTime; uniform vec3 uBowAt;
       attribute float aVid; attribute vec3 aAnim; // first row, frames, phase (s)
-      vec3 vatAt(sampler2D t, float frame) {
-        float i = frame * ${m.verts}.0 + aVid;
-        return texelFetch(t, ivec2(int(mod(i, ${VAT_W}.0)), int(floor(i / ${VAT_W}.0))), 0).xyz;
+      // whole-number maths: a float mod() can come out as the divisor itself on some phones, which
+      // read one frame past the clip (empty) and shrank people into their feet for a moment
+      vec3 vatAt(sampler2D t, int frame) {
+        int i = frame * ${m.verts} + int(aVid + 0.5);
+        return texelFetch(t, ivec2(i % ${VAT_W}, i / ${VAT_W}), 0).xyz;
       }`,
     )
     .replace(
       normals ? '#include <beginnormal_vertex>' : '#include <begin_vertex>',
-      `float vatF = (uVatTime + aAnim.z) * ${VAT_FPS}.0;
+      `int vatN = max(1, int(aAnim.y + 0.5));
+      ${
+        m.once
+          ? `// once through, each a moment after his neighbour (aAnim.z), and back up the same way
+      float vatF = uBowAt.y >= 0.0
+        ? float(vatN - 1) - max(0.0, uVatTime - uBowAt.y - aAnim.z) * ${(VAT_FPS * 1.2).toFixed(1)}
+        : max(0.0, uVatTime - uBowAt.x - aAnim.z) * ${VAT_FPS}.0;
+      vatF = clamp(vatF, 0.0, float(vatN - 1));
       float vatK = fract(vatF);
-      float vat0 = aAnim.x + mod(floor(vatF), aAnim.y);
-      float vat1 = aAnim.x + mod(floor(vatF) + 1.0, aAnim.y);
+      int vatI = int(floor(vatF));
+      int vat0 = int(aAnim.x + 0.5) + vatI;
+      int vat1 = int(aAnim.x + 0.5) + min(vatI + 1, vatN - 1);`
+          : `float vatF = (uVatTime + aAnim.z) * ${VAT_FPS}.0;
+      float vatK = fract(vatF);
+      int vatI = int(floor(vatF)) % vatN;
+      int vat0 = int(aAnim.x + 0.5) + vatI;
+      int vat1 = int(aAnim.x + 0.5) + (vatI + 1) % vatN;`
+      }
       vec3 vatP = mix(vatAt(uVatPos, vat0), vatAt(uVatPos, vat1), vatK);
       ${normals ? 'vec3 objectNormal = normalize(mix(vatAt(uVatNor, vat0), vatAt(uVatNor, vat1), vatK));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif' : 'vec3 transformed = vatP;'}`,
     );
@@ -369,6 +400,10 @@ function bake(pose: Pose, look: Look): BufferGeometry | null {
   if (!r) return null;
   const moving = MOTIONS[pose] && bakeMotion(pose, look);
   if (moving) return moving;
+  if (pose === 'bow') {
+    const down = bakeProstration(look);
+    if (down) return down;
+  }
   applyPose(r, pose);
   const { pos, nor } = skin(r);
   const { left: leftHand, right: rightHand } = handsNow(r);
@@ -399,7 +434,6 @@ function bakeMotion(pose: Pose, look: Look): BufferGeometry | null {
   const clips = (MOTIONS[pose] ?? []).map((n) => peopleClip(n, r.name)).filter((c): c is AnimationClip => !!c);
   if (!clips.length) return null;
   r.mixer ??= new AnimationMixer(r.root);
-  const verts = r.mesh.geometry.attributes.position.count;
   const frames: { pos: Float32Array; nor: Float32Array }[] = [];
   const list: Motion['clips'] = [];
   let hands0: { left: Vector3; right: Vector3 } | null = null;
@@ -422,6 +456,12 @@ function bakeMotion(pose: Pose, look: Look): BufferGeometry | null {
   let minY = Infinity;
   const p0 = frames[0].pos;
   for (let i = 1; i < p0.length; i += 3) minY = Math.min(minY, p0[i]);
+  return vatGeometry(r, look, pose, frames, list, hands0, minY);
+}
+
+/** Pack baked frames into a vertex animation texture; the first frame is the geometry. */
+function vatGeometry(r: Rig, look: Look, pose: Pose, frames: { pos: Float32Array; nor: Float32Array }[], list: Motion['clips'], hands0: { left: Vector3; right: Vector3 } | null, minY: number, once = false): BufferGeometry {
+  const verts = r.mesh.geometry.attributes.position.count;
   const rows = Math.ceil((frames.length * verts) / VAT_W);
   const pos = new Float32Array(VAT_W * rows * 4);
   const nor = new Float32Array(VAT_W * rows * 4);
@@ -450,8 +490,82 @@ function bakeMotion(pose: Pose, look: Look): BufferGeometry | null {
   g.boundingBox!.expandByScalar(0.3);
   g.computeBoundingSphere();
   g.boundingSphere!.radius += 0.3;
-  motionOf.set(g, { id: ++motionIds, pos: tex(pos), nor: tex(nor), clips: list, verts });
+  motionOf.set(g, { id: ++motionIds, pos: tex(pos), nor: tex(nor), clips: list, verts, once });
   return g;
+}
+
+/**
+ * Hishtachava'ah as a motion, played once (and backwards to stand again): kneel, bow down on the
+ * knees with the hands to the ground, then lie on the face with the hands and feet spread out
+ * (Rambam, Tefillah 5:13-14; "kneeling is on the knees, prostration is spreading hands and feet").
+ * Keyframes of bone turns (POSE_TUNING's axes) and of the whole body tipping forward (`tip`).
+ */
+const BOW_KEYS: { t: number; tip: number; turns: Record<string, [number, number, number]> }[] = [
+  { t: 0, tip: 0, turns: {} },
+  // kneeling upright: the shins back along the ground, the hands coming forward
+  { t: 0.5, tip: 0, turns: { LeftLeg: [1.6, 0, 0], RightLeg: [1.6, 0, 0], LeftArm: [0.6, 0, 0], RightArm: [0.6, 0, 0] } },
+  // bowing on the knees, the hands down to the ground in front
+  { t: 0.95, tip: 0.35, turns: { LeftUpLeg: [-0.5, 0, 0], RightUpLeg: [-0.5, 0, 0], LeftLeg: [1.9, 0, 0], RightLeg: [1.9, 0, 0], Spine: [0.35, 0, 0], Spine01: [0.3, 0, 0], Spine02: [0.2, 0, 0], LeftArm: [1.3, 0, 0], RightArm: [1.3, 0, 0] } },
+  // on the face, the arms stretched out past the head and the legs apart
+  { t: 1.7, tip: Math.PI / 2, turns: { LeftUpLeg: [0, 0, -0.22], RightUpLeg: [0, 0, 0.22], LeftArm: [2.75, 0, 0.35], RightArm: [2.75, 0, -0.35] } },
+];
+export const BOW_SECONDS = BOW_KEYS[BOW_KEYS.length - 1].t;
+
+function bakeProstration(look: Look): BufferGeometry | null {
+  const r = rig(look);
+  if (!r || !r.bones.Hips) return null;
+  const n = Math.round(BOW_SECONDS * VAT_FPS) + 1;
+  const frames: { pos: Float32Array; nor: Float32Array }[] = [];
+  const ease = (k: number) => k * k * (3 - 2 * k);
+  const turns: Record<string, [number, number, number]> = {};
+  const tip = new Matrix4();
+  let minY0 = 0;
+  for (let f = 0; f < n; f++) {
+    const t = (f / (n - 1)) * BOW_SECONDS;
+    let i = 0;
+    while (i < BOW_KEYS.length - 2 && t > BOW_KEYS[i + 1].t) i++;
+    const a = BOW_KEYS[i];
+    const b = BOW_KEYS[i + 1];
+    const k = ease(Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))));
+    for (const key of Object.keys(turns)) delete turns[key];
+    for (const name of new Set([...Object.keys(a.turns), ...Object.keys(b.turns)])) {
+      const x = a.turns[name] ?? [0, 0, 0];
+      const y = b.turns[name] ?? [0, 0, 0];
+      turns[name] = [x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k];
+    }
+    standPose(r);
+    for (const [name, [x, y, z]] of Object.entries(turns)) turn(r.bones[name], x, y, z);
+    const fr = skin(r);
+    // tip the whole body forward (it faces +X: about -Z), down onto the ground in front
+    const ang = a.tip + (b.tip - a.tip) * k;
+    tip.makeRotationZ(-ang);
+    const v = new Vector3();
+    for (let j = 0; j < fr.pos.length; j += 3) {
+      v.fromArray(fr.pos, j).applyMatrix4(tip).toArray(fr.pos, j);
+      v.fromArray(fr.nor, j).transformDirection(tip).toArray(fr.nor, j);
+    }
+    // rest on the ground (knees, then the whole front), and slide back as he goes down so that,
+    // lying, he is centred on his place like the rows were spaced for
+    let lo = Infinity;
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    for (let j = 0; j < fr.pos.length; j += 3) {
+      lo = Math.min(lo, fr.pos[j + 1]);
+      x0 = Math.min(x0, fr.pos[j]);
+      x1 = Math.max(x1, fr.pos[j]);
+    }
+    if (f === 0) minY0 = lo;
+    const back = (ang / (Math.PI / 2)) * ((x0 + x1) / 2);
+    for (let j = 0; j < fr.pos.length; j += 3) {
+      fr.pos[j] -= back;
+      fr.pos[j + 1] -= lo;
+    }
+    frames.push(fr);
+  }
+  standPose(r);
+  // the frames already stand on y = 0
+  void minY0;
+  return vatGeometry(r, look, 'bow', frames, [{ row: 0, frames: n, talk: false }], null, 0, true);
 }
 
 const baked = new Map<string, BufferGeometry | null>();
@@ -562,10 +676,11 @@ export class Crowd {
           const quiet = motion.clips.filter((c) => !c.talk);
           const pool = talkers.length && r < 0.35 ? talkers : quiet.length ? quiet : motion.clips;
           const c = pool[Math.floor(r2 * pool.length) % pool.length];
-          anim.set([c.row, c.frames, r2 * 37], i * 3);
+          anim.set([c.row, c.frames, motion.once ? r2 * 0.3 : r2 * 37], i * 3);
         });
         mesh.geometry.setAttribute('aAnim', new InstancedBufferAttribute(anim, 3));
         mesh.customDepthMaterial = vatDepth(motion);
+        mesh.userData.once = !!motion.once;
       }
       mesh.name = `people:${name}:${tag}`;
       mesh.castShadow = castShadows;
@@ -625,8 +740,37 @@ export class Crowd {
     return this.places.length;
   }
 
-  /** Everyone in one of the extra poses at once, or back to their own (null). */
+  private pose: Pose | null = null;
+
+  /**
+   * Everyone in one of the extra poses at once, or back to their own (null). Bowing is a motion:
+   * they go down over BOW_SECONDS and, back to null, get up again before they stand as before.
+   */
   setPose(pose: Pose | null): void {
+    const bowing = this.shared.get('bow')?.some((m) => m.userData.once === true);
+    const now = vatTime.value;
+    const b = bowAt.value;
+    if (pose === 'bow' && bowing) {
+      risers.delete(this);
+      // going down again while getting up: carry on from where they are
+      if (b.y >= 0) b.set(now - Math.max(0, BOW_SECONDS - (now - b.y) * 1.2), -1, 0);
+      else if (this.pose !== 'bow' && (b.x < 0 || now - b.x > BOW_SECONDS + 0.5)) b.x = now;
+    } else if (pose === null && this.pose === 'bow' && bowing) {
+      if (b.y < 0) b.y = now;
+      risers.set(this, b.y + BOW_SECONDS / 1.2 + 0.4);
+      this.pose = null;
+      return;
+    }
+    this.show(pose);
+  }
+
+  /** Called when the bowing people have got up. */
+  stoodUp(): void {
+    if (this.pose === null) this.show(null);
+  }
+
+  private show(pose: Pose | null): void {
+    this.pose = pose;
     const extra = pose ? this.shared.get(pose) : undefined;
     for (const m of this.own) m.visible = !extra;
     for (const [p, list] of this.shared) for (const m of list) m.visible = !!extra && p === pose;
@@ -636,6 +780,18 @@ export class Crowd {
 // ---------------- one person who moves ----------------
 
 const _v = new Vector3();
+const _hp = new Vector3();
+const _d = new Vector3();
+const _f = new Vector3();
+const _q = new Quaternion();
+const _pq = new Quaternion();
+const _hq = new Quaternion();
+
+/** Where the player's eyes are: people standing near turn their heads to look at you. */
+let eyes: (() => Vector3) | null = null;
+export function setPeopleGaze(f: () => Vector3): void {
+  eyes = f;
+}
 
 /** A rigged person who can walk to a place, turn, and lift a hand. */
 export class Person {
@@ -664,6 +820,9 @@ export class Person {
   private idle: AnimationAction | null = null;
   private walking: AnimationAction | null = null;
   private walkW = 0;
+  /** How far he turns his head to look at you (0..1), and the head's forward axis in its own space. */
+  private gaze = 0;
+  private headFwd: Vector3 | null = null;
 
   /**
    * `lod`: the light copy (for people a few amot away, like a circle of Kohanim). `look`: which
@@ -699,6 +858,13 @@ export class Person {
     });
     m.scale.multiplyScalar(0.95 + rnd() * 0.08);
     this.root.add(m);
+    // the head's own forward: the figure faces +X, so +X in the root, seen from the head at rest
+    const head = this.bones.Head;
+    if (head) {
+      this.root.updateMatrixWorld(true);
+      head.getWorldQuaternion(_hq);
+      this.headFwd = new Vector3(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(_q)).applyQuaternion(_hq.invert()).normalize();
+    }
     // the people's motions: standing quietly (some with folded arms) and a calm walk
     const idle = peopleClip(['Idle_Loop', 'Idle_Loop', 'Idle_FoldArms_Loop'][Math.floor(rnd() * 3)], name);
     const walk = peopleClip('Walk_Formal_Loop', name);
@@ -731,6 +897,35 @@ export class Person {
     if (this.idle) next.crossFadeFrom(this.idle, fade, false);
     this.idle = next;
     return true;
+  }
+
+  /** Standing near you, he turns his head to look at you (within what a neck can turn). */
+  private lookAtEyes(dt: number): void {
+    const head = this.bones.Head;
+    const eye = eyes?.();
+    if (!head || !eye || !this.headFwd || !this.root.parent) return;
+    this.root.updateMatrixWorld(true);
+    head.getWorldPosition(_hp);
+    _d.subVectors(eye, _hp);
+    const dist = _d.length();
+    const yaw = this.root.rotation.y;
+    // within a neck's turn of where his body faces
+    const ahead = Math.atan2(-_d.z, _d.x) - yaw;
+    const turn = Math.atan2(Math.sin(ahead), Math.cos(ahead));
+    const want = !this.moving && !this.held && dist < 9 && dist > 0.8 && Math.abs(turn) < 1.6 ? 1 : 0;
+    this.gaze += (want - this.gaze) * Math.min(1, dt * 3);
+    if (this.gaze < 0.01) return;
+    const t = Math.max(-1.1, Math.min(1.1, turn));
+    const pitch = Math.max(-0.5, Math.min(0.6, Math.atan2(_d.y, Math.hypot(_d.x, _d.z))));
+    _d.set(Math.cos(yaw + t) * Math.cos(pitch), Math.sin(pitch), -Math.sin(yaw + t) * Math.cos(pitch));
+    head.getWorldQuaternion(_hq);
+    _f.copy(this.headFwd).applyQuaternion(_hq).normalize();
+    _q.setFromUnitVectors(_f, _d);
+    _q.slerp(new Quaternion(), 1 - this.gaze * 0.9);
+    // the new world turn, back into the head's own parent space
+    _hq.premultiply(_q);
+    head.parent!.getWorldQuaternion(_pq);
+    head.quaternion.copy(_pq.invert().multiply(_hq));
   }
 
   /** Take him out of the world. */
@@ -862,6 +1057,7 @@ export class Person {
         this.armBase.set(b, { pre, post: b.quaternion.clone() });
       }
     }
+    this.lookAtEyes(dt);
     const hand = this.held && this.bones.RightHand;
     if (hand) {
       this.root.updateMatrixWorld(true);

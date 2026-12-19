@@ -40,7 +40,7 @@ const OTHER: Row[] = [
   { keys: 'T', label: { he: 'תרחיש: קחו אותי לשם', en: 'Scenario: take me there' } },
   { keys: { he: 'קליק ימני / Alt', en: 'Right click / Alt' }, label: { he: 'מעבר בין הסתכלות סביב לבין סמן עכבר ללחיצה על כפתורים. קליק ימני גם סוגר הסבר פתוח', en: 'Switch between looking around and a mouse cursor for clicking buttons. A right click also closes an open explanation' } },
   { keys: 'Caps Lock', label: { he: 'ריצה תמידית (כבו כדי ללכת)', en: 'Always run (turn off to walk)' } },
-  { keys: 'Esc', label: { he: 'סגירת הסבר, מפה או רשימה פתוחים. אם אין כזה: בחירת תרחיש (והשתקה)', en: 'Close an open explanation, map or list. If none is open: choose a scenario (sound pauses)' } },
+  { keys: 'Esc', label: { he: 'סגירת הסבר, מפה או רשימה פתוחים. אם אין כזה: תפריט ההפסקה (ושוב Esc כדי להמשיך)', en: 'Close an open explanation, map or list. If none is open: the pause menu (Esc again to go on)' } },
 ];
 
 const T = {

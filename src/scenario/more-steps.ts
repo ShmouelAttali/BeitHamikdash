@@ -11,6 +11,7 @@ import { bowDown, leviimPlay } from '../world/crowds';
 import type { Helpers } from './helpers';
 import type { Sources } from './sources';
 import { addPerson, Person } from '../world/people';
+import { yomKippur } from './yom-kippur';
 
 /**
  * The steps of the other quests, built on the places and props of the morning Tamid:
@@ -86,6 +87,10 @@ export interface MoreKit {
   /** The second ma'arachah (for the ketoret coals, and the levonah on Shabbat), and where to stand by it. */
   second: Vector3;
   secondSpot: Spot;
+  /** Open the great gate of the Heichal (it is shut at night). */
+  openHeichal: () => void;
+  /** Let the Kohen Gadol into the Kodesh HaKodashim (Yom Kippur), or not. */
+  allowKodesh: (on: boolean) => void;
 }
 
 /** A map point as a Spot on the floor. */
@@ -94,7 +99,7 @@ function w2s(p: { x: number; z: number; yaw: number } | undefined, Lo: TamidWorl
   return { x: p.x, z: p.z, y: NaN, yaw: p.yaw };
 }
 
-export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; update: () => void } {
+export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; update: (dt: number) => void } {
   /** The person who brought the korban being offered now (korbanot-day.ts), if any. */
   let owner: OwnerHook | null = null;
   const { life, L, S, wp, find, props, mizbeach, fire, topY, y0, cx, cz, spots: P, lamb } = k;
@@ -455,6 +460,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
     ),
   ];
+  built.push(...bein);
 
   // ---------- Shabbat ----------
   const shabbat: StepDef[] = [
@@ -1093,12 +1099,19 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   });
   built.push(...korbanot, ...life2);
 
+  // ---------- Yom Kippur (yom-kippur.ts) ----------
+  const yk = yomKippur({ k, step, onFire, twoThatAreFour, holdMizrak, innerKarnot, karnot, parochetAt, westPool, mikveh });
+
   return {
-    steps: [...bein, ...shabbat, ...korbanot, ...life2, ...day.steps],
+    steps: [...bein, ...shabbat, ...korbanot, ...life2, ...day.steps, ...yk.steps],
     reset: () => {
       reset();
       day.reset();
+      yk.reset();
     },
-    update: day.update,
+    update: (dt: number) => {
+      day.update();
+      yk.update(dt);
+    },
   };
 }

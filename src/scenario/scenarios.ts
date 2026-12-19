@@ -60,6 +60,31 @@ const sunOf = (id: string): SunAt | null => {
   return null;
 };
 
+/** Yom Kippur in the Rambam's order (Avodat Yom HaKippurim 4:1–2): yom-kippur.ts. */
+export const YOM_KIPPUR = [
+  'yk-erev', 'yk-night',
+  // golden garments
+  'yk-t1', 'yk-shechita', 'yk-ketoret1', 'yk-neirot', 'yk-haktarah', 'yk-musaf1',
+  // white
+  'yk-t2', 'yk-vidui1', 'yk-goralot', 'yk-vidui2', 'yk-ketoret2', 'yk-dam-par', 'yk-dam-sair', 'yk-parochet', 'yk-hazahav', 'yk-azazel', 'yk-eimurim', 'yk-kriah',
+  // golden
+  'yk-t3', 'yk-musaf2', 'yk-tamid2', 'yk-haktarah2',
+  // white
+  'yk-t4', 'yk-hotzaah',
+  // golden
+  'yk-t5', 'yk-ketoret3', 'yk-neirot3',
+  'yk-home',
+];
+/** The sky through the day: erev Yom Kippur at sunset, the night, then dawn to nightfall. */
+const YK_SUN: Record<string, SunAt> = {
+  'yk-erev': [6, 262], 'yk-night': [-20, 330],
+  'yk-t1': [-4, 100], 'yk-shechita': [1, 102], 'yk-ketoret1': [4, 104], 'yk-neirot': [7, 106], 'yk-haktarah': [10, 108], 'yk-musaf1': [16, 112],
+  'yk-t2': [24, 118], 'yk-vidui1': [28, 122], 'yk-goralot': [32, 127], 'yk-vidui2': [36, 132], 'yk-ketoret2': [40, 138], 'yk-dam-par': [44, 145],
+  'yk-dam-sair': [47, 152], 'yk-parochet': [50, 160], 'yk-hazahav': [52, 168], 'yk-azazel': [53, 178], 'yk-eimurim': [53, 186], 'yk-kriah': [51, 195],
+  'yk-t3': [48, 203], 'yk-musaf2': [44, 210], 'yk-tamid2': [34, 228], 'yk-haktarah2': [30, 233],
+  'yk-t4': [24, 240], 'yk-hotzaah': [20, 244], 'yk-t5': [15, 249], 'yk-ketoret3': [11, 253], 'yk-neirot3': [7, 257], 'yk-home': [-3, 266],
+};
+
 export const SCENARIOS: Scenario[] = [
   {
     id: 'weekday',
@@ -123,9 +148,15 @@ export const SCENARIOS: Scenario[] = [
     ),
     length: L('כשעה', 'About an hour'),
     role: 'kohenGadol',
-    steps: () => [],
-    sun: () => FREE_SUN,
-    done: L('', ''),
+    steps: () => [...YOM_KIPPUR],
+    startAt: 'lishkat-haeitz',
+    day: () => new Date().getDay(),
+    sun: (id) => YK_SUN[id] ?? FREE_SUN,
+    done: L('🤍 גמר חתימה טובה! יצאתם בשלום מן הקודש', '🤍 May you be sealed for good! You came out of the Kodesh in peace'),
+    doneSub: L(
+      'עשיתם את כל עבודת יום הכיפורים: חמש טבילות, שלושה וידויים, הגורלות, הקטורת ודם הפר והשעיר לפני ולפנים, והשעיר המשתלח. ועכשיו, כמו הכהן הגדול, עושים יום טוב לאוהבים.',
+      'You did the whole avodah of Yom Kippur: five immersions, three vidduyim, the lots, the ketoret and the blood of the par and the goat in the innermost place, and the goat sent away. And now, like the Kohen Gadol, a celebration with your friends.',
+    ),
   },
   {
     id: 'pesach',

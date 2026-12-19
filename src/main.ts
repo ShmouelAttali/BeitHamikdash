@@ -3,7 +3,7 @@ import { Box3, Object3D, Timer } from 'three';
 import { Stage } from './engine/stage';
 import { PlayerBody } from './engine/player-body';
 import { loadModels, updateModelAnimations } from './world/models';
-import { afterPeopleAnimation, updatePeople } from './world/people';
+import { afterPeopleAnimation, setPeopleGaze, updatePeople } from './world/people';
 import * as peopleKit from './world/people';
 import { buildCrowds } from './world/crowds';
 import { mergeStatic } from './engine/merge-static';
@@ -32,6 +32,8 @@ import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { loadPhotos } from './world/photoTextures';
 import { loadDone, loadFailed, loadProgress, loadStep } from './ui/loading';
 import { Intro } from './ui/intro';
+import { addPauseMenu, setFrozen } from './ui/pause-menu';
+import { lang } from './ui/i18n';
 
 const container = document.getElementById('app')!;
 const probe = document.createElement('canvas').getContext('webgl2');
@@ -55,11 +57,13 @@ const adaptive = new AdaptiveResolution((s) => {
 const player = new PlayerController(stage.camera, stage.renderer.domElement);
 const touch = isTouchDevice();
 const life = new Experience(stage.scene, stage.camera, player);
+setPeopleGaze(() => life.eye);
 
 /** Leave the start screen and walk (a scenario was chosen, or back to the one running). */
 const play = () => {
   intro?.end();
   hud.showOverlay(false);
+  pause.setMode('play');
   life.start();
   player.enabled = true;
   sticks?.show(true);
@@ -100,32 +104,68 @@ life.audio
   .then(() => setTrumpetSample(life.audio.buffer('chatzotzrah')))
   .catch(() => {});
 
+/** The start screen (choosing a scenario). Only reached at the start, or by "Exit to the main screen". */
 const showMenu = () => {
+  pause.setMode('main');
   player.enabled = false;
   hud.showOverlay(true);
   life.audio.setPaused(true); // the menu is quiet
 };
+// filled in once the scenarios are built
+let leaveScenario: () => void = showMenu;
+let voiceCtl: { enabled: boolean; canSpeak: () => boolean } | undefined;
+/** The pause menu (Esc, or ⏸ on phones): the game stands still behind it. */
+const pause = addPauseMenu({
+  freeze: (on) => {
+    setFrozen(on);
+    player.enabled = !on;
+    life.audio.setPaused(on || document.hidden);
+    sticks?.show(!on);
+    if (typeof speechSynthesis !== 'undefined') {
+      if (on) speechSynthesis.pause();
+      else speechSynthesis.resume();
+    }
+  },
+  onResume: () => {
+    if (!touch && !cursor?.isFree()) player.lockPointer();
+  },
+  onExit: () => {
+    setFrozen(false);
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.resume();
+    leaveScenario();
+  },
+  voice: {
+    get enabled() {
+      return voiceCtl?.enabled ?? false;
+    },
+    set enabled(v: boolean) {
+      if (voiceCtl) voiceCtl.enabled = v;
+    },
+    canSpeak: () => !!voiceCtl?.canSpeak(),
+  },
+});
 const cursor = touch
   ? null
   : setupFreeCursor({
       canvas: stage.renderer.domElement,
-      playing: () => player.enabled,
+      playing: () => pause.mode() !== 'main',
       lock: () => player.lockPointer(),
-      showMenu,
+      pause: () => pause.open(),
     });
+// Switching to another window also lets the mouse go: that only stops the looking around
+// ("click to look around" shows), it never opens a menu. Esc (the browser keeps it while the
+// mouse is captured, and only lets the mouse go) opens the pause menu.
+let lastBlur = -1e9;
+addEventListener('blur', () => (lastBlur = performance.now()));
 document.addEventListener('pointerlockchange', () => {
-  // a window (info card, map, list) let the mouse go: keep playing, no menu
-  if (cursor?.isFree()) return;
-  if (!touch && document.pointerLockElement !== stage.renderer.domElement) {
-    player.enabled = false;
-    hud.showOverlay(true);
-    life.audio.setPaused(true); // the menu is quiet
-  }
+  if (touch || cursor?.isFree() || cursor?.ownExit() || document.pointerLockElement === stage.renderer.domElement) return;
+  if (pause.mode() !== 'play') return;
+  if (document.hasFocus() && performance.now() - lastBlur > 400) pause.open();
 });
 // no sound from a hidden tab either
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) life.audio.setPaused(true);
-  else if (player.enabled || touch || intro?.active) life.audio.setPaused(false);
+  else if (pause.mode() === 'play' || intro?.active) life.audio.setPaused(false);
 });
 
 // Build the world on the next frame so the title screen paints first.
@@ -231,6 +271,8 @@ requestAnimationFrame(async () => {
     },
     sun: (at) => daylight.set(at[0], at[1]),
   });
+  leaveScenario = tamid.leave;
+  voiceCtl = { get enabled() { return tamid.voice.enabled; }, set enabled(v) { tamid.voice.enabled = v; }, canSpeak: () => tamid.voice.canSpeak(lang()) };
   Object.assign(window, { guide, tamid, __Box3: Box3 });
   // The player's own body (legs and feet when looking down): a Kohen in the white garments.
   // Shown in free roam and as a Kohen; a Levi, Yisrael or the Kohen Gadol dress differently.
@@ -275,6 +317,11 @@ requestAnimationFrame(async () => {
   stage.renderer.setAnimationLoop(() => {
     timer.update();
     const dt = timer.getDelta();
+    if (pause.mode() === 'pause') {
+      // the game stands still behind the pause menu
+      stage.render();
+      return;
+    }
     if (intro?.active) intro.update(dt); // the opening flies the camera
     else player.update(dt);
     life.update(dt);
@@ -303,5 +350,5 @@ requestAnimationFrame(async () => {
 });
 
 // Handy for debugging in the browser console.
-Object.assign(window, { stage, player, life, daylight, intro });
+Object.assign(window, { stage, player, life, daylight, pause, intro });
 export {};

@@ -118,7 +118,8 @@ export class PlayerController {
   }
 
   lockPointer(): void {
-    this.dom.requestPointerLock?.();
+    // the browser may refuse for a moment after Esc; "click to look around" shows then
+    void Promise.resolve(this.dom.requestPointerLock?.()).catch(() => {});
   }
 
   /**

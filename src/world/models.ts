@@ -30,6 +30,8 @@ export const MODELS = {
   'yisrael-man-lod': { height: 3.0, yaw: Math.PI / 2 },
   'yisrael-woman-lod': { height: 2.85, yaw: Math.PI / 2 },
   kohen: { height: 3.05, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
+  par: { height: 2.9, yaw: Math.PI / 2 }, // a young bull, ~1.3 m at the shoulder (rigged, faces +Z in the file): the Kohen Gadol's par on Yom Kippur
+  seir: { height: 2, yaw: Math.PI / 2 }, // a he-goat, ~0.8 m at the shoulder (rigged, faces +Z): the goats of Yom Kippur
   'kohen-lod': { height: 3.05, yaw: Math.PI / 2 }, // the same Kohen at 1,800 triangles, for crowds (scripts/lod.mjs)
 } as const satisfies Record<string, { height: number; yaw: number; tint?: number }>;
 
@@ -115,7 +117,9 @@ const CHILD: Record<string, string> = {
   LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase',
   RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', RightFoot: 'RightToeBase',
 };
-const FOLLOWS: Record<string, string> = { LeftHand: 'LeftForeArm', RightHand: 'RightForeArm', Head: 'neck', LeftToeBase: 'LeftFoot', RightToeBase: 'RightFoot' };
+// The head keeps its own rest (no correction): both rests hold it upright and looking ahead, and
+// taking the neck's correction tipped every head down (the user saw everyone looking at the floor).
+const FOLLOWS: Record<string, string> = { LeftHand: 'LeftForeArm', RightHand: 'RightForeArm', LeftToeBase: 'LeftFoot', RightToeBase: 'RightFoot' };
 const peopleClips = new Map<string, AnimationClip | null>();
 
 /** One of the people's motions (e.g. 'Idle_Loop') for a rigged person model, or null. */

@@ -1,5 +1,6 @@
 import type { Label } from '../engine/interact';
 import { lang } from '../ui/i18n';
+import { isFrozen } from '../ui/pause-menu';
 
 /**
  * Talking with the people in the Mikdash: a speech bubble at the bottom of the screen with
@@ -97,7 +98,9 @@ export class Talk {
       if (!answers.length) {
         this.el.addEventListener('click', () => this.finish(null), { once: true });
         // long enough to read it: about 14 letters a second, at least 3 seconds
-        this.timer = window.setTimeout(() => this.finish(null), Math.max(3000, (text.length / 11) * 1000 + 1500));
+        // (it waits while the game is paused)
+        const next = () => (isFrozen() ? (this.timer = window.setTimeout(next, 400)) : this.finish(null));
+        this.timer = window.setTimeout(next, Math.max(3000, (text.length / 11) * 1000 + 1500));
       }
     });
   }

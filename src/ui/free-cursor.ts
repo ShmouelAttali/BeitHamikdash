@@ -2,20 +2,23 @@
  * On a computer the mouse is captured for looking around. Whenever a window
  * opens (an info card, the map, the keys list) the mouse is let go so its buttons can be clicked, without showing
  * the pause menu. When the last window closes the mouse is captured again.
- * Esc (or a right-click) closes the open window; with no window open, Esc goes to the menu.
+ * Esc (or a right-click) closes the open window; with no window open, Esc opens the pause menu.
  */
 
 import { lang, onLangChange } from './i18n';
 
 // a question someone asks (src/scenario/talk.ts) waits for a click on an answer
-const PANELS = ['.info-card', '.map-modal', '.keys-panel', '.talk.ask'];
+// The pause menu comes last: a window opened from it (the map, the keys) closes before it does.
+const PANELS = ['.info-card', '.map-modal', '.keys-panel', '.talk.ask', '.pause-menu'];
 
 function visible(el: Element | null): el is HTMLElement {
   return !!el && !(el as HTMLElement).hidden && !el.classList.contains('hidden') && getComputedStyle(el).display !== 'none';
 }
 
-export function openPanel(): HTMLElement | null {
+/** The open window, if any. `closable`: leave out a question, which waits for its answer. */
+export function openPanel(closable = false): HTMLElement | null {
   for (const sel of PANELS) {
+    if (closable && sel === '.talk.ask') continue;
     const el = [...document.querySelectorAll(sel)].find(visible);
     if (el) return el as HTMLElement;
   }
@@ -37,11 +40,11 @@ export interface FreeCursorHooks {
   /** The game is running (not on the title / pause menu). */
   playing: () => boolean;
   lock: () => void;
-  /** Show the pause menu (used when the mouse can't be captured again). */
-  showMenu: () => void;
+  /** Open the pause menu. */
+  pause: () => void;
 }
 
-export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
+export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean; ownExit: () => boolean } {
   let free = false;
   const check = () => {
     if (!h.playing()) return;
@@ -89,33 +92,42 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
     'keydown',
     (e) => {
       if (e.code !== 'Escape' || !h.playing()) return;
-      const p = openPanel();
-      if (p) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        closePanel(p);
-      } else if (document.pointerLockElement !== h.canvas) {
-        h.showMenu();
-      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      // Some browsers also send the Esc that let the mouse go: it was handled already (below / main.ts)
+      const pm = document.querySelector<HTMLElement>('.pause-menu');
+      const opened = pm && !pm.hidden ? Number(pm.dataset.openedAt ?? 0) : 0;
+      if (performance.now() - Math.max(opened, escClosedAt) < 350) return;
+      // a question doesn't close: it waits for its answer behind the pause menu
+      const p = openPanel(true);
+      if (p) closePanel(p); // closing the pause menu goes back to the game
+      else h.pause(); // (opening it lets the mouse go)
     },
     true,
   );
   // Tell our own releases of the mouse (a window opening, Alt, the map key) from the browser's (Esc).
   const exit = document.exitPointerLock.bind(document);
-  let ownExit = -1e9;
+  let ownExit = false;
+  let lastOwn = false;
   document.exitPointerLock = () => {
-    ownExit = performance.now();
+    if (document.pointerLockElement) ownExit = true; // until the mouse is let go
     exit();
   };
   let escClosed = false;
+  let escClosedAt = -1e9;
   document.addEventListener('pointerlockchange', () => {
-    if (document.pointerLockElement || !h.playing() || !document.hasFocus()) return;
-    if (performance.now() - ownExit < 600) return;
-    const p = openPanel();
-    if (!p) return; // nothing to close: Esc goes to the menu as usual
+    if (document.pointerLockElement) return;
+    const own = ownExit;
+    ownExit = false;
+    lastOwn = own;
+    if (own || !h.playing() || !document.hasFocus()) return;
+    const p = openPanel(true);
+    // nothing to close: Esc opens the pause menu (main.ts); and the pause menu itself stays open
+    if (!p || p.matches('.pause-menu')) return;
     closePanel(p);
     // keep playing: a click on the scene captures the mouse again
     escClosed = true;
+    escClosedAt = performance.now();
     setTimeout(() => (escClosed = false), 0);
   });
 
@@ -152,6 +164,7 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       e.preventDefault();
       // a right-click closes an explanation (or the map, or the keys) and goes back to looking around
+      if (document.querySelector('.pause-menu:not([hidden])')) return; // the pause menu has its own buttons
       const p = openPanel();
       if (p) {
         if (p.matches('.talk.ask')) return; // a question waits for an answer
@@ -190,5 +203,6 @@ export function setupFreeCursor(h: FreeCursorHooks): { isFree: () => boolean } {
     setTimeout(() => (tip.hidden = true), 6000);
   }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
 
-  return { isFree: () => free || cursor || escClosed || !!openPanel() };
+  /** ownExit: the last time the mouse was let go, it was this code's doing (not Esc). */
+  return { isFree: () => free || cursor || escClosed || !!openPanel(), ownExit: () => lastOwn };
 }

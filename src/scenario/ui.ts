@@ -14,7 +14,6 @@ const U = {
   there: { he: '📍 קחו אותי לשם', en: '📍 Take me there' },
   skip: { he: '⏭ דלגו', en: '⏭ Skip' },
   next: { he: 'הבא ◂', en: 'Next ▸' },
-  stop: { he: 'יציאה מהתרחיש (נשמר)', en: 'Leave the scenario (saved)' },
   more: { he: 'מה קורה כאן?', en: 'What happens here?' },
   amot: { he: 'אמות', en: 'amot' },
   here: { he: 'הגעתם!', en: "You're here!" },
@@ -23,10 +22,6 @@ const U = {
   say: { he: 'הקראה', en: 'Read aloud' },
   voiceOn: { he: 'הקראה בקול: פועלת', en: 'Reading aloud: on' },
   voiceOff: { he: 'הקראה בקול: כבויה', en: 'Reading aloud: off' },
-  noVoice: {
-    he: '🔇 לא מצאתי במכשיר קול עברי, אז ייתכן שלא תשמעו הקראה. בווינדוס: הגדרות ← זמן ושפה ← דיבור ← הוספת קולות ← עברית. באנדרואיד: הגדרות ← נגישות ← המרת טקסט לדיבור ← Google ← התקנת נתוני קול ← עברית.',
-    en: '🔇 No voice for this language was found on this device, so you may not hear the reading. Windows: Settings → Time & language → Speech → Add voices. Android: Settings → Accessibility → Text-to-speech → Google → Install voice data.',
-  },
   watching: { he: '👀 צופים', en: '👀 Watching' },
 } as const;
 
@@ -67,7 +62,6 @@ export function addScenarioUi(
   }
   let showAbout = !isTouchDevice();
 
-  let warned = false;
   let lastHint = '';
   const hintText = (s: ScenarioState): string => {
     const h = s.sub?.hint;
@@ -94,18 +88,12 @@ export function addScenarioUi(
       const st = s.part ?? s.step;
       const q = o.quote(st.id);
       const v = o.voice;
-      const canVoice = typeof speechSynthesis !== 'undefined';
-      // once per visit: say so if the device lists no voice for the language
-      if (canVoice && v.enabled && !v.canSpeak(lang()) && !warned && performance.now() > 6000) {
-        warned = true;
-        runner.onSay?.(U.noVoice, 'note');
-      }
+      const canVoice = v.available;
       card.innerHTML = `
         <div class="head">
-          <span title="${t(r.garments)}">${r.icon} ${t(r.name)}${s.watching ? ` · ${t(U.watching)}` : ''}</span>
+          <span title="${t(s.step.garments ?? r.garments)}">${r.icon} ${t(r.name)}${s.watching ? ` · ${t(U.watching)}` : ''}</span>
           <span class="n">${s.count > 1 ? `${t(U.step)} ${s.pos + 1} ${t(U.of)} ${s.count}` : ''}</span>
           ${canVoice ? `<button data-a="voice" class="x" title="${t(v.enabled ? U.voiceOn : U.voiceOff)}" aria-label="${t(v.enabled ? U.voiceOn : U.voiceOff)}">${v.enabled ? '🔈' : '🔇'}</button>` : ''}
-          <button data-a="stop" class="x" title="${t(U.stop)}" aria-label="${t(U.stop)}">✖</button>
         </div>
         ${s.count > 1 ? `<div class="bar"><i style="width:${((s.pos + (s.watching ? 0.5 : 0)) / s.count) * 100}%"></i></div>` : ''}
         ${run ? `<div class="quest">${run.icon} ${t(run.title)}</div>` : ''}
@@ -119,7 +107,7 @@ export function addScenarioUi(
           ${runner.where() ? `<button data-a="there">${t(U.there)}${key('T')}</button>` : ''}
           ${s.watching ? `<button data-a="next" class="go">${t(U.next)}${key('N')}</button>` : `<button data-a="next">${t(U.skip)}${key('N')}</button>`}
         </div>
-        ${r.id === 'kohen' || r.id === 'kohenGadol' ? `<div class="garments">👘 ${t(r.garments)}</div>` : ''}`;
+        ${r.id === 'kohen' || r.id === 'kohenGadol' ? `<div class="garments">👘 ${t(s.step.garments ?? r.garments)}</div>` : ''}`;
     }
     card.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
       b.addEventListener('click', () => {
