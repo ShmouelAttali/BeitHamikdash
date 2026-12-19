@@ -62,6 +62,8 @@ export interface StepDef {
   watchText?: Label;
   /** Tools (src/engine/tools) used in this step. Outside it they stay on their stands. */
   tools?: string[];
+  /** What the Kohen wears in this step, if not the role's own garments (the Kohen Gadol on Yom Kippur). */
+  garments?: Label;
 }
 
 /** What a run is called on the step card and the "done" card (the scenario being played). */

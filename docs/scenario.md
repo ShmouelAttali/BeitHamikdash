@@ -54,6 +54,18 @@ The outgoing mishmar's last Shabbat, following Rambam Temidin uMusafin 4:9-12, 5
 - `sh-bazichin`: the old levonah from the gold table, burnt on the second ma'arachah (Rambam 2:8).
 - `lm-eat`: six loaves each (Rambam 4:12, not R. Yehudah's 7/5); you take your share on the south.
 
+## Yom Kippur (scenario 3)
+
+The Kohen Gadol, in `yom-kippur.ts`, in the Rambam's order (Avodat Yom HaKippurim 2:1-2, 4:1-2); `YOM_KIPPUR` in scenarios.ts lists the 30 steps, `YK_SUN` the sky from sunset on the eve to nightfall.
+
+- Each step names what he wears (`StepDef.garments`, shown on the card): ordinary clothes, the 8 golden or the 4 white garments, his own.
+- Five immersions (`tevilah()`): the first in the mikveh of Beit HaMoked (it may be outside the holy place, Rambam 2:3), the rest on the roof of Lishkat HaParvah, up the stair in Lishkat HaMedichin. A linen sheet is spread each time, and a Kohen pours from a golden kiton for each washing (2:5).
+- The everyday steps he does are wrapped with `as()`: the morning Tamid, ketoret, lamps (all 7, from Beit HaShemaniyah), parts; in the afternoon `ba-shechita`, `ba-haktarah`, `ba-ketoret`, `ba-neirot`.
+- The par and the goats are Meshy models (`public/models/par.glb`, `seir.glb`, rigged with a walk); `Beast` walks them. The goat to be sent away is always `seirB`.
+- Into the Kodesh HaKodashim through the engine's Parochet passage; `allowKodesh(true)` lifts the zone rule for the Kohen Gadol only during those steps. The machta and the kaf stay on the Even HaShetiya, with the smoke (sprites), until `yk-hotzaah`.
+- Every sprinkling is counted "one, one and one…" (Yoma 5:3); marks stay before the Even HaShetiya, on the Parochet and on the golden Mizbeach.
+- ASSUMPTIONS: the kalpi east of the rings, the two golden stands by the Parochet, the fourth step counted from the bottom of the Ulam steps, the reading in the middle of Ezrat Nashim, the oath on the ground floor of Beit Avtinas (its upper room isn't built).
+
 ## People
 
 The player does every avodah; other people fill the Mikdash around them. They are five

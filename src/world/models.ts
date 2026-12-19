@@ -30,6 +30,8 @@ export const MODELS = {
   'yisrael-man-lod': { height: 3.0, yaw: Math.PI / 2 },
   'yisrael-woman-lod': { height: 2.85, yaw: Math.PI / 2 },
   kohen: { height: 3.05, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
+  par: { height: 2.9, yaw: Math.PI / 2 }, // a young bull, ~1.3 m at the shoulder (rigged, faces +Z in the file): the Kohen Gadol's par on Yom Kippur
+  seir: { height: 2, yaw: Math.PI / 2 }, // a he-goat, ~0.8 m at the shoulder (rigged, faces +Z): the goats of Yom Kippur
   'kohen-lod': { height: 3.05, yaw: Math.PI / 2 }, // the same Kohen at 1,800 triangles, for crowds (scripts/lod.mjs)
 } as const satisfies Record<string, { height: number; yaw: number; tint?: number }>;
 

@@ -1313,6 +1313,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   // hide the props until a scenario starts (the doors stay as the model has them)
   deshen.visible = lamb.visible = parts.visible = tableParts.visible = machtaStand.stand.visible = false;
 
+  let kodeshOpen = false;
   const zones: Zones = {
     forbidden: (r: Role, x: number, z: number) => {
       const inAzara = z > Lo.ZN && z < Lo.ZS;
@@ -1324,6 +1325,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
             : L('רק כהנים נכנסים לעזרת הכהנים. ישראל עומדים בעזרת ישראל', 'Only Kohanim may go into Ezrat Kohanim. A Yisrael stands in Ezrat Yisrael');
         return null;
       }
+      // on Yom Kippur the Kohen Gadol goes in (yom-kippur.ts opens it for the steps that need it)
+      if (r === 'kohenGadol' && kodeshOpen) return null;
       if (x > Lo.kkWest && x < Lo.kkEast && Math.abs(z - Lo.C) < Lo.innerHalf)
         return L('לקודש הקודשים נכנס רק הכהן הגדול, ורק ביום הכיפורים', 'Only the Kohen Gadol goes into the Kodesh HaKodashim, and only on Yom Kippur');
       return null;
@@ -1341,6 +1344,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     }, tableParts, blood: { neCorner, swCorner, neMarks, swMarks, pool },
     tendLamps, trumpets, sound,
     bringLamb, nesech, helpers, src, gazit, second, secondSpot,
+    openHeichal: () => openHeichal(),
+    allowKodesh: (on: boolean) => (kodeshOpen = on),
   });
   steps.push(...more.steps);
   const resetAll = () => {
@@ -1354,7 +1359,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     reset: resetAll,
     update: (dt) => {
       update(dt);
-      more.update();
+      more.update(dt);
     },
   };
 }
