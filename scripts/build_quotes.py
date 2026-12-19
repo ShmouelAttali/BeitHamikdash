@@ -25,6 +25,7 @@ WORKS = {
     'Tamid': ('Mishnah/Seder Kodashim/Mishnah Tamid', 'משנה תמיד', 'Mishnah Tamid'),
     'DivreiHayamimB': ('Tanakh/Writings/II Chronicles', 'דברי הימים ב', 'II Divrei HaYamim'),
     'Yoma': ('Mishnah/Seder Moed/Mishnah Yoma', 'משנה יומא', 'Mishnah Yoma'),
+    'Pesachim': ('Mishnah/Seder Moed/Mishnah Pesachim', 'משנה פסחים', 'Mishnah Pesachim'),
 }
 
 # step ids, place (work chapter:verse), first words, last words, English
@@ -94,6 +95,13 @@ LINES = [
     (['yk-t4'], 'Vayikra 16:23', 'ובא אהרן', 'והניחם שם', 'Aharon shall come into the Ohel Moed and take off the linen garments that he wore when he went into the Kodesh, and leave them there.'),
     (['yk-hotzaah'], 'Yoma 7:4', 'נכנס להוציא', 'המחתה', 'He went in to bring out the kaf and the machta.'),
     (['yk-home'], 'Yoma 7:4', 'הביאו לו בגדי עצמו', 'מן הקדש', 'They brought him his own clothes and he put them on; they walked him to his house, and he made a celebration for his friends, for having come out of the Kodesh in peace.'),
+    # erev Pesach
+    (['p-bechirah'], 'Shemot 12:5', 'שה תמים', 'תקחו', 'Your lamb shall be without blemish, a male in its first year; take it from the sheep or from the goats.'),
+    (['p-tamid'], 'Pesachim 5:1', 'בערבי פסחים', 'בשמנה ומחצה', 'On the eve of Pesach the Tamid was slaughtered at seven and a half hours and offered at eight and a half.'),
+    (['p-kat'], 'Pesachim 5:5', 'נכנסה כת הראשונה', 'הריעו ותקעו', 'The first group went in, the Azara was filled, and the doors of the Azara were locked. They blew tekiah, teruah, tekiah.'),
+    (['p-shechita'], 'Pesachim 5:6', 'שחט ישראל', 'כנגד היסוד', 'A Yisrael slaughtered and the Kohen received; he gave it to his fellow and his fellow to his fellow; the Kohen nearest the Mizbeach threw it once opposite the yesod.'),
+    (['p-hafshatah'], 'Pesachim 5:9', 'וכל מי שאין לו מקום', 'ותולה ומפשיט', 'Whoever had no place to hang and flay: thin smooth poles were there; he put it on his shoulder and his friend\'s shoulder, hung it and flayed it.'),
+    (['p-yetziah'], 'Shemot 12:8', 'ואכלו את הבשר', 'יאכלהו', 'They shall eat the meat on this night, roasted over fire, with matzot; with bitter herbs they shall eat it.'),
 ]
 
 NAME = re.compile('י[֑-ׇ]*ה[֑-ׇ]*ו[֑-ׇ]*ה[֑-ׇ]*')

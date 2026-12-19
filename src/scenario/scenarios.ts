@@ -85,6 +85,12 @@ const YK_SUN: Record<string, SunAt> = {
   'yk-t4': [24, 240], 'yk-hotzaah': [20, 244], 'yk-t5': [15, 249], 'yk-ketoret3': [11, 253], 'yk-neirot3': [7, 257], 'yk-home': [-3, 266],
 };
 
+/** Erev Pesach (pesach.ts): from just after midday to the end of the afternoon. */
+export const PESACH = ['p-bechirah', 'p-tamid', 'p-kat', 'p-shechita', 'p-hafshatah', 'p-yetziah'];
+const PESACH_SUN: Record<string, SunAt> = {
+  'p-bechirah': [55, 200], 'p-tamid': [48, 215], 'p-kat': [40, 228], 'p-shechita': [36, 234], 'p-hafshatah': [30, 240], 'p-yetziah': [18, 250],
+};
+
 export const SCENARIOS: Scenario[] = [
   {
     id: 'weekday',
@@ -167,11 +173,17 @@ export const SCENARIOS: Scenario[] = [
       'ערב פסח: בוחרים שה, נכנסים לעזרה בכת הראשונה, שוחטים בזמן שהלויים קוראים את ההלל, תולים ומפשיטים, ויוצאים לצלות את הפסח.',
       'Erev Pesach: choose a lamb, go into the Azara with the first group, slaughter it while the Levi\'im sing Hallel, hang it and flay it, and go out to roast the Pesach.',
     ),
-    length: L('כ־30 דקות', 'About 30 minutes'),
+    length: L('כ־20 דקות', 'About 20 minutes'),
     role: 'yisrael',
-    steps: () => [],
-    sun: () => FREE_SUN,
-    done: L('', ''),
+    steps: () => [...PESACH],
+    startAt: 'pesach-start',
+    day: () => 2, // a weekday (erev Pesach on Shabbat goes otherwise: Rambam Korban Pesach 1:17)
+    sun: (id) => PESACH_SUN[id] ?? FREE_SUN,
+    done: L('🐑 חג שמח! הפסח בידיכם, ואתם בדרך הביתה', '🐑 Chag sameach! Your Pesach is in your hands, and you are on your way home'),
+    doneSub: L(
+      'בלילה, בירושלים, צולים את הפסח שלם על האש, ואוכלים אותו עם החבורה, עם מצות ומרורים: "ואכלו את הבשר בלילה הזה, צלי אש ומצות, על מרורים יאכלוהו".',
+      'At night, in Yerushalayim, the Pesach is roasted whole over the fire and eaten with the chaburah, with matzot and maror: "They shall eat the meat on this night, roasted over fire, with matzot; with bitter herbs they shall eat it".',
+    ),
   },
 ];
 
