@@ -66,8 +66,8 @@ const KEYS: [number, [number, number, number], [number, number, number]][] = [
   [22.4, [175, 62, -84], [-40, 45, AXIS_Z]], // over Har HaBayit and the Ezrat Nashim
   [24.6, [22, 72, AXIS_Z], [-70, 52, AXIS_Z]], // whoosh: low over the Nikanor gate
   [26, [-14, 62, AXIS_Z], [-79, 86, AXIS_Z]], // over the Mizbeach as the trumpets sound
-  [29.5, [-25, 105, -150], [-88, 72, AXIS_Z]], // rising and pulling back to the north-east
-  [33, [70, 128, -205], [-95, 52, AXIS_Z]], // the whole Mikdash, then into the slow circle
+  [29.5, [-35, 72, -150], [-6, 18, -100]], // swinging round to look back east: the people in Ezrat Yisrael bowing at the trumpets
+  [33, [60, 125, -215], [-85, 50, AXIS_Z]], // the whole Mikdash, then into the slow circle
 ];
 
 function orbitAt(t: number, pos: Vector3, look: Vector3): void {
@@ -100,6 +100,11 @@ export class Intro {
   private titleEl: HTMLDivElement;
   private veil: HTMLDivElement;
   private shown = -1;
+  private revealed = false;
+  /** Called once as the trumpets sound at the reveal (the people in the Azara bow). */
+  onReveal: (() => void) | null = null;
+  /** Called when a scenario starts and the opening is over. */
+  onEnd: (() => void) | null = null;
   private readonly touch: boolean;
   private readonly _p = new Vector3();
   private readonly _l = new Vector3();
@@ -321,6 +326,7 @@ export class Intro {
     this.loopSrc?.stop(stopAt);
     this.music = this.loopSrc = null;
     this.root.remove();
+    this.onEnd?.();
   }
 
   /** Move the camera (call each frame instead of the player's controls while active). */
@@ -336,6 +342,10 @@ export class Intro {
     this.camera.lookAt(this._l);
     this.focus.set(this._l.x, 20, this._l.z);
     if (this.phase === 'fly') this.captions(t);
+    if (this.phase === 'fly' && !this.revealed && t >= T.reveal + 0.3 && t < T.reveal + 3) {
+      this.revealed = true;
+      this.onReveal?.();
+    }
   }
 
   /** The camera at time t: the flight, blended into the circle at its end. */

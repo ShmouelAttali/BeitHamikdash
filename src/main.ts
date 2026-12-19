@@ -252,6 +252,17 @@ requestAnimationFrame(async () => {
   await loadStep('ready');
   // Prepare the shaders now, behind the loading screen, so the first steps don't stutter.
   await stage.renderer.compileAsync(stage.scene, stage.camera).catch(() => {});
+  if (intro) {
+    // For the opening: the Mizbeach's smoke as a tall, thick pillar, rising straight (Avot 5:5),
+    // already full when the flight begins; and at the trumpets all the people in the Azara bow (Tamid 7:3).
+    const fire = stage.scene.getObjectByName('anchor:mizbeach-fire');
+    const pillar = fire ? life.addSmoke(fire, 5, 5, 170) : null;
+    for (let i = 0; i < 80 && pillar; i++) pillar.update(0.2);
+    intro.onEnd = () => {
+      if (pillar) pillar.visible = false;
+    };
+    intro.onReveal = () => crowds?.bowFor(8);
+  }
   hud.setReady();
   loadDone();
   intro?.begin();
