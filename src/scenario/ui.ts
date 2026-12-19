@@ -23,6 +23,10 @@ const U = {
   say: { he: 'הקראה', en: 'Read aloud' },
   voiceOn: { he: 'הקראה בקול: פועלת', en: 'Reading aloud: on' },
   voiceOff: { he: 'הקראה בקול: כבויה', en: 'Reading aloud: off' },
+  noVoice: {
+    he: '🔇 לא מצאתי במכשיר קול עברי, אז ייתכן שלא תשמעו הקראה. בווינדוס: הגדרות ← זמן ושפה ← דיבור ← הוספת קולות ← עברית. באנדרואיד: הגדרות ← נגישות ← המרת טקסט לדיבור ← Google ← התקנת נתוני קול ← עברית.',
+    en: '🔇 No voice for this language was found on this device, so you may not hear the reading. Windows: Settings → Time & language → Speech → Add voices. Android: Settings → Accessibility → Text-to-speech → Google → Install voice data.',
+  },
   watching: { he: '👀 צופים', en: '👀 Watching' },
 } as const;
 
@@ -63,6 +67,7 @@ export function addScenarioUi(
   }
   let showAbout = !isTouchDevice();
 
+  let warned = false;
   let lastHint = '';
   const hintText = (s: ScenarioState): string => {
     const h = s.sub?.hint;
@@ -89,7 +94,12 @@ export function addScenarioUi(
       const st = s.part ?? s.step;
       const q = o.quote(st.id);
       const v = o.voice;
-      const canVoice = v.canSpeak(lang());
+      const canVoice = typeof speechSynthesis !== 'undefined';
+      // once per visit: say so if the device lists no voice for the language
+      if (canVoice && v.enabled && !v.canSpeak(lang()) && !warned && performance.now() > 6000) {
+        warned = true;
+        runner.onSay?.(U.noVoice, 'note');
+      }
       card.innerHTML = `
         <div class="head">
           <span title="${t(r.garments)}">${r.icon} ${t(r.name)}${s.watching ? ` · ${t(U.watching)}` : ''}</span>
