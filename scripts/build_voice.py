@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """
-Record every line the game reads aloud, ahead of time, with Google Cloud Text-to-Speech:
+Record every line the game reads aloud, ahead of time:
 public/voice/<he|en>/<key>.mp3, and public/voice/<lang>/index.json listing them.
+
+Engine "edge" (default): Microsoft's neural voices behind Edge's Read Aloud, through the
+edge-tts package (pip install edge-tts); no account or key. Host speech.platform.bing.com.
+Engine "google": Google Cloud Text-to-Speech (needs a key, see below).
 
 The lines are the step quotes (src/scenario/quotes.ts) and every Hebrew/English pair
 written L('…', '…') in src/scenario/*.ts: what the people say, and the hints the old Kohen
@@ -9,11 +13,12 @@ walking with you says. A line's key is a hash of its words (voiceKey in
 src/scenario/voice.ts, done the same way here), so a changed line simply gets a new file;
 lines with no file are read by the device's own voice.
 
-The API key comes from a network secret the proxy adds to requests for
+For Google, the API key comes from a network secret the proxy adds to requests for
 texttospeech.googleapis.com (header X-Goog-Api-Key), or from GOOGLE_TTS_KEY.
 
     python3 scripts/build_voice.py            # record what is missing
     python3 scripts/build_voice.py --list     # only count the lines
+    python3 scripts/build_voice.py --engine google
     python3 scripts/build_voice.py --prune    # also delete recordings no line uses any more
 """
 import argparse
@@ -37,6 +42,8 @@ VOICES = {
     'en': ['en-US-Chirp3-HD-Charon', 'en-US-Wavenet-D', 'en-US-Standard-D'],
 }
 RATE = {'he': 0.92, 'en': 0.95}
+EDGE_VOICE = {'he': 'he-IL-AvriNeural', 'en': 'en-US-AndrewNeural'}
+EDGE_RATE = {'he': '-8%', 'en': '-5%'}
 
 STR = r"'((?:\\.|[^'\\])*)'|\"((?:\\.|[^\"\\])*)\""
 PAIR = re.compile(r'\bL\(\s*(?:' + STR + r')\s*,\s*(?:' + STR + r')\s*\)', re.S)
@@ -109,11 +116,47 @@ def pick(lang: str) -> str:
     sys.exit(f'no {code} voice among {sorted(have)}')
 
 
+def record_edge(jobs, lang: str) -> None:
+    """jobs: [(text, path)]. A few at a time, retried."""
+    import asyncio
+    import edge_tts
+
+    proxy = os.environ.get('HTTPS_PROXY') or os.environ.get('https_proxy')
+    sem = asyncio.Semaphore(4)
+    done = 0
+
+    async def one(text, path):
+        nonlocal done
+        async with sem:
+            for attempt in range(5):
+                try:
+                    tmp = path.with_suffix('.part')
+                    await edge_tts.Communicate(text, EDGE_VOICE[lang], rate=EDGE_RATE[lang], proxy=proxy).save(str(tmp))
+                    if tmp.stat().st_size < 500:
+                        raise RuntimeError('empty audio')
+                    tmp.replace(path)
+                    break
+                except Exception as e:
+                    if attempt == 4:
+                        print('  FAILED', path.stem, e)
+                        return
+                    await asyncio.sleep(2 ** attempt)
+            done += 1
+            if done % 50 == 0:
+                print(f'  {done}/{len(jobs)}')
+
+    async def run():
+        await asyncio.gather(*(one(t, p) for t, p in jobs))
+
+    asyncio.run(run())
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--prune', action='store_true')
     ap.add_argument('--lang', choices=['he', 'en'], action='append')
+    ap.add_argument('--engine', choices=['edge', 'google'], default='edge')
     a = ap.parse_args()
     all_lines = lines()
     for lang in a.lang or ['he', 'en']:
@@ -124,7 +167,10 @@ def main() -> None:
         print(f'{lang}: {len(want)} lines, {sum(len(t) for t in want.values())} chars, {len(missing)} to record')
         if a.list:
             continue
-        if missing:
+        if missing and a.engine == 'edge':
+            print('  voice', EDGE_VOICE[lang])
+            record_edge([(spoken(want[k], lang), d / f'{k}.mp3') for k in missing], lang)
+        elif missing:
             voice = pick(lang)
             print('  voice', voice)
             for i, k in enumerate(missing):
