@@ -433,7 +433,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       t.state.coals = true;
       const coals = t.model.getObjectByName('coals');
       if (coals) coals.visible = true;
-      life.audio.play('chime', 0.2);
+      life.audio.play('coals', 0.4);
       if (guide.current) guide.set(guide.current.activity, L('הביאו את הגחלים אל ההיכל, אל מזבח הזהב', 'Bring the coals into the Heichal, to the golden Mizbeach'));
     },
   });
@@ -474,7 +474,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       await c.sleep(2600 / (all.length * 2));
     }
     circle.memuneh.faceTowards(away.x, away.z);
-    c.chime(0.4);
+    c.chime(0.4, 'step');
     c.say({ he: `🎉 המספר נפל עליכם! ${won.he}`, en: `🎉 The count stopped on you! ${won.en}` }, 'done');
     for (const k of circle.kohanim) k.raiseHand(false);
     await c.sleep(1800);
@@ -593,7 +593,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const scoop = dip(deshenMachta);
         window.setTimeout(() => (deshenAsh.visible = true), 450);
         await scoop;
-        c.chime(0.2);
+        c.chime(0.2, 'ash');
         c.say(L('המחתה מלאה באפר ובגחלים לוחשות מתוך המערכה', 'The machta is full of ash and glowing coals from inside the fire'));
         const s = c.spot(deshenSpot.x, deshenSpot.y, deshenSpot.z, [1.6, 3.5, 1.6]);
         await c.press(s, L('הנחת האפר על הרצפה', 'Put the ash down on the floor'), L('רדו מהכבש והניחו את האפר על הרצפה, מזרחית לכבש', 'Go down the kevesh and put the ash on the floor, east of the kevesh'), { where: deshenSpot });
@@ -627,7 +627,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         ashPuff(life, tapuachP.clone().setY(topY + 0.3), 2.2, 1800);
         if (tapuach) tapuach.scale.setScalar(1.25);
         rake();
-        c.chime(0.2);
+        c.chime(0.2, 'ash');
         // the logs come from the stack beside the kevesh (sources.ts)
         const ws = S(src.woodSpot.x, src.woodSpot.z, -90);
         await c.press(src.woodStack, L('לקחת גזרי עצים', 'Take some logs'), L('רדו מהמזבח והביאו גזרי עצים מערימת העצים שליד הכבש, ממזרח לו. את העצים בדקו לפני כן בלשכת העצים', 'Go down and bring logs from the woodpile beside the kevesh, on its east side. They were checked first in Lishkat HaEtzim'), { where: ws, range: 7, hit: [2.6, 1.6, 2] });
@@ -641,7 +641,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         });
         freshBig.visible = true;
         c.drop();
-        c.chime(0.2);
+        c.chime(0.2, 'wood');
         const s2 = c.spot(second.x, topY, second.z, [2, 3, 2]);
         await c.press(s2, L('סידור המערכה השנייה', 'Arrange the second ma\'arachah'), L('לכו אל המערכה השנייה, בפינה הדרומית-מערבית, והוסיפו עצים', 'Go to the second ma\'arachah, by the south-west corner, and add wood'), { where: secondSpot, range: 8 });
         freshSmall.visible = true;
@@ -712,7 +712,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         c.carry(cup, { position: new Vector3(0.25, -0.35, -0.7) });
         await c.press(lamb, L('להשקות בכוס הזהב', 'Give it water from the gold cup'), L('השקו את הטלה בכוס הזהב', 'Give the lamb water from the gold cup'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
         c.drop();
-        c.chime(0.2);
+        c.chime(0.2, 'pour');
         await c.press(lamb, L('להוביל את הטלה', 'Lead the lamb'), L('הובילו את הטלה אל בית המטבחיים', 'Lead the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
         lambFollows = true;
         await c.go(ring, L('לכו עם הטלה אל הטבעות, מצפון למזבח', 'Walk with the lamb to the rings, north of the Mizbeach'), 3.5);
@@ -793,7 +793,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         if (c.joined !== 'kuz') {
           await c.go(hazahavSpot, L('היכנסו להיכל, אל מזבח הזהב', 'Go into the Heichal, to the golden Mizbeach'), 3);
           if (hazahav) await c.press(hazahav, L('ניקוי האפר ממזבח הזהב', 'Clear the ash from the golden Mizbeach'), L('הביטו במזבח הזהב ולחצו E', 'Look at the golden Mizbeach and press E'), { where: hazahavSpot, hit: [1.6, 3, 1.6] });
-          c.chime(0.2);
+          c.chime(0.2, 'ash');
         }
         await tendLamps(c, 0, 5);
         await c.sleep(600);
@@ -839,7 +839,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
             splash: 26,
             onLand: () => {
               marks.forEach((m) => m.show(250));
-              c.chime(0.2);
+              c.chime(0.2, 'blood');
             },
           });
         };
@@ -908,7 +908,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const s = c.spot(keveshParts.x, keveshParts.y, keveshParts.z, [4, 2, 4]);
         await c.press(s, L('להניח ולמלוח', 'Lay them down and salt them'), L('הניחו אותם בחצי התחתון של הכבש, בצד המערבי', 'Lay them on the lower half of the kevesh, on the west side'), { where: keveshParts, range: 7 });
         c.drop();
-        c.chime(0.2);
+        c.chime(0.2, 'salt');
         wineJug.visible = true;
         c.say(L('🍷 הכהן התשיעי הביא את כד היין לניסוך מלשכת בית השמניה, והניח אותו לידם', '🍷 The ninth Kohen brought the jug of wine for the nesech from Lishkat Beit HaShemaniyah and set it beside them'), 'done');
         await c.sleep(1500);
@@ -1056,7 +1056,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           look: fire,
         });
         c.drop();
-        c.chime(0.3);
+        c.chime(0.3, 'wood');
         // the segan hands the wine up to the Kohen at the south-west corner (Tamid 7:3)
         wineJug.position.copy(jugTop);
         wineJug.rotation.set(0, 0, 0);

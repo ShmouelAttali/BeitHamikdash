@@ -47,6 +47,9 @@ export class Tools {
    * quests use this so a tool only works in the step of the avodah that uses it).
    */
   canTake?: (tool: Tool) => boolean;
+  /** A tool was taken in hand / put back (for their sounds). */
+  onTaken?: (tool: Tool) => void;
+  onReturned?: (tool: Tool) => void;
 
   /** Be told whenever the held tool changes. */
   subscribe(fn: (held: Tool | null) => void): void {
@@ -117,6 +120,7 @@ export class Tools {
     tool.model.scale.setScalar(h.scale ?? 1);
     this.hands.add(tool.model);
     tool.onTake?.();
+    this.onTaken?.(tool);
     this.changed();
   }
 
@@ -127,6 +131,7 @@ export class Tools {
     this.held = null;
     this.rest(tool);
     tool.onPutBack?.();
+    this.onReturned?.(tool);
     this.changed();
   }
 

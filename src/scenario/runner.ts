@@ -1,3 +1,4 @@
+import type { ActionSound } from '../engine/audio/actions';
 import { Box3, Object3D, Vector3, type Camera, type Mesh } from 'three';
 import { EYE_HEIGHT } from '../engine/controls';
 import type { Experience } from '../engine/experience';
@@ -214,6 +215,7 @@ export class ScenarioRunner {
     }
     if (id !== this.runId) return;
     this.state = { ...this.state!, sub: null, watching: false, finished: true };
+    this.life.audio.play('complete', 0.5); // a happy sound: the whole task is done
     this.beacon.visible = false;
     this.emit();
   }
@@ -337,7 +339,7 @@ export class ScenarioRunner {
       drop: () => live() && c.drop(),
       say: (text, kind) => live() && c.say(text, kind),
       role: () => c.role(),
-      chime: (v) => live() && c.chime(v),
+      chime: (v, s) => live() && c.chime(v, s),
       teleport: (to, text) => later(() => c.teleport(to, text)),
       onEnd: (f) => (alive(), c.onEnd(f)),
       talk: (lines) => later(() => c.talk(lines)),
@@ -476,7 +478,7 @@ export class ScenarioRunner {
     drop: () => this.drop(),
     say: (text, kind = 'note') => this.onSay?.(text, kind),
     role: () => this.state?.role.id ?? 'kohen',
-    chime: (v = 0.3) => this.life.audio.play('chime', v),
+    chime: (v = 0.3, s: ActionSound = 'step') => this.life.audio.play(s, v),
     teleport: async (to, text) => {
       // the screen goes dark, the player is moved, and it comes back
       const veil = document.createElement('div');
@@ -541,7 +543,8 @@ export interface Ctx {
   drop(): void;
   say(text: Label, kind?: 'done' | 'note'): void;
   role(): Role;
-  chime(volume?: number): void;
+  /** A short sound for what was just done (default: a light "tok-tok" for a step done). */
+  chime(volume?: number, sound?: ActionSound): void;
   /** Fade out, move the player to `to` (saying `text` while it is dark), and fade back in. */
   teleport(to: Spot, text?: Label): Promise<void>;
   /** Run `f` when this step ends (finished or skipped), e.g. to send helpers away. */

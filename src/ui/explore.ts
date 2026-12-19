@@ -54,6 +54,7 @@ export class Explorer {
     private touch: boolean,
   ) {
     this.targets = Object.values(items);
+    this.findParts(items);
     this.ray.far = MAX_DIST;
     this.mini.className = 'minimap';
     document.body.append(this.card, this.hint, this.areaEl, this.mini, this.bigMap);
@@ -108,12 +109,57 @@ export class Explorer {
     render();
   }
 
+  /**
+   * What is under this point of the screen: only what is really seen there, not something behind
+   * a wall. Things hung high up (Heleni's nivreshet) can be picked from further away, by as much
+   * as they are above the eyes. A small part with its own card (the silver cups on the Mizbeach)
+   * wins when the look lands right by it, and an area with a card (Beit HaMitbachayim) answers
+   * for anything in it, its floor included.
+   */
   private pick(nx: number, ny: number): string | null {
     this.ray.setFromCamera(new Vector2(nx, ny), this.camera);
+    this.ray.far = MAX_DIST + 60;
     const hit = this.ray.intersectObjects(this.targets, true)[0];
-    let o: Object3D | null = hit?.object ?? null;
-    while (o && !o.name.startsWith('item:')) o = o.parent;
-    return o ? o.name.slice(5) : null;
+    const wall = this.occluders.length ? this.ray.intersectObjects(this.occluders, true).find((b) => isShown(b.object)) : undefined;
+    const eyeY = this.ray.ray.origin.y;
+    if (hit) {
+      let o: Object3D | null = hit.object;
+      while (o && !o.name.startsWith('item:')) o = o.parent;
+      const reach = MAX_DIST + Math.max(0, hit.point.y - eyeY);
+      const hidden = !!wall && wall.distance < hit.distance - 0.05 && !(o && isInside(wall.object, o));
+      if (o && hit.distance <= reach && !hidden) {
+        const id = o.name.slice(5);
+        for (const p of this.parts) if (p.item === id && p.at.distanceTo(hit.point) < p.r) return p.id;
+        return id;
+      }
+    }
+    const at = (wall && (!hit || wall.distance <= hit.distance) ? wall : hit) ?? null;
+    if (at && at.distance <= MAX_DIST * 2) {
+      for (const a of this.areas) if (a.box.containsPoint(at.point)) return a.id;
+    }
+    return null;
+  }
+
+  /** Walls and floors that hide what is behind them (the whole world). */
+  occluders: Object3D[] = [];
+  /** Small parts with a card of their own, found inside an item (the silver cups). */
+  private parts: { id: string; item: string; at: Vector3; r: number }[] = [];
+  /** Areas whose card opens from anywhere inside them. */
+  private areas: { id: string; box: Box3 }[] = [];
+
+  private findParts(items: Record<string, Object3D>): void {
+    for (const [name, id, r] of [['sefel-mayim', 'sefalim', 0.8], ['sefel-yayin', 'sefalim', 0.8]] as const) {
+      for (const [item, root] of Object.entries(items)) {
+        const o = root.getObjectByName(name);
+        if (o) this.parts.push({ id, item, at: o.getWorldPosition(new Vector3()), r });
+      }
+    }
+    // Beit HaMitbachayim: from the rings to the north wall, the marble tables and the pillars with hooks
+    const slaughter = items['beit-hamitbachayim'];
+    if (slaughter) {
+      const b = new Box3().setFromObject(slaughter);
+      this.areas.push({ id: 'beit-hamitbachayim', box: new Box3(new Vector3(b.min.x - 3.5, b.min.y - 1, this.layout.ZN), new Vector3(b.max.x + 3.5, b.min.y + 6, b.max.z + 1)) });
+    }
   }
 
   private openFromCentre(): void {
@@ -388,4 +434,14 @@ function div(cls: string): HTMLDivElement {
   const d = document.createElement('div');
   d.className = cls;
   return d;
+}
+
+function isInside(o: Object3D, root: Object3D): boolean {
+  for (let p: Object3D | null = o; p; p = p.parent) if (p === root) return true;
+  return false;
+}
+
+function isShown(o: Object3D): boolean {
+  for (let p: Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
 }

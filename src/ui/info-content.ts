@@ -88,6 +88,14 @@ export const ITEMS: Record<string, InfoEntry> = {
     },
     source: 'רמב"ם בית הבחירה ה, יז; ח, יא',
   },
+  sefalim: {
+    name: { he: 'שני ספלי הכסף לניסוך', en: 'The Two Silver Cups for the Libations' },
+    text: {
+      he: 'בפינה הדרומית-מערבית שבראש המזבח עמדו שני ספלים של כסף, ובתחתית כל אחד נקב, כמו שני חוטמים דקים. לתוך הספל המזרחי מנסכים את היין, ולתוך המערבי את המים בחג הסוכות. הנקב של היין רחב יותר, כי היין סמיך מהמים, כדי ששניהם יתרוקנו בבת אחת. מן הספלים יורדים היין והמים אל השיתין, חלל עמוק מתחת למזבח. בכל יום, אחרי שמעלים את איברי התמיד, כהן מנסך את היין, הסגן מניף בסודרין, והלויים פותחים בשיר.',
+      en: 'At the south-west corner on top of the Mizbeach stood two silver cups, each with a hole in its bottom like a thin nostril. Wine was poured into the eastern cup, and on Sukkot water into the western one. The wine\'s hole was wider, because wine is thicker than water, so both emptied at the same moment. From the cups the wine and water ran down into the shitin, a deep hollow under the Mizbeach. Every day, after the limbs of the Tamid were brought up, a Kohen poured the wine, the Segan waved the flags, and the Levi\'im began their song.',
+    },
+    source: 'משנה סוכה ד, ט; סוכה מח ע"ב; תמיד ז, ג',
+  },
   'beit-hamitbachayim': {
     name: { he: 'בית המטבחיים', en: 'The Slaughter Area' },
     text: {

@@ -18,7 +18,7 @@ const keys = (s: string) =>
   isTouchDevice() ? s.replace('לחצו E', 'לחצו על הכפתור').replace(/press E/i, 'tap the button') : s;
 
 /** The bar at the top that says what to do next, and the big "well done" banner. */
-export function addGuideUi(guide: Guide, onCelebrate?: () => void): (text: string, kind?: 'done' | 'note') => void {
+export function addGuideUi(guide: Guide, onCelebrate?: (wholeTask: boolean) => void): (text: string, kind?: 'done' | 'note') => void {
   const panel = document.createElement('div');
   panel.className = 'guide';
   panel.hidden = true;
@@ -32,16 +32,16 @@ export function addGuideUi(guide: Guide, onCelebrate?: () => void): (text: strin
     if (c) panel.innerHTML = `<b>${t(c.activity)}</b><span>${keys(t(c.step))}</span>`;
   };
   let timer = 0;
-  const show = (text: string, kind: 'done' | 'note' = 'done') => {
+  const show = (text: string, kind: 'done' | 'note' = 'done', whole = false) => {
     banner.textContent = text;
     banner.className = `banner ${kind}`;
     banner.hidden = false;
     clearTimeout(timer);
     timer = window.setTimeout(() => (banner.hidden = true), kind === 'note' ? 8000 : 5000);
-    if (kind === 'done') onCelebrate?.();
+    if (kind === 'done') onCelebrate?.(whole);
   };
   guide.onStep = render;
-  guide.onDone = (m) => show(t(m), 'done');
+  guide.onDone = (m) => show(t(m), 'done', true);
   guide.onNote = (m) => show(t(m), 'note');
   onLangChange(render);
   return show;

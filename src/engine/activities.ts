@@ -128,7 +128,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
       use: (t) => {
         t.state.coals = true;
         coals.visible = true;
-        life.audio.play('chime', 0.2);
+        life.audio.play('coals', 0.4);
         guide.set(A.ketoret, S.bringIn);
       },
     });
@@ -193,7 +193,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
         cloud.position.copy(top);
         scene.add(cloud);
         const stop = life.addUpdatable(cloud);
-        life.audio.play('chime', 0.3);
+        life.audio.play('sizzle', 0.45);
         tools.putBack();
         guide.done(S.ketoretDone);
         window.setTimeout(() => {
@@ -242,7 +242,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
         window.setTimeout(() => {
           lamp.lit = true; // fresh oil, new wick, lit again
           busy = false;
-          life.audio.play('chime', 0.12);
+          life.audio.play('flame', 0.3);
           if (n >= lamps().length) {
             life.tools.putBack();
             guide.done(S.lampsDone);
