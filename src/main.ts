@@ -31,6 +31,7 @@ import { buildLishkot } from './world/lishkot';
 import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { loadPhotos } from './world/photoTextures';
 import { loadDone, loadFailed, loadProgress, loadStep } from './ui/loading';
+import { Intro } from './ui/intro';
 
 const container = document.getElementById('app')!;
 const probe = document.createElement('canvas').getContext('webgl2');
@@ -57,6 +58,7 @@ const life = new Experience(stage.scene, stage.camera, player);
 
 /** Leave the start screen and walk (a scenario was chosen, or back to the one running). */
 const play = () => {
+  intro?.end();
   hud.showOverlay(false);
   life.start();
   player.enabled = true;
@@ -74,6 +76,20 @@ const hud = new Hud(
   tier,
 );
 const sticks = touch ? addTouchSticks(player) : null;
+// The opening: a flight in over the Mikdash with music, then the title, then the scenario cards.
+const intro = Intro.wanted() ? new Intro(stage.camera, life.audio, daylight, { touch, showMenu: () => hud.showOverlay(true) }) : null;
+if (intro) {
+  hud.showOverlay(false);
+  // a click on the loading screen lets the browser play the music when the flight begins
+  const hint = document.querySelector<HTMLElement>('#loading .sound-hint');
+  for (const ev of ['pointerdown', 'click'] as const) {
+    document.getElementById('loading')?.addEventListener(ev, () => {
+      life.audio.unlock();
+      hint?.remove();
+    });
+  }
+  if (hint) hint.hidden = false;
+}
 addSoundButton(life.audio);
 addInteractPrompt(life.interactions);
 addRescueUi(player);
@@ -109,7 +125,7 @@ document.addEventListener('pointerlockchange', () => {
 // no sound from a hidden tab either
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) life.audio.setPaused(true);
-  else if (player.enabled || touch) life.audio.setPaused(false);
+  else if (player.enabled || touch || intro?.active) life.audio.setPaused(false);
 });
 
 // Build the world on the next frame so the title screen paints first.
@@ -119,6 +135,7 @@ requestAnimationFrame(async () => {
   await Promise.all([
     loadPhotos((done, total) => loadProgress('textures', done / total)).then(() => loadProgress('textures', 1)),
     loadModels((f) => loadProgress('models', f)).then(() => loadProgress('models', 1)),
+    intro?.load(),
   ]);
   await loadStep('temple');
   const site = buildSite();
@@ -237,6 +254,7 @@ requestAnimationFrame(async () => {
   await stage.renderer.compileAsync(stage.scene, stage.camera).catch(() => {});
   hud.setReady();
   loadDone();
+  intro?.begin();
   // The Levi'im's recorded songs download in the background, so they start at once.
   window.setTimeout(() => void life.music?.preload(), 1500);
 
@@ -246,9 +264,10 @@ requestAnimationFrame(async () => {
   stage.renderer.setAnimationLoop(() => {
     timer.update();
     const dt = timer.getDelta();
-    player.update(dt);
+    if (intro?.active) intro.update(dt); // the opening flies the camera
+    else player.update(dt);
     life.update(dt);
-    body.root.visible = body.available && bodyShown();
+    body.root.visible = body.available && bodyShown() && !intro?.active;
     if (body.root.visible) body.update(dt, player.position, stage.camera);
     updatePeople(dt);
     crowds?.update(dt);
@@ -258,8 +277,8 @@ requestAnimationFrame(async () => {
     afterPeopleAnimation(dt);
     daylight.update(dt);
     tamid.update(dt);
-    explorer.update();
-    stage.followSun(player.position);
+    if (!intro?.active) explorer.update();
+    stage.followSun(intro?.active ? intro.focus : player.position);
     stage.render();
     adaptive.update(dt);
     frames++;
@@ -273,5 +292,5 @@ requestAnimationFrame(async () => {
 });
 
 // Handy for debugging in the browser console.
-Object.assign(window, { stage, player, life, daylight });
+Object.assign(window, { stage, player, life, daylight, intro });
 export {};

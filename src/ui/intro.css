@@ -1,0 +1,87 @@
+/* The opening flight and the title (src/ui/intro.ts). */
+@font-face {
+  font-family: 'Frank Ruhl Libre';
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('../assets/fonts/frank-ruhl-libre-hebrew.woff2') format('woff2');
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: 'Frank Ruhl Libre';
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('../assets/fonts/frank-ruhl-libre-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
+/* while the opening runs, the game's buttons, map and crosshair stay out of the picture */
+body.intro-on > :not(.intro):not(#app):not(#loading) { display: none !important; }
+
+.intro { position: fixed; inset: 0; z-index: 20; pointer-events: none; user-select: none; color: #fdf6e3; }
+body.intro-on .intro { pointer-events: auto; cursor: pointer; }
+.intro.menu { z-index: 0; }
+
+/* cinema bars, in while flying */
+.intro .bar { position: fixed; left: 0; right: 0; height: 11vh; background: #000; transition: transform 1.2s ease; }
+.intro .bar.top { top: 0; transform: translateY(-100%); }
+.intro .bar.bottom { bottom: 0; transform: translateY(100%); }
+.intro.flying .bar { transform: none; }
+
+.intro .caption {
+  position: fixed; left: 50%; bottom: calc(11vh + 4vh); transform: translate(-50%, 8px); width: min(900px, 88vw);
+  text-align: center; opacity: 0; transition: opacity 1.1s ease, transform 1.1s ease;
+  font-family: 'Frank Ruhl Libre', 'Times New Roman', serif; text-shadow: 0 2px 14px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.6);
+  padding: 14px 28px; border-radius: 40px; background: radial-gradient(ellipse at center, rgba(10,7,4,.5) 0%, rgba(10,7,4,.3) 55%, rgba(10,7,4,0) 75%);
+}
+.intro .caption.show { opacity: 1; transform: translate(-50%, 0); }
+.intro .caption .q { font-size: clamp(20px, 3.2vw, 36px); font-weight: 500; line-height: 1.35; }
+.intro .caption .src { margin-top: 6px; font-size: clamp(13px, 1.6vw, 17px); color: #e7b95a; letter-spacing: .5px; }
+
+.intro .hint {
+  position: fixed; bottom: calc(11vh * .5); left: 50%; transform: translate(-50%, 50%); font-size: 14px; opacity: 0;
+  color: rgba(253,246,227,.75); transition: opacity 1s ease; z-index: 1;
+}
+.intro .hint.show { opacity: 1; }
+
+.intro .sound {
+  position: fixed; top: calc(11vh * .5); inset-inline-end: 18px; transform: translateY(-50%); z-index: 1;
+  background: rgba(231,185,90,.16); color: #f3d27a; border: 1px solid rgba(231,185,90,.6); border-radius: 999px;
+  padding: 7px 16px; font: 600 15px/1 'Segoe UI', 'Noto Sans Hebrew', system-ui, sans-serif; cursor: pointer;
+  opacity: 0; pointer-events: none; transition: opacity .6s ease;
+}
+.intro .sound.show { opacity: 1; pointer-events: auto; animation: intro-pulse 2.2s ease-in-out infinite; }
+
+.intro .title {
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  text-align: center; opacity: 0; pointer-events: none; transition: opacity 1.4s ease;
+  background: radial-gradient(ellipse at 50% 45%, rgba(20,14,8,.05) 0%, rgba(20,14,8,.55) 100%);
+}
+.intro .title.show { opacity: 1; }
+.intro .title h1 {
+  margin: 0; font-family: 'Frank Ruhl Libre', 'Times New Roman', serif; font-weight: 800;
+  font-size: clamp(56px, 12vw, 150px); line-height: 1; letter-spacing: 2px;
+  background: linear-gradient(180deg, #fff4cf 0%, #f3d27a 38%, #c9922f 70%, #f0cd78 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(0,0,0,.7)) drop-shadow(0 0 30px rgba(231,185,90,.25));
+  transform: scale(.94); transition: transform 3s cubic-bezier(.2,.7,.2,1);
+}
+.intro .title.show h1 { transform: none; }
+.intro .title .sub {
+  font-family: 'Frank Ruhl Libre', 'Times New Roman', serif; font-size: clamp(20px, 3vw, 32px); letter-spacing: 3px;
+  color: #fdf6e3; text-shadow: 0 2px 12px rgba(0,0,0,.8);
+}
+.intro .title .press {
+  margin-top: 6vh; font-size: clamp(17px, 2.2vw, 22px); padding: 12px 30px; border-radius: 999px;
+  border: 1px solid rgba(231,185,90,.7); background: rgba(28,20,14,.55); color: #f3d27a;
+  animation: intro-pulse 2.4s ease-in-out infinite;
+}
+@keyframes intro-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+.intro .veil { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity .35s ease; pointer-events: none; z-index: 2; }
+.intro .veil.on { opacity: 1; transition: none; }
+
+/* the loading screen: the music can be turned on before the flight starts */
+#loading .sound-hint { font-size: 15px; color: #f3d27a; opacity: .85; cursor: pointer; }
+
+/* the scenario cards' title in the same lettering as the opening's */
+.overlay h1 { font-family: 'Frank Ruhl Libre', 'Times New Roman', serif; font-weight: 800; }
