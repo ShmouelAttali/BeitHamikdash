@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, CatmullRomCurve3, CylinderGeometry, Float32BufferAttribute, DoubleSide, Group, IcosahedronGeometry,
+  Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, CatmullRomCurve3, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry,
   LatheGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, PointLight,
   SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material,
 } from 'three';
@@ -9,7 +9,9 @@ import { KIYOR, LEVELS, MIZBEACH as M, SHOFAROT, SLAUGHTER, VESSELS as V } from 
 import type { Layout } from './temple';
 import { clonePbr, fieldstoneTexture, marbleTexture } from './textures';
 import { photo } from './photoTextures';
-import { modelBox } from './models';
+import { model, modelBox } from './models';
+import { buildParochot } from './parochet';
+import { buildGoldVine } from './vine';
 
 /**
  * The Mizbeach, Kiyor, slaughter area and the vessels inside the Heichal.
@@ -365,18 +367,25 @@ export function buildVessels(L: Layout): Vessels {
     const g = item('kiyor');
     const x = L.xUlamFront + 11;
     const z = L.C + KIYOR.southOffset;
-    const pts = [
-      [0, 0], [1.1, 0], [1.1, 0.15], [0.45, 0.35], [0.35, 1.2], [0.5, 1.4], [1.6, 1.6], [1.9, 2.4], [1.95, 2.9], [1.85, 2.9], [1.75, 2.45], [1.45, 1.8], [0, 1.75],
-    ].map(([r, h]) => new Vector2(r, h));
-    const basin = shadowed(new Mesh(new LatheGeometry(pts, 64), bronze));
-    basin.position.set(x, y0, z);
-    g.add(basin);
-    for (let i = 0; i < KIYOR.spouts; i++) {
-      const a = (i / KIYOR.spouts) * Math.PI * 2;
-      const sp = shadowed(new Mesh(new CylinderGeometry(0.05, 0.07, 0.5, 8), bronze));
-      sp.position.set(x + Math.cos(a) * 1.75, y0 + 1.95, z + Math.sin(a) * 1.75);
-      sp.rotation.set(0, -a, Math.PI / 2 - 0.4);
-      g.add(sp);
+    // the generated model (scripts/meshy.py kiyor): a bronze basin on its stand with the 12 spouts
+    const made = model('kiyor');
+    if (made) {
+      made.position.set(x, y0, z);
+      g.add(made);
+    } else {
+      const pts = [
+        [0, 0], [1.1, 0], [1.1, 0.15], [0.45, 0.35], [0.35, 1.2], [0.5, 1.4], [1.6, 1.6], [1.9, 2.4], [1.95, 2.9], [1.85, 2.9], [1.75, 2.45], [1.45, 1.8], [0, 1.75],
+      ].map(([r, h]) => new Vector2(r, h));
+      const basin = shadowed(new Mesh(new LatheGeometry(pts, 64), bronze));
+      basin.position.set(x, y0, z);
+      g.add(basin);
+      for (let i = 0; i < KIYOR.spouts; i++) {
+        const a = (i / KIYOR.spouts) * Math.PI * 2;
+        const sp = shadowed(new Mesh(new CylinderGeometry(0.05, 0.07, 0.5, 8), bronze));
+        sp.position.set(x + Math.cos(a) * 1.75, y0 + 1.95, z + Math.sin(a) * 1.75);
+        sp.rotation.set(0, -a, Math.PI / 2 - 0.4);
+        g.add(sp);
+      }
     }
     b.colliders.push(boxCollider(x - 2, x + 2, y0, y0 + 3, z - 2, z + 2));
     // the mukheni: a wheel that sank the Kiyor into water each night, so its water would not
@@ -451,30 +460,8 @@ export function buildVessels(L: Layout): Vessels {
     g.add(boxMesh(wallFace - 0.1, wallFace + 0.2, fl0, fl0 + 21, L.C - 6, L.C - 5, GOLD));
     g.add(boxMesh(wallFace - 0.1, wallFace + 0.2, fl0, fl0 + 21, L.C + 5, L.C + 6, GOLD));
     g.add(boxMesh(wallFace - 0.1, wallFace + 0.2, fl0 + 20, fl0 + 21, L.C - 6, L.C + 6, GOLD));
-    // the golden vine above the entrance (Middot 3:8): a winding stem with leaves and grape clusters
-    const pts: Vector3[] = [];
-    for (let i = 0; i <= 60; i++) {
-      const t = i / 60;
-      pts.push(new Vector3(wallFace + 0.4, fl0 + 22.5 + Math.sin(t * Math.PI * 8) * 0.6, L.C - 9 + t * 18));
-    }
-    g.add(shadowed(new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 200, 0.09, 8), GOLD)));
-    const leafGeo = new SphereGeometry(0.35, 10, 6);
-    leafGeo.scale(0.25, 1, 1.2);
-    const grape = new SphereGeometry(0.09, 8, 6);
-    for (let i = 0; i < 24; i++) {
-      const p = pts[Math.floor((i / 24) * 60)];
-      const leaf = new Mesh(leafGeo, GOLD);
-      leaf.position.set(p.x + 0.1, p.y + (i % 2 ? 0.45 : -0.45), p.z);
-      leaf.rotation.x = (i % 3) * 0.5;
-      g.add(leaf);
-      if (i % 3 === 0) {
-        for (let k = 0; k < 7; k++) {
-          const gr = new Mesh(grape, GOLD);
-          gr.position.set(p.x + 0.2, p.y - 0.7 - Math.floor(k / 3) * 0.15, p.z + ((k % 3) - 1) * 0.14);
-          g.add(gr);
-        }
-      }
-    }
+    // the golden vine above the entrance, trained on gold poles (Middot 3:8; see vine.ts)
+    g.add(buildGoldVine({ wallX: wallFace + 0.2, floor: fl0, c: L.C, gold: GOLD }));
     // the doors of the Heichal: four leaves, two outside and two inside. The outer ones open into
     // the doorway to cover the thickness of the wall, the inner ones open into the house to cover
     // the backs of the doors (Rambam, Beit HaBechirah 4:7; Middot 4:1). They start open; the
@@ -513,7 +500,9 @@ export function buildVessels(L: Layout): Vessels {
   }
 
   // ================= Inside the Heichal =================
-  const fl = L.heichalFloor;
+  // the top of the Heichal's marble floor (heichalInterior lays it 0.07 thick, drawn up to 0.05
+  // larger): the vessels stand on it, not sunk into it
+  const fl = L.heichalFloor + 0.12;
   const hallMidX = (L.hallEast + L.hallWest) / 2;
 
   // Menorah — south side. Built to the Rambam's measures (Beit HaBechirah 3:1–10), 18 tefachim
@@ -818,47 +807,12 @@ export function buildVessels(L: Layout): Vessels {
     b.group.add(t);
   }
 
-  // The two Parochot at the amah traksin
+  // The two Parochot at the amah traksin, as heavy woven cloth (see parochet.ts)
   {
     const g = item('parochet');
-    const tex = parochetTexture();
     const w = L.innerHalf * 2;
     const h = 40;
-    const mat = new MeshStandardMaterial({ map: tex, roughness: 0.9, side: DoubleSide });
-    for (const [x, open] of [[L.hallWest - 0.05, 'south'], [L.kkEast + 0.05, 'north']] as const) {
-      const curtain = new Mesh(new PlaneGeometry(w, h, 160, 200), mat);
-      // The curtain's local +X runs north. Its bottom corner on the open side is folded back
-      // and pinned up (perufah, Yoma 5:1), leaving a way through: every point of the corner
-      // triangle is mirrored across the fold line onto the east face of the curtain (local +Z), the
-      // side the Kohen Gadol came from, so it shows.
-      const edge = open === 'north' ? w / 2 : -w / 2;
-      const sgn = Math.sign(edge);
-      const foldW = 3.5; // along the floor
-      const foldH = 9; // up the edge
-      const ax = edge, ay = -h / 2 + foldH; // fold line from (ax, ay) ...
-      const bx = edge - sgn * foldW, by = -h / 2; // ... to (bx, by)
-      const dx = bx - ax, dy = by - ay;
-      const len2 = dx * dx + dy * dy;
-      const p = curtain.geometry.getAttribute('position');
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i), y = p.getY(i);
-        // inside the corner triangle?
-        const u = (edge - x) * sgn; // distance in from the edge
-        const inCorner = u >= 0 && y - -h / 2 <= foldH * (1 - u / foldW);
-        if (inCorner) {
-          const t = ((x - ax) * dx + (y - ay) * dy) / len2;
-          const fx = ax + t * dx, fy = ay + t * dy;
-          const d = Math.hypot(x - fx, y - fy);
-          p.setXYZ(i, 2 * fx - x, 2 * fy - y, 0.3 + d * 0.03);
-        } else p.setZ(i, Math.sin(x * 2.4) * 0.12); // gentle folds
-      }
-      curtain.geometry.computeVertexNormals();
-      curtain.rotation.y = Math.PI / 2;
-      curtain.position.set(x, fl + h / 2, L.C);
-      curtain.receiveShadow = true;
-      curtain.userData.openSide = open; // the outer one was folded back at the south, the inner at the north (Yoma 5:1)
-      g.add(curtain);
-    }
+    g.add(buildParochot({ w, h, floorY: fl, z: L.C, positions: [{ x: L.hallWest - 0.05, open: 'south' }, { x: L.kkEast + 0.05, open: 'north' }] }));
     b.colliders.push(boxCollider(L.kkEast, L.hallWest, fl, fl + h, L.C - L.innerHalf, L.C + L.innerHalf));
     add(g);
   }
@@ -1053,40 +1007,3 @@ function boxMesh(x0: number, x1: number, y0: number, y1: number, z0: number, z1:
   return m;
 }
 
-/** Woven parochet: tekhelet, argaman, tola'at shani and shesh, with keruvim-like figures woven in (Yoma 72b). */
-function parochetTexture(): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 1024;
-  const ctx = c.getContext('2d')!;
-  const colours = ['#1f3f8f', '#6a1f5c', '#a3121a', '#efe8d8'];
-  for (let y = 0; y < c.height; y += 4) {
-    ctx.fillStyle = colours[(y / 4) % 4];
-    ctx.fillRect(0, y, c.width, 4);
-  }
-  ctx.globalAlpha = 0.85;
-  ctx.fillStyle = '#e9c46a';
-  for (let row = 0; row < 6; row++) {
-    for (let col = 0; col < 3; col++) {
-      const cx = 85 + col * 170;
-      const cy = 90 + row * 170;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, 18, 26, 0, 0, Math.PI * 2);
-      ctx.moveTo(cx - 10, cy - 10);
-      ctx.quadraticCurveTo(cx - 70, cy - 60, cx - 60, cy + 20);
-      ctx.quadraticCurveTo(cx - 30, cy, cx - 10, cy + 5);
-      ctx.moveTo(cx + 10, cy - 10);
-      ctx.quadraticCurveTo(cx + 70, cy - 60, cx + 60, cy + 20);
-      ctx.quadraticCurveTo(cx + 30, cy, cx + 10, cy + 5);
-      ctx.fill();
-    }
-  }
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = '#e9c46a';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(5, 5, c.width - 10, c.height - 10);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}

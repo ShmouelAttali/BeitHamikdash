@@ -15,7 +15,8 @@ export const MODELS = {
   lechem: { height: 7 / 24, yaw: Math.PI / 2, tint: 0xd8a070 }, // its texture came out pale: warm it toward baked crust // one loaf of the Lechem HaPanim (sized with modelBox)
   machta: { height: 0.2, yaw: Math.PI }, // the silver fire pan (sized by length in tool-models)
   olive: { height: 9, yaw: 0 }, // an old olive tree, ~4.5 m
-  jar: { height: 1.8, yaw: 0 }, // a clay storage jar for oil or wine
+  jar: { height: 1.8, yaw: 0 },
+  kiyor: { height: 3, yaw: 0, tint: 0xdcae88 }, // the bronze Kiyor with its 12 spouts; its texture came out gold, warm it toward copper // a clay storage jar for oil or wine
   kohen: { height: 3.05, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
   'kohen-lod': { height: 3.05, yaw: Math.PI / 2 }, // the same Kohen at 1,800 triangles, for crowds (scripts/lod.mjs)
 } as const satisfies Record<string, { height: number; yaw: number; tint?: number }>;

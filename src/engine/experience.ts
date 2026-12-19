@@ -138,7 +138,7 @@ export class Experience {
       else if (name === 'anchor:duchan') this.addMusic(o);
       else if (name === 'item:parochet') {
         o.traverse((m) => {
-          if ((m as Mesh).isMesh && (m as Mesh).geometry.type === 'PlaneGeometry') this.addCloth(m as Mesh, { amplitude: 0.1 });
+          if ((m as Mesh).isMesh && (m as Mesh).geometry.type === 'PlaneGeometry') this.addCloth(m as Mesh, { amplitude: 0.1, folds: 0.02 });
         });
       }
       if (!fx) continue;
