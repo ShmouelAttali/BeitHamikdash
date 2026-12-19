@@ -117,7 +117,9 @@ const CHILD: Record<string, string> = {
   LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase',
   RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', RightFoot: 'RightToeBase',
 };
-const FOLLOWS: Record<string, string> = { LeftHand: 'LeftForeArm', RightHand: 'RightForeArm', Head: 'neck', LeftToeBase: 'LeftFoot', RightToeBase: 'RightFoot' };
+// The head keeps its own rest (no correction): both rests hold it upright and looking ahead, and
+// taking the neck's correction tipped every head down (the user saw everyone looking at the floor).
+const FOLLOWS: Record<string, string> = { LeftHand: 'LeftForeArm', RightHand: 'RightForeArm', LeftToeBase: 'LeftFoot', RightToeBase: 'RightFoot' };
 const peopleClips = new Map<string, AnimationClip | null>();
 
 /** One of the people's motions (e.g. 'Idle_Loop') for a rigged person model, or null. */

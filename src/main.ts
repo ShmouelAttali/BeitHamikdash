@@ -3,7 +3,7 @@ import { Box3, Object3D, Timer } from 'three';
 import { Stage } from './engine/stage';
 import { PlayerBody } from './engine/player-body';
 import { loadModels, updateModelAnimations } from './world/models';
-import { afterPeopleAnimation, updatePeople } from './world/people';
+import { afterPeopleAnimation, setPeopleGaze, updatePeople } from './world/people';
 import * as peopleKit from './world/people';
 import { buildCrowds } from './world/crowds';
 import { mergeStatic } from './engine/merge-static';
@@ -54,6 +54,7 @@ const adaptive = new AdaptiveResolution((s) => {
 const player = new PlayerController(stage.camera, stage.renderer.domElement);
 const touch = isTouchDevice();
 const life = new Experience(stage.scene, stage.camera, player);
+setPeopleGaze(() => life.eye);
 
 /** Leave the start screen and walk (a scenario was chosen, or back to the one running). */
 const play = () => {

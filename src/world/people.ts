@@ -161,17 +161,21 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
       `#include <common>
       uniform sampler2D uVatPos; uniform sampler2D uVatNor; uniform float uVatTime;
       attribute float aVid; attribute vec3 aAnim; // first row, frames, phase (s)
-      vec3 vatAt(sampler2D t, float frame) {
-        float i = frame * ${m.verts}.0 + aVid;
-        return texelFetch(t, ivec2(int(mod(i, ${VAT_W}.0)), int(floor(i / ${VAT_W}.0))), 0).xyz;
+      // whole-number maths: a float mod() can come out as the divisor itself on some phones, which
+      // read one frame past the clip (empty) and shrank people into their feet for a moment
+      vec3 vatAt(sampler2D t, int frame) {
+        int i = frame * ${m.verts} + int(aVid + 0.5);
+        return texelFetch(t, ivec2(i % ${VAT_W}, i / ${VAT_W}), 0).xyz;
       }`,
     )
     .replace(
       normals ? '#include <beginnormal_vertex>' : '#include <begin_vertex>',
       `float vatF = (uVatTime + aAnim.z) * ${VAT_FPS}.0;
       float vatK = fract(vatF);
-      float vat0 = aAnim.x + mod(floor(vatF), aAnim.y);
-      float vat1 = aAnim.x + mod(floor(vatF) + 1.0, aAnim.y);
+      int vatN = max(1, int(aAnim.y + 0.5));
+      int vatI = int(floor(vatF)) % vatN;
+      int vat0 = int(aAnim.x + 0.5) + vatI;
+      int vat1 = int(aAnim.x + 0.5) + (vatI + 1) % vatN;
       vec3 vatP = mix(vatAt(uVatPos, vat0), vatAt(uVatPos, vat1), vatK);
       ${normals ? 'vec3 objectNormal = normalize(mix(vatAt(uVatNor, vat0), vatAt(uVatNor, vat1), vatK));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif' : 'vec3 transformed = vatP;'}`,
     );
@@ -636,6 +640,18 @@ export class Crowd {
 // ---------------- one person who moves ----------------
 
 const _v = new Vector3();
+const _hp = new Vector3();
+const _d = new Vector3();
+const _f = new Vector3();
+const _q = new Quaternion();
+const _pq = new Quaternion();
+const _hq = new Quaternion();
+
+/** Where the player's eyes are: people standing near turn their heads to look at you. */
+let eyes: (() => Vector3) | null = null;
+export function setPeopleGaze(f: () => Vector3): void {
+  eyes = f;
+}
 
 /** A rigged person who can walk to a place, turn, and lift a hand. */
 export class Person {
@@ -664,6 +680,9 @@ export class Person {
   private idle: AnimationAction | null = null;
   private walking: AnimationAction | null = null;
   private walkW = 0;
+  /** How far he turns his head to look at you (0..1), and the head's forward axis in its own space. */
+  private gaze = 0;
+  private headFwd: Vector3 | null = null;
 
   /**
    * `lod`: the light copy (for people a few amot away, like a circle of Kohanim). `look`: which
@@ -699,6 +718,13 @@ export class Person {
     });
     m.scale.multiplyScalar(0.95 + rnd() * 0.08);
     this.root.add(m);
+    // the head's own forward: the figure faces +X, so +X in the root, seen from the head at rest
+    const head = this.bones.Head;
+    if (head) {
+      this.root.updateMatrixWorld(true);
+      head.getWorldQuaternion(_hq);
+      this.headFwd = new Vector3(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(_q)).applyQuaternion(_hq.invert()).normalize();
+    }
     // the people's motions: standing quietly (some with folded arms) and a calm walk
     const idle = peopleClip(['Idle_Loop', 'Idle_Loop', 'Idle_FoldArms_Loop'][Math.floor(rnd() * 3)], name);
     const walk = peopleClip('Walk_Formal_Loop', name);
@@ -731,6 +757,35 @@ export class Person {
     if (this.idle) next.crossFadeFrom(this.idle, fade, false);
     this.idle = next;
     return true;
+  }
+
+  /** Standing near you, he turns his head to look at you (within what a neck can turn). */
+  private lookAtEyes(dt: number): void {
+    const head = this.bones.Head;
+    const eye = eyes?.();
+    if (!head || !eye || !this.headFwd || !this.root.parent) return;
+    this.root.updateMatrixWorld(true);
+    head.getWorldPosition(_hp);
+    _d.subVectors(eye, _hp);
+    const dist = _d.length();
+    const yaw = this.root.rotation.y;
+    // within a neck's turn of where his body faces
+    const ahead = Math.atan2(-_d.z, _d.x) - yaw;
+    const turn = Math.atan2(Math.sin(ahead), Math.cos(ahead));
+    const want = !this.moving && !this.held && dist < 9 && dist > 0.8 && Math.abs(turn) < 1.6 ? 1 : 0;
+    this.gaze += (want - this.gaze) * Math.min(1, dt * 3);
+    if (this.gaze < 0.01) return;
+    const t = Math.max(-1.1, Math.min(1.1, turn));
+    const pitch = Math.max(-0.5, Math.min(0.6, Math.atan2(_d.y, Math.hypot(_d.x, _d.z))));
+    _d.set(Math.cos(yaw + t) * Math.cos(pitch), Math.sin(pitch), -Math.sin(yaw + t) * Math.cos(pitch));
+    head.getWorldQuaternion(_hq);
+    _f.copy(this.headFwd).applyQuaternion(_hq).normalize();
+    _q.setFromUnitVectors(_f, _d);
+    _q.slerp(new Quaternion(), 1 - this.gaze * 0.9);
+    // the new world turn, back into the head's own parent space
+    _hq.premultiply(_q);
+    head.parent!.getWorldQuaternion(_pq);
+    head.quaternion.copy(_pq.invert().multiply(_hq));
   }
 
   /** Take him out of the world. */
@@ -862,6 +917,7 @@ export class Person {
         this.armBase.set(b, { pre, post: b.quaternion.clone() });
       }
     }
+    this.lookAtEyes(dt);
     const hand = this.held && this.bones.RightHand;
     if (hand) {
       this.root.updateMatrixWorld(true);
