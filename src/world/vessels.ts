@@ -421,6 +421,8 @@ export function buildVessels(L: Layout): Vessels {
       for (let c = 0; c < 6; c++) {
         const ring = new Mesh(ringGeo, bronze);
         ring.position.set(cx - 12 + c * 4.8, y0 + 0.06, ringsZ0 - 3 - r * 6);
+        // the two Tamid rings are named (so they stay their own mesh): the scenario closes them over the neck
+        if (r === 0 && (c === 1 || c === 4)) ring.name = `tabaat-tamid-${c === 1 ? 'west' : 'east'}`;
         g.add(ring);
       }
     }

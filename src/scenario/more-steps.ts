@@ -54,6 +54,8 @@ export interface MoreKit {
   resetMorning: () => void;
   lamb: Object3D;
   placeLamb: (s: Spot, yaw?: number) => void;
+  /** Which of the two Tamid rings the lamb goes to: the morning's (west) or the afternoon's (east). */
+  setRingSide: (side: 'west' | 'east') => void;
   tableParts: Object3D;
   blood: { neCorner: Vector3; swCorner: Vector3; neMarks: Mark[]; swMarks: Mark[]; pool: Mark };
   tendLamps: (c: Ctx, from: number, upTo: number) => Promise<void>;
@@ -303,6 +305,15 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     return { ...b, id, title, about: about ?? b.about, serve: serve ?? b.serve };
   };
   const ketoret = step('ketoret');
+  /** The afternoon Tamid is slaughtered at the north-east ring (Tamid 4:1). */
+  const eastRing = (base: string) => async (c: Ctx) => {
+    k.setRingSide('east');
+    try {
+      await step(base).serve!(c);
+    } finally {
+      k.setRingSide('west');
+    }
+  };
   const bein: StepDef[] = [
     again('ba-kiyor', 'kiyor', L('קידוש ידיים ורגליים', 'Washing at the Kiyor')),
     again(
@@ -313,6 +324,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         'התמיד של בין הערביים נשחט בשמונה וחצי שעות ביום, ומוקרב בתשע וחצי. גם אותו בודקים ומשקים בכוס של זהב.',
         'The afternoon Tamid is slaughtered at eight and a half hours into the day and offered at nine and a half. It too is checked and given water from a golden cup.',
       ),
+      eastRing('lamb'),
     ),
     again(
       'ba-shechita',
@@ -322,6 +334,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         'גם התמיד של בין הערביים נשחט בצפון, ליד הטבעות, והדם נזרק כמו בבוקר: "שתיים שהן ארבע".',
         'The afternoon Tamid is also slaughtered in the north, by the rings, and its blood is thrown as in the morning: "two that are four".',
       ),
+      eastRing('shechita'),
     ),
     {
       ...again(
