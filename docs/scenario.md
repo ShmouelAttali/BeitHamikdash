@@ -26,6 +26,20 @@ played straight through from its first step to its last; there is no free roam f
 - Time of day: `src/engine/daylight.ts` moves the sun smoothly. Seder HaShachar starts in the night and the sun rises during it; Bein HaArbayim is late afternoon.
 - Testing: `?scenario=weekday` (or `shabbat`) starts one at once; add `&step=N` (1-based) or `&step=<step id>`. In the console, `tamid.runner.goThere()` and `life.interactions.use()` walk through a step, and `tamid.runner.next()` skips it.
 
+## Erev Pesach (scenario 4)
+
+A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Rambam (Korban Pesach 1); `PESACH` in scenarios.ts lists the 6 steps, `PESACH_SUN` the afternoon sky. It is a weekday: sitting on Har HaBayit until dark is only when the fourteenth is Shabbat (Rambam 1:17).
+
+- `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); the lamb then follows you (`follow` in `update`).
+- `p-tamid`: watch from Ezrat Nashim; the afternoon Tamid steps' results run (`ba-*`), early on erev Pesach (Pesachim 5:1), and the Pesach only after its ketoret and lamps (Rambam 1:4).
+- `p-kat`: in with the first group; `allowAzara(true)` lets a Yisrael into the Azara east of the Mizbeach's west side; Sha'ar Nikanor is shut; tekiah teruah tekiah. Two rows of Kohanim hold mizrakim without bases, one row silver and one gold.
+- `p-shechita`: you slaughter; the blood passes hand to hand along the row and is poured once opposite the yesod (Rambam: shefichah); the Levi'im play Hallel.
+- `p-hafshatah`: the hooks on the pillars are taken (other lambs hang there), so you hang it on a pole with a friend (Pesachim 5:9), flay it (the hide is the lamb model flattened), and the eimurim go into a magis; a Kohen salts them and takes them to the Mizbeach.
+- `p-yetziah`: the doors open; out with the Pesach in its hide over the shoulder, to the Chulda gate.
+- The walking guide (`guide-kohen.ts`) is the head of the chaburah for a Yisrael (not in the first and last steps, where the chaburah stands with you).
+- `Beast` (yom-kippur.ts) is shared and walks a lamb too.
+- ASSUMPTIONS: where this chaburah slaughters and where the rows stand, which pillars' hooks are taken, the meeting place by the Chulda gates.
+
 ## People to talk to
 
 - `talk.ts`: the speech bubble. `ctx.talk(line)` says a line (read aloud, goes on by itself or at a click / Enter), `ctx.ask(line, answers)` asks and waits for a button (or 1, 2, 3; Esc picks the last). While it asks, the mouse is let go (`.talk.ask` in free-cursor.ts).
@@ -65,6 +79,20 @@ The Kohen Gadol, in `yom-kippur.ts`, in the Rambam's order (Avodat Yom HaKippuri
 - Into the Kodesh HaKodashim through the engine's Parochet passage; `allowKodesh(true)` lifts the zone rule for the Kohen Gadol only during those steps. The machta and the kaf stay on the Even HaShetiya, with the smoke (sprites), until `yk-hotzaah`.
 - Every sprinkling is counted "one, one and one…" (Yoma 5:3); marks stay before the Even HaShetiya, on the Parochet and on the golden Mizbeach.
 - ASSUMPTIONS: the kalpi east of the rings, the two golden stands by the Parochet, the fourth step counted from the bottom of the Ulam steps, the reading in the middle of Ezrat Nashim, the oath on the ground floor of Beit Avtinas (its upper room isn't built).
+
+## Erev Pesach (scenario 4)
+
+A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Rambam (Korban Pesach 1); `PESACH` in scenarios.ts lists the 6 steps, `PESACH_SUN` the afternoon sky. It is a weekday: sitting on Har HaBayit until dark is only when the fourteenth is Shabbat (Rambam 1:17).
+
+- `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); the lamb then follows you (`follow` in `update`).
+- `p-tamid`: watch from Ezrat Nashim; the afternoon Tamid steps' results run (`ba-*`), early on erev Pesach (Pesachim 5:1), and the Pesach only after its ketoret and lamps (Rambam 1:4).
+- `p-kat`: in with the first group; `allowAzara(true)` lets a Yisrael into the Azara east of the Mizbeach's west side; Sha'ar Nikanor is shut; tekiah teruah tekiah. Two rows of Kohanim hold mizrakim without bases, one row silver and one gold.
+- `p-shechita`: you slaughter; the blood passes hand to hand along the row and is poured once opposite the yesod (Rambam: shefichah); the Levi'im play Hallel.
+- `p-hafshatah`: the hooks on the pillars are taken (other lambs hang there), so you hang it on a pole with a friend (Pesachim 5:9), flay it (the hide is the lamb model flattened), and the eimurim go into a magis; a Kohen salts them and takes them to the Mizbeach.
+- `p-yetziah`: the doors open; out with the Pesach in its hide over the shoulder, to the Chulda gate.
+- The walking guide (`guide-kohen.ts`) is the head of the chaburah for a Yisrael (not in the first and last steps, where the chaburah stands with you).
+- `Beast` (yom-kippur.ts) is shared and walks a lamb too.
+- ASSUMPTIONS: where this chaburah slaughters and where the rows stand, which pillars' hooks are taken, the meeting place by the Chulda gates.
 
 ## People
 

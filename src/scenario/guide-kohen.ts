@@ -14,6 +14,8 @@ import type { ScenarioRunner } from './runner';
  * korbanot). Only the "go there" lines are his; pressing E is the card's business.
  */
 const WHO: Label = { he: 'אלעזר, כהן ותיק מבית האב', en: 'Elazar, an older Kohen of your beit av' };
+/** A Yisrael (on erev Pesach) has the head of his chaburah with him instead. */
+const HEAD: Label = { he: 'יהודה, ראש החבורה', en: 'Yehudah, the head of the chaburah' };
 
 export class GuideKohen {
   private p: Person | null = null;
@@ -40,9 +42,11 @@ export class GuideKohen {
     private busy: () => boolean,
   ) {}
 
+  private dress: 'kohen' | 'yisrael' = 'kohen';
+
   private person(): Person {
     if (!this.p) {
-      this.p = addPerson(new Person('kohen', 55));
+      this.p = addPerson(new Person(this.dress, this.dress === 'kohen' ? 55 : 260));
       this.p.ground = this.ground;
       this.p.speed = 4.5; // he keeps up with you
     }
@@ -81,9 +85,14 @@ export class GuideKohen {
     this.t = 0.25; // no need to look every frame
     const s = this.runner.state;
     const me = this.runner.player.position;
-    if (!s || s.finished || s.watching || !s.role.serves || this.skip(s.step.id) || this.offLimits(me.x, me.z)) {
+    if (!s || s.finished || s.watching || !(s.role.serves || s.role.id === 'yisrael') || this.skip(s.step.id) || this.offLimits(me.x, me.z)) {
       this.hide();
       return;
+    }
+    const dress = s.role.serves ? 'kohen' : 'yisrael';
+    if (dress !== this.dress) {
+      this.dispose();
+      this.dress = dress;
     }
     const p = this.person();
     const my = me.y - this.eyeDrop();
@@ -129,7 +138,8 @@ export class GuideKohen {
     this.saidAt = this.clock;
     p.faceTowards(me.x, me.z);
     p.raiseHand(true);
-    void this.runner.talk.say({ who: WHO, icon: '🧓', text: line }).then(() => p.raiseHand(false));
+    const yisrael = this.dress === 'yisrael';
+    void this.runner.talk.say({ who: yisrael ? HEAD : WHO, icon: yisrael ? '🧔' : '🧓', text: line }).then(() => p.raiseHand(false));
     void stepId;
   }
 

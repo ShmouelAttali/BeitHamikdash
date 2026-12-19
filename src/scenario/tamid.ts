@@ -1314,9 +1314,17 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   deshen.visible = lamb.visible = parts.visible = tableParts.visible = machtaStand.stand.visible = false;
 
   let kodeshOpen = false;
+  let azaraOpen = false;
   const zones: Zones = {
     forbidden: (r: Role, x: number, z: number) => {
       const inAzara = z > Lo.ZN && z < Lo.ZS;
+      // on erev Pesach a Yisrael slaughters his Pesach in the Azara (Pesachim 5:6). ASSUMPTION:
+      // he keeps east of the Mizbeach's west side, out of the place between the Ulam and the Mizbeach
+      if (r === 'yisrael' && azaraOpen) {
+        if (inAzara && x > Lo.AW - Lo.wallT && x < cx - M.base / 2)
+          return L('ממערב למזבח, אל בין האולם ולמזבח, לא הולכים. הכהנים עובדים שם', 'Don\'t go west of the Mizbeach, between the Ulam and the Mizbeach: the Kohanim serve there');
+        return null;
+      }
       if (r === 'levi' || r === 'yisrael') {
         const edge = r === 'levi' ? Lo.xYisrael - 1.5 : Lo.xYisrael;
         if (inAzara && x > Lo.AW - Lo.wallT && x < edge)
@@ -1346,6 +1354,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     bringLamb, nesech, helpers, src, gazit, second, secondSpot,
     openHeichal: () => openHeichal(),
     allowKodesh: (on: boolean) => (kodeshOpen = on),
+    allowAzara: (on: boolean) => (azaraOpen = on),
   });
   steps.push(...more.steps);
   const resetAll = () => {

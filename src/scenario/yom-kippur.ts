@@ -5,7 +5,8 @@ import {
 import type { Label } from '../engine/interact';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
 import { bowDown } from '../world/crowds';
-import { model, walkCycle } from '../world/models';
+import { lambModel } from '../world/animals';
+import { hasModel, model, walkCycle } from '../world/models';
 import { addPerson, Person, type Dress } from '../world/people';
 import { MIZBEACH as M } from '../world/measurements';
 import { bloodMark, liquid } from './blood';
@@ -55,8 +56,8 @@ export interface YkKit {
 
 const BLOOD = 0x6a0a0c;
 
-/** A bull or a goat: the generated model (rigged, with a walk), or a simple one built here. */
-class Beast {
+/** A bull, a goat or a lamb: the generated model (rigged, with a walk), or a simple one built here. */
+export class Beast {
   readonly root = new Group();
   readonly ribbon: Object3D;
   /** The top of the head, in the root's own space (facing +X). */
@@ -65,11 +66,11 @@ class Beast {
   private target: { x: number; z: number; done: () => void } | null = null;
   speed = 2.2;
 
-  constructor(kind: 'par' | 'seir', private ground: (x: number, z: number) => number) {
-    const m = model(kind) ?? built(kind);
+  constructor(kind: 'par' | 'seir' | 'lamb', private ground: (x: number, z: number) => number) {
+    const m = kind === 'lamb' ? lambModel() : (model(kind) ?? built(kind));
     this.root.add(m);
-    this.root.name = `yk:${kind}`;
-    if (m.userData.built !== true) this.walk = walkCycle(kind, m, kind === 'par' ? 2.4 : 1.5, { restWhenStill: true });
+    this.root.name = `beast:${kind}`;
+    if (m.userData.built !== true && hasModel(kind)) this.walk = walkCycle(kind, m, kind === 'par' ? 2.4 : kind === 'lamb' ? 1.2 : 1.5, { restWhenStill: true });
     this.walk?.set(0);
     const b = new Box3().setFromObject(m);
     const len = b.max.x - b.min.x;

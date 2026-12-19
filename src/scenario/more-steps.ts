@@ -12,6 +12,7 @@ import type { Helpers } from './helpers';
 import type { Sources } from './sources';
 import { addPerson, Person } from '../world/people';
 import { yomKippur } from './yom-kippur';
+import { pesach } from './pesach';
 
 /**
  * The steps of the other quests, built on the places and props of the morning Tamid:
@@ -91,6 +92,8 @@ export interface MoreKit {
   openHeichal: () => void;
   /** Let the Kohen Gadol into the Kodesh HaKodashim (Yom Kippur), or not. */
   allowKodesh: (on: boolean) => void;
+  /** Let a Yisrael into the Azara (on erev Pesach, to slaughter the Pesach), or not. */
+  allowAzara: (on: boolean) => void;
 }
 
 /** A map point as a Spot on the floor. */
@@ -1101,17 +1104,21 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
 
   // ---------- Yom Kippur (yom-kippur.ts) ----------
   const yk = yomKippur({ k, step, onFire, twoThatAreFour, holdMizrak, innerKarnot, karnot, parochetAt, westPool, mikveh });
+  // ---------- erev Pesach (pesach.ts) ----------
+  const ps = pesach({ k, step });
 
   return {
-    steps: [...bein, ...shabbat, ...korbanot, ...life2, ...day.steps, ...yk.steps],
+    steps: [...bein, ...shabbat, ...korbanot, ...life2, ...day.steps, ...yk.steps, ...ps.steps],
     reset: () => {
       reset();
       day.reset();
       yk.reset();
+      ps.reset();
     },
     update: (dt: number) => {
       day.update();
       yk.update(dt);
+      ps.update(dt);
     },
   };
 }
