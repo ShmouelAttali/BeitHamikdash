@@ -650,6 +650,8 @@ export class Person {
   /** The right arm's pose on top of the clip: held out (the payis finger) or bent up to hold a torch. */
   private arm: { up: number; t: number; turns: [string, number][] } | null = null;
   private armBase = new Map<Bone, { pre: Quaternion; post: Quaternion }>();
+  /** A repeated motion of the arms and back (see work). */
+  private labour: { motion: { bone: string; base: number; swing: number; lag?: number }[]; period: number; t: number } | null = null;
   /** Something held upright in the right hand (a torch), kept at the hand each frame; lives in the scene. */
   held: Object3D | null = null;
   speed = 3.2; // amot per second, a calm walk
@@ -782,6 +784,18 @@ export class Person {
     this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns: [['Spine', 0.35], ['RightArm', 1.15], ['LeftArm', 1.15]] };
   }
 
+  /**
+   * Keep doing some work with the hands, over and over: pounding spices, kneading, stirring a pot.
+   * Each bone is turned to `base` and swings `swing` more and back once every `period` seconds
+   * (radians about the bone's X: arms forward, the spine bending forward). `null` stops.
+   */
+  work(motion: { bone: string; base: number; swing: number; lag?: number }[] | null, period = 1.6): void {
+    this.labour = motion ? { motion, period, t: Math.random() * period } : null;
+    if (!motion) this.arm = null;
+    // the work's arm swings were tuned from arms down at the sides, not folded
+    else this.play('Idle_Loop', 0);
+  }
+
   /** Bend the right arm up in front of the chest, the fist at shoulder height (to hold a torch). */
   holdUp(): void {
     this.arm = { up: 0, t: 1, turns: [['RightArm', 0.45], ['RightForeArm', 1.5]] };
@@ -826,6 +840,12 @@ export class Person {
   /** After the walk clip has run this frame: the raised arm goes on top of it. */
   afterAnimation(dt: number): void {
     if (!this.moving && !this.mixer) for (const [b, q] of this.legs) b.quaternion.copy(q);
+    const w = this.labour;
+    if (w) {
+      w.t += dt;
+      const k = (lag = 0) => 0.5 - 0.5 * Math.cos(((w.t / w.period - lag) % 1) * Math.PI * 2);
+      this.arm = { up: 1, t: 1, turns: w.motion.map((m) => [m.bone, m.base + m.swing * k(m.lag)] as [string, number]) };
+    }
     const a = this.arm;
     if (a) {
       a.up += (a.t - a.up) * Math.min(1, dt * 6);

@@ -67,8 +67,8 @@ export const ITEMS: Record<string, InfoEntry> = {
   'beit-hanitzotz': {
     name: { he: 'בית הניצוץ', en: 'Beit HaNitzotz' },
     text: {
-      he: 'לפני שער הניצוץ הייתה אכסדרה, ועליה בנויה עלייה. בלילה שמרו הכהנים הצעירים למעלה והלויים למטה. במקדש היו עשרים וארבעה משמרות בכל לילה: הכהנים בשלושה מקומות, בבית אבטינס, בבית הניצוץ ובבית המוקד, והלויים בעשרים ואחד.',
-      en: 'In front of Sha\'ar HaNitzotz stood a porch with an upper room built on it. At night the young kohanim kept watch above and the Levi\'im below. The Temple had twenty-four guard posts every night: the kohanim in three places, Beit Avtinas, Beit HaNitzotz and Beit HaMoked, and the Levi\'im in twenty-one.',
+      he: 'לפני שער הניצוץ הייתה אכסדרה, ועליה בנויה עלייה. בלילה שמרו הכהנים הצעירים למעלה והלויים למטה. במקדש היו עשרים וארבעה משמרות בכל לילה: הכהנים בשלושה מקומות, בבית אבטינס, בבית הניצוץ ובבית המוקד, והלויים בעשרים ואחד. מגיעים אליו מהעזרה: הוא בכותל הצפוני, בין לשכת הגזית לעזרת ישראל. השער שמאחוריו יוצא לחיל ולהר הבית.',
+      en: 'In front of Sha\'ar HaNitzotz stood a porch with an upper room built on it. At night the young kohanim kept watch above and the Levi\'im below. The Temple had twenty-four guard posts every night: the kohanim in three places, Beit Avtinas, Beit HaNitzotz and Beit HaMoked, and the Levi\'im in twenty-one. Reach it from the Azara: it is on the north wall, between Lishkat HaGazit and Ezrat Yisrael. The gate behind it leads out to the Cheil and Har HaBayit.',
     },
     source: 'רמב"ם בית הבחירה ח, ד-ה; מידות א, א; א, ה',
   },
@@ -131,8 +131,8 @@ export const ITEMS: Record<string, InfoEntry> = {
   parochet: {
     name: { he: 'הפרוכת', en: 'The Parochet (Curtain)' },
     text: {
-      he: 'בבית שני היו שתי פרוכות, ואמה ביניהן. הן היו ארוגות מתכלת, ארגמן, תולעת שני ושש. רק הכהן הגדול נכנס מאחוריהן, ורק ביום הכיפורים.',
-      en: 'In the Second Temple there were two curtains with one amah between them, woven of blue, purple, red and white. Only the Kohen Gadol went behind them, and only on Yom Kippur.',
+      he: 'בבית שני היו שתי פרוכות, ואמה ביניהן. הן היו ארוגות מתכלת, ארגמן, תולעת שני ושש: כל חוט היה שזור מעשרים וארבעה חוטים, שישה מכל צבע, ובהן ארוגים כרובים. רק הכהן הגדול נכנס מאחוריהן, ורק ביום הכיפורים.',
+      en: 'In the Second Temple there were two curtains with one amah between them, woven of blue, purple, red and white: every thread was twisted of 24 strands, six of each colour, with keruvim woven into them. Only the Kohen Gadol went behind them, and only on Yom Kippur.',
     },
     source: 'יומא ה, א',
   },
@@ -283,8 +283,8 @@ export const ITEMS: Record<string, InfoEntry> = {
   'gefen-zahav': {
     name: { he: 'גפן הזהב', en: 'The Golden Vine' },
     text: {
-      he: 'מעל פתח ההיכל הייתה גפן של זהב. מי שהתנדב עלה או גרגר או אשכול של זהב, הביא אותו ותלו אותו על הגפן. לשער ההיכל היו ארבע דלתות: שתיים בחוץ, שנפתחות לתוך הפתח ומכסות את עובי הכותל, ושתיים בפנים, שנפתחות לתוך הבית ומכסות את אחורי הדלתות.',
-      en: 'Above the entrance of the Heichal hung a vine made of gold. Anyone who donated a golden leaf, grape or cluster brought it, and it was hung on the vine. The gate of the Heichal had four doors: two outside, which opened into the doorway and covered the thickness of the wall, and two inside, which opened into the house and covered the backs of the doors.',
+      he: 'מעל פתח ההיכל עמדה גפן של זהב, מודלית על גבי כלונסות (מוטות). מי שהתנדב עלה או גרגר או אשכול של זהב, הביא אותו ותלו אותו על הגפן. לשער ההיכל היו ארבע דלתות: שתיים בחוץ, שנפתחות לתוך הפתח ומכסות את עובי הכותל, ושתיים בפנים, שנפתחות לתוך הבית ומכסות את אחורי הדלתות.',
+      en: 'Above the entrance of the Heichal stood a vine made of gold, trained on poles. Anyone who donated a golden leaf, grape or cluster brought it, and it was hung on the vine. The gate of the Heichal had four doors: two outside, which opened into the doorway and covered the thickness of the wall, and two inside, which opened into the house and covered the backs of the doors.',
     },
     source: 'מידות ג, ח; רמב"ם בית הבחירה ד, ז',
   },
@@ -425,12 +425,12 @@ export const ITEMS: Record<string, InfoEntry> = {
     source: 'מידות א, ו',
   },
   'moked-mikveh': {
-    name: { he: 'ירידה לבית הטבילה', en: 'The Way Down to the Mikveh' },
+    name: { he: 'בית הטבילה', en: 'Beit HaTevilah (the Mikveh)' },
     text: {
-      he: 'מכאן ירדו במדרגות מתחת לבירה אל בית הטבילה, וכהן שנטמא בלילה טבל שם וחזר להתחמם ליד האש.',
-      en: 'From here stairs went down under the Birah to the mikveh. A kohen who became impure at night immersed there and came back to warm up by the fire.',
+      he: 'מכאן ירדו במדרגות מתחת לבירה אל בית הטבילה, ונרות דולקים מכאן ומכאן. כהן שנטמא בלילה ירד, טבל כל גופו במקווה, עלה ונסתפג, וחזר להתחמם ליד המדורה. מקווה צריך להחזיק לפחות ארבעים סאה, אמה על אמה ברום שלוש אמות.',
+      en: 'From here stairs went down under the Birah to the mikveh, with lamps burning on either side. A kohen who became impure at night went down, immersed his whole body, came up and dried himself, and came back to warm up by the fire. A mikveh must hold at least forty se\'ah: one amah by one amah, three amot deep.',
     },
-    source: 'מידות א, ו, ט',
+    source: 'מידות א, ו, ט; תמיד א, א; עירובין ד ע"ב',
   },
   'lishkat-hanezirim': {
     name: { he: 'לשכת הנזירים', en: 'Chamber of the Nezirim' },
@@ -478,6 +478,7 @@ export const AREAS: Record<string, Record<Lang, string>> = {
   kodeshHaKodashim: { he: 'קודש הקדשים', en: 'Kodesh HaKodashim' },
   'lishkat-hagazit': { he: 'לשכת הגזית', en: 'Lishkat HaGazit' },
   'beit-hamoked': { he: 'בית המוקד', en: 'Beit HaMoked' },
+  'beit-hanitzotz': { he: 'בית הניצוץ', en: 'Beit HaNitzotz' },
 };
 
 export const PLACES: Record<string, Record<Lang, string>> = {
@@ -491,6 +492,7 @@ export const PLACES: Record<string, Record<Lang, string>> = {
   kodeshHaKodashim: { he: 'קודש הקדשים', en: 'Kodesh HaKodashim' },
   'lishkat-hagazit': { he: 'לשכת הגזית', en: 'Lishkat HaGazit' },
   'beit-hamoked': { he: 'בית המוקד', en: 'Beit HaMoked' },
+  'beit-hanitzotz': { he: 'בית הניצוץ', en: 'Beit HaNitzotz' },
   'kevesh-katan': { he: 'הכבשים הקטנים', en: 'The Small Ramps' },
 };
 
