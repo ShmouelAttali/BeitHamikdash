@@ -131,6 +131,14 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const enKeep = (_x: number, z: number) => Math.abs(z - L.C) > 5;
   const en = groups(L.ENW + 5, L.ENW + 40, L.ZN + ch + 3, L.ZS - ch - 3, 6.5, LEVELS.ezratNashim, enKeep, 0.8)
     .concat(groups(L.ENW + 48, L.ENE - 10, L.ZN + 10, L.ZS - 10, 12, LEVELS.ezratNashim, enKeep, 0.5));
+  // women and men in Ezrat Nashim; each group all women or all men
+  {
+    let g = 0;
+    en.forEach((p, i) => {
+      if (i > 0 && Math.hypot(p.x - en[i - 1].x, p.z - en[i - 1].z) > 3) g++;
+      if ((g * 7919) % 5 < 2) p.look = 'yisrael-woman';
+    });
+  }
   const ezratNashim = new Crowd('ezrat-nashim', en, ['bow'], 9);
 
   // --- a few people walking across Ezrat Nashim: to the steps, to the gates, to the chambers ---
@@ -206,14 +214,15 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const mcx = (mx0 + mx1) / 2;
   const fl = L.azaraFloor;
   const ledgeY = fl + 1.2;
-  const st = seat();
+  // the elders of the beit av sit on the ledges (Tamid 1:1)
+  const st = seat('kohen-elder');
   const ledgeXs = [mx0 + t + 13, mx0 + t + 17, mcx - 7, mcx + 7, mx1 - t - 17, mx1 - t - 13];
   ledgeXs.forEach((x, i) => {
     // north ledge: asleep, lying along it
     if (i !== 2) mk.push({ x, y: ledgeY, z: mz0 + 1.25, yaw: i % 2 ? 0 : 180, dress: 'kohen', pose: 'sleep' });
     // south ledge: sitting on its edge, facing into the hall
     // (on its top, a little way in from the front edge, feet hanging down)
-    if (i % 2 === 0 && st) mk.push({ x: x + 1, y: ledgeY - st.height + 0.02, z: mz1 - 2.5 + 0.9 + st.back, yaw: 90, dress: 'kohen', pose: 'sit' });
+    if (i % 2 === 0 && st) mk.push({ x: x + 1, y: ledgeY - st.height + 0.02, z: mz1 - 2.5 + 0.9 + st.back, yaw: 90, dress: 'kohen', pose: 'sit', look: 'kohen-elder' });
   });
   for (let i = 0; i < 9; i++) {
     const x = mx0 + t + 13 + i * ((mx1 - mx0 - 2 * t - 26) / 8);
