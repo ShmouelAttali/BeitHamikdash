@@ -50,8 +50,16 @@ export function setupScenarios(
   };
 
   let current: { id: string; steps: string[] } | null = null;
-  // a Kohen who waves you over to where the next thing is (not at the korbanot: the people there do)
-  const guideKohen = new GuideKohen(life, runner, world.ground, (id) => id === 'lm-korbanot');
+  // an older Kohen who walks with you and tells you where to go (not at the korbanot: the people there do;
+  // not in the Heichal, west of the Ulam's west face)
+  const guideKohen = new GuideKohen(
+    life,
+    runner,
+    world.ground,
+    (id) => id === 'lm-korbanot',
+    (x) => x < world.layout.hallEast + 6,
+    () => voice.speaking,
+  );
 
   const stepTitle = (id: string) => runner.steps[runner.indexOf(id)]?.title ?? null;
   const menu = addScenarioMenu(o.menuEl, {

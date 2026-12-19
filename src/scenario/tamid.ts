@@ -766,28 +766,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         'A lamb is brought from the lamb room, in the corner of the Beit HaMoked. They check it by torchlight for any blemish, and give it water from a gold cup.',
       ),
       source: L('תמיד ג, ג–ד', 'Tamid 3:3–4'),
-      serve: async (c) => {
-        placeLamb(lambRoom, Math.PI / 2);
-        // a Kohen holds up a torch, for the lamb is checked by torchlight (Tamid 3:4)
-        // he stands in the hall beside the doorway, clear of the lamb and of the player's way in
-        const bearer = helpers.kohen(lambRoom.x + 2.2, lambRoom.z - 2.2, 0, 7);
-        bearer.faceTowards(lamb.position.x, lamb.position.z);
-        bearer.holdUp();
-        helpers.inHand(bearer, helpers.torch());
-        c.onEnd(() => bearer.remove());
-        await c.go(lambRoom, L('לכו אל לשכת הטלאים, בפינה המערבית-דרומית של בית המוקד', 'Walk to the lamb room, in the south-west corner of the Beit HaMoked'), 4);
-        await c.press(lamb, L('בדיקת הטלה', 'Check the lamb'), L('הביטו בטלה ולחצו E כדי לבדוק שאין בו מום', 'Look at the lamb and press E to check it has no blemish'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
-        c.say(L('✅ הטלה שלם, אין בו שום מום', '✅ The lamb is perfect, without a single blemish'), 'done');
-        const cup = cupModel();
-        c.carry(cup, { position: new Vector3(0.25, -0.35, -0.7) });
-        await c.press(lamb, L('להשקות בכוס הזהב', 'Give it water from the gold cup'), L('השקו את הטלה בכוס הזהב', 'Give the lamb water from the gold cup'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
-        c.drop();
-        c.chime(0.2, 'pour');
-        await c.press(lamb, L('להוביל את הטלה', 'Lead the lamb'), L('הובילו את הטלה אל בית המטבחיים', 'Lead the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
-        lambFollows = true;
-        await c.go(ring, L('לכו עם הטלה אל הטבעות, מצפון למזבח', 'Walk with the lamb to the rings, north of the Mizbeach'), 3.5);
-        walkLambTo(ring, 0); // it walks the last steps to the rings by itself
-      },
+      serve: (c) => bringLamb(c, true),
       result: () => placeLamb(ring, 0),
       watch: ezratYisrael,
     },
@@ -1174,6 +1153,46 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     },
   ];
 
+  /**
+   * Bring a lamb from Lishkat HaTla'im: check it (by torchlight before dawn, Tamid 3:4), give it
+   * water from the gold cup, and lead it to the rings. The Shabbat Musaf lambs come the same way.
+   */
+  async function bringLamb(c: Ctx, torch: boolean) {
+    placeLamb(lambRoom, Math.PI / 2);
+    // a Kohen holds up a torch, for the lamb is checked by torchlight (Tamid 3:4)
+    // he stands in the hall beside the doorway, clear of the lamb and of the player's way in
+    if (torch) {
+      const bearer = helpers.kohen(lambRoom.x + 2.2, lambRoom.z - 2.2, 0, 7);
+      bearer.faceTowards(lamb.position.x, lamb.position.z);
+      bearer.holdUp();
+      helpers.inHand(bearer, helpers.torch());
+      c.onEnd(() => bearer.remove());
+    }
+    await c.go(lambRoom, L('לכו אל לשכת הטלאים, בפינה המערבית-דרומית של בית המוקד', 'Walk to the lamb room, in the south-west corner of the Beit HaMoked'), 4);
+    await c.press(lamb, L('בדיקת הטלה', 'Check the lamb'), L('הביטו בטלה ולחצו E כדי לבדוק שאין בו מום', 'Look at the lamb and press E to check it has no blemish'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
+    c.say(L('✅ הטלה שלם, אין בו שום מום', '✅ The lamb is perfect, without a single blemish'), 'done');
+    const cup = cupModel();
+    c.carry(cup, { position: new Vector3(0.25, -0.35, -0.7) });
+    await c.press(lamb, L('להשקות בכוס הזהב', 'Give it water from the gold cup'), L('השקו את הטלה בכוס הזהב', 'Give the lamb water from the gold cup'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
+    c.drop();
+    c.chime(0.2, 'pour');
+    await c.press(lamb, L('להוביל את הטלה', 'Lead the lamb'), L('הובילו את הטלה אל בית המטבחיים', 'Lead the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
+    lambFollows = true;
+    await c.go(ring, L('לכו עם הטלה אל הטבעות, מצפון למזבח', 'Walk with the lamb to the rings, north of the Mizbeach'), 3.5);
+    walkLambTo(ring, 0); // it walks the last steps to the rings by itself
+  }
+
+  /** Pour the wine of a nesech, held in `jug`, into the eastern silver cup at the south-west corner (Sukkah 4:9). */
+  async function nesech(c: Ctx, jug: Object3D) {
+    await c.press(sefelObj ?? c.spot(sefel.x, sefel.y, sefel.z, [0.8, 1, 0.8]), L('ניסוך היין', 'Pour the wine'), L('עלו אל הקרן הדרומית-מערבית, הביטו בספל הכסף המזרחי ולחצו E כדי לנסך', 'Go up to the south-west corner, look at the eastern silver cup and press E to pour'), {
+      where: wineSpot,
+      range: 6,
+      hit: [0.8, 1, 0.8],
+      look: sefel,
+    });
+    await pour(c, jug);
+  }
+
   /** Tip the jug over the cup and let the wine run into it. */
   async function pour(c: Ctx, jug: Object3D) {
     const r0 = jug.rotation.z;
@@ -1321,6 +1340,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       placeRing();
     }, tableParts, blood: { neCorner, swCorner, neMarks, swMarks, pool },
     tendLamps, trumpets, sound,
+    bringLamb, nesech, helpers, src, gazit, second, secondSpot,
   });
   steps.push(...more.steps);
   const resetAll = () => {

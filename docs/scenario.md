@@ -43,6 +43,17 @@ Three blasts when the gates open, and nine at each Tamid: the Shir is sung in th
 
 The Levi'im on the Duchan hold their instruments while they play (`src/world/instruments.ts`: kinor, nevel and one pair of tziltzal, Arachin 2:3-5), in the `play` pose; `crowds.play(on)` follows the music's start and stop.
 
+## Shabbat (scenario 2)
+
+The outgoing mishmar's last Shabbat, following Rambam Temidin uMusafin 4:9-12, 5:3-10, 6:4, 6:9 and Menachot 11:7:
+
+- `sh-bracha` right after Shema: the incoming Kohanim stand in Lishkat HaGazit and the outgoing say "מי ששכן את שמו בבית הזה…" (Tamid 5:1). From then on `mishmarot(true)` keeps 8 incoming Kohanim on the north of the Azara and 8 outgoing on the south (Sukkah 5:8), east of the Ulam steps.
+- `sh-musaf`: the lamb comes from Lishkat HaTla'im (`bringLamb` in tamid.ts, no torch by day), then shechita, blood, parts; the minchah (2 esronim, mixed with oil) and the wine (half a hin) are handed out at Beit HaShemaniyah by the one in charge of the nesachim (Shekalim 5:1; ASSUMPTION: that he sat there); the minchah goes on the fire whole and the wine into the sefel (`nesech`).
+- `sh-shir`: Haazinu, one of its six parts (HaZiV LaKh), chosen by the week; the Levi'im play (`leviimPlay`), then trumpets and bowing.
+- `sh-lechem`: the new bread from the bakers' chamber in Beit HaMoked (SE, Middot 1:6; baked on Friday, Rambam 5:10) to the marble table in the Ulam (vessels.ts `ulam-tables`: marble north, gold south), into the Heichal with 4 incoming Kohanim on the north and you with 3 outgoing on the south, the old bread out to the gold table.
+- `sh-bazichin`: the old levonah from the gold table, burnt on the second ma'arachah (Rambam 2:8).
+- `lm-eat`: six loaves each (Rambam 4:12, not R. Yehudah's 7/5); you take your share on the south.
+
 ## People
 
 The player does every avodah; other people fill the Mikdash around them. All are made from the

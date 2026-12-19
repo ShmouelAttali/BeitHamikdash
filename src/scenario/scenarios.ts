@@ -92,15 +92,17 @@ export const SCENARIOS: Scenario[] = [
     title: L('כהן בשבת', 'A Kohen on Shabbat'),
     who: L('כהן מהמשמר היוצא', 'A Kohen of the outgoing mishmar'),
     blurb: L(
-      'השבת האחרונה של המשמר שלכם: עבודת הבוקר, מוסף שבת, שירת האזינו, החלפת לחם הפנים עם המשמר הנכנס, ואז הביתה.',
-      "Your mishmar's last Shabbat: the morning service, the Shabbat Musaf, the song of Haazinu, changing the Lechem HaPanim with the incoming mishmar, and then home.",
+      'השבת האחרונה של המשמר שלכם: עבודת הבוקר, ברכה למשמר הנכנס, מוסף שבת, שירת האזינו, החלפת לחם הפנים וחלוקתו בין המשמרות, ואז הביתה.',
+      "Your mishmar's last Shabbat: the morning service, a blessing for the incoming mishmar, the Shabbat Musaf, the song of Haazinu, changing the Lechem HaPanim and sharing it between the mishmarot, and then home.",
     ),
     length: L('כ־40 דקות', 'About 40 minutes'),
     role: 'kohen',
-    steps: () => ['lm-wake', ...MORNING, 'sh-musaf', 'sh-shir', 'sh-lechem', 'sh-bazichin', 'lm-eat', 'sh-home'],
+    // the incoming mishmar is blessed in Lishkat HaGazit, right after Shema (Rambam Temidin uMusafin 6:4)
+    steps: () => ['lm-wake', ...MORNING.flatMap((id) => (id === 'shema' ? [id, 'sh-bracha'] : [id])), 'sh-musaf', 'sh-shir', 'sh-lechem', 'sh-bazichin', 'lm-eat', 'sh-home'],
     startAt: 'beit-hamoked',
     day: () => 6,
     sun: (id) => {
+      if (id === 'sh-bracha') return sunOf('shema') ?? FREE_SUN;
       if (id.startsWith('sh-') || id === 'lm-eat') return id === 'sh-home' ? [34, 225] : [50, 175];
       return sunOf(id) ?? FREE_SUN;
     },

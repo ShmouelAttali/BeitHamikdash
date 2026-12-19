@@ -281,3 +281,8 @@ let current: Crowds | null = null;
 export function bowDown(seconds = 4): void {
   current?.bowFor(seconds);
 }
+
+/** The Levi'im take up their instruments and play, or put them down (for a song with no recording, e.g. Haazinu). */
+export function leviimPlay(on: boolean): void {
+  current?.play(on);
+}
