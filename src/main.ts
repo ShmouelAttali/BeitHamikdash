@@ -26,6 +26,7 @@ import { Explorer } from './ui/explore';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
 import { buildVessels } from './world/vessels';
+import { buildWorkers } from './world/workers';
 import { buildLishkot } from './world/lishkot';
 import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { loadPhotos } from './world/photoTextures';
@@ -136,7 +137,7 @@ requestAnimationFrame(async () => {
   const kafTable = vessels.group.getObjectByName('kaf-table');
   if (kafTable) makeIndoor(kafTable);
   // only the two biggest get a pin on the map, to keep it readable
-  Object.assign(temple.points, { 'lishkat-hagazit': lishkot.points['lishkat-hagazit'], 'beit-hamoked': lishkot.points['beit-hamoked'], 'kevesh-katan': vessels.points['kevesh-katan'] });
+  Object.assign(temple.points, { 'lishkat-hagazit': lishkot.points['lishkat-hagazit'], 'beit-hamoked': lishkot.points['beit-hamoked'], 'kevesh-katan': vessels.points['kevesh-katan'], 'beit-hanitzotz': lishkot.points['beit-hanitzotz'] });
   stage.scene.add(site.group, temple.group, vessels.group, lishkot.group, heichalIn.group);
   // Join plain static architecture into a few meshes per area (fewer draw calls). ?nomerge to compare.
   if (!new URLSearchParams(location.search).has('nomerge')) {
@@ -193,6 +194,9 @@ requestAnimationFrame(async () => {
     window.addEventListener('mikdash:bow', () => crowds.bowFor(4.5));
     player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders, ...crowds.colliders];
   }
+  // people at work in the lishkot (see world/workers.ts)
+  const workers = new URLSearchParams(location.search).has('nopeople') ? null : buildWorkers([lishkot.group, temple.group], (x, z) => player.ground(x, z));
+  if (workers) stage.scene.add(workers.group);
   Object.assign(window, { crowds, peopleKit });
   // Things to do: tools, activities, the way into the Kodesh HaKodashim.
   const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });
@@ -248,6 +252,7 @@ requestAnimationFrame(async () => {
     if (body.root.visible) body.update(dt, player.position, stage.camera);
     updatePeople(dt);
     crowds?.update(dt);
+    workers?.update(dt, player.position);
     updateModelAnimations(dt);
     body.afterAnimation();
     afterPeopleAnimation(dt);

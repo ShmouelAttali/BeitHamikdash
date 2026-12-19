@@ -338,7 +338,17 @@ export function buildTemple(): Temple {
       b.box(x0, AE, y - 0.2, y, z0, z1, floor, FLOOR_TILE, false);
       b.zone(x0, AE + t, zc - SHIR.door / 2, zc + SHIR.door / 2, y);
       b.zone(x0, AE, z0, z1, y);
-      b.box(x0, AE, y + SHIR.height, L.ezratYisrael, z0 - 0.5, z1 + 0.5, floor, FLOOR_TILE);
+      // (it reaches over the back wall too: stopping at the room's edge left a half-amah slot
+      // open in the floor of Ezrat Yisrael above, which looked like a crack)
+      b.box(x0 - 0.5, AE, y + SHIR.height, L.ezratYisrael, z0 - 0.5, z1 + 0.5, floor, FLOOR_TILE);
+      // the way in through the wall: a paved floor, and a cedar frame with its doors standing open
+      b.box(AE, AE + t, y, y + 0.03, zc - SHIR.door / 2, zc + SHIR.door / 2, floor, FLOOR_TILE, false);
+      for (const s of [-1, 1]) {
+        b.box(AE + t - 0.1, AE + t + 0.25, y, y + 4.8, zc + s * (SHIR.door / 2 + 0.05) - 0.3, zc + s * (SHIR.door / 2 + 0.05) + 0.3, cedar, 2, false);
+        // a door leaf, swung back against the side of the passage
+        b.box(AE + 0.3, AE + 0.3 + SHIR.door / 2, y + 0.05, y + 4.4, zc + s * (SHIR.door / 2 - 0.1) - 0.08, zc + s * (SHIR.door / 2 - 0.1) + 0.08, cedar, 2, false);
+      }
+      b.box(AE + t - 0.1, AE + t + 0.25, y + 4.5, y + 5.1, zc - SHIR.door / 2 - 0.4, zc + SHIR.door / 2 + 0.4, cedar, 2, false);
       b.box(x0 - 0.5, x0, y, y + SHIR.height, z0, z1, stone, STONE_TILE);
       b.box(x0 - 0.5, AE, y, y + SHIR.height, z0 - 0.5, z0, stone, STONE_TILE);
       b.box(x0 - 0.5, AE, y, y + SHIR.height, z1, z1 + 0.5, stone, STONE_TILE);
@@ -380,6 +390,12 @@ export function buildTemple(): Temple {
         g.add(cym);
       }
       b.box(x0 + 2.4, x0 + 3.6, y, y + 0.6, zc - 2.3, zc + 2.3, cedar, 2);
+      // a Levi tuning a kinor before going up to the Duchan (workers.ts)
+      const lev = new Object3D();
+      lev.name = 'anchor:worker';
+      lev.position.set(x0 + 4.6, y, zc + (k ? -2.5 : 2.5));
+      lev.userData.worker = { kind: 'tune', yaw: 180, dress: 'levi' };
+      g.add(lev);
     });
   }
   // Sha'ar Nikanor passage, with a bronze lining (its doors were famously of Corinthian bronze)
