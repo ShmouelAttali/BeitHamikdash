@@ -52,6 +52,7 @@
       <div class="bar"><div class="fill"></div></div>
       <div class="status">טוען…</div>
       <div class="pct">0%</div>
+      <div class="sound-hint" hidden>🔊 לחצו כאן כדי לשמוע את המוזיקה</div>
     </div>
     <script>
       // English if the player chose it last time (the same setting the game uses).
@@ -60,6 +61,7 @@
         document.documentElement.dir = 'ltr';
         document.querySelector('#loading h1').textContent = 'The Holy Temple';
         document.querySelector('#loading .status').textContent = 'Loading…';
+        document.querySelector('#loading .sound-hint').textContent = '🔊 Click here to hear the music';
       }
     </script>
     <div id="app"></div>
