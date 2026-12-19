@@ -56,9 +56,19 @@ The outgoing mishmar's last Shabbat, following Rambam Temidin uMusafin 4:9-12, 5
 
 ## People
 
-The player does every avodah; other people fill the Mikdash around them. All are made from the
-one generated Kohen (`public/models/kohen.glb`, and `kohen-lod.glb`, a 1,800-triangle copy made
-with `scripts/lod.mjs` for crowds).
+The player does every avodah; other people fill the Mikdash around them. They are five
+generated people (Meshy, rigged): `kohen-elder`, `kohen-mid`, `kohen-young`, `yisrael-man` and
+`yisrael-woman` in `public/models/`, each with a ~2,700-triangle `-lod` copy for crowds
+(`scripts/lod.mjs`). The Kohanim's avnet colours come from a Meshy retexture on the same UVs,
+put on the rigged file by `scripts/swap-textures.mjs`. The old single Kohen (`kohen.glb`) is the
+player's body and the fallback.
+
+They move with Quaternius's CC0 Universal Animation Library 1 and 2 (opengameart.org, public
+domain): `scripts/retarget.mjs` writes `public/models/people-motions.json` (each bone's turn
+from the library's T-pose, per frame), and `models.ts peopleClip(name, model)` turns it into a
+clip for each person's own rest pose. Crowds bake their motions (idle, talking, arms folded;
+sitting, sitting and talking) into vertex animation textures, so a crowd stays one InstancedMesh
+per person and pose and each person loops his own motion from his own moment.
 
 - `src/world/people.ts`: `Crowd` bakes the rig into fixed poses (stand, bow, sit, sleep, hand)
   and draws each crowd as one InstancedMesh per pose. Non-Kohanim get the white robe recoloured

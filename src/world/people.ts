@@ -1,10 +1,16 @@
 import {
   AnimationMixer,
   Bone,
+  type AnimationAction,
   BufferAttribute,
   BufferGeometry,
   Color,
+  DataTexture,
   Euler,
+  FloatType,
+  MeshDepthMaterial,
+  RGBADepthPacking,
+  RGBAFormat,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -14,9 +20,10 @@ import {
   Quaternion,
   SkinnedMesh,
   Vector3,
+  type AnimationClip,
   type Material,
 } from 'three';
-import { model, modelClips, walkCycle } from './models';
+import { hasModel, model, modelClips, peopleClip, walkCycle, type ModelName } from './models';
 
 /**
  * People in the Mikdash, all made from the one generated Kohen (public/models/kohen.glb).
@@ -43,18 +50,43 @@ const CLOTH: Record<Exclude<Dress, 'kohen'>, number[]> = {
 };
 const SASH = [0x5a4632, 0x3f352b, 0x6b5a45, 0x4a4038, 0x70553a];
 
+// ---------------- who: the generated people ----------------
+
+/**
+ * The generated people (models.ts): Kohanim old, middle-aged and young, and a man and a woman
+ * of Yisrael. Crowds use each one's light copy (`-lod`). If none loaded, the one old Kohen.
+ */
+export type Look = 'kohen-elder' | 'kohen-mid' | 'kohen-young' | 'yisrael-man' | 'yisrael-woman' | 'kohen';
+const LOOKS: Record<Dress, Look[]> = {
+  kohen: ['kohen-elder', 'kohen-mid', 'kohen-young'],
+  // ASSUMPTION: the Levi'im on the Duchan in light garments like the Kohanim's (recoloured, no avnet)
+  levi: ['kohen-mid', 'kohen-young'],
+  yisrael: ['yisrael-man'],
+};
+/** The looks a dress can have, among the models that loaded. */
+export function looksFor(dress: Dress | 'woman'): Look[] {
+  const want: Look[] = dress === 'woman' ? ['yisrael-woman'] : LOOKS[dress];
+  const ok = want.filter((l) => hasModel(`${l}-lod` as ModelName) || hasModel(l as ModelName));
+  return ok.length ? ok : ['kohen'];
+}
+const lodOf = (l: Look): ModelName => (hasModel(`${l}-lod` as ModelName) ? (`${l}-lod` as ModelName) : l === 'kohen' && hasModel('kohen-lod') ? 'kohen-lod' : (l as ModelName));
+
 // ---------------- clothes ----------------
 
 /**
  * The model's own material with the robe recoloured. `instanced`: the colours come from
  * per-instance attributes (aCloth, aSash); otherwise from the given colours.
  */
-function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: boolean, cloth = 0xffffff, sash = 0xffffff): MeshStandardMaterial {
+function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: boolean, cloth = 0xffffff, sash = 0xffffff, motion: Motion | null = null): MeshStandardMaterial {
   const m = base.clone();
-  if (dress === 'kohen') return m;
+  if (dress === 'kohen' && !motion) return m;
   const uCloth = { value: new Color(cloth) };
   const uSash = { value: new Color(sash) };
   m.onBeforeCompile = (s) => {
+    if (dress === 'kohen') {
+      if (motion) vatShader(s, motion, true);
+      return;
+    }
     s.uniforms.uCloth = uCloth;
     s.uniforms.uSash = uSash;
     s.vertexShader = s.vertexShader
@@ -85,9 +117,79 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
           diffuseColor.rgb = mix(diffuseColor.rgb, vSash * (0.6 + lum), dyed * (1.0 - white));
         }`,
       );
+    if (motion) vatShader(s, motion, true);
   };
-  m.customProgramCacheKey = () => `dress-${dress}-${instanced}`;
+  m.customProgramCacheKey = () => `dress-${dress}-${instanced}-${motion ? motion.id : 0}`;
   return m;
+}
+
+// ---------------- motion (crowds that breathe, talk and fold their arms) ----------------
+
+/**
+ * Poses that move, and the people's motions they loop (Quaternius's CC0 Universal Animation
+ * Library, see models.ts peopleClip). Each is baked to a vertex animation texture: every frame's
+ * skinned positions and normals, one texel per vertex, so a whole crowd still draws as one
+ * InstancedMesh and each person picks his own motion and moment in it.
+ */
+const MOTIONS: Partial<Record<Pose, string[]>> = {
+  stand: ['Idle_Loop', 'Idle_Talking_Loop', 'Idle_FoldArms_Loop'],
+  sit: ['Sitting_Idle_Loop', 'Sitting_Talking_Loop'],
+};
+const VAT_FPS = 12;
+const VAT_W = 2048;
+interface Motion {
+  id: number;
+  pos: DataTexture;
+  nor: DataTexture;
+  /** First frame row and frame count of each clip. */
+  clips: { row: number; frames: number; talk: boolean }[];
+  verts: number;
+}
+const vatTime = { value: 0 };
+/** Advance the crowds' motions (once a frame). */
+function tickMotion(dt: number): void {
+  vatTime.value += dt;
+}
+
+function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShader: string }, m: Motion, normals: boolean): void {
+  s.uniforms.uVatPos = { value: m.pos };
+  s.uniforms.uVatNor = { value: m.nor };
+  s.uniforms.uVatTime = vatTime;
+  s.vertexShader = s.vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+      uniform sampler2D uVatPos; uniform sampler2D uVatNor; uniform float uVatTime;
+      attribute float aVid; attribute vec3 aAnim; // first row, frames, phase (s)
+      vec3 vatAt(sampler2D t, float frame) {
+        float i = frame * ${m.verts}.0 + aVid;
+        return texelFetch(t, ivec2(int(mod(i, ${VAT_W}.0)), int(floor(i / ${VAT_W}.0))), 0).xyz;
+      }`,
+    )
+    .replace(
+      normals ? '#include <beginnormal_vertex>' : '#include <begin_vertex>',
+      `float vatF = (uVatTime + aAnim.z) * ${VAT_FPS}.0;
+      float vatK = fract(vatF);
+      float vat0 = aAnim.x + mod(floor(vatF), aAnim.y);
+      float vat1 = aAnim.x + mod(floor(vatF) + 1.0, aAnim.y);
+      vec3 vatP = mix(vatAt(uVatPos, vat0), vatAt(uVatPos, vat1), vatK);
+      ${normals ? 'vec3 objectNormal = normalize(mix(vatAt(uVatNor, vat0), vatAt(uVatNor, vat1), vatK));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif' : 'vec3 transformed = vatP;'}`,
+    );
+  if (normals) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vatP;');
+  // (the recolouring above added its lines after begin_vertex; they stay)
+}
+
+/** The shadow of a moving crowd moves with it. */
+const depthMats = new Map<number, MeshDepthMaterial>();
+function vatDepth(m: Motion): MeshDepthMaterial {
+  let d = depthMats.get(m.id);
+  if (!d) {
+    d = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+    d.onBeforeCompile = (s) => vatShader(s, m, false);
+    d.customProgramCacheKey = () => `vat-depth-${m.id}`;
+    depthMats.set(m.id, d);
+  }
+  return d;
 }
 
 // ---------------- poses ----------------
@@ -99,24 +201,32 @@ interface Rig {
   rest: Map<Bone, Quaternion>;
   hips0: Vector3;
   mixer: AnimationMixer | null;
+  shifted?: BufferAttribute;
+  /** The model it was made from. */
+  name: ModelName;
 }
 
-let rigCache: Rig | null = null;
-function rig(): Rig | null {
-  if (rigCache) return rigCache;
-  const root = model('kohen-lod') ?? model('kohen');
-  if (!root) return null;
-  let mesh: SkinnedMesh | null = null;
-  const bones: Record<string, Bone> = {};
-  root.traverse((o) => {
-    if ((o as SkinnedMesh).isSkinnedMesh) mesh = o as SkinnedMesh;
-    if ((o as Bone).isBone) bones[o.name] = o as Bone;
-  });
-  if (!mesh) return null;
-  const rest = new Map<Bone, Quaternion>();
-  for (const b of Object.values(bones)) rest.set(b, b.quaternion.clone());
-  rigCache = { root, mesh, bones, rest, hips0: bones.Hips?.position.clone() ?? new Vector3(), mixer: null };
-  return rigCache;
+const rigs = new Map<Look, Rig | null>();
+function rig(look: Look = 'kohen'): Rig | null {
+  if (rigs.has(look)) return rigs.get(look)!;
+  const name = lodOf(look);
+  const root = model(name) ?? model('kohen-lod') ?? model('kohen');
+  let r: Rig | null = null;
+  if (root) {
+    let mesh: SkinnedMesh | null = null;
+    const bones: Record<string, Bone> = {};
+    root.traverse((o) => {
+      if ((o as SkinnedMesh).isSkinnedMesh) mesh = o as SkinnedMesh;
+      if ((o as Bone).isBone) bones[o.name] = o as Bone;
+    });
+    if (mesh) {
+      const rest = new Map<Bone, Quaternion>();
+      for (const b of Object.values(bones)) rest.set(b, b.quaternion.clone());
+      r = { root, mesh, bones, rest, hips0: bones.Hips?.position.clone() ?? new Vector3(), mixer: null, name };
+    }
+  }
+  rigs.set(look, r);
+  return r;
 }
 
 /** Rotate a bone by small Euler angles (radians) on top of where it is. */
@@ -129,7 +239,17 @@ function turn(b: Bone | undefined, x: number, y = 0, z = 0): void {
 function standPose(r: Rig): void {
   for (const [b, q] of r.rest) b.quaternion.copy(q);
   r.bones.Hips?.position.copy(r.hips0);
-  // the clip's first frame has the arms down at the sides
+  // standing quietly: the idle motion's first frame
+  const idle = peopleClip('Idle_Loop', r.name);
+  if (idle) {
+    r.mixer ??= new AnimationMixer(r.root);
+    r.mixer.stopAllAction();
+    r.mixer.clipAction(idle).reset().play();
+    r.mixer.setTime(0);
+    r.mixer.stopAllAction();
+    return;
+  }
+  // the walking clip's first frame has the arms down at the sides
   const clip = modelClips('kohen')[0];
   if (clip) {
     r.mixer ??= new AnimationMixer(r.root);
@@ -170,10 +290,10 @@ export const POSE_TUNING: Record<Pose, Record<string, [number, number, number]>>
 };
 
 /** Where the hands are in a standing pose, in the baked figure's own space (it faces +X). */
-const handsAt = new Map<Pose, { left: Vector3; right: Vector3 }>();
-export function hands(pose: Pose): { left: Vector3; right: Vector3 } | null {
-  if (!posed(pose)) return null;
-  return handsAt.get(pose) ?? null;
+const handsAt = new Map<string, { left: Vector3; right: Vector3 }>();
+export function hands(pose: Pose, look: Look = looksFor('levi')[0]): { left: Vector3; right: Vector3 } | null {
+  if (!posed(pose, look)) return null;
+  return handsAt.get(`${look}:${pose}`) ?? null;
 }
 
 function applyPose(r: Rig, pose: Pose): void {
@@ -181,20 +301,10 @@ function applyPose(r: Rig, pose: Pose): void {
   for (const [n, [x, y, z]] of Object.entries(POSE_TUNING[pose])) turn(r.bones[n], x, y, z);
 }
 
-/** Freeze the skinned mesh in a pose into a plain geometry, in the model's own (catalogue-sized) space. */
-function bake(pose: Pose): BufferGeometry | null {
-  const r = rig();
-  if (!r) return null;
-  applyPose(r, pose);
+/** The skinned mesh's positions and normals as posed now, in the model's own (catalogue-sized) space. */
+function skin(r: Rig): { pos: Float32Array; nor: Float32Array } {
   r.root.updateMatrixWorld(true);
   r.mesh.skeleton.update();
-  const rootInv = new Matrix4().copy(r.root.matrixWorld).invert();
-  const handPos = (side: 'Left' | 'Right') => {
-    const b = r.bones[`${side}Hand`] ?? r.bones[`${side}ForeArm`];
-    return b ? b.getWorldPosition(new Vector3()).applyMatrix4(rootInv) : new Vector3();
-  };
-  const leftHand = handPos('Left');
-  const rightHand = handPos('Right');
   const src = r.mesh.geometry;
   const n = src.attributes.position.count;
   const pos = new Float32Array(n * 3);
@@ -205,14 +315,19 @@ function bake(pose: Pose): BufferGeometry | null {
   const srcPos = src.attributes.position;
   const srcNor = src.attributes.normal;
   // skinning is linear: skin(p + n) - skin(p) is the turned normal
-  const shifted = new BufferAttribute(new Float32Array(n * 3), 3);
-  for (let i = 0; i < n; i++) shifted.setXYZ(i, srcPos.getX(i) + srcNor.getX(i) * 0.01, srcPos.getY(i) + srcNor.getY(i) * 0.01, srcPos.getZ(i) + srcNor.getZ(i) * 0.01);
+  r.shifted ??= (() => {
+    const a = new BufferAttribute(new Float32Array(n * 3), 3);
+    for (let i = 0; i < n; i++) a.setXYZ(i, srcPos.getX(i) + srcNor.getX(i) * 0.01, srcPos.getY(i) + srcNor.getY(i) * 0.01, srcPos.getZ(i) + srcNor.getZ(i) * 0.01);
+    return a;
+  })();
   for (let i = 0; i < n; i++) {
     r.mesh.getVertexPosition(i, p);
     p.applyMatrix4(toRoot);
-    pos.set([p.x, p.y, p.z], i * 3);
+    pos[i * 3] = p.x;
+    pos[i * 3 + 1] = p.y;
+    pos[i * 3 + 2] = p.z;
   }
-  src.setAttribute('position', shifted);
+  src.setAttribute('position', r.shifted);
   for (let i = 0; i < n; i++) {
     r.mesh.getVertexPosition(i, q);
     q.applyMatrix4(toRoot);
@@ -220,14 +335,44 @@ function bake(pose: Pose): BufferGeometry | null {
     q.y -= pos[i * 3 + 1];
     q.z -= pos[i * 3 + 2];
     q.normalize();
-    nor.set([q.x, q.y, q.z], i * 3);
+    nor[i * 3] = q.x;
+    nor[i * 3 + 1] = q.y;
+    nor[i * 3 + 2] = q.z;
   }
   src.setAttribute('position', srcPos);
+  return { pos, nor };
+}
+
+/** Where the hands are now, in the model's own space. */
+function handsNow(r: Rig): { left: Vector3; right: Vector3 } {
+  const rootInv = new Matrix4().copy(r.root.matrixWorld).invert();
+  const at = (side: 'Left' | 'Right') => {
+    const b = r.bones[`${side}Hand`] ?? r.bones[`${side}ForeArm`];
+    return b ? b.getWorldPosition(new Vector3()).applyMatrix4(rootInv) : new Vector3();
+  };
+  return { left: at('Left'), right: at('Right') };
+}
+
+function geometryOf(r: Rig, pos: Float32Array, nor: Float32Array): BufferGeometry {
+  const src = r.mesh.geometry;
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('normal', new BufferAttribute(nor, 3));
   if (src.attributes.uv) g.setAttribute('uv', src.attributes.uv);
   g.setIndex(src.index);
+  return g;
+}
+
+/** Freeze the skinned mesh in a pose into a plain geometry, in the model's own (catalogue-sized) space. */
+function bake(pose: Pose, look: Look): BufferGeometry | null {
+  const r = rig(look);
+  if (!r) return null;
+  const moving = MOTIONS[pose] && bakeMotion(pose, look);
+  if (moving) return moving;
+  applyPose(r, pose);
+  const { pos, nor } = skin(r);
+  const { left: leftHand, right: rightHand } = handsNow(r);
+  const g = geometryOf(r, pos, nor);
   // lying down: face down with the head forward (+X) to bow, on the back with the head at -X to sleep
   if (pose === 'bow') g.rotateZ(-Math.PI / 2);
   if (pose === 'sleep') g.rotateZ(Math.PI / 2);
@@ -236,27 +381,96 @@ function bake(pose: Pose): BufferGeometry | null {
   const bb = g.boundingBox!;
   const lying = pose === 'bow' || pose === 'sleep';
   g.translate(lying ? -(bb.min.x + bb.max.x) / 2 : 0, -bb.min.y, lying ? -(bb.min.z + bb.max.z) / 2 : 0);
-  if (!lying) handsAt.set(pose, { left: leftHand.setY(leftHand.y - bb.min.y), right: rightHand.setY(rightHand.y - bb.min.y) });
+  if (!lying) handsAt.set(`${look}:${pose}`, { left: leftHand.setY(leftHand.y - bb.min.y), right: rightHand.setY(rightHand.y - bb.min.y) });
   g.computeBoundingBox();
   g.computeBoundingSphere();
   return g;
 }
 
-const baked = new Map<Pose, BufferGeometry | null>();
-function posed(pose: Pose): BufferGeometry | null {
-  if (!baked.has(pose)) baked.set(pose, bake(pose));
-  return baked.get(pose)!;
+/**
+ * Bake a pose's motions into one vertex animation texture. Returns the first frame as the
+ * geometry (with aVid, each vertex's index), and keeps the motion for the crowds' material.
+ */
+let motionIds = 0;
+const motionOf = new Map<BufferGeometry, Motion>();
+function bakeMotion(pose: Pose, look: Look): BufferGeometry | null {
+  const r = rig(look);
+  if (!r) return null;
+  const clips = (MOTIONS[pose] ?? []).map((n) => peopleClip(n, r.name)).filter((c): c is AnimationClip => !!c);
+  if (!clips.length) return null;
+  r.mixer ??= new AnimationMixer(r.root);
+  const verts = r.mesh.geometry.attributes.position.count;
+  const frames: { pos: Float32Array; nor: Float32Array }[] = [];
+  const list: Motion['clips'] = [];
+  let hands0: { left: Vector3; right: Vector3 } | null = null;
+  for (const clip of clips) {
+    const n = Math.max(2, Math.round(clip.duration * VAT_FPS));
+    list.push({ row: frames.length, frames: n, talk: /Talk/.test(clip.name) });
+    for (let f = 0; f < n; f++) {
+      for (const [b, q] of r.rest) b.quaternion.copy(q);
+      r.bones.Hips?.position.copy(r.hips0);
+      r.mixer.stopAllAction();
+      const a = r.mixer.clipAction(clip);
+      a.reset().play();
+      r.mixer.setTime((f / n) * clip.duration);
+      frames.push(skin(r));
+      hands0 ??= handsNow(r);
+    }
+  }
+  r.mixer.stopAllAction();
+  // stand the first frame's feet on y = 0, and move every frame by the same
+  let minY = Infinity;
+  const p0 = frames[0].pos;
+  for (let i = 1; i < p0.length; i += 3) minY = Math.min(minY, p0[i]);
+  const rows = Math.ceil((frames.length * verts) / VAT_W);
+  const pos = new Float32Array(VAT_W * rows * 4);
+  const nor = new Float32Array(VAT_W * rows * 4);
+  frames.forEach((fr, f) => {
+    for (let v = 0; v < verts; v++) {
+      const o = (f * verts + v) * 4;
+      pos[o] = fr.pos[v * 3];
+      pos[o + 1] = fr.pos[v * 3 + 1] - minY;
+      pos[o + 2] = fr.pos[v * 3 + 2];
+      nor[o] = fr.nor[v * 3];
+      nor[o + 1] = fr.nor[v * 3 + 1];
+      nor[o + 2] = fr.nor[v * 3 + 2];
+    }
+  });
+  const tex = (data: Float32Array) => {
+    const t = new DataTexture(data, VAT_W, rows, RGBAFormat, FloatType);
+    t.needsUpdate = true;
+    return t;
+  };
+  const g = geometryOf(r, frames[0].pos.slice(), frames[0].nor.slice());
+  g.translate(0, -minY, 0);
+  g.setAttribute('aVid', new BufferAttribute(Float32Array.from({ length: verts }, (_, i) => i), 1));
+  if (hands0) handsAt.set(`${look}:${pose}`, { left: hands0.left.setY(hands0.left.y - minY), right: hands0.right.setY(hands0.right.y - minY) });
+  // the bounds cover the whole motion (arms out while talking)
+  g.computeBoundingBox();
+  g.boundingBox!.expandByScalar(0.3);
+  g.computeBoundingSphere();
+  g.boundingSphere!.radius += 0.3;
+  motionOf.set(g, { id: ++motionIds, pos: tex(pos), nor: tex(nor), clips: list, verts });
+  return g;
+}
+
+const baked = new Map<string, BufferGeometry | null>();
+function posed(pose: Pose, look: Look): BufferGeometry | null {
+  const k = `${look}:${pose}`;
+  if (!baked.has(k)) baked.set(k, bake(pose, look));
+  return baked.get(k)!;
 }
 
 /**
  * Where a sitting person's seat is, in his own space (facing +X): `height` of the underside of
  * the thighs above his feet, and `back`, how far behind his place the seat reaches (negative X).
  */
-export function seat(): { height: number; back: number } | null {
-  const g = posed('sit');
+export function seat(look: Look = looksFor('kohen')[0]): { height: number; back: number } | null {
+  const g = posed('sit', look);
   if (!g) return null;
   const pos = g.attributes.position;
-  const minX = g.boundingBox!.min.x;
+  let minX = Infinity;
+  for (let i = 0; i < pos.count; i++) minX = Math.min(minX, pos.getX(i));
   let h = Infinity;
   for (let i = 0; i < pos.count; i++) {
     if (pos.getX(i) < minX + 0.5 && pos.getY(i) > 0.4) h = Math.min(h, pos.getY(i));
@@ -264,8 +478,8 @@ export function seat(): { height: number; back: number } | null {
   return { height: Number.isFinite(h) ? h : 1, back: minX };
 }
 
-function baseMaterial(): MeshStandardMaterial | null {
-  const r = rig();
+function baseMaterial(look: Look): MeshStandardMaterial | null {
+  const r = rig(look);
   return r ? (r.mesh.material as MeshStandardMaterial) : null;
 }
 
@@ -287,6 +501,8 @@ export interface Place {
   pose?: Pose;
   /** 1 = the catalogue height. */
   scale?: number;
+  /** Which of the generated people (else one of the dress's, at random). */
+  look?: Look;
 }
 
 /** A deterministic random for repeatable crowds. */
@@ -313,20 +529,44 @@ export class Crowd {
   constructor(name: string, places: Place[], extraPoses: Pose[] = [], seed = 7) {
     this.group.name = `people:${name}`;
     this.places = places;
-    const base = baseMaterial();
-    if (!base) return;
     const rnd = seeded(seed);
-    const looks = places.map((p) => ({
-      cloth: new Color(p.dress === 'kohen' ? 0xffffff : CLOTH[p.dress][Math.floor(rnd() * CLOTH[p.dress].length)]),
-      sash: new Color(SASH[Math.floor(rnd() * SASH.length)]),
-      scale: (p.scale ?? 1) * (0.94 + rnd() * 0.1),
-    }));
-    const mats = new Map<Dress, MeshStandardMaterial>();
-    const matFor = (d: Dress) => mats.get(d) ?? mats.set(d, dressMaterial(base, d, true)).get(d)!;
-    const build = (idx: number[], pose: Pose, dress: Dress, tag: string) => {
-      const geo = posed(pose);
-      if (!geo || !idx.length) return null;
-      const mesh = new InstancedMesh(geo.clone(), matFor(dress), idx.length);
+    const looks = places.map((p) => {
+      const choice = looksFor(p.dress);
+      return {
+        look: p.look && looksFor(p.look === 'yisrael-woman' ? 'woman' : p.dress).includes(p.look) ? p.look : choice[Math.floor(rnd() * choice.length)],
+        cloth: new Color(p.dress === 'kohen' ? 0xffffff : CLOTH[p.dress][Math.floor(rnd() * CLOTH[p.dress].length)]),
+        sash: new Color(SASH[Math.floor(rnd() * SASH.length)]),
+        scale: (p.scale ?? 1) * (0.95 + rnd() * 0.09),
+      };
+    });
+    const mats = new Map<string, MeshStandardMaterial>();
+    const matFor = (look: Look, d: Dress, mo: Motion | null) => {
+      const k = `${look}:${d}:${mo?.id ?? 0}`;
+      const base = baseMaterial(look);
+      if (!base) return null;
+      return mats.get(k) ?? mats.set(k, dressMaterial(base, d, true, 0xffffff, 0xffffff, mo)).get(k)!;
+    };
+    const build = (idx: number[], pose: Pose, look: Look, dress: Dress, tag: string) => {
+      const geo = posed(pose, look);
+      const motion = geo ? (motionOf.get(geo) ?? null) : null;
+      const mat = matFor(look, dress, motion);
+      if (!geo || !mat || !idx.length) return null;
+      const mesh = new InstancedMesh(geo.clone(), mat, idx.length);
+      if (motion) {
+        // each his own motion and moment in it: most stand quietly, some talk, some fold their arms
+        const anim = new Float32Array(idx.length * 3);
+        idx.forEach((pi, i) => {
+          const r = ((pi * 2654435761) >>> 0) / 4294967296;
+          const r2 = ((pi * 40503 + 17) % 997) / 997;
+          const talkers = motion.clips.filter((c) => c.talk);
+          const quiet = motion.clips.filter((c) => !c.talk);
+          const pool = talkers.length && r < 0.35 ? talkers : quiet.length ? quiet : motion.clips;
+          const c = pool[Math.floor(r2 * pool.length) % pool.length];
+          anim.set([c.row, c.frames, r2 * 37], i * 3);
+        });
+        mesh.geometry.setAttribute('aAnim', new InstancedBufferAttribute(anim, 3));
+        mesh.customDepthMaterial = vatDepth(motion);
+      }
       mesh.name = `people:${name}:${tag}`;
       mesh.castShadow = castShadows;
       mesh.receiveShadow = true;
@@ -354,19 +594,24 @@ export class Crowd {
     };
     const groups = new Map<string, number[]>();
     places.forEach((p, i) => {
-      const k = `${p.dress}:${p.pose ?? 'stand'}`;
+      const k = `${looks[i].look}:${p.dress}:${p.pose ?? 'stand'}`;
       groups.set(k, [...(groups.get(k) ?? []), i]);
     });
     for (const [k, idx] of groups) {
-      const [dress, pose] = k.split(':') as [Dress, Pose];
-      const m = build(idx, pose, dress, k);
+      const [look, dress, pose] = k.split(':') as [Look, Dress, Pose];
+      const m = build(idx, pose, look, dress, k);
       if (m) this.own.push(m);
     }
     for (const pose of extraPoses) {
       const list: InstancedMesh[] = [];
-      for (const dress of new Set(places.map((p) => p.dress))) {
-        const idx = places.map((p, i) => (p.dress === dress ? i : -1)).filter((i) => i >= 0);
-        const m = build(idx, pose, dress, `${dress}:${pose}:all`);
+      const kinds = new Map<string, number[]>();
+      places.forEach((p, i) => {
+        const k = `${looks[i].look}:${p.dress}`;
+        kinds.set(k, [...(kinds.get(k) ?? []), i]);
+      });
+      for (const [k, idx] of kinds) {
+        const [look, dress] = k.split(':') as [Look, Dress];
+        const m = build(idx, pose, look, dress, `${k}:${pose}:all`);
         if (m) {
           m.visible = false;
           list.push(m);
@@ -412,16 +657,33 @@ export class Person {
   speed = 3.2; // amot per second, a calm walk
   ground: ((x: number, z: number) => number) | null = null;
 
-  /** `lod`: the light copy (for people a few amot away, like a circle of Kohanim). */
-  constructor(dress: Dress = 'kohen', seed = 1, lod = false) {
+  /** Which of the generated people he is, and the model he was made from. */
+  readonly look: Look;
+  private modelName: ModelName = 'kohen';
+  private mixer: AnimationMixer | null = null;
+  private idle: AnimationAction | null = null;
+  private walking: AnimationAction | null = null;
+  private walkW = 0;
+
+  /**
+   * `lod`: the light copy (for people a few amot away, like a circle of Kohanim). `look`: which
+   * of the generated people (else one for the dress, by the seed).
+   */
+  constructor(dress: Dress = 'kohen', seed = 1, lod = false, look?: Look) {
     this.root.name = `person:${dress}`;
-    const name = lod && model('kohen-lod') ? 'kohen-lod' : 'kohen';
+    const rnd = seeded(seed * 7919 + 13);
+    const choice = looksFor(dress);
+    const okLook = look && [...choice, ...looksFor('woman')].includes(look);
+    this.look = okLook ? look! : choice[Math.floor(rnd() * choice.length)];
+    const full = this.look === 'kohen' ? 'kohen' : (this.look as ModelName);
+    const name: ModelName = !lod && hasModel(full) ? full : lodOf(this.look);
+    this.modelName = name;
     const m = model(name);
-    const base = baseMaterial();
+    const base = baseMaterial(this.look);
     if (!m || !base) return;
-    const rnd = seeded(seed);
+    const own = m.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
     const mat = dressMaterial(
-      base,
+      (own?.material as MeshStandardMaterial) ?? base,
       dress,
       false,
       dress === 'kohen' ? 0xffffff : CLOTH[dress][Math.floor(rnd() * CLOTH[dress].length)],
@@ -437,6 +699,19 @@ export class Person {
     });
     m.scale.multiplyScalar(0.95 + rnd() * 0.08);
     this.root.add(m);
+    // the people's motions: standing quietly (some with folded arms) and a calm walk
+    const idle = peopleClip(['Idle_Loop', 'Idle_Loop', 'Idle_FoldArms_Loop'][Math.floor(rnd() * 3)], name);
+    const walk = peopleClip('Walk_Formal_Loop', name);
+    if (idle && walk) {
+      this.mixer = new AnimationMixer(m);
+      this.idle = this.mixer.clipAction(idle);
+      this.idle.time = rnd() * idle.duration;
+      this.idle.play();
+      this.walking = this.mixer.clipAction(walk);
+      this.walking.weight = 0;
+      this.walking.play();
+      return;
+    }
     this.walk = walkCycle(name, m, 2.4, { alwaysOn: true, restWhenStill: true });
     this.walk?.set(0);
     // standing still, the legs go back together (the clip's first frame is mid-stride)
@@ -444,6 +719,18 @@ export class Person {
       const b = this.bones[n];
       if (b) this.legs.push([b, b.quaternion.clone()]);
     }
+  }
+
+  /** Stand doing one of the people's motions instead of the quiet idle (e.g. 'Idle_Talking_Loop', 'Sitting_Idle_Loop'). */
+  play(motion: string, fade = 0.4): boolean {
+    const clip = peopleClip(motion, this.modelName);
+    if (!clip || !this.mixer) return false;
+    const next = this.mixer.clipAction(clip);
+    if (next === this.idle) return true;
+    next.reset().play();
+    if (this.idle) next.crossFadeFrom(this.idle, fade, false);
+    this.idle = next;
+    return true;
   }
 
   /** Take him out of the world. */
@@ -505,6 +792,8 @@ export class Person {
   work(motion: { bone: string; base: number; swing: number; lag?: number }[] | null, period = 1.6): void {
     this.labour = motion ? { motion, period, t: Math.random() * period } : null;
     if (!motion) this.arm = null;
+    // the work's arm swings were tuned from arms down at the sides, not folded
+    else this.play('Idle_Loop', 0);
   }
 
   /** Bend the right arm up in front of the chest, the fist at shoulder height (to hold a torch). */
@@ -538,11 +827,19 @@ export class Person {
     }
     this.moving = speed > 0.05;
     this.walk?.set(speed);
+    if (this.mixer && this.walking && this.idle) {
+      // cross over from standing to walking; the walk clip covers ~2.5 amot a cycle
+      this.walkW += ((this.moving ? 1 : 0) - this.walkW) * Math.min(1, dt * 6);
+      this.walking.weight = this.walkW;
+      this.idle.weight = 1 - this.walkW;
+      this.walking.timeScale = this.moving ? Math.max(0.5, speed / 1.9) : 1;
+      this.mixer.update(dt);
+    }
   }
 
   /** After the walk clip has run this frame: the raised arm goes on top of it. */
   afterAnimation(dt: number): void {
-    if (!this.moving) for (const [b, q] of this.legs) b.quaternion.copy(q);
+    if (!this.moving && !this.mixer) for (const [b, q] of this.legs) b.quaternion.copy(q);
     const w = this.labour;
     if (w) {
       w.t += dt;
@@ -585,6 +882,7 @@ export function addPerson(p: Person): Person {
   return p;
 }
 export function updatePeople(dt: number): void {
+  tickMotion(dt);
   for (const p of people) p.update(dt);
 }
 export function afterPeopleAnimation(dt: number): void {
@@ -592,7 +890,7 @@ export function afterPeopleAnimation(dt: number): void {
 }
 
 /** For tuning poses in the console: re-bake a pose after editing POSE_TUNING. */
-export function rebake(pose: Pose): BufferGeometry | null {
-  baked.delete(pose);
-  return posed(pose);
+export function rebake(pose: Pose, look: Look = looksFor('kohen')[0]): BufferGeometry | null {
+  baked.delete(`${look}:${pose}`);
+  return posed(pose, look);
 }

@@ -1,4 +1,4 @@
-import { AnimationMixer, Box3, Group, LoopRepeat, Mesh, MeshStandardMaterial, Vector3, type AnimationClip, type AnimationAction, type Object3D } from 'three';
+import { AnimationClip as Clip, AnimationMixer, Box3, Group, LoopRepeat, Matrix4, Mesh, MeshStandardMaterial, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack, type AnimationClip, type AnimationAction, type Bone, type KeyframeTrack, type Object3D } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -17,6 +17,18 @@ export const MODELS = {
   olive: { height: 9, yaw: 0 }, // an old olive tree, ~4.5 m
   jar: { height: 1.8, yaw: 0 },
   kiyor: { height: 3, yaw: 0, tint: 0xdcae88 }, // the bronze Kiyor with its 12 spouts; its texture came out gold, warm it toward copper // a clay storage jar for oil or wine
+  // people (Meshy, rigged): three Kohanim of different ages, a man and a woman of Yisrael, each
+  // with a light copy for crowds (scripts/lod.mjs); they move with peopleClip's motions
+  'kohen-elder': { height: 3.0, yaw: Math.PI / 2 },
+  'kohen-mid': { height: 3.1, yaw: Math.PI / 2 },
+  'kohen-young': { height: 3.05, yaw: Math.PI / 2 },
+  'yisrael-man': { height: 3.0, yaw: Math.PI / 2 },
+  'yisrael-woman': { height: 2.85, yaw: Math.PI / 2 },
+  'kohen-elder-lod': { height: 3.0, yaw: Math.PI / 2 },
+  'kohen-mid-lod': { height: 3.1, yaw: Math.PI / 2 },
+  'kohen-young-lod': { height: 3.05, yaw: Math.PI / 2 },
+  'yisrael-man-lod': { height: 3.0, yaw: Math.PI / 2 },
+  'yisrael-woman-lod': { height: 2.85, yaw: Math.PI / 2 },
   kohen: { height: 3.05, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
   'kohen-lod': { height: 3.05, yaw: Math.PI / 2 }, // the same Kohen at 1,800 triangles, for crowds (scripts/lod.mjs)
 } as const satisfies Record<string, { height: number; yaw: number; tint?: number }>;
@@ -50,8 +62,8 @@ export async function loadModels(onProgress?: (fraction: number) => void): Promi
     b.got = b.size;
     report();
   };
-  await Promise.all(
-    names.map(async (name) => {
+  await Promise.all([
+    ...names.map(async (name) => {
       try {
         const res = await fetch(base + name + '.glb', { method: 'HEAD' });
         if (!res.ok || !(res.headers.get('content-type') ?? '').match(/gltf|octet|binary/)) return;
@@ -71,7 +83,99 @@ export async function loadModels(onProgress?: (fraction: number) => void): Promi
         finish(name);
       }
     }),
-  );
+    loadPeopleClips(base),
+  ]);
+}
+
+/**
+ * People's motions: Quaternius's CC0 Universal Animation Library (quaternius.com), measured by
+ * scripts/retarget.mjs as each bone's turn away from the library's rest pose, frame by frame.
+ * peopleClip() makes a clip of it for one of our rigged people: their rest pose (arms down)
+ * differs from the library's (a T-pose), so each bone is first turned onto the library's rest
+ * direction, then turned as the library's bone turns.
+ */
+interface Motions {
+  restDirs: Record<string, Record<string, [number, number, number]>>;
+  clips: { name: string; duration: number; times: number[]; bones: Record<string, number[]>; hips: number[]; src: number }[];
+}
+let motions: Motions | null = null;
+async function loadPeopleClips(base: string): Promise<void> {
+  try {
+    const res = await fetch(base + 'people-motions.json');
+    if (res.ok) motions = (await res.json()) as Motions;
+  } catch (e) {
+    console.warn('people motions not loaded', e);
+  }
+}
+
+const CHILD: Record<string, string> = {
+  Hips: 'Spine02', Spine02: 'Spine01', Spine01: 'Spine', Spine: 'neck', neck: 'Head',
+  LeftShoulder: 'LeftArm', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand',
+  RightShoulder: 'RightArm', RightArm: 'RightForeArm', RightForeArm: 'RightHand',
+  LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase',
+  RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', RightFoot: 'RightToeBase',
+};
+const FOLLOWS: Record<string, string> = { LeftHand: 'LeftForeArm', RightHand: 'RightForeArm', Head: 'neck', LeftToeBase: 'LeftFoot', RightToeBase: 'RightFoot' };
+const peopleClips = new Map<string, AnimationClip | null>();
+
+/** One of the people's motions (e.g. 'Idle_Loop') for a rigged person model, or null. */
+export function peopleClip(name: string, who: ModelName = 'kohen'): AnimationClip | null {
+  const key = `${who}:${name}`;
+  if (peopleClips.has(key)) return peopleClips.get(key)!;
+  const c = motions?.clips.find((m) => m.name === name);
+  const m = loaded.get(who);
+  // the file's own scene, inside the turned group normalise() put it in
+  const scene = m?.obj.children[0]?.children[0];
+  let clip: AnimationClip | null = null;
+  if (c && motions && scene) {
+    scene.updateMatrixWorld(true);
+    const inv = new Quaternion().copy(scene.getWorldQuaternion(new Quaternion())).invert();
+    const toScene = new Matrix4().copy(scene.matrixWorld).invert();
+    const bones: Record<string, Bone> = {};
+    scene.traverse((o) => {
+      if ((o as Bone).isBone) bones[o.name] = o as Bone;
+    });
+    const rest: Record<string, Quaternion> = {};
+    for (const n in bones) rest[n] = inv.clone().multiply(bones[n].getWorldQuaternion(new Quaternion()));
+    const at = (n: string) => bones[n].getWorldPosition(new Vector3()).applyMatrix4(toScene);
+    const dirs = motions.restDirs[String(c.src)] ?? {};
+    const align: Record<string, Quaternion> = {};
+    for (const n of Object.keys(c.bones)) {
+      const ch = CHILD[n];
+      const d = dirs[n];
+      align[n] = ch && d && bones[n] && bones[ch] ? new Quaternion().setFromUnitVectors(at(ch).sub(at(n)).normalize(), new Vector3(...d)) : new Quaternion();
+    }
+    for (const [b, p] of Object.entries(FOLLOWS)) if (align[p]) align[b] = align[p].clone();
+    const names = Object.keys(c.bones).filter((n) => bones[n]);
+    const tracks: KeyframeTrack[] = [];
+    const out: Record<string, number[]> = Object.fromEntries(names.map((n) => [n, []]));
+    const world: Record<string, Quaternion> = {};
+    const d = new Quaternion();
+    for (let f = 0; f < c.times.length; f++) {
+      for (const n of names) {
+        const q = c.bones[n];
+        d.set(q[f * 4], q[f * 4 + 1], q[f * 4 + 2], q[f * 4 + 3]);
+        world[n] = d.clone().multiply(align[n]).multiply(rest[n]);
+      }
+      for (const n of names) {
+        const par = bones[n].parent!;
+        const pw = world[par.name] ?? inv.clone().multiply(par.getWorldQuaternion(new Quaternion()));
+        out[n].push(...pw.clone().invert().multiply(world[n]).toArray());
+      }
+    }
+    for (const n of names) tracks.push(new QuaternionKeyframeTrack(`${n}.quaternion`, c.times, out[n]));
+    // the hips go down to sit or kneel, as far below standing as the library's do
+    const hips = bones.Hips;
+    if (hips && hips.parent) {
+      const h0 = hips.position.clone();
+      const standY = at('Hips').y;
+      const scale = h0.y / (standY || 1); // the hips' own units per scene unit, along their parent's up
+      tracks.push(new VectorKeyframeTrack('Hips.position', c.times, c.hips.flatMap((k) => [h0.x, h0.y + (k - 1) * standY * scale, h0.z])));
+    }
+    clip = new Clip(name, c.duration, tracks);
+  }
+  peopleClips.set(key, clip);
+  return clip;
 }
 
 function hasSkin(o: Object3D): boolean {
@@ -113,6 +217,11 @@ function copy(name: ModelName, sx: number, sy: number, sz: number): Group | null
   const g = new Group();
   g.add(inner);
   return g;
+}
+
+/** Whether a model loaded. */
+export function hasModel(name: ModelName): boolean {
+  return loaded.has(name);
 }
 
 /** A new copy (geometry and materials shared) at its catalogue height, or null if it isn't available. */
