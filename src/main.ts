@@ -195,7 +195,7 @@ requestAnimationFrame(async () => {
   // Things to do: tools, activities, the way into the Kodesh HaKodashim.
   const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });
   setupParochetPassage(life, player, guide, temple.layout);
-  const say = addGuideUi(guide, () => life.audio.play('chime', 0.3));
+  const say = addGuideUi(guide, (whole) => life.audio.play(whole ? 'complete' : 'step', whole ? 0.5 : 0.35));
   addHeldBadge(life.tools);
   // Phase 2: the scenarios, chosen on the start screen and played straight through
   const tamid = setupScenarios(life, player, stage.camera, { layout: temple.layout, points: temple.points, ground: (x, z) => player.ground(x, z), guide }, {
@@ -219,6 +219,7 @@ requestAnimationFrame(async () => {
   };
   const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items, ...temple.gates, ...site.gates }, temple.points, stage.renderer.domElement, touch);
   explorer.blocked = () => !!life.interactions.current; // e.g. the trumpets on their stand by the Mizbeach
+  explorer.occluders = life.interactions.occluders; // no cards through walls
   Object.assign(window, { explorer });
   const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? sandboxSpawn ?? site.spawn;
   player.home = start;

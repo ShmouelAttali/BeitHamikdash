@@ -18,7 +18,7 @@ export function rng(seed: number): Rand {
 }
 
 /** RBJ biquad filter running over a sample array in place. */
-function biquad(data: Float32Array, sr: number, type: 'lp' | 'hp' | 'bp', freq: number, q = 0.707): void {
+export function biquad(data: Float32Array, sr: number, type: 'lp' | 'hp' | 'bp', freq: number, q = 0.707): void {
   const w = (2 * Math.PI * freq) / sr;
   const cos = Math.cos(w);
   const alpha = Math.sin(w) / (2 * q);
@@ -38,7 +38,7 @@ function biquad(data: Float32Array, sr: number, type: 'lp' | 'hp' | 'bp', freq: 
   }
 }
 
-function normalize(data: Float32Array, peak = 0.9): void {
+export function normalize(data: Float32Array, peak = 0.9): void {
   let m = 0;
   for (let i = 0; i < data.length; i++) m = Math.max(m, Math.abs(data[i]));
   if (m > 0) for (let i = 0; i < data.length; i++) data[i] *= peak / m;
@@ -443,21 +443,5 @@ export function impulse(ctx: BaseAudioContext, seconds: number, decay: number, e
     }
     biquad(d, sr, 'lp', 5000);
   }
-  return buf;
-}
-
-/** A soft bell-like ding for interactions. */
-export function chime(ctx: BaseAudioContext): AudioBuffer {
-  const sr = ctx.sampleRate;
-  const len = Math.floor(sr * 1.2);
-  const buf = ctx.createBuffer(1, len, sr);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) {
-    const t = i / sr;
-    d[i] =
-      (Math.sin(2 * Math.PI * 880 * t) * 0.6 + Math.sin(2 * Math.PI * 1320 * t) * 0.25 + Math.sin(2 * Math.PI * 2210 * t) * 0.1) *
-      Math.exp(-t / 0.35) * (1 - Math.exp(-t / 0.003));
-  }
-  normalize(d, 0.5);
   return buf;
 }

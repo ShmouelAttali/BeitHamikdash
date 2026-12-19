@@ -98,7 +98,9 @@ export class Experience {
       },
       true,
     );
-    this.interactions.onUse = () => this.audio.play('chime', 0.15);
+    // each action has its own sound (a door its creak, a tool the rustle of being taken), no generic ding
+    this.tools.onTaken = () => this.audio.play('take', 0.35);
+    this.tools.onReturned = () => this.audio.play('place', 0.3);
   }
 
   /** Call from the Start click: browsers only allow sound after a user gesture. */
@@ -193,6 +195,7 @@ export class Experience {
    */
   addDoor(leaf: Object3D, o: DoorOptions & { gate?: boolean; interactive?: boolean; pair?: string } = {}): HingedDoor {
     const gate = o.gate ?? true;
+    makeSolidLeaf(leaf);
     const door = new HingedDoor(leaf, { duration: gate ? 4 : 1.6, ...o });
     door.pair = o.pair;
     door.onMove = () => {
@@ -288,4 +291,30 @@ export class Experience {
     }
     return walls >= 3 ? 'courtyard' : 'open';
   }
+}
+
+/**
+ * A closed door or gate can't be walked through: its biggest part (the slab of the leaf) gets a
+ * box collider that swings with it. The studs and panels on it stay out of the physics, so the
+ * many gates don't each add dozens of moving colliders.
+ */
+function makeSolidLeaf(leaf: Object3D): void {
+  let big: Mesh | null = null;
+  let most = 0;
+  const size = new Vector3();
+  leaf.updateWorldMatrix(true, true);
+  leaf.traverse((m) => {
+    const mesh = m as Mesh;
+    if (!mesh.isMesh) return;
+    const g = mesh.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    g.boundingBox!.getSize(size).multiply(mesh.getWorldScale(new Vector3()));
+    const v = size.x * size.y * size.z;
+    if (v > most) {
+      most = v;
+      big = mesh;
+    }
+    if (mesh.userData.collision === undefined) mesh.userData.collision = 'none';
+  });
+  if (big) (big as Mesh).userData.collision = 'solid';
 }

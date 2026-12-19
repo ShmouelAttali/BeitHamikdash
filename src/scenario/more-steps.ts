@@ -329,7 +329,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       await c.press(s, L(`זריקה על קרן ${he}`, `Throw on the ${en} corner`), L(`לכו אל הפינה ה${he} של המזבח, הביטו בה ולחצו E`, `Go to the ${en} corner of the Mizbeach, look at it and press E`), { where: stand, range: 7, look: corner });
       await flyDrops(life, mizrak.getWorldPosition(new Vector3()).add(new Vector3(0, 0.2, 0)), corner, { color: 0x7a0b0d, count: 40, arc: 0.9, spread: 0.6, ms: 500 });
       marks.forEach((m) => m.show(350));
-      c.chime(0.2);
+      c.chime(0.2, 'blood');
     }
     await flyDrops(life, mizrak.getWorldPosition(new Vector3()), b.pool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, spread: 0.3, ms: 600, stream: true });
     b.pool.show(500);
@@ -350,7 +350,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     await flyDrops(life, mizrak.getWorldPosition(new Vector3()).add(new Vector3(0, 0.2, 0)), b.swCorner, { color: 0x7a0b0d, count: 30, arc: 0.8, spread: 0.5, ms: 500 });
     b.swMarks[0].show(350);
     c.drop();
-    c.chime(0.2);
+    c.chime(0.2, 'blood');
     await onFire(c, bundleModel(1), null, L('להקטיר את האימורים', 'Put the fats on the fire'));
     c.say(eaten, 'done');
     await c.sleep(1500);
@@ -367,7 +367,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     await c.go(P.byFire, L('עלו בכבש אל האש', 'Walk up the kevesh to the fire'), 4);
     await c.press(mizbeach, label, L('הביטו באש ולחצו E', 'Look at the fire and press E'), { where: P.byFire, range: 12, enabled: () => life.eye.distanceTo(fire) < 10, look: fire });
     c.drop();
-    c.chime(0.3);
+    c.chime(0.3, 'sizzle');
   };
 
   const parts = () => bundleModel(3);
@@ -473,7 +473,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
           { who: L('הממונה', 'The memuneh'), icon: '🧔', text: L('"אנשי המשמר היוצא, ברכו את אחיכם!"', '"Men of the outgoing mishmar, bless your brothers!"') },
           [{ id: 'bless', label: L('"מי ששכן את שמו בבית הזה…"', '"May He who made His Name dwell in this House…"') }],
         );
-        c.chime(0.25);
+        c.chime(0.25, 'step');
         c.say(L('🤝 "מי ששכן את שמו בבית הזה, ישכין ביניכם אהבה ואחווה ושלום ורעות"', '🤝 "May He who made His Name dwell in this House make love, brotherhood, peace and friendship dwell among you"'), 'done');
         for (const p of row) p.raiseHand(true);
         await c.sleep(2600);
@@ -572,7 +572,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.press(c.spot(marble.x, marble.y - 1, marble.z, [1.6, 2.2, 2.6]), L('להניח על שולחן השיש', 'Put it on the marble table'), L('הביאו את הלחם אל שולחן השיש שבאולם, מימין לפתח ההיכל', 'Bring the bread to the marble table in the Ulam, right of the Heichal doorway'), { where: marbleSpot, range: 7 });
         c.drop();
         newBread.visible = true;
-        c.chime(0.2);
+        c.chime(0.2, 'place');
         // 2. into the Heichal: you go in ahead, to the south side of the Shulchan
         const four: Person[] = [];
         c.onEnd(() => four.forEach((p) => p.remove()));
@@ -595,7 +595,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
           p.held?.removeFromParent();
           p.held = null;
         }
-        c.chime(0.25);
+        c.chime(0.25, 'place');
         c.carry(twoRows(true), { position: new Vector3(-0.2, -0.75, -1.0) });
         c.say(L('🍞 הלחם הישן יצא והחדש נכנס באותו רגע. הלחם הישן עדיין חם, כמו ביום שאפו אותו!', '🍞 The old bread slid out as the new slid in, at the same moment. The old bread is still warm, as on the day it was baked!'), 'done');
         await c.sleep(1800);
@@ -603,7 +603,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.press(c.spot(gold.x, gold.y - 1, gold.z, [1.6, 2.2, 2.6]), L('להניח על שולחן הזהב', 'Put it on the gold table'), L('צאו אל האולם והניחו את הלחם הישן על שולחן הזהב, משמאל לפתח', 'Go out to the Ulam and put the old bread on the gold table, left of the doorway'), { where: goldSpot, range: 7 });
         c.drop();
         oldBread.visible = levonah.visible = true;
-        c.chime(0.2);
+        c.chime(0.2, 'place');
         c.say(L('על שולחן השיש הלחם נכנס, ועל שולחן הזהב הוא יוצא: "מעלין בקודש ולא מורידין"', 'The bread comes in on the marble table and goes out on the gold one: "holy things go up, not down"'), 'done');
         await c.sleep(1800);
       },
@@ -635,7 +635,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.go(k.secondSpot, L('עלו בכבש אל המערכה השנייה, בפינה הדרומית-מערבית של המזבח', 'Walk up the kevesh to the second ma\'arachah, by the south-west corner of the Mizbeach'), 4);
         await c.press(s, L('להקטיר את הלבונה', 'Burn the levonah'), L('הביטו במערכה השנייה ולחצו E', 'Look at the second ma\'arachah and press E'), { where: k.secondSpot, range: 8, look: k.second.clone().setY(k.topY + 0.6) });
         c.drop();
-        c.chime(0.3);
+        c.chime(0.3, 'sizzle');
         c.say(L('💨 הלבונה עלתה באש, ועכשיו הכהנים יכולים לאכול את הלחם', '💨 The levonah went up in the fire, and now the Kohanim may eat the bread'), 'done');
         await c.sleep(1500);
       },
@@ -681,7 +681,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
           await c.press(s, L(`מתן דם על הקרן ה${h.he}`, `Put blood on the ${h.en} keren`), L(`לכו אל הקרן ה${h.he}, הביטו בה ולחצו E`, `Go to the ${h.en} keren, look at it and press E`), { where: h.stand, range: 7, look: h.at });
           await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.at, { color: 0x7a0b0d, count: 10, arc: 0.1, spread: 0.12, ms: 300 });
           h.mark.show(300);
-          c.chime(0.18);
+          c.chime(0.18, 'blood');
         }
         await flyDrops(life, mizrak.getWorldPosition(new Vector3()), k.blood.pool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, spread: 0.3, ms: 600, stream: true });
         k.blood.pool.show(500);
@@ -727,7 +727,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         c.carry(bundleModel(2), { position: new Vector3(0, -0.5, -0.9) });
         const s = c.spot(P.neStand.x + 2, y0, P.neStand.z, [3, 3, 3]);
         await c.press(s, L('תנופה', 'Wave them'), L('מניפים את החזה והשוק: מוליך ומביא, מעלה ומוריד. לחצו E', 'Wave the chest and thigh: forward and back, up and down. Press E'), { where: P.neStand, range: 8 });
-        c.chime(0.2);
+        c.chime(0.2, 'whoosh');
         c.drop();
         await onFire(c, bundleModel(1), null, L('להקטיר את האימורים', 'Put the fats on the fire'));
         c.say(L('🎉 החזה והשוק לכהן, ואת השאר אוכלים הבעלים בשמחה בירושלים', '🎉 The chest and thigh go to the Kohen, and the owners eat the rest joyfully in Yerushalayim'), 'done');
@@ -750,7 +750,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         for (let i = 1; i <= 7; i++) {
           await c.press(s, L(`הזאה ${i} מתוך 7`, `Sprinkle ${i} of 7`), L('היכנסו להיכל, עמדו מול הפרוכת ולחצו E כדי להזות', 'Go into the Heichal, stand facing the Parochet and press E to sprinkle'), { where: beforeParochet, range: 9, look: parochetAt });
           await flyDrops(life, mizrak.getWorldPosition(new Vector3()), parochetAt.clone().setY(Lo.heichalFloor + 0.05).setX(parochetAt.x + 1.2), { color: 0x7a0b0d, count: 6, arc: 0.4, spread: 0.3, ms: 350 });
-          c.chime(0.1);
+          c.chime(0.1, 'blood');
         }
         c.say(L('"אחת, אחת ואחת, אחת ושתיים…" שבע הזאות כלפי הפרוכת, בלי לגעת בה', '"One, one and one, one and two…" seven sprinklings toward the Parochet, without touching it'));
         const hzSpot = P.hazahavSpot;
@@ -758,7 +758,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
           const box = c.spot(h.at.x, h.at.y - 0.4, h.at.z, [0.6, 0.8, 0.6]);
           await c.press(box, L(`מתן דם על הקרן ה${h.he}`, `Blood on the ${h.en} keren`), L('לכו אל מזבח הזהב ותנו מהדם באצבע על קרנותיו', 'Go to the golden Mizbeach and put blood on its karnot with your finger'), { where: hzSpot, range: 6, look: h.at });
           await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.at, { color: 0x7a0b0d, count: 6, arc: 0.05, spread: 0.05, ms: 250 });
-          c.chime(0.15);
+          c.chime(0.15, 'blood');
         }
         const west = S(cx - k.hs - 2, cz, 90, y0);
         const sp = c.spot(cx - k.hs - 0.5, y0, cz, [1.5, 2, 3]);
@@ -785,14 +785,14 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         putBird(se.stand, 1.1);
         bird.position.y = topY + 1.1;
         await c.press(bird, L('מליקה', 'Melikah'), L('עלו לראש המזבח, אל הקרן הדרומית-מזרחית. הביטו בעוף ולחצו E', 'Go up to the top of the Mizbeach, to the south-east corner. Look at the bird and press E'), { where: se.stand, range: 6, hit: [0.8, 0.8, 0.8] });
-        c.chime(0.12);
+        c.chime(0.12, 'blood');
         await c.press(bird, L('מיצוי הדם', 'Squeeze out the blood'), L('ממצים את הדם על קיר המזבח, למעלה, מעל החוט. לחצו E', 'Squeeze the blood out on the Mizbeach wall, high up, above the red line. Press E'), { where: se.stand, range: 6, hit: [0.8, 0.8, 0.8] });
         await flyDrops(life, bird.getWorldPosition(new Vector3()), seKeren, { color: 0x7a0b0d, count: 14, arc: 0.1, spread: 0.2, ms: 400, stream: true });
         birdOlahMark.show(400);
         const ds = P.deshenSpot;
         const s = c.spot(ds.x, ds.y, ds.z, [3, 3, 3]);
         await c.press(s, L('להשליך את המוראה', 'Throw down the crop'), L('השליכו את המוראה לבית הדשן, ממזרח לכבש', 'Throw the crop down to the place of the ashes, east of the kevesh'), { where: se.stand, range: 40, look: new Vector3(ds.x, ds.y, ds.z) });
-        c.chime(0.12);
+        c.chime(0.12, 'place');
         bird.visible = false;
         await onFire(c, bundleModel(1), null, L('להעלות את העוף על האש', 'Put the bird on the fire'));
         c.say(L('🕊️ עולת העוף עלתה על המזבח', '🕊️ The bird olah went up on the Mizbeach'), 'done');
@@ -816,7 +816,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         const at = P.swStand;
         putBird(at, 1.1);
         await c.press(bird, L('מליקה', 'Melikah'), L('לכו אל הקרן הדרומית-מערבית, למטה. הביטו בעוף ולחצו E', 'Go to the south-west corner, down below. Look at the bird and press E'), { where: at, range: 6, hit: [0.8, 0.8, 0.8] });
-        c.chime(0.12);
+        c.chime(0.12, 'blood');
         await c.press(bird, L('הזאת הדם', 'Sprinkle the blood'), L('מזים מהדם על הקיר, מתחת לחוט הסיקרא. לחצו E', 'Sprinkle blood on the wall, below the red line. Press E'), { where: at, range: 6, hit: [0.8, 0.8, 0.8] });
         await flyDrops(life, bird.getWorldPosition(new Vector3()), swLow, { color: 0x7a0b0d, count: 16, arc: 0.3, spread: 0.3, ms: 400 });
         birdChatatMark.show(400);
@@ -846,7 +846,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await slaughter(c, east, L('את התודה שוחטים בכל מקום בעזרה. הבעלים מחכים ממזרח למזבח, עם הלחמים', 'A todah may be slaughtered anywhere in the Azara. The owner waits east of the Mizbeach, with the loaves'));
         await twoThatAreFour(c);
         await c.press(todahBread, L('להרים תרומה מהלחמים', 'Take the terumah from the loaves'), L('קחו לחם אחד מכל אחד מארבעת המינים. הביטו בלחמים ולחצו E', 'Take one loaf of each of the four kinds. Look at the loaves and press E'), { where: east, range: 7, hit: [3, 1.5, 1.5] });
-        c.chime(0.2);
+        c.chime(0.2, 'take');
         todahBread.visible = false;
         await onFire(c, bundleModel(1), null, L('להקטיר את האימורים', 'Put the fats on the fire'));
         c.say(L('🙏 ארבעה לחמים לכהן, ואת השאר אוכלים הבעלים עם הבשר, עד חצות הלילה', '🙏 Four loaves for the Kohen, and the owner eats the rest with the meat, until midnight'), 'done');
@@ -887,7 +887,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       serve: async (c) => {
         minchah.visible = true;
         await c.press(minchah, L('הגשה לקרן', 'Bring it to the corner'), L('המנחה מחכה ליד הקרן הדרומית-מערבית. הביטו בה ולחצו E', 'The minchah waits by the south-west corner. Look at it and press E'), { where: minchahAt, range: 6, hit: [1.2, 1.2, 1.2] });
-        c.chime(0.15);
+        c.chime(0.15, 'place');
         await c.press(minchah, L('קמיצה', 'Take the kometz'), L('קמצו מהמנחה בשלוש אצבעות. לחצו E', 'Take a handful with three fingers. Press E'), { where: minchahAt, range: 6, hit: [1.2, 1.2, 1.2] });
         minchah.visible = false;
         await onFire(c, cupModel(), null, L('להקטיר את הקומץ', 'Burn the kometz'));
@@ -964,7 +964,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         const s = c.spot(eatSpot.x - 1, eatSpot.y, eatSpot.z, [3, 3, 3]);
         await c.press(s, L('לאכול', 'Eat'), L('לחצו E כדי לאכול את הלחם', 'Press E to eat the bread'), { where: eatSpot, range: 7 });
         c.drop();
-        c.chime(0.25);
+        c.chime(0.25, 'crunch');
         c.say(L('🍞 הלחם חם וטרי, אף שעמד על השולחן שבוע שלם!', '🍞 The bread is warm and fresh, though it stood on the Shulchan for a whole week!'), 'done');
         await c.sleep(1800);
       },
@@ -1019,7 +1019,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.go(mikveh, L('רדו אל המקווה, בפינה הצפונית-מערבית של בית המוקד', 'Go down to the mikveh, in the north-west corner of Beit HaMoked'), 3.5);
         const s = c.spot(mikveh.x, mikveh.y, mikveh.z, [4, 3, 4]);
         await c.press(s, L('לטבול', 'Immerse'), L('לחצו E כדי לטבול במקווה', 'Press E to immerse in the mikveh'), { where: mikveh, range: 7 });
-        c.chime(0.2);
+        c.chime(0.2, 'splash');
         c.say(L('💧 טבלתם, התלבשתם בבגדי הכהונה והתחממתם ליד המדורה. עכשיו לפייס!', '💧 You immersed, put on the priestly garments and warmed up by the fire. Now to the payis!'), 'done');
         await c.sleep(1800);
       },
@@ -1040,7 +1040,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.go(gate, L('צאו דרך שער ניקנור ועזרת הנשים אל השער המזרחי', 'Go out through the Nikanor Gate and Ezrat Nashim to the eastern gate'), 4);
         const s2 = c.spot(gate.x + 2.5, gate.y, gate.z, [1, 6, 10]);
         await c.press(s2, L('לצאת הביתה', 'Go home'), L('הביטו בשער ולחצו E כדי לצאת אל הר הבית', 'Look at the gate and press E to go out to Har HaBayit'), { where: gate, range: 9 });
-        c.chime(0.25);
+        c.chime(0.25, 'step');
       },
     }),
   ];

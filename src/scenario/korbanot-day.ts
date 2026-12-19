@@ -431,7 +431,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       const at: Spot = { x: pot.x - 4, z: pot.z, y: NaN, yaw: -90 };
       const s = c.spot(pot.x, nzBox?.min.y ?? Lo.azaraFloor, pot.z, [3, 3, 3]);
       await c.press(s, L('תנופה על כפי הנזיר', 'Wave on the nazir\'s palms'), L('צאו דרך שער ניקנור אל לשכת הנזירים, בפינה הדרומית-מזרחית של עזרת הנשים. הנזיר כבר שם, מגלח את שערו', 'Go out through the Nikanor Gate to the Lishkat HaNezirim, in the south-east corner of Ezrat Nashim. The nazir is already there, shaving his hair'), { where: at, range: 9 });
-      c.chime(0.25);
+      c.chime(0.25, 'whoosh');
       c.say(L('✂️ השיער נשרף תחת הדוד, והכהן הניף את הזרוע, החלה והרקיק על כפי הנזיר', '✂️ The hair burns under the pot, and the Kohen waved the shoulder, the loaf and the wafer on the nazir\'s palms'), 'done');
       await c.sleep(1800);
     },

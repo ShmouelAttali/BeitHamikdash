@@ -18,7 +18,7 @@ const BUTTONS: { selector: string; code: string; key: string; label: Label; leav
   { selector: '.sound-btn', code: 'KeyV', key: 'V', label: { he: 'צליל פועל / כבוי', en: 'Sound on / off' } },
   { selector: '.lang-btn', code: 'KeyL', key: 'L', label: { he: 'English / עברית', en: 'עברית / English' } },
   { selector: '.quality-pick', code: 'KeyG', key: 'G', label: { he: 'איכות גרפיקה', en: 'Graphics quality' } },
-  { selector: '.keys-btn', code: 'KeyK', key: 'K', label: { he: 'רשימת המקשים', en: 'List of keys' }, leavesPointer: true },
+  { selector: '.keys-btn', code: 'KeyK', key: 'K', label: { he: 'כל המקשים (גם ?)', en: 'All the keys (also ?)' }, leavesPointer: true },
 ];
 
 const OTHER: Row[] = [
@@ -33,15 +33,19 @@ const OTHER: Row[] = [
   },
   { keys: { he: 'E / קליק שמאלי', en: 'E / Left click' }, label: { he: 'לקחת, להשתמש, לפתוח, לקרוא על כלי', en: 'Take, use, open, read about an item' } },
   { keys: 'Q', label: { he: 'להחזיר כלי שביד', en: 'Put back the tool in your hand' } },
+  { keys: { he: 'רווח / E', en: 'Space / E' }, label: { he: 'לתקוע בחצוצרה (במשחק החצוצרות)', en: 'Blow the trumpet (in the trumpet game)' } },
+  { keys: { he: 'Enter / רווח', en: 'Enter / Space' }, label: { he: 'מי שמדבר איתכם: להמשיך למשפט הבא', en: 'Someone talking to you: go on to the next line' } },
+  { keys: '1 / 2 / 3', label: { he: 'לבחור תשובה כששואלים אתכם', en: 'Pick an answer when you are asked' } },
   { keys: 'N', label: { he: 'תרחיש: השלב הבא', en: 'Scenario: next step' } },
   { keys: 'T', label: { he: 'תרחיש: קחו אותי לשם', en: 'Scenario: take me there' } },
-  { keys: { he: 'קליק ימני / Alt', en: 'Right click / Alt' }, label: { he: 'מעבר בין הסתכלות סביב לבין סמן עכבר ללחיצה על כפתורים', en: 'Switch between looking around and a mouse cursor for clicking buttons' } },
+  { keys: { he: 'קליק ימני / Alt', en: 'Right click / Alt' }, label: { he: 'מעבר בין הסתכלות סביב לבין סמן עכבר ללחיצה על כפתורים. קליק ימני גם סוגר הסבר פתוח', en: 'Switch between looking around and a mouse cursor for clicking buttons. A right click also closes an open explanation' } },
   { keys: 'Caps Lock', label: { he: 'ריצה תמידית (כבו כדי ללכת)', en: 'Always run (turn off to walk)' } },
-  { keys: 'Esc', label: { he: 'בחירת תרחיש (והשתקה)', en: 'Choose a scenario (sound pauses)' } },
+  { keys: 'Esc', label: { he: 'סגירת הסבר, מפה או רשימה פתוחים. אם אין כזה: בחירת תרחיש (והשתקה)', en: 'Close an open explanation, map or list. If none is open: choose a scenario (sound pauses)' } },
 ];
 
 const T = {
   title: { he: 'מקשי קיצור', en: 'Keyboard shortcuts' },
+  all: { he: 'כל המקשים', en: 'All keys' },
   close: { he: 'סגירה', en: 'Close' },
 } as const;
 
@@ -52,13 +56,13 @@ export function addShortcuts(): void {
   // the ⌨ button that opens the list
   const btn = document.createElement('button');
   btn.className = 'keys-btn';
-  btn.innerHTML = '<span class="ico">⌨</span>';
   const panel = document.createElement('div');
   panel.className = 'keys-panel';
   panel.hidden = true;
   document.body.appendChild(panel);
   const render = () => {
     btn.title = t(T.title);
+    btn.innerHTML = `<span class="ico">⌨</span><span class="txt"> ${t(T.all)}</span>`;
     const rows = [...BUTTONS.map((b) => ({ keys: b.key, label: b.label })), ...OTHER];
     panel.innerHTML = `<h2>⌨ ${t(T.title)}</h2><table>${rows
       .map((r) => `<tr><td>${(typeof r.keys === 'string' ? r.keys : t(r.keys)).split(' / ').map((k) => `<kbd>${k}</kbd>`).join(' / ')}</td><td>${t(r.label)}</td></tr>`)
