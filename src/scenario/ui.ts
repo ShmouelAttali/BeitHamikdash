@@ -102,7 +102,7 @@ export function addScenarioUi(
       }
       card.innerHTML = `
         <div class="head">
-          <span title="${t(r.garments)}">${r.icon} ${t(r.name)}${s.watching ? ` · ${t(U.watching)}` : ''}</span>
+          <span title="${t(s.step.garments ?? r.garments)}">${r.icon} ${t(r.name)}${s.watching ? ` · ${t(U.watching)}` : ''}</span>
           <span class="n">${s.count > 1 ? `${t(U.step)} ${s.pos + 1} ${t(U.of)} ${s.count}` : ''}</span>
           ${canVoice ? `<button data-a="voice" class="x" title="${t(v.enabled ? U.voiceOn : U.voiceOff)}" aria-label="${t(v.enabled ? U.voiceOn : U.voiceOff)}">${v.enabled ? '🔈' : '🔇'}</button>` : ''}
           <button data-a="stop" class="x" title="${t(U.stop)}" aria-label="${t(U.stop)}">✖</button>
@@ -119,7 +119,7 @@ export function addScenarioUi(
           ${runner.where() ? `<button data-a="there">${t(U.there)}${key('T')}</button>` : ''}
           ${s.watching ? `<button data-a="next" class="go">${t(U.next)}${key('N')}</button>` : `<button data-a="next">${t(U.skip)}${key('N')}</button>`}
         </div>
-        ${r.id === 'kohen' || r.id === 'kohenGadol' ? `<div class="garments">👘 ${t(r.garments)}</div>` : ''}`;
+        ${r.id === 'kohen' || r.id === 'kohenGadol' ? `<div class="garments">👘 ${t(s.step.garments ?? r.garments)}</div>` : ''}`;
     }
     card.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
       b.addEventListener('click', () => {
