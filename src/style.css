@@ -254,3 +254,43 @@ html[dir="rtl"] .held { padding: 6px 14px 6px 8px; }
 @media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
   .minimap { top: 56px; }
 }
+
+/* ---------- the three screens: start screen, playing, pause menu (src/ui/pause-menu.ts) ---------- */
+/* While playing the top toolbar is hidden: its buttons are in the pause menu (Esc, or ⏸). */
+body.in-play:not(.paused) .toolbar, body.in-play .menu-toggle { display: none !important; }
+/* on the start screen, the map and "back to the start point" mean nothing yet */
+body:not(.in-play) .toolbar .map-btn, body:not(.in-play) .toolbar .home-btn { display: none; }
+.pause-btn { display: none; }
+body.in-play:not(.paused) .pause-btn {
+  display: block; position: fixed; top: 10px; inset-inline-end: 12px; z-index: 12; width: 42px; height: 42px; padding: 0;
+  background: var(--panel); color: var(--ink); border: 1px solid rgba(231,185,90,.6); border-radius: 10px;
+  font-size: 18px; line-height: 1; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,.35);
+}
+.pause-menu {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 18; width: min(460px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+  background: rgba(28,20,14,.97); border: 1px solid rgba(231,185,90,.7); border-radius: 18px; padding: 18px 20px;
+  box-shadow: 0 0 0 100vmax rgba(10,8,5,.5), 0 10px 40px rgba(0,0,0,.5);
+}
+.pause-menu[hidden] { display: none; }
+.pause-menu h2 { margin: 0 0 4px; text-align: center; color: var(--gold); font-size: 24px; }
+.pause-menu button {
+  font: inherit; font-size: 16px; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid rgba(231,185,90,.5);
+  border-radius: 10px; padding: 10px 14px; cursor: pointer; text-align: start;
+}
+.pause-menu button:hover { background: rgba(231,185,90,.18); }
+.pause-menu button.go { background: var(--gold); color: #2a1c0c; font-weight: 700; text-align: center; font-size: 18px; }
+.pause-menu button.go kbd { margin-inline-start: 8px; font-size: 12px; }
+.pause-menu .pm-exit small { display: block; font-size: 12px; opacity: .7; margin-top: 2px; }
+.pause-menu .pm-tools .toolbar {
+  position: static; display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; max-width: none; max-height: none;
+  padding: 0; background: none; border: none; box-shadow: none; overflow: visible;
+}
+.pause-menu .pm-tools .toolbar button, .pause-menu .pm-tools .toolbar label { width: 100%; text-align: start; }
+.pause-menu .pm-tools .toolbar .txt { display: inline; }
+.pause-menu .pm-tools .toolbar label { justify-content: space-between; border: 1px solid rgba(231,185,90,.5); padding: 0 10px; min-height: 40px; }
+.pause-menu .pm-tools .toolbar .keys-btn { display: block; }
+/* a window opened from the pause menu shows above it */
+body.paused .map-modal, body.paused .keys-panel { z-index: 22; }
+@media (max-width: 420px) { .pause-menu .pm-tools .toolbar { grid-template-columns: 1fr; } }
+@media (pointer: coarse) { .pause-menu button.go kbd { display: none; } }
