@@ -1,14 +1,35 @@
 import type { Lang } from '../ui/i18n';
 
 /**
- * Reading aloud with the device's own voice (the Web Speech API): a short line from the
- * Torah, the Mishnah or the Rambam at each step, in Hebrew (or English when the game is in
- * English). Windows, macOS, iOS and Android all have a Hebrew voice; where there is none the
- * line is only shown. On or off is kept in the browser. Later a step's line can be a
- * recording instead, without changing anything else.
+ * Reading aloud: a short line from the Torah, the Mishnah or the Rambam at each step, and
+ * what the people say, in Hebrew (or English when the game is in English).
+ *
+ * Each line is a recording made ahead of time (public/voice/<lang>/<key>.mp3, made by
+ * scripts/build_voice.py; `index.json` lists them), found by a hash of its words, so a line
+ * plays the same on every device. A line with no recording (one that changed since) falls
+ * back to the device's own voice (the Web Speech API). On or off is kept in the browser.
  */
 
 const KEY = 'voice';
+
+/** The words as recorded: without quotation marks, single spaces. (scripts/build_voice.py does the same.) */
+export function voiceText(text: string): string {
+  return text.replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+/** The file name of a line's recording: two 32-bit FNV-1a hashes of its UTF-16 code units. */
+export function voiceKey(text: string): string {
+  const t = voiceText(text);
+  let a = 0x811c9dc5;
+  let b = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ (c >>> 3), 0x01000193) >>> 0;
+  }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}
 
 export class Voice {
   private on = localStorage.getItem(KEY) !== 'off';
@@ -24,31 +45,56 @@ export class Voice {
   private unlocked = false;
   /** A line is about to be said (in the short wait after cancel()). */
   private queued = false;
+  /** The recordings there are, by language (their keys). */
+  private recorded = new Map<Lang, Set<string>>();
+  /** The recording playing now. */
+  private audio: HTMLAudioElement | null = null;
 
   constructor() {
+    for (const l of ['he', 'en'] as Lang[]) {
+      fetch(`${import.meta.env.BASE_URL}voice/${l}/index.json`)
+        .then((r) => (r.ok ? r.json() : []))
+        .then((keys: string[]) => {
+          this.recorded.set(l, new Set(keys));
+          this.changed();
+        })
+        .catch(() => {});
+    }
     const synth = this.synth;
-    if (!synth) return;
     const load = () => {
+      if (!synth) return;
       this.voices = synth.getVoices();
       this.changed();
     };
     load();
-    synth.addEventListener?.('voiceschanged', load);
+    synth?.addEventListener?.('voiceschanged', load);
     // Some voices only arrive a while after the page loads (Chrome on Android, Safari).
     for (const ms of [500, 1500, 4000]) window.setTimeout(load, ms);
-    // iOS Safari speaks only after speaking once inside a tap or a key press: say an empty line then.
+    // Browsers play sound only after a tap or a key press (iOS Safari speaks only after speaking
+    // once inside one): say an empty line then, and the line that was waiting.
     const unlock = () => {
       if (this.unlocked) return;
       this.unlocked = true;
-      const u = new SpeechSynthesisUtterance(' ');
-      u.volume = 0;
-      synth.speak(u);
+      if (synth) {
+        const u = new SpeechSynthesisUtterance(' ');
+        u.volume = 0;
+        synth.speak(u);
+      }
       load();
       const p = this.pending;
       this.pending = null;
       if (p) this.speak(p.text, p.l);
     };
     for (const ev of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(ev, unlock, { capture: true, passive: true });
+  }
+
+  /** Can lines be read aloud here at all (recordings, or the device's voice)? */
+  get available(): boolean {
+    return this.recorded.size > 0 || !!this.synth;
+  }
+
+  private hasRecording(text: string, l: Lang): boolean {
+    return !!this.recorded.get(l)?.has(voiceKey(text));
   }
 
   private get synth(): SpeechSynthesis | null {
@@ -74,19 +120,26 @@ export class Voice {
     return all.find((v) => v.localService && v.default) ?? all.find((v) => v.localService) ?? all[0] ?? null;
   }
 
-  /** Does this device list a voice for that language? (Without one the line is still asked for, by language.) */
+  /** Are there recordings for that language, or does this device list a voice for it? */
   canSpeak(l: Lang): boolean {
-    return !!this.synth && !!this.voiceFor(l);
+    return (this.recorded.get(l)?.size ?? 0) > 0 || (!!this.synth && !!this.voiceFor(l));
   }
 
-  /** Read `text` aloud (stopping whatever was being read). */
+  /** Read `text` aloud (stopping whatever was being read): its recording, or else the device's voice. */
   speak(text: string, l: Lang): void {
-    const synth = this.synth;
-    if (!synth || !this.on || !text) return;
+    if (!this.on || !text) return;
     if (!this.unlocked) {
       this.pending = { text, l };
       return;
     }
+    this.stopAudio();
+    if (this.hasRecording(text, l)) {
+      this.synth?.cancel();
+      this.play(`${import.meta.env.BASE_URL}voice/${l}/${voiceKey(text)}.mp3`, text, l);
+      return;
+    }
+    const synth = this.synth;
+    if (!synth) return;
     const v = this.voiceFor(l);
     // no voice listed for the language: still ask for it by language, the device may have one it doesn't list
     synth.cancel();
@@ -117,12 +170,42 @@ export class Voice {
     }, 80);
   }
 
+  /** Play a recording; if it can't be played, say the line with the device's voice. */
+  private play(url: string, text: string, l: Lang): void {
+    const a = new Audio(url);
+    this.audio = a;
+    const done = () => {
+      if (this.audio !== a) return;
+      this.audio = null;
+      this.onSpeaking?.(false);
+    };
+    a.onplay = () => this.onSpeaking?.(true);
+    a.onended = done;
+    a.onerror = () => {
+      if (this.audio !== a) return;
+      this.audio = null;
+      this.recorded.get(l)?.delete(voiceKey(text));
+      this.speak(text, l);
+    };
+    a.play().catch(() => done());
+  }
+
+  private stopAudio(): void {
+    const a = this.audio;
+    this.audio = null;
+    if (a) {
+      a.pause();
+      a.src = '';
+    }
+  }
+
   /** Is a line being read (or about to be)? */
   get speaking(): boolean {
-    return !!this.current || this.queued || !!this.pending || !!this.synth?.speaking;
+    return !!this.audio || !!this.current || this.queued || !!this.pending || !!this.synth?.speaking;
   }
 
   stop(): void {
+    this.stopAudio();
     window.clearTimeout(this.timer);
     this.queued = false;
     this.pending = null;

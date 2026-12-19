@@ -94,7 +94,7 @@ export function addScenarioUi(
       const st = s.part ?? s.step;
       const q = o.quote(st.id);
       const v = o.voice;
-      const canVoice = typeof speechSynthesis !== 'undefined';
+      const canVoice = v.available;
       // once per visit: say so if the device lists no voice for the language
       if (canVoice && v.enabled && !v.canSpeak(lang()) && !warned && performance.now() > 6000) {
         warned = true;
