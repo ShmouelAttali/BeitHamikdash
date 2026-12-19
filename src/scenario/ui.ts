@@ -14,7 +14,6 @@ const U = {
   there: { he: '📍 קחו אותי לשם', en: '📍 Take me there' },
   skip: { he: '⏭ דלגו', en: '⏭ Skip' },
   next: { he: 'הבא ◂', en: 'Next ▸' },
-  stop: { he: 'יציאה מהתרחיש (נשמר)', en: 'Leave the scenario (saved)' },
   more: { he: 'מה קורה כאן?', en: 'What happens here?' },
   amot: { he: 'אמות', en: 'amot' },
   here: { he: 'הגעתם!', en: "You're here!" },
@@ -105,7 +104,6 @@ export function addScenarioUi(
           <span title="${t(s.step.garments ?? r.garments)}">${r.icon} ${t(r.name)}${s.watching ? ` · ${t(U.watching)}` : ''}</span>
           <span class="n">${s.count > 1 ? `${t(U.step)} ${s.pos + 1} ${t(U.of)} ${s.count}` : ''}</span>
           ${canVoice ? `<button data-a="voice" class="x" title="${t(v.enabled ? U.voiceOn : U.voiceOff)}" aria-label="${t(v.enabled ? U.voiceOn : U.voiceOff)}">${v.enabled ? '🔈' : '🔇'}</button>` : ''}
-          <button data-a="stop" class="x" title="${t(U.stop)}" aria-label="${t(U.stop)}">✖</button>
         </div>
         ${s.count > 1 ? `<div class="bar"><i style="width:${((s.pos + (s.watching ? 0.5 : 0)) / s.count) * 100}%"></i></div>` : ''}
         ${run ? `<div class="quest">${run.icon} ${t(run.title)}</div>` : ''}

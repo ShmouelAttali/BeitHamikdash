@@ -36,7 +36,7 @@ export function setupScenarios(
     /** Move the sun (the sky follows the scenario's time of day). */
     sun?: (at: SunAt) => void;
   },
-): { update: (dt: number) => void; runner: ScenarioRunner; voice: Voice; play: (id: string, resume?: boolean, from?: string) => void } {
+): { update: (dt: number) => void; runner: ScenarioRunner; voice: Voice; play: (id: string, resume?: boolean, from?: string) => void; leave: () => void } {
   const tamid = buildTamid(life, world);
   const runner = new ScenarioRunner(life, player, camera, tamid.steps, tamid.zones);
   runner.onSay = (text: Label, kind) => o.say(text[lang()], kind);
@@ -189,6 +189,14 @@ export function setupScenarios(
   return {
     runner,
     voice,
+    /** Leave the scenario for the start screen; it stays saved, so the start screen offers to continue it. */
+    leave: () => {
+      runner.stop();
+      life.tools.putBack();
+      tamid.reset();
+      voice.stop();
+      o.onMenu();
+    },
     play: (id, resume, from) => play(id, resume, from),
     update: (dt) => {
       if (go && !current) go();
