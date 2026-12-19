@@ -221,29 +221,84 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   // a place the lamb walks to by itself (to the rings, when the player gets there)
   let lambTarget: { x: number; z: number; yaw: number } | null = null;
   /**
-   * At the rings the animal stands facing west with its neck at the ring (Tamid 4:1). ASSUMPTION:
-   * standing, not bound and lying with its head to the south as the Mishnah describes.
+   * At the rings the animal is bound (akeidah: a foreleg tied to a hindleg) and lies on its side,
+   * its head to the south and its face to the west, its neck held in the ring, and the
+   * slaughterer stands on the east facing west (Tamid 4:1; Middot 3:5). The ring stands up
+   * from the floor and closes round the neck.
    */
-  const atRing = (s: Spot, yaw: number): { s: Spot; yaw: number } => {
-    if (s !== ring) return { s, yaw };
+  let bound = false;
+  let lie = 0; // 0 standing .. 1 lying bound
+  let tabaat: Object3D | null = null;
+  const ringNeck = new Vector3();
+  const neckBone = (() => {
+    let n: Object3D | undefined;
+    lamb.traverse((o) => {
+      if (!n && /^neck_?0?4$|^neck2$/.test(o.name)) n = o;
+    });
+    return n;
+  })();
+  const setTabaat = (k: number) => {
+    if (!tabaat) return;
+    // hinged at its edge in the floor, it swings up round the neck
+    tabaat.rotation.x = -k * (Math.PI / 2);
+    tabaat.position.set(ringNeck.x, y0 + 0.06 + k * 0.29, ringNeck.z);
+  };
+  const poseBound = (k: number) => {
+    lamb.rotation.order = 'YXZ';
+    lamb.rotation.y = -Math.PI / 2; // head to the south
+    lamb.rotation.x = k * (Math.PI / 2); // lying on its side, legs to the east (face west)
+    lamb.position.set(ringNeck.x, y0, ringNeck.z);
+    lamb.updateMatrixWorld(true);
+    // move it so its neck lies in the ring
+    const n = neckBone ? neckBone.getWorldPosition(new Vector3()) : lamb.position.clone().add(new Vector3(0, 0, 0.5));
+    lamb.position.x += ringNeck.x - n.x;
+    lamb.position.z += ringNeck.z - n.z + 0.25; // the ring sits behind the head, round the middle of the neck
+    lamb.position.y = y0 + k * 0.08;
+    setTabaat(k);
+  };
+  const bind = (now = false, side = ringSide) => {
+    const r = ringAt(side);
+    ringNeck.set(r.x, y0, r.z);
+    tabaat = find(`tabaat-tamid-${side}`) ?? null;
+    bound = true;
+    lambTarget = null;
+    lambFollows = false;
+    lie = now ? 1 : 0;
+    poseBound(lie);
+  };
+  const unbind = () => {
+    if (!bound) return;
+    bound = false;
+    lie = 0;
+    setTabaat(0);
+    lamb.rotation.x = 0;
+    lamb.rotation.order = 'XYZ';
+  };
+  const atRing = (s: Spot, yaw: number): { s: Spot; yaw: number; ring: boolean } => {
+    if (s !== ring) return { s, yaw, ring: false };
     placeRing();
     const r = ringAt(ringSide);
-    const neck = new Box3().setFromObject(lamb).getSize(new Vector3());
-    const reach = Math.max(neck.x, neck.z) / 2 - 0.15; // from its middle to its neck
-    return { s: { x: r.x + (Number.isFinite(reach) && reach > 0 ? reach : 0.6), z: r.z, y: r.y }, yaw: Math.PI };
+    // walks up to the ring from the north, head to the south
+    return { s: { x: r.x, z: r.z - 0.9, y: r.y }, yaw: -Math.PI / 2, ring: true };
   };
+  let bindOnArrival: 'west' | 'east' | null = null; // the ring it was sent to
   const walkLambTo = (s0: Spot, yaw0 = 0) => {
-    const { s, yaw } = atRing(s0, yaw0);
+    unbind();
+    const { s, yaw, ring: r } = atRing(s0, yaw0);
     lambFollows = false;
     lambTarget = { x: s.x, z: s.z, yaw };
+    bindOnArrival = r ? ringSide : null;
   };
   const placeLamb = (s0: Spot, yaw0 = 0) => {
-    const { s, yaw } = atRing(s0, yaw0);
+    unbind();
+    const { s, yaw, ring: r } = atRing(s0, yaw0);
     lambFollows = false;
     lambTarget = null;
+    bindOnArrival = null;
     lamb.visible = true;
     lamb.position.set(s.x, s.y, s.z);
     lamb.rotation.y = yaw;
+    if (r) bind(true);
   };
 
   // the parts, wrapped in linen, lying on the west side of the lower half of the kevesh (Tamid 4:3)
@@ -484,7 +539,19 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const lambFollow = new Vector3();
   const update = (dt: number) => {
     helpers.update();
-    if (!lamb.visible) return;
+    if (!lamb.visible) {
+      unbind();
+      return;
+    }
+    if (bound && lambFollows) unbind();
+    if (bound) {
+      lambWalk?.set(0);
+      if (lie < 1) {
+        lie = Math.min(1, lie + dt / 0.9);
+        poseBound(lie * lie * (3 - 2 * lie));
+      }
+      return;
+    }
     const p = life.eye;
     // where the lamb is going: after the player on its lead, or to its own place
     let goal: { x: number; z: number; stop: number } | null = null;
@@ -506,7 +573,10 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       } else if (lambTarget) {
         // arrived: turn to stand the way it should, then stay
         turnLamb(lambTarget.yaw, dt);
-        if (Math.abs(angleDiff(lambTarget.yaw, lamb.rotation.y)) < 0.02) lambTarget = null;
+        if (Math.abs(angleDiff(lambTarget.yaw, lamb.rotation.y)) < 0.02) {
+          lambTarget = null;
+          if (bindOnArrival) bind(false, bindOnArrival);
+        }
       }
     }
     lambWalk?.set(speed); // the generated lamb's walking clip; at 0 it eases back to standing
