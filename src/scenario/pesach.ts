@@ -1,5 +1,5 @@
 import {
-  CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshStandardMaterial, SphereGeometry, Vector2, Vector3,
+  Box3, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshStandardMaterial, SphereGeometry, Vector2, Vector3,
 } from 'three';
 import type { Label } from '../engine/interact';
 import { leviimPlay } from '../world/crowds';
@@ -193,6 +193,37 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
   for (const b of crowdLambs) props.add(b.root);
   const allBeasts = [lamb, ...others, ...hung, ...crowdLambs];
 
+  /** The Levi'im sing the Hallel (and play) while the Pesach is slaughtered (Pesachim 5:7). */
+  let wasEverywhere = false;
+  const hallel = (on: boolean) => {
+    leviimPlay(on);
+    const m = life.music;
+    if (!m || m.hallel === on) return;
+    if (on) {
+      m.stop(true);
+      wasEverywhere = m.everywhere;
+      m.everywhere = true; // heard all over the Azara
+      m.hallel = true;
+      m.start();
+    } else {
+      m.stop();
+      m.hallel = false;
+      m.everywhere = wasEverywhere;
+    }
+  };
+  /** Lay a slaughtered lamb on its side on the floor. */
+  const layDown = (b: Beast) => {
+    const r = b.root;
+    r.rotation.order = 'YXZ'; // the roll is about its own length (its head is along +X)
+    r.rotation.x = Math.PI / 2;
+    r.rotation.z = 0;
+    r.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(r);
+    r.position.y += floorAt(r.position.x, r.position.z, r.position.y) - box.min.y;
+  };
+  const standUp = (b: Beast) => {
+    b.root.rotation.set(0, b.root.rotation.y, 0, 'XYZ');
+  };
   /** Hang a lamb by its hind legs, head down, from a point (body along the pole's side). */
   const hang = (b: Beast, at: Vector3, yaw: number) => {
     b.place(at.x, at.z, yaw);
@@ -333,7 +364,10 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
     for (const id of BEIN) step(id).result?.();
   };
   const lambReady = () => {
-    if (!lamb.root.visible) lamb.place(lambAt.x, lambAt.z, 90);
+    if (!lamb.root.visible) {
+      standUp(lamb);
+      lamb.place(lambAt.x, lambAt.z, 90);
+    }
   };
 
   const steps: StepDef[] = [
@@ -456,13 +490,12 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         showRows(true);
         showKat(true);
         lambReady();
-        leviimPlay(true);
-        c.onEnd(() => leviimPlay(false));
+        hallel(true);
+        c.onEnd(() => hallel(false));
         c.talk(leviim(L('"הללויה! הללו עבדי ה׳, הללו את שם ה׳"', '"Halleluyah! Praise, servants of Hashem, praise the Name of Hashem"'))).catch(() => undefined); // said while you go on
         const receiver = rows[0][ROW - 1];
         await c.press(lamb.root, L('שחיטה', 'Shechita'), L('הביטו בפסח שלכם ולחצו E כדי לשחוט אותו', 'Look at your Pesach and press E to slaughter it'), { where: shSpot, range: 6, hit: [1.6, 1.8, 1.6] });
-        lamb.root.rotation.z = Math.PI / 2.2; // it lies on its side
-        lamb.root.position.y = y0 + 0.35;
+        layDown(lamb); // it lies on its side
         c.chime(0.2, 'blood');
         // the Kohen catches the blood
         const bowl = receiver.held!;
@@ -502,10 +535,10 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
           leviim(L('"הודו לה׳ כי טוב, כי לעולם חסדו!"', '"Give thanks to Hashem, for He is good, for His kindness is forever!"')),
           head(L('הם כבר גמרו את ההלל ומתחילים שוב. כמה הרבה אנשים!', 'They have finished the Hallel and are starting again. So many people!')),
         ]);
-        leviimPlay(false);
+        hallel(false);
       },
       result: () => {
-        leviimPlay(false);
+        hallel(false);
         for (const m of marks) if (!m.visible) m.show(1);
         lamb.hide();
       },

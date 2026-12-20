@@ -29,6 +29,8 @@ EN_URL = BASE + 'English/The%20Holy%20Scriptures%20A%20New%20Translation%20JPS%2
 
 # Sunday .. Shabbat (Mishnah Tamid 7:4)
 DAYS = [24, 48, 82, 94, 81, 93, 92]
+# The Hallel the Levi'im read while the Pesach is slaughtered (Pesachim 5:7): Tehillim 113-118
+HALLEL = [113, 114, 115, 116, 117, 118]
 
 ACCENTS = {chr(c) for c in range(0x0591, 0x05AF + 1)}
 METEG = 'ֽ'
@@ -184,6 +186,7 @@ def main():
     for p in DAYS:
         verses = [verse_data(p, i + 1, h, e) for i, (h, e) in enumerate(zip(he[p - 1], en[p - 1]))]
         data.append({'psalm': p, 'verses': verses})
+    hallel = {'psalm': HALLEL[0], 'verses': [verse_data(p, i + 1, h, e) for p in HALLEL for i, (h, e) in enumerate(zip(he[p - 1], en[p - 1]))]}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     body = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
     OUT.write_text(
@@ -192,7 +195,9 @@ def main():
         '// phrases: the verse cut at its etnachta / ole veyored; each syllable is\n'
         '// [vowel, short (chataf or vocal sheva), stressed, index of the word in `he`].\n'
         "import type { PsalmData } from './types';\n\n"
-        f'export const PSALMS: PsalmData[] = {body};\n',
+        f'export const PSALMS: PsalmData[] = {body};\n\n'
+        '/** The Hallel, Tehillim 113-118 as one song (Pesachim 5:7). */\n'
+        f'export const HALLEL: PsalmData = {json.dumps(hallel, ensure_ascii=False, separators=(",", ":"))};\n',
         encoding='utf-8',
     )
     n = sum(len(v['verses']) for v in data)

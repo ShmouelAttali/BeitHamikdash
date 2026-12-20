@@ -2,7 +2,7 @@ import type { Object3D } from 'three';
 import type { AudioEngine, PositionalSound } from './engine';
 import { cymbal, noise, pluck } from './synth';
 import { compose, isChalilDay, STYLES } from './shir/compose';
-import { PSALMS } from './shir/psalms-data';
+import { HALLEL, PSALMS } from './shir/psalms-data';
 import { RECORDINGS, type Recording } from './shir/recordings';
 import type { Cue, Note, Score } from './shir/types';
 import { Choir, chalilNote, hz } from './shir/voices';
@@ -22,6 +22,9 @@ export type ShirEvent = Cue | { type: 'start' | 'stop' | 'loading'; t: number };
  * sounded; this is a respectful guess. Swap in a recording with
  * AudioEngine.loadSample.
  */
+/** The Hallel is sung in Monday's style: major and joyful. */
+const HALLEL_STYLE = 1;
+
 export class LeviimMusic {
   private source: Pick<PositionalSound, 'gain' | 'stop'> | null = null;
   /** Hear the song at full volume wherever the player is (not only near the Duchan). */
@@ -42,6 +45,11 @@ export class LeviimMusic {
   private dayOverride: number | null = null;
   /** Play the chalil: null follows the Hebrew calendar. */
   chalil: boolean | null = null;
+  /**
+   * Sing the Hallel instead of the Shir shel Yom: the Levi'im read it while the Pesach is
+   * slaughtered, and the chalil plays before the Mizbeach (Pesachim 5:7; Arachin 2:3).
+   */
+  hallel = false;
   /** Play a day's real recording when it has one (shir/recordings.ts), instead of the composed tune. */
   useRecording = true;
   private recBuffers = new Map<string, Promise<AudioBuffer>>();
@@ -101,11 +109,11 @@ export class LeviimMusic {
   }
 
   psalm(day = this.day) {
-    return PSALMS[day];
+    return this.hallel ? HALLEL : PSALMS[day];
   }
 
   style(day = this.day) {
-    return STYLES[day];
+    return STYLES[this.hallel ? HALLEL_STYLE : day];
   }
 
   /** Hear about the song's progress: trumpets, verses, words, bows, end. Returns an unsubscribe function. */
@@ -134,13 +142,13 @@ export class LeviimMusic {
     this.playing = true;
     this.audio.whenReady(() => {
       if (!this.playing) return;
-      const rec = this.useRecording ? RECORDINGS[this.day] : undefined;
+      const rec = this.useRecording && !this.hallel ? RECORDINGS[this.day] : undefined;
       if (rec) {
         this.startRecording(rec);
         return;
       }
       const c = this.audio.ctx;
-      const score = compose(this.day, { chalil: this.withChalil });
+      const score = this.hallel ? compose(HALLEL_STYLE, { chalil: true, psalm: HALLEL }) : compose(this.day, { chalil: this.withChalil });
       this.score = score;
       if (!this.cymbalBuf) {
         this.cymbalBuf = cymbal(c);

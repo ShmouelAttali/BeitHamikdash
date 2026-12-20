@@ -47,6 +47,7 @@ EDGE_RATE = {'he': '-8%', 'en': '-5%'}
 
 STR = r"'((?:\\.|[^'\\])*)'|\"((?:\\.|[^\"\\])*)\""
 PAIR = re.compile(r'\bL\(\s*(?:' + STR + r')\s*,\s*(?:' + STR + r')\s*\)', re.S)
+SOURCE = re.compile(r'\s*\((?:[^()]*?\b[א-ת]{1,3}[׳"]?,\s*[א-ת]{1,3}[׳"]?|[^()]*\d+:\d+)[^()]*\)')
 EMOJI = re.compile('[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F\u200d]')
 
 
@@ -73,6 +74,99 @@ def unescape(s: str) -> str:
     return re.sub(r'\\(.)', lambda m: {'n': '\n'}.get(m.group(1), m.group(1)), s)
 
 
+# Only what the game reads aloud gets a recording: the people's lines (talk.ts), the guide's
+# "go there" hints (guide-kohen.ts skips any that say what to press) and the step's quote (quotes.ts).
+# Titles, cards, notes (c.say), action labels, sources and the menu are shown, never read.
+UI_FILES = {'scenarios.ts', 'menu.ts', 'ui.ts', 'end-screen.ts', 'index.ts', 'roles.ts'}
+SHOWN_PROPS = {'title', 'source', 'label', 'name', 'who', 'what', 'length', 'done', 'about', 'watchText'}
+SHOWN_CALLS = {'again', 'say', 'changeGarments', 'veil', 'payis'}
+TALK_CALLS = {'talk', 'ask', 'you', 'elder', 'people', 'head', 'leviim', 'kohen', 'lines'}
+PRESS_WORDS = re.compile(r'\bE\b|לחצו|לחיצה')
+
+
+def enclosing_call(src: str, at: int):
+    """The call whose argument list holds position `at`: (its name, the argument's index), or None."""
+    depth, commas = 0, 0
+    i = at - 1
+    quote = None
+    while i >= 0:
+        ch = src[i]
+        if quote:
+            if ch == quote and src[i - 1] != '\\':
+                quote = None
+        elif ch in '\'"`':
+            quote = ch
+        elif ch in ')]}':
+            depth += 1
+        elif ch in '([{':
+            if depth == 0:
+                if ch != '(':
+                    return None
+                m = re.search(r'([\w.]+)\s*$', src[:i])
+                return (m.group(1).split('.')[-1] if m else '', commas)
+            depth -= 1
+        elif ch == ',' and depth == 0:
+            commas += 1
+        elif ch == ';' and depth == 0:
+            return None
+        i -= 1
+    return None
+
+
+def role_blocks(f: str, src: str) -> list:
+    """Spans of step parts for a role no scenario plays: the Levi everywhere, and the Yisrael outside Pesach."""
+    roles = 'levi|yisrael' if Path(f).name != 'pesach.ts' else 'levi'
+    return blocks(src, r'\b(?:' + roles + r')\s*:\s*async[^{]*\{')
+
+
+def blocks(src: str, start: str) -> list:
+    """Spans from each match of start (ending in an open brace) to its closing brace."""
+    spans = []
+    for m in re.finditer(start, src):
+        depth, i = 1, m.end()
+        while depth and i < len(src):
+            depth += {'{': 1, '}': -1}.get(src[i], 0)
+            i += 1
+        spans.append((m.start(), i))
+    return spans
+
+
+def is_read(f: str, src: str, m: re.Match, he: str) -> bool:
+    if Path(f).name in UI_FILES:
+        return False
+    if any(a <= m.start() < b for a, b in role_blocks(f, src)):
+        return False  # no scenario plays this role here
+    pre = src[max(0, m.start() - 80):m.start()]
+    prop = re.search(r'(\w+)\s*:\s*$', pre)
+    if prop and prop.group(1) in SHOWN_PROPS:
+        return False
+    call = enclosing_call(src, m.start())
+    name, arg = call if call else ('', -1)
+    if name in SHOWN_CALLS or (name == 'as' and arg >= 2) or (name == 'hand' and arg == 1):
+        return False
+    if EMOJI.match(he):
+        return False  # a note on the screen (c.say)
+    if re.search(r'const [A-Z_]+(?:\s*:\s*\w+)?\s*=\s*$', pre):
+        return False  # a fixed label (a garment's name, a speaker)
+    if any(a <= m.start() < b for a, b in blocks(src, r'\bforbidden\s*:\s*\([^)]*\)\s*=>\s*\{')):
+        return False  # a place you may not go: shown, not read
+    if prop and prop.group(1) == 'words' or re.search(r'\[Label,\s*Label\]\s*=\s*\[\s*$', pre):
+        return False  # shown; its pair (wordsSay, the second Label) is read
+    if name == 'you' and arg == 0 and re.match(r'\s*,\s*L\(', src[m.end():]):
+        return False  # shown; the second Label is read
+    loop = re.search(r'for \(const (\w+) of \[[^\]]*$', src[max(0, m.start() - 400):m.start()])
+    if loop and re.match(r'[^\]]*\]\)\s*\{\s*c\.say\(' + loop.group(1), src[m.end():]):
+        return False  # notes shown one by one
+    if name == 'press' and arg == 1:
+        return False  # the action's label
+    if name == 'onFire' and arg == 3:
+        return False
+    if name in TALK_CALLS or (prop and prop.group(1) in {'text', 'say', 'hello', 'bye', 'words', 'wordsSay'}):
+        return True
+    # a hint: read by the guide only if it doesn't say what to press
+    return not PRESS_WORDS.search(he)
+
+
 def lines() -> dict:
     out = {'he': set(), 'en': set()}
     for f in sorted(glob.glob(str(ROOT / 'src' / 'scenario' / '*.ts'))):
@@ -85,7 +179,7 @@ def lines() -> dict:
         for m in PAIR.finditer(src):
             he = unescape(m.group(1) if m.group(1) is not None else m.group(2))
             en = unescape(m.group(3) if m.group(3) is not None else m.group(4))
-            if '${' in he or not re.search('[א-ת]', he):
+            if '${' in he or not re.search('[א-ת]', he) or not is_read(f, src, m, he):
                 continue
             out['he'].add(he)
             out['en'].add(en)
@@ -111,6 +205,12 @@ FIXES: dict = {
     # shva even with nikud; picked by ear: a yod before it (ולִיחְצוּ), or a space after it (הַגְ בַּה)
     'הביטו': 'הַבִּיטוּ', 'ניקנור': 'נִיקָנוֹר',
     'ולחצו': 'ולִח צֻ', 'לחצו': 'לִיחְצוּ', 'עמדו': 'עִימְדוּ', 'ועמדו': 'ועִימְדוּ', 'הגבה': 'הַגְ בַּה',
+    # from the user's review of the recordings (2026-12-20): their spellings, as they wrote them
+    'כוז': 'כּוּז', 'הכוז': 'הַכּוּז', 'בכוז': 'בַּכּוּז',
+    'מחתה': 'מָחְתָה', 'המחתה': 'הַמָּחְתָה', 'במחתה': 'בַּמָּחְתָה', 'מחתת': 'מַחְתַת', 'מחתות': 'מַחְתוֹת',
+    'הביאו': 'הַבִיאוּ', 'בכל': 'בְּכֹל', 'הדשן': 'הַדֶשֶן', 'דשן': 'דֶשֶן',
+    'כיור': 'כִּיוֹר', 'הכיור': 'הַכִּיוֹר', 'מהכיור': 'מֵהַכִּיוֹר', 'בכיור': 'בַּכִּיוֹר', 'למזבח': 'לָמִזְבַּחַ',
+    'מביא': 'מֵבִיא', 'קרבן': 'קוֹרְבַּן', 'פסח': 'פֶּסַח',
 }
 
 
@@ -122,6 +222,8 @@ def fix_words(t: str) -> str:
 def spoken(t: str, lang: str) -> str:
     """What the voice is given: the Name read as "Hashem", no emoji, and the misread words fixed."""
     t = EMOJI.sub('', t)
+    # a source in brackets, "(תמיד א, א)" or "(Tamid 1:1)", is for the eye only
+    t = SOURCE.sub('', t)
     if lang == 'he':
         t = t.replace('ה׳', 'השם').replace("ה'", 'השם')
         t = norm(t)
@@ -196,7 +298,7 @@ def main() -> None:
         d = OUT / lang
         d.mkdir(parents=True, exist_ok=True)
         def redo(t: str) -> bool:
-            if lang == 'he' and a.word and any(w in norm(t).split() for w in a.word):
+            if lang == 'he' and a.word and any(w in re.findall(r'[\u05D0-\u05EA\u0591-\u05C7"\'׳״]+', norm(t)) for w in a.word):
                 return True
             return a.force or (a.fixed and lang == 'he' and fix_words(norm(t)) != norm(t))
         missing = [k for k, t in want.items() if redo(t) or not (d / f'{k}.mp3').exists()]
