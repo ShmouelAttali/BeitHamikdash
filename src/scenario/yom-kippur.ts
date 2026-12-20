@@ -1,14 +1,18 @@
 import {
   Box3, BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry,
-  SphereGeometry, Sprite, SpriteMaterial, TorusGeometry, Vector3,
+  Raycaster, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3,
 } from 'three';
+import { cinema, type Shot } from '../engine/cinema';
 import type { Label } from '../engine/interact';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
-import { bowDown } from '../world/crowds';
+import { bowDown, festivalCrowd } from '../world/crowds';
 import { lambModel } from '../world/animals';
 import { hasModel, model, walkCycle } from '../world/models';
 import { addPerson, Person, type Dress } from '../world/people';
 import { MIZBEACH as M } from '../world/measurements';
+import { charcoal } from './ash';
+import { handModel } from './hands';
+import { seferTorah } from './sefer-torah';
 import { bloodMark, liquid } from './blood';
 import { bundleModel, mizrakModel } from './models';
 import type { MoreKit } from './more-steps';
@@ -72,6 +76,7 @@ export class Beast {
     this.root.name = `beast:${kind}`;
     if (m.userData.built !== true && hasModel(kind)) this.walk = walkCycle(kind, m, kind === 'par' ? 2.4 : kind === 'lamb' ? 1.2 : 1.5, { restWhenStill: true });
     this.walk?.set(0);
+    m.updateWorldMatrix(true, true); // the model's own turn (facing +X) counts in the box
     const b = new Box3().setFromObject(m);
     const len = b.max.x - b.min.x;
     this.head = new Vector3(b.max.x - len * 0.12, b.max.y - (b.max.y - b.min.y) * 0.12, 0);
@@ -179,7 +184,7 @@ function built(kind: 'par' | 'seir'): Group {
 
 export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; update: (dt: number) => void } {
   const { k, step, onFire, twoThatAreFour, holdMizrak, innerKarnot, karnot, parochetAt, westPool, mikveh } = y;
-  const { life, L, S, find, props, mizbeach, fire, y0, cx, cz, spots: P } = k;
+  const { life, L, S, find, props, y0, cx, cz, spots: P } = k;
   const Lo = k.w.layout;
   const ground = k.ground ?? k.w.ground;
   const floorAt = (x: number, z: number, fallback = y0) => {
@@ -207,15 +212,18 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     life.scene.add(p.root);
     return p;
   };
-  /** People standing in a row `d` amot in front of the player, facing them. */
-  const before = (n: number, d: number, dress: Dress, seed: number): Person[] => {
-    const eye = life.eye;
-    const f = life.tools.hands.getWorldDirection(new Vector3()).negate().setY(0).normalize();
+  /**
+   * People already waiting at `at` before you come: a row `d` amot in front of where you will
+   * stand (the way the spot faces), facing that place.
+   */
+  const waitingAt = (at: Spot, n: number, d: number, dress: Dress, seed: number): Person[] => {
+    const yaw = ((at.yaw ?? 0) * Math.PI) / 180;
+    const f = new Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); // 0 = north, 90 = west
     const side = new Vector3(-f.z, 0, f.x);
     return Array.from({ length: n }, (_, i) => {
       const o = (i - (n - 1) / 2) * 1.5;
-      const p = person(dress, eye.x + f.x * d + side.x * o, eye.z + f.z * d + side.z * o, 0, seed + i);
-      p.faceTowards(eye.x, eye.z);
+      const p = person(dress, at.x + f.x * d + side.x * o, at.z + f.z * d + side.z * o, 0, seed + i);
+      p.faceTowards(at.x, at.z);
       return p;
     });
   };
@@ -292,15 +300,69 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     sadin.visible = false;
     props.add(sadin);
   }
-  const putSadin = (x: number, z: number, along: 'x' | 'z') => {
-    sadin.position.set(x, floorAt(x, z), z);
+  // two Kohanim hold it up by its poles, so it is seen to be spread there for you
+  let sadinHolders: Person[] = [];
+  const hideSadin = () => {
+    sadin.visible = false;
+    sadinHolders.forEach((p) => p.remove());
+    sadinHolders = [];
+  };
+  const putSadin = (x: number, z: number, along: 'x' | 'z', y = floorAt(x, z)) => {
+    hideSadin();
+    sadin.position.set(x, y, z);
     sadin.rotation.y = along === 'x' ? 0 : Math.PI / 2;
     sadin.visible = true;
+    sadin.updateMatrixWorld(true);
+    sadinHolders = [-1, 1].map((sd, i) => {
+      // just outside each pole, on the people's side, facing the sheet
+      const at = sadin.localToWorld(new Vector3(sd * 3.35, 0, 0.45));
+      const back = sadin.localToWorld(new Vector3(sd * 3.35, 0, -1));
+      const p = addPerson(new Person('kohen', 610 + i, false));
+      p.ground = () => y;
+      p.place(at.x, y, at.z, 0);
+      p.faceTowards(back.x, back.z);
+      p.holdUp();
+      life.scene.add(p.root);
+      return p;
+    });
   };
   // the kalpi of wood with the two golden lots (Yoma 3:9; 4:1)
   const kalpi = new Group();
-  const lotHashem = new Mesh(new BoxGeometry(0.03, 0.22, 0.32), goldMat);
-  const lotAzazel = new Mesh(new BoxGeometry(0.03, 0.22, 0.32), goldMat);
+  // each lot is written on: one "לה'", the other "לעזאזל" (Yoma 4:1)
+  const lotFace = (text: string): MeshStandardMaterial => {
+    const cv = document.createElement('canvas');
+    cv.width = 320;
+    cv.height = 220;
+    const font = `bold ${text.length > 4 ? 84 : 110}px "Frank Ruhl Libre", serif`;
+    const map = new CanvasTexture(cv);
+    map.colorSpace = SRGBColorSpace;
+    const draw = () => {
+      const g = cv.getContext('2d')!;
+      g.fillStyle = '#c9a03e';
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.strokeStyle = '#7a5a14';
+      g.lineWidth = 8;
+      g.strokeRect(10, 10, cv.width - 20, cv.height - 20);
+      g.fillStyle = '#3a2806';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.direction = 'rtl';
+      g.font = font;
+      g.fillText(text, cv.width / 2, cv.height / 2 + 6);
+      map.needsUpdate = true;
+    };
+    draw();
+    // the page's Hebrew font may still be loading: draw again once it is there
+    document.fonts?.load(font, text).then(draw, () => undefined);
+    return new MeshStandardMaterial({ map, metalness: 0.6, roughness: 0.45 });
+  };
+  // BoxGeometry faces: +x, -x, +y, -y, +z, -z; the writing on both broad faces
+  const lot = (text: string) => {
+    const face = lotFace(text);
+    return new Mesh(new BoxGeometry(0.03, 0.22, 0.32), [face, face, goldMat, goldMat, goldMat, goldMat]);
+  };
+  const lotHashem = lot("לה'");
+  const lotAzazel = lot('לעזאזל');
   {
     const wood = new MeshStandardMaterial({ color: 0x7a5434, roughness: 0.85 });
     const b = new Mesh(new BoxGeometry(0.7, 1.0, 0.7), wood);
@@ -338,7 +400,13 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       if (mat.map) mat.color.setHex(0xffd27a);
       mesh.material = mat;
     });
-    m.getObjectByName('coals')!.visible = true;
+    // real coals, black with glowing embers, as on the Mizbeach (ash.ts)
+    const coals = m.getObjectByName('coals')!;
+    coals.clear();
+    const lumps = charcoal(0.2, 0.2, 26, 12, 0.05);
+    lumps.position.y = 0.05;
+    coals.add(lumps);
+    coals.visible = true;
     return m;
   };
   const leftMachta = goldMachta();
@@ -346,7 +414,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   leftKaf.getObjectByName('ketoret')!.visible = false;
   leftMachta.visible = leftKaf.visible = false;
   leftMachta.position.set(evenTop.x + 1.2, evenTop.y + 0.02, Lo.C);
-  leftMachta.rotation.y = Math.PI; // its handle toward the door, east
+  leftMachta.rotation.y = 0; // its handle toward the door, east
   leftKaf.position.set(evenTop.x + 1.6, evenTop.y + 0.02, Lo.C + 0.9);
   props.add(leftMachta, leftKaf);
   // the smoke of the ketoret filling the house
@@ -394,6 +462,171 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const hzMarks = innerKarnot.map((h) => mark(h.at.clone().add(new Vector3(h.x * 0.06, -0.1, 0)), new Vector3(h.x, 0, 0), 0.25));
   const hzTopMark = mark(new Vector3(hz.x, innerKarnot[0].at.y + 0.08, hz.z + Math.abs(innerKarnot[2].at.z - hz.z) * 0.5), new Vector3(0, 1, 0), 0.35);
   const allMarks = [...kkMarks, ...parochetMarks, ...hzMarks, hzTopMark];
+  // The Parochet hangs in folds: put each mark on the cloth itself, where a ray from the east meets it
+  let marksOnCloth = false;
+  const parochetMarksOnCloth = () => {
+    const cloth = find('item:parochet');
+    if (marksOnCloth || !cloth) return;
+    marksOnCloth = true;
+    cloth.updateWorldMatrix(true, true);
+    const ray = new Raycaster();
+    for (const m of parochetMarks) {
+      ray.set(new Vector3(parochetAt.x + 3, m.position.y, m.position.z), new Vector3(-1, 0, 0));
+      const hit = ray.intersectObject(cloth, true)[0];
+      if (!hit) continue;
+      const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new Vector3(1, 0, 0);
+      if (n.x < 0) n.negate();
+      m.position.copy(hit.point).addScaledVector(n, 0.02);
+      m.lookAt(m.position.clone().add(n));
+    }
+  };
+
+  // ---------- you, seen from outside ----------
+  type Garb = 'gold' | 'white' | 'chol';
+  /**
+   * A stand-in for you, the Kohen Gadol, for the short scenes shot from outside. The white
+   * garments are the four of every Kohen (the model's own); the golden add the me'il of tekhelet
+   * with pomegranates and bells on its hem, the ephod, the choshen with its twelve stones, the
+   * shoham stones on the shoulders and the tzitz on the forehead (Shemot 28; Rambam Klei
+   * HaMikdash 9). Ordinary clothes: a Yisrael's.
+   */
+  const kohenGadol = (garb: Garb, x: number, y: number, z: number, yawDeg: number): Person => {
+    const p = addPerson(new Person(garb === 'chol' ? 'yisrael' : 'kohen', 777, false));
+    p.ground = () => y;
+    p.place(x, y, z, yawDeg);
+    life.scene.add(p.root);
+    if (garb === 'white') {
+      // on Yom Kippur all four are of white linen, the avnet too (Yoma 3:6; Rambam Klei HaMikdash 8:2):
+      // the model's coloured avnet turns white
+      p.root.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh) return;
+        const mat = (mesh.material as MeshStandardMaterial).clone();
+        mat.onBeforeCompile = (sh) => {
+          sh.fragmentShader = sh.fragmentShader.replace(
+            '#include <map_fragment>',
+            `#include <map_fragment>
+            {
+              vec3 c = diffuseColor.rgb;
+              float mx = max(c.r, max(c.g, c.b));
+              float mn = min(c.r, min(c.g, c.b));
+              float sat = (mx - mn) / max(mx, 1e-3);
+              // blue, purple and deep red threads (skin is never bluer than green, nor that red)
+              float dyed = max(smoothstep(0.5, 0.65, sat) * (1.0 - smoothstep(0.3, 0.4, c.g / max(c.r, 1e-3))), step(c.g, c.b) * smoothstep(0.1, 0.2, sat));
+              float lum = dot(c, vec3(0.3, 0.55, 0.15));
+              diffuseColor.rgb = mix(c, vec3(0.86, 0.85, 0.8) * clamp(0.55 + lum, 0.6, 1.0), dyed);
+            }`,
+          );
+        };
+        mat.customProgramCacheKey = () => 'linen-avnet';
+        mesh.material = mat;
+      });
+    }
+    if (garb !== 'gold') return p;
+    p.root.updateMatrixWorld(true);
+    const bone = (n: string) => p.root.getObjectByName(n);
+    const spine = bone('Spine') ?? p.root;
+    const chest = bone('Spine02') ?? spine;
+    const headB = bone('Head') ?? chest;
+    const w = (o: Object3D) => o.getWorldPosition(new Vector3());
+    const fwd = new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), p.root.rotation.y);
+    const side = new Vector3(0, 1, 0).cross(fwd).normalize(); // to his left
+    const put = (on: Object3D, mesh: Object3D, at: Vector3) => {
+      mesh.position.copy(at);
+      mesh.rotation.y = p.root.rotation.y;
+      mesh.traverse((o) => (o.userData.collision = 'none'));
+      life.scene.add(mesh);
+      on.attach(mesh);
+    };
+    const cy = w(chest).y;
+    const top = cy + 0.36; // the shoulders
+    const hem = y + 0.18;
+    // the me'il: all of tekhelet, to the feet; worn over the white ketonet, so the linen below the
+    // shoulders turns blue (the mitznefet on the head stays white)
+    const uTop = { value: top };
+    p.root.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      const mat = (mesh.material as MeshStandardMaterial).clone();
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTop = uTop;
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying float vWorldY;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y;');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uTop;')
+          .replace(
+            '#include <map_fragment>',
+            `#include <map_fragment>
+            {
+              vec3 c = diffuseColor.rgb;
+              float mn = min(c.r, min(c.g, c.b));
+              float mx = max(c.r, max(c.g, c.b));
+              float sat = (mx - mn) / max(mx, 1e-3);
+              float white = smoothstep(0.1, 0.22, mn) * (1.0 - smoothstep(0.16, 0.3, sat)) * (1.0 - smoothstep(uTop - 0.05, uTop + 0.05, vWorldY));
+              float lum = dot(c, vec3(0.3, 0.55, 0.15));
+              diffuseColor.rgb = mix(c, vec3(0.06, 0.13, 0.38) * clamp(lum * 1.2, 0.45, 1.0), white);
+            }`,
+          );
+      };
+      mat.customProgramCacheKey = () => 'meil';
+      mesh.material = mat;
+    });
+    // its hem: pomegranates of tekhelet, argaman and tola'at shani, with golden bells between
+    const hemRing = new Group();
+    const colors = [0x1f3f8a, 0x6a2a6e, 0xa3192b];
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const bell = i % 2 === 1;
+      const m = new Mesh(new SphereGeometry(bell ? 0.035 : 0.04, 8, 6), bell ? goldMat : new MeshStandardMaterial({ color: colors[(i / 2) % 3 | 0], roughness: 0.7 }));
+      m.position.set(Math.cos(a) * 0.5, -0.04, Math.sin(a) * 0.5);
+      hemRing.add(m);
+    }
+    put(p.root, hemRing, new Vector3(x, hem, z));
+    // the ephod: woven of gold, tekhelet, argaman, shani and linen; its belt and shoulder straps
+    const ephodMat = new MeshStandardMaterial({ color: 0xc69a3c, metalness: 0.6, roughness: 0.45 });
+    const belt = new Mesh(new CylinderGeometry(0.36, 0.37, 0.16, 28, 1, true), ephodMat);
+    belt.material.side = DoubleSide;
+    put(p.root, belt, new Vector3(x, cy - 0.34, z));
+    const apron = new Mesh(new BoxGeometry(0.05, 0.75, 0.62), ephodMat);
+    put(p.root, apron, new Vector3(x, cy - 0.7, z).addScaledVector(fwd, -0.36));
+    for (const sd of [-1, 1]) {
+      const strap = new Mesh(new BoxGeometry(0.6, 0.05, 0.09), ephodMat);
+      put(chest, strap, new Vector3(x, top - 0.02, z).addScaledVector(side, sd * 0.17));
+      // the two shoham stones on the shoulders, with the names of the tribes
+      const shoham = new Mesh(new SphereGeometry(0.06, 12, 8), new MeshStandardMaterial({ color: 0x1f7a5a, roughness: 0.2, metalness: 0.2 }));
+      shoham.scale.y = 0.6;
+      put(chest, shoham, new Vector3(x, top + 0.02, z).addScaledVector(side, sd * 0.17));
+    }
+    // the choshen: a span square of gold settings, twelve stones in four rows of three
+    const choshen = new Group();
+    const frame = new Mesh(new BoxGeometry(0.03, 0.3, 0.27), goldMat);
+    choshen.add(frame);
+    const stones = [0xb3122e, 0x8fbf3a, 0x2e8b57, 0xd2552c, 0x1a3fa8, 0xe8e8f0, 0xd99a2b, 0x6b8e9e, 0x7a3a8c, 0x2fa3a0, 0x101010, 0x4a7a3a];
+    stones.forEach((c, i) => {
+      const st = new Mesh(new BoxGeometry(0.025, 0.055, 0.06), new MeshStandardMaterial({ color: c, roughness: 0.15, metalness: 0.1 }));
+      st.position.set(0.02, 0.105 - (i / 3 | 0) * 0.07, -0.075 + (i % 3) * 0.075);
+      choshen.add(st);
+    });
+    put(chest, choshen, new Vector3(x, cy - 0.06, z).addScaledVector(fwd, 0.25));
+    // the tzitz: a golden plate on the forehead, "Kodesh LaShem"
+    const hy = w(headB).y;
+    const tzitz = new Mesh(new BoxGeometry(0.02, 0.06, 0.3), goldMat);
+    put(headB, tzitz, new Vector3(x, hy + 0.14, z).addScaledVector(fwd, 0.17));
+    return p;
+  };
+  /** A slow turn around `at`, `r` amot out and `h` up, from angle a0 to a1 (radians) over `s` seconds. */
+  const orbit = (at: Vector3, r: number, h: number, a0: number, a1: number, s: number): Shot => (t, cam) => {
+    const k = Math.min(1, t / s);
+    const a = a0 + (a1 - a0) * (k * k * (3 - 2 * k));
+    cam.position.set(at.x + Math.cos(a) * r, at.y + h, at.z + Math.sin(a) * r);
+    cam.lookAt(at);
+  };
+  /** Where you stand now (the camera's foot), and which way you face (Person degrees). */
+  const yourPlace = (y: number): { x: number; z: number; y: number; yaw: number } => {
+    const d = life.gaze;
+    return { x: life.eye.x, z: life.eye.z, y, yaw: (Math.atan2(-d.z, d.x) * 180) / Math.PI };
+  };
 
   // ---------- helpers ----------
   /** Fade to dark and back, saying what happened while it was dark. */
@@ -411,6 +644,33 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       window.setTimeout(() => v.remove(), 1300);
     }
   };
+  /**
+   * A short scene from outside: you, in the garments you take off, then (in the dark, while you
+   * immerse and dress) in the ones you put on; then back to your own eyes.
+   */
+  const changeGarments = async (c: Ctx, from: Garb, to: Garb, text: Label, icon = '💧') => {
+    const y = life.eye.y - 2.8;
+    const me = yourPlace(y);
+    let fig = kohenGadol(from, me.x, y, me.z, me.yaw);
+    c.onEnd(() => {
+      fig.remove();
+      cinema.stop();
+    });
+    const at = new Vector3(me.x, y + 1.7, me.z);
+    const a0 = (-me.yaw * Math.PI) / 180; // straight in front of you
+    void cinema.play(orbit(at, 4.6, 0.5, a0 + 1.0, a0 + 0.35, 3), Infinity);
+    await c.sleep(2800);
+    const dark = veil(c, text, 1600, icon);
+    dark.catch(() => undefined); // skipped while dark: the step's own await reports it
+    await c.sleep(1300);
+    fig.remove();
+    fig = kohenGadol(to, me.x, y, me.z, me.yaw);
+    cinema.cut(orbit(at, 4.6, 0.5, a0 - 0.5, a0 + 0.4, 4.2), Infinity);
+    await dark;
+    await c.sleep(3400);
+    fig.remove();
+    cinema.stop();
+  };
 
   /** Kneel by an animal and slaughter it (no knife shown); it is gone after. */
   const slaughter = async (c: Ctx, b: Beast, at: { x: number; z: number }, yaw: number, hint: Label, standYaw = 90) => {
@@ -421,11 +681,34 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   };
 
   /** Semichah with both hands and a vidui, word for word (Rambam 4:1–2); then the people answer. */
-  const vidui = async (c: Ctx, b: Beast, standAt: Spot, hint: Label, words: Label) => {
+  const vidui = async (c: Ctx, b: Beast, standAt: Spot, hint: Label, words: Label, garbNow: Garb = 'white') => {
     await c.press(b.root, L('סמיכה ווידוי', 'Semichah and vidui'), hint, { where: standAt, range: 6, hit: [2.4, 2.4, 2.4], look: b.headAt() });
+    // semichah, seen from outside: both hands pressed on its head, and the vidui (Rambam 3:13; 4:1)
+    const head = b.headAt();
+    const y = life.eye.y - 2.8;
+    const me = yourPlace(y);
+    // he stands beside its head, on your side, close enough to lean his hands on it
+    const ux0 = head.x - b.root.position.x, uz0 = head.z - b.root.position.z, ul = Math.hypot(ux0, uz0) || 1;
+    const ux = ux0 / ul, uz = uz0 / ul; // along the body, toward the head
+    const pSign = (me.x - head.x) * -uz + (me.z - head.z) * ux > 0 ? 1 : -1;
+    const px = -uz * pSign, pz = ux * pSign; // across the body, toward where you stood
+    const fx = head.x + px * 0.8 + ux * 0.15, fz = head.z + pz * 0.8 + uz * 0.15;
+    const fig = kohenGadol(garbNow, fx, y, fz, me.yaw);
+    fig.faceTowards(head.x, head.z);
+    fig.semichah(true);
+    const off = () => {
+      fig.remove();
+      cinema.stop();
+    };
+    c.onEnd(off);
+    const mid = new Vector3((fx + head.x) / 2, y + 1.6, (fz + head.z) / 2);
+    // from in front of its head, on the far side: his face over its head, and his hands on it
+    const ahead = Math.atan2(uz - pz * 0.7, ux - px * 0.7);
+    void cinema.play(orbit(mid, 4.2, 0.3, ahead + 0.25, ahead - 0.2, 6), Infinity);
     c.chime(0.15, 'place');
     await c.talk(you(words));
     await baruchShem(c);
+    off();
   };
 
   /** The golden kiton: a Kohen pours over your hands and feet (Rambam 2:5). */
@@ -441,11 +724,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const tevilah = (n: number, from: 'chol' | 'gold' | 'white', to: 'gold' | 'white'): ((c: Ctx) => Promise<void>) => async (c) => {
     const first = from === 'chol';
     const at = first ? S(mikveh.x, mikveh.z, 0) : roof;
-    if (first) {
-      await c.go(at, L('לכו אל המקווה שבפינה הצפונית-מערבית של בית המוקד. הטבילה הראשונה אפשר גם מחוץ לעזרה', 'Go to the mikveh in the north-west corner of Beit HaMoked. The first immersion may also be outside the Azara'), 3.5);
-    } else {
-      await c.go(at, L('עלו במדרגות שבלשכת המדיחין, בדרום העזרה, אל גג בית הפרוה. שם הבריכה של הכהן הגדול', 'Climb the stair in Lishkat HaMedichin, on the south side of the Azara, to the roof of Beit HaParvah. The Kohen Gadol\'s pool is there'), 3.5);
-    }
+    // the Kohen with the kiton is waiting there already
     const kohen = person('kohen', at.x + 1.2, at.z + 2.4, -90, 300 + n);
     kohen.faceTowards(at.x, at.z);
     kohen.holdUp();
@@ -454,19 +733,24 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     life.scene.add(kiton);
     kohen.held = kiton;
     c.onEnd(() => kohen.remove());
+    if (first) {
+      await c.go(at, L('לכו אל המקווה שבפינה הצפונית-מערבית של בית המוקד. הטבילה הראשונה אפשר גם מחוץ לעזרה', 'Go to the mikveh in the north-west corner of Beit HaMoked. The first immersion may also be outside the Azara'), 3.5);
+    } else {
+      await c.go(at, L('עלו במדרגות שבלשכת המדיחין, בדרום העזרה, אל גג בית הפרוה. שם הבריכה של הכהן הגדול', 'Climb the stair in Lishkat HaMedichin, on the south side of the Azara, to the roof of Beit HaParvah. The Kohen Gadol\'s pool is there'), 3.5);
+    }
     if (!first) await kiddush(c, kohen, at, true);
     // the sheet is spread between him and the people (Yoma 3:4)
-    if (first) putSadin(at.x - 2.2, at.z, 'z');
-    else putSadin(pv.x, pv.z - 3.9, 'x');
-    c.onEnd(() => (sadin.visible = false));
+    if (first) putSadin(at.x - 2.2, at.z, 'z', at.y);
+    else putSadin(pv.x, pv.z - 3.9, 'x', at.y);
+    c.onEnd(hideSadin);
     c.say(L('🧺 פרסו סדין של בוץ ביניכם לבין העם', '🧺 A linen sheet is spread between you and the people'), 'note');
     const pool = first ? c.spot(at.x, at.y, at.z, [4, 3, 4]) : c.spot(poolAt.x, poolAt.y, poolAt.z, [6, 1.6, 6]);
     await c.press(pool, L('לפשוט ולטבול', 'Undress and immerse'), L(`טבילה ${n} מתוך 5: לחצו E כדי לפשוט את ${from === 'gold' ? 'בגדי הזהב' : from === 'white' ? 'בגדי הלבן' : 'בגדי החול'} ולטבול`, `Immersion ${n} of 5: press E to take off the ${from === 'gold' ? 'golden' : from === 'white' ? 'white' : 'ordinary'} clothes and immerse`), { where: at, range: 8, look: first ? undefined : poolAt });
     c.chime(0.25, 'splash');
-    await veil(c, to === 'gold'
+    await changeGarments(c, from, to, to === 'gold'
       ? L('💧 טבלתם, עליתם והסתפגתם, ולבשתם את שמונת בגדי הזהב', '💧 You immerse, come up and dry yourself, and put on the eight golden garments')
-      : L('💧 טבלתם, עליתם והסתפגתם, ולבשתם את ארבעת בגדי הלבן', '💧 You immerse, come up and dry yourself, and put on the four white garments'), 2600, '💧');
-    sadin.visible = false;
+      : L('💧 טבלתם, עליתם והסתפגתם, ולבשתם את ארבעת בגדי הלבן', '💧 You immerse, come up and dry yourself, and put on the four white garments'));
+    hideSadin();
     await kiddush(c, kohen, at, false);
     c.say(to === 'gold'
       ? L(`👑 טבילה ${n} מתוך 5. אתם בבגדי זהב`, `👑 Immersion ${n} of 5. You are in the golden garments`)
@@ -489,17 +773,65 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   /** Sprinkle `n` times, counting as the Mishnah does: "one; one and one; one and two…" (Yoma 5:3). */
   const COUNT = ['אחת', 'אחת ואחת', 'אחת ושתיים', 'אחת ושלוש', 'אחת וארבע', 'אחת וחמש', 'אחת ושש', 'אחת ושבע'];
   const COUNT_EN = ['One', 'one and one', 'one and two', 'one and three', 'one and four', 'one and five', 'one and six', 'one and seven'];
+  /** Move over `ms`, calling `fn` with 0..1 (eased). */
+  const anim = async (c: Ctx, ms: number, fn: (t: number) => void) => {
+    const t0 = performance.now();
+    for (;;) {
+      const t = Math.min(1, (performance.now() - t0) / ms);
+      fn(t * t * (3 - 2 * t));
+      if (t >= 1) return;
+      await c.sleep(16);
+    }
+  };
+  /**
+   * Sprinkle `n` times with the right index finger (Rambam Ma'aseh HaKorbanot 5:7, 9), the mizrak
+   * in the left hand. Before each one the finger is dipped in the blood; then a flick "like one who
+   * whips" (Yoma 5:3): the first upward, the rest downward. Counted as the Mishnah does.
+   */
   const sprinkle = async (c: Ctx, from: Object3D, to: (i: number) => Vector3, marks: Mark[], n = 8, counted = true) => {
+    const parent = from.parent;
+    const keep = from.position.clone();
+    from.position.set(-0.3, -0.62, -1.05);
+    const hand = handModel(1, 'point', 0.6);
+    hand.rotation.order = 'YXZ';
+    const rest = new Vector3(0.2, -0.36, -0.6);
+    const dip = from.position.clone().add(new Vector3(0.06, 0.26, 0.32));
+    hand.position.copy(rest);
+    hand.rotation.set(0, 0.2, -0.15);
+    parent?.add(hand);
+    // the tip of the index finger
+    const tip = new Object3D();
+    tip.position.set(-0.058, 0, -0.33);
+    hand.add(tip);
+    const done = () => {
+      hand.removeFromParent();
+      from.position.copy(keep);
+    };
+    c.onEnd(done);
     for (let i = 0; i < n; i++) {
+      // dip the finger in the blood
+      await anim(c, 220, (t) => {
+        hand.position.lerpVectors(rest, dip, t);
+        hand.rotation.x = -0.25 * t;
+      });
+      c.chime(0.06, 'blood');
+      await c.sleep(120);
+      const up = i === 0;
+      await anim(c, 200, (t) => {
+        hand.position.lerpVectors(dip, rest, t);
+        hand.rotation.x = -0.25 + (0.25 + (up ? -0.35 : 0.45)) * t; // wind up: down for the upward flick, up for the downward ones
+      });
       if (counted) c.say(L(`"${COUNT[i]}"`, `"${COUNT_EN[i]}"`), 'note');
-      // the first upward, like a man swinging a whip; the rest downward (Yoma 5:3)
-      from.rotation.x = i === 0 ? 0.5 : -0.6;
-      await liquid(life, from.getWorldPosition(new Vector3()).add(new Vector3(0, 0.15, 0)), to(i), { color: BLOOD, ms: 320, arc: i === 0 ? 0.6 : 0.25, width: 0.03, drops: 5, splash: 6 });
-      from.rotation.x = 0;
+      // the flick
+      const flick = anim(c, 110, (t) => (hand.rotation.x = up ? -0.35 + 0.8 * t : 0.45 - 0.9 * t));
+      const at = tip.getWorldPosition(new Vector3());
+      await Promise.all([flick, liquid(life, at, to(i), { color: BLOOD, ms: 300, arc: up ? 0.5 : 0.15, width: 0.012, drops: 4, splash: 4 })]);
       marks[i % marks.length]?.show(200);
       c.chime(0.1, 'blood');
-      await c.sleep(450);
+      await anim(c, 160, (t) => (hand.rotation.x = (up ? 0.45 : -0.45) * (1 - t)));
+      await c.sleep(250);
     }
+    done();
   };
 
   // ---------- the steps ----------
@@ -532,9 +864,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: CHOL,
       serve: async (c) => {
         k.resetMorning();
-        await c.go(oathSpot, L('אתם הכהן הגדול. זקני הכהונה מחכים לכם בבית אבטינס, בדרום העזרה, שם מכינים את הקטורת', 'You are the Kohen Gadol. The elders of the Kehunah wait for you in Beit Avtinas, on the south side of the Azara, where the ketoret is made'), 4);
-        const elders = before(3, 3, 'kohen', 410);
+        const elders = waitingAt(oathSpot, 3, 3, 'kohen', 410);
         c.onEnd(() => elders.forEach((e) => e.remove()));
+        await c.go(oathSpot, L('אתם הכהן הגדול. זקני הכהונה מחכים לכם בבית אבטינס, בדרום העזרה, שם מכינים את הקטורת', 'You are the Kohen Gadol. The elders of the Kehunah wait for you in Beit Avtinas, on the south side of the Azara, where the ketoret is made'), 4);
         await c.talk([
           elder(L('"אישי כהן גדול! אנו שלוחי בית דין, ואתה שלוחנו ושליח בית דין."', '"My master, Kohen Gadol! We are the messengers of the Beit Din, and you are our messenger and the messenger of the Beit Din."')),
           elder(L('"משביעין אנו עליך במי ששיכן שמו בבית הזה, שלא תשנה דבר מכל מה שאמרנו לך."', '"We make you swear by the One who made His Name dwell in this House, that you will not change anything of all that we told you."')),
@@ -555,9 +887,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       source: L('יומא א, ו–ח; ב, ב; רמב"ם עבודת יום הכיפורים א, ז–ח; ב, ה', 'Yoma 1:6–8; 2:2; Rambam Avodat Yom HaKippurim 1:7–8; 2:5'),
       garments: CHOL,
       serve: async (c) => {
-        await c.go(eitzSpot, L('הלילה יורד. חזרו ללשכת הכהן הגדול, לשכת העץ שבצפון העזרה', 'Night falls. Go back to the Kohen Gadol\'s chamber, Lishkat HaEitz, on the north side of the Azara'), 4);
-        const young = before(2, 2.6, 'kohen', 430);
+        const young = waitingAt(eitzSpot, 2, 2.6, 'kohen', 430);
         c.onEnd(() => young.forEach((p) => p.remove()));
+        await c.go(eitzSpot, L('הלילה יורד. חזרו ללשכת הכהן הגדול, לשכת העץ שבצפון העזרה', 'Night falls. Go back to the Kohen Gadol\'s chamber, Lishkat HaEitz, on the north side of the Azara'), 4);
         await c.talk([
           { who: L('תלמיד חכם', 'A scholar'), icon: '📖', text: L('"נקרא לפניך בספר דניאל, באיוב ובעזרא, כדי שלא תירדם…"', '"We will read before you from Daniel, Iyov and Ezra, so you don\'t fall asleep…"') },
         ]);
@@ -601,30 +933,34 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       L('רמב"ם עבודת יום הכיפורים ד, א; יומא ג, ד', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 3:4'),
       async (c) => c.say(L('👑 היום הכהן הגדול עושה הכול בעצמו. אתם שוחטים רוב שניים, וכהן אחר גומר', '👑 Today the Kohen Gadol does it all himself. You cut most of the two signs, and another Kohen finishes'), 'note'),
     ),
+    // the daily order (Tamid 3:9, 6:1; Yoma 33a, Abaye): five lamps before the ketoret, two after
+    as(
+      'yk-neirot',
+      'neirot5',
+      L('מזבח הזהב והטבת חמישה נרות', 'The golden Mizbeach and five lamps'),
+      L(
+        'אחרי זריקת הדם הכהן הגדול נכנס להיכל, מנקה את מזבח הזהב ומטיב חמישה נרות במנורה, ככל סדר התמיד של כל יום. את השמן ממלאים בכוז בלשכת בית השמניה.',
+        'After the blood the Kohen Gadol goes into the Heichal, clears the golden Mizbeach and tends five lamps of the Menorah, just like the order of every day. The kuz is filled with oil in Lishkat Beit HaShemaniyah.',
+      ),
+      L('רמב"ם עבודת יום הכיפורים ד, א; יומא ג, ד; תמיד ג, ט', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 3:4; Tamid 3:9'),
+    ),
     as(
       'yk-ketoret1',
       'ketoret',
       L('קטורת של שחר', 'The morning ketoret'),
       L(
-        'אחרי זריקת הדם הכהן הגדול נכנס להיכל ומקטיר את קטורת השחר על מזבח הזהב, כמו בכל יום: גחלים במחתה מהמערכה השנייה, והקטורת מבית אבטינס.',
-        'After the blood the Kohen Gadol goes into the Heichal and offers the morning ketoret on the golden Mizbeach, as on every day: coals in the machta from the second ma\'arachah, and the ketoret from Beit Avtinas.',
+        'אחרי חמשת הנרות הכהן הגדול מקטיר את קטורת השחר על מזבח הזהב, כמו בכל יום: גחלים במחתה מהמערכה השנייה, והקטורת מבית אבטינס.',
+        'After the five lamps the Kohen Gadol offers the morning ketoret on the golden Mizbeach, as on every day: coals in the machta from the second ma\'arachah, and the ketoret from Beit Avtinas.',
       ),
       L('רמב"ם עבודת יום הכיפורים ד, א; יומא ג, ד', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 3:4'),
     ),
-    W({
-      id: 'yk-neirot',
-      title: L('הטבת הנרות', 'Tending the lamps'),
-      about: L('אחרי הקטורת הכהן הגדול מטיב את נרות המנורה. את השמן ממלאים בכוז בלשכת בית השמניה.', 'After the ketoret the Kohen Gadol tends the lamps of the Menorah. The kuz is filled with oil in Lishkat Beit HaShemaniyah.'),
-      source: L('רמב"ם עבודת יום הכיפורים ד, א; ב, ב', 'Rambam Avodat Yom HaKippurim 4:1; 2:2'),
-      tools: ['kuz'],
-      garments: GOLD,
-      serve: async (c) => {
-        await k.tendLamps(c, 0, 7);
-        c.say(L('🕎 הנרות מוטבים', '🕎 The lamps are tended'), 'done');
-        await c.sleep(1200);
-      },
-      result: () => step('neirot5').result?.(),
-    }),
+    as(
+      'yk-neirot2',
+      'neirot2',
+      L('הטבת שני הנרות', 'The last two lamps'),
+      L('אחרי הקטורת הכהן הגדול חוזר אל המנורה ומטיב את שני הנרות האחרונים.', 'After the ketoret the Kohen Gadol goes back to the Menorah and tends the last two lamps.'),
+      L('רמב"ם עבודת יום הכיפורים ד, א; תמיד ו, א', 'Rambam Avodat Yom HaKippurim 4:1; Tamid 6:1'),
+    ),
     as(
       'yk-haktarah',
       'haktarah',
@@ -767,6 +1103,10 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       source: L('רמב"ם עבודת יום הכיפורים ד, א; יומא ד, ב–ג', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 4:2–3'),
       garments: WHITE,
       serve: async (c) => {
+        // the Kohen who will stir the blood is waiting on the Ulam's steps already
+        const stirrer = person('kohen', stirAt.x, stirAt.z, 0, 460);
+        stirrer.faceTowards(parSpot.x, parSpot.z);
+        c.onEnd(() => stirrer.remove());
         par.place(parAt.x, parAt.z, -90);
         await vidui(
           c,
@@ -777,9 +1117,6 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         );
         await slaughter(c, par, parAt, -90, L('עכשיו שחטו את הפר: הביטו בו ולחצו E', 'Now slaughter the par: look at it and press E'));
         const mizrak = holdMizrak(c);
-        const stirrer = person('kohen', stirAt.x, stirAt.z, 0, 460);
-        stirrer.faceTowards(parSpot.x, parSpot.z);
-        c.onEnd(() => stirrer.remove());
         const at = S(stirAt.x + 2.2, stirAt.z, 90, y0);
         await c.press(stirrer.root, L('לתת את הדם לכהן הממרס', 'Give the blood to the stirring Kohen'), L('תנו את המזרק לכהן שעומד על הרובד הרביעי של מדרגות האולם', 'Give the mizrak to the Kohen standing on the fourth row of the Ulam\'s steps'), { where: at, range: 6, hit: [1.6, 3.4, 1.6] });
         c.drop();
@@ -799,21 +1136,23 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       id: 'yk-ketoret2',
       title: L('הקטורת בקודש הקודשים', 'The ketoret in the Kodesh HaKodashim'),
       about: L(
-        'הכהן הגדול עולה למזבח וחותה גחלים במחתה של זהב, מהצד המערבי של האש, ומניח אותה על הרובד שבעזרה. מוציאים לו כף וכלי מלא קטורת דקה מן הדקה. הוא חופן מלוא חופניו ונותן בכף. המחתה בימינו והכף בשמאלו, הוא נכנס בין הפרוכות אל קודש הקודשים, מניח את המחתה על אבן השתיה, צובר את הקטורת על הגחלים, ומחכה עד שהבית מתמלא עשן. הוא יוצא אחורנית, ומתפלל בהיכל תפילה קצרה, כדי שהעם לא יבהל.',
-        'The Kohen Gadol goes up to the Mizbeach and scoops coals into a golden machta from the west side of the fire, and puts it down on the pavement in the Azara. They bring him a kaf and a vessel full of the finest ketoret. He takes two handfuls and puts them in the kaf. With the machta in his right hand and the kaf in his left he goes in between the Parochot to the Kodesh HaKodashim, puts the machta on the Even HaShetiya, heaps the ketoret on the coals and waits until the house fills with smoke. He walks out backwards and says a short prayer in the Heichal, so the people won\'t be frightened.',
+        'הכהן הגדול עולה למזבח וחותה גחלים במחתה של זהב מן הצד המערבי, מהמערכה השנייה שהיא של הקטורת, ומניח אותה על הרובד שבעזרה. מוציאים לו כף וכלי מלא קטורת דקה מן הדקה. הוא חופן מלוא חופניו ונותן בכף. המחתה בימינו והכף בשמאלו, הוא נכנס בין הפרוכות אל קודש הקודשים, מניח את המחתה על אבן השתיה, צובר את הקטורת על הגחלים, ומחכה עד שהבית מתמלא עשן. הוא יוצא אחורנית, ומתפלל בהיכל תפילה קצרה, כדי שהעם לא יבהל.',
+        'The Kohen Gadol goes up to the Mizbeach and scoops coals into a golden machta from the west side, from the second ma\'arachah, the one for the ketoret, and puts it down on the pavement in the Azara. They bring him a kaf and a vessel full of the finest ketoret. He takes two handfuls and puts them in the kaf. With the machta in his right hand and the kaf in his left he goes in between the Parochot to the Kodesh HaKodashim, puts the machta on the Even HaShetiya, heaps the ketoret on the coals and waits until the house fills with smoke. He walks out backwards and says a short prayer in the Heichal, so the people won\'t be frightened.',
       ),
       source: L('ויקרא טז, יב–יג; רמב"ם עבודת יום הכיפורים ד, א; יומא ה, א', 'Vayikra 16:12–13; Rambam Avodat Yom HaKippurim 4:1; Yoma 5:1'),
       garments: WHITE,
       serve: async (c) => {
         startSmoke(false);
         leftMachta.visible = leftKaf.visible = false;
-        // coals from the west side of the great fire (Rambam 4:1)
+        // coals "from the side near the west" (Rambam 4:1; Yoma 45b), where the second ma'arachah
+        // of the ketoret burns (Temidin uMusafin 2:8). Today's fourth ma'arachah is only to adorn the
+        // Mizbeach (Rambam 2:5), not for this machta.
         const machta = goldMachta();
         machta.getObjectByName('coals')!.visible = false;
-        machta.rotation.y = Math.PI / 2;
-        c.carry(machta, { position: new Vector3(0.25, -0.5, -0.9) });
-        const west = fire.clone().add(new Vector3(-1.2, -0.4, 0));
-        await c.press(mizbeach, L('לחתות גחלים במחתה של זהב', 'Scoop coals into the golden machta'), L('קחו את מחתת הזהב, עלו בכבש וחתו גחלים מן הצד המערבי של האש', 'With the golden machta, walk up the kevesh and scoop coals from the west side of the fire'), { where: P.byFire, range: 12, enabled: () => life.eye.distanceTo(fire) < 10, look: west });
+        machta.rotation.y = -Math.PI / 2; // held by the handle, the pan ahead
+        c.carry(machta, { position: new Vector3(0.25, -0.5, -1.25) });
+        const coals = c.spot(k.second.x, k.topY, k.second.z, [2, 2, 2]);
+        await c.press(coals, L('לחתות גחלים במחתה של זהב', 'Scoop coals into the golden machta'), L('קחו את מחתת הזהב, עלו בכבש אל המערכה השנייה, בצד המערבי של המזבח, וחתו ממנה גחלים', 'With the golden machta, walk up the kevesh to the second ma\'arachah, on the west side of the Mizbeach, and scoop coals from it'), { where: k.secondSpot, range: 8, look: k.second.clone().setY(k.topY + 0.6) });
         machta.getObjectByName('coals')!.visible = true;
         c.chime(0.25, 'crunch');
         const s = c.spot(rovad.x - 1, rovad.y, rovad.z, [2, 1, 2]);
@@ -821,7 +1160,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         c.drop();
         const onRovad = goldMachta();
         onRovad.position.set(rovad.x - 1, rovad.y + 0.02, rovad.z);
-        onRovad.rotation.y = Math.PI;
+        onRovad.rotation.y = 0; // handle east, toward you
         props.add(onRovad);
         c.onEnd(() => onRovad.removeFromParent());
         c.chime(0.2, 'place');
@@ -853,11 +1192,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         onRovad.removeFromParent();
         const both = new Group();
         const mR = goldMachta();
-        mR.position.set(0.32, -0.55, -0.9);
-        mR.rotation.y = Math.PI / 2;
+        mR.position.set(0.32, -0.55, -1.25);
+        mR.rotation.y = -Math.PI / 2; // held by the handles, the pans ahead
         const kL = kafModel();
-        kL.position.set(-0.36, -0.5, -0.8);
-        kL.rotation.y = Math.PI / 2;
+        kL.position.set(-0.36, -0.5, -1.0);
+        kL.rotation.y = -Math.PI / 2;
         both.add(mR, kL);
         c.carry(both, { position: new Vector3(0, 0, 0) });
         c.say(L('🔥 המחתה בימין, כי היא כבדה וחמה, והכף בשמאל', '🔥 The machta in your right hand, as it is heavy and hot, and the kaf in your left'), 'note');
@@ -970,7 +1309,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: WHITE,
       serve: async (c) => {
         for (const kn of kanim) kn.stand.visible = kn.mizrak.visible = true;
-        const toParochet = (i: number) => parochetAt.clone().add(new Vector3(0.1, -1 + (i % 2) * 0.5, -0.8 + (i % 4) * 0.5));
+        parochetMarksOnCloth();
+        const toParochet = (i: number) => parochetMarks[i % parochetMarks.length].position.clone();
         for (const [n, kn, he, en] of [[0, kanim[0], 'הפר', 'par'], [1, kanim[1], 'השעיר', 'goat']] as const) {
           const at = S(kn.stand.position.x + 1.8, kn.stand.position.z, 90, Lo.heichalFloor);
           await c.press(kn.stand, L(`לקחת את דם ${he}`, `Take the ${en}'s blood`), L(`קחו את דם ${he} מעל הכן`, `Take the ${en}'s blood from the stand`), { where: at, range: 6, hit: [1.2, 2, 1.2] });
@@ -994,6 +1334,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await c.sleep(1500);
       },
       result: () => {
+        parochetMarksOnCloth();
         parochetMarks.forEach((m) => m.show(1));
         for (const kn of kanim) kn.mizrak.visible = false;
       },
@@ -1048,6 +1389,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       serve: async (c) => {
         seirB.place(gateAt.x, gateAt.z, 180);
         seirB.ribbon.visible = true;
+        // the man who will lead it to the desert waits by the gate already
+        const iti = person('kohen', gateAt.x + 1.5, gateAt.z - 1.2, 180, 480);
+        c.onEnd(() => iti.remove());
         const at = S(gateAt.x - 2.6, gateAt.z, -90, y0);
         await vidui(
           c,
@@ -1056,8 +1400,6 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
           L('לכו אל השעיר המשתלח, ליד שער ניקנור. הביטו בראשו ולחצו E', 'Go to the goat to be sent away, by the Nikanor Gate. Look at its head and press E'),
           L('"אָנָּא הַשֵּׁם, חָטְאוּ עָווּ פָּשְׁעוּ לְפָנֶיךָ עַמְּךָ בֵּית יִשְׂרָאֵל. אָנָּא הַשֵּׁם, כַּפֶּר נָא לַחֲטָאִים וְלַעֲוֹנוֹת וְלַפְּשָׁעִים שֶׁחָטְאוּ וְשֶׁעָווּ וְשֶׁפָּשְׁעוּ לְפָנֶיךָ עַמְּךָ בֵּית יִשְׂרָאֵל, כַּכָּתוּב בְּתוֹרַת מֹשֶׁה עַבְדֶּךָ: כִּי בַיּוֹם הַזֶּה יְכַפֵּר עֲלֵיכֶם…"', '"Please, Hashem, Your people the house of Israel have sinned, done wrong and rebelled before You. Please, Hashem, forgive the sins, wrongs and rebellions that Your people the house of Israel have done before You, as it is written in the Torah of Moshe Your servant: For on this day He will atone for you…"'),
         );
-        const iti = person('kohen', gateAt.x + 1.5, gateAt.z - 1.2, 180, 480);
-        c.onEnd(() => iti.remove());
         await c.press(iti.root, L('למסור את השעיר', 'Hand over the goat'), L('מסרו את השעיר לאיש העתי, שיוליך אותו אל המדבר', 'Hand the goat to the man who will lead it to the desert'), { where: at, range: 7, hit: [1.6, 3.4, 1.6] });
         // out through the gate, Ezrat Nashim and its eastern gate
         const out = Lo.ENE + 4;
@@ -1080,17 +1422,20 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: WHITE,
       serve: async (c) => {
         k.tableParts.visible = true;
+        // the Kohanim who will carry the par and the goat out are waiting by the table
+        const carriers = [0, 1].map((i) => person('kohen', P.partsTable.x + 2 + i * 1.4, P.partsTable.z - 2, 0, 490 + i));
+        for (const p of carriers) p.faceTowards(P.partsTable.x, P.partsTable.z);
+        c.onEnd(() => carriers.forEach((p) => p.remove()));
         await c.press(k.tableParts, L('להוציא את האימורים', 'Take out the eimurim'), L('לכו אל בית המטבחיים בצפון, הוציאו את האימורים של הפר והשעיר ותנו אותם בכלי', 'Go to the slaughter area in the north, take out the eimurim of the par and the goat and put them in a vessel'), { where: P.partsTable, range: 7, hit: [3, 3, 2] });
         k.tableParts.visible = false;
         c.carry(bundleModel(2), { position: new Vector3(0, -0.55, -0.95) });
-        const carriers = [0, 1].map((i) => person('kohen', P.partsTable.x + 2 + i * 1.4, P.partsTable.z - 2, 0, 490 + i));
         for (const p of carriers) {
           p.holdUp();
           const b = bundleModel(2);
           life.scene.add(b);
           p.held = b;
+          c.onEnd(() => b.removeFromParent());
         }
-        c.onEnd(() => carriers.forEach((p) => p.remove()));
         for (const [i, p] of carriers.entries()) void p.walkTo(Lo.ENE + 4, Lo.C - 1 + i * 2);
         const s = c.spot(P.keveshParts.x, P.keveshParts.y, P.keveshParts.z, [4, 2, 4]);
         await c.press(s, L('להניח את הכלי', 'Put the vessel down'), L('הניחו את הכלי עם האימורים בחצי התחתון של הכבש, עד שתחזרו בבגדי זהב', 'Put the vessel with the eimurim on the lower half of the kevesh, until you come back in the golden garments'), { where: P.keveshParts, range: 7 });
@@ -1110,36 +1455,77 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       source: L('יומא ז, א; רמב"ם עבודת יום הכיפורים ג, ח–יא', 'Yoma 7:1; Rambam Avodat Yom HaKippurim 3:8–11'),
       garments: WHITE,
       serve: async (c) => {
-        await c.go(ezratNashim, L('השעיר הגיע למדבר! צאו דרך שער ניקנור לעזרת הנשים, שם העם מחכה לקריאה', 'The goat has reached the desert! Go out through the Nikanor Gate to Ezrat Nashim, where the people wait for the reading'), 4);
+        // they are there already, waiting with the Sefer Torah, in a row from the west (the
+        // Nikanor Gate) to where you will stand: the chazan, the head of the assembly, the segan
         const chain = [
-          person('levi', ezratNashim.x - 3, ezratNashim.z - 2.5, 0, 500),
-          person('yisrael', ezratNashim.x - 1.5, ezratNashim.z - 3, 0, 501),
-          person('kohen', ezratNashim.x, ezratNashim.z - 2.5, 0, 502),
+          person('levi', ezratNashim.x - 5.8, ezratNashim.z, 0, 500),
+          person('yisrael', ezratNashim.x - 4.3, ezratNashim.z, 180, 501),
+          person('kohen', ezratNashim.x - 2.8, ezratNashim.z, 180, 502),
         ];
-        for (const p of chain) p.faceTowards(ezratNashim.x, ezratNashim.z);
-        c.onEnd(() => chain.forEach((p) => p.remove()));
-        const scroll = new Group();
-        const parch = new MeshStandardMaterial({ color: 0xece2c8, roughness: 0.9 });
-        for (const s of [-1, 1]) {
-          const r = new Mesh(new CylinderGeometry(0.12, 0.12, 0.75, 14), parch);
-          r.position.x = s * 0.13;
-          scroll.add(r);
-        }
-        life.scene.add(scroll);
-        c.onEnd(() => scroll.removeFromParent());
-        const pass = async (i: number, who: Label, text: Label) => {
-          chain[i].holdUp();
-          chain[i].held = scroll;
-          await c.talk({ who, icon: '📜', text });
-          chain[i].held = null;
-          chain[i].raiseHand(false);
+        const torah = seferTorah();
+        life.scene.add(torah.root);
+        chain[0].holdBoth(true);
+        chain[0].heldBoth = torah.root;
+        c.onEnd(() => {
+          chain.forEach((p) => p.remove());
+          torah.root.removeFromParent();
+        });
+        await c.go(ezratNashim, L('השעיר הגיע למדבר! צאו דרך שער ניקנור לעזרת הנשים, שם העם מחכה לקריאה', 'The goat has reached the desert! Go out through the Nikanor Gate to Ezrat Nashim, where the people wait for the reading'), 4);
+        /** Glide the scroll from where it is to `to()` (both hands of the one taking it), over `ms`. */
+        const glide = async (to: () => Vector3, ms: number) => {
+          const from = torah.root.position.clone();
+          const t0 = performance.now();
+          for (;;) {
+            const k = Math.min(1, (performance.now() - t0) / ms);
+            torah.root.position.lerpVectors(from, to(), k * k * (3 - 2 * k));
+            if (k >= 1) return;
+            await c.sleep(16);
+          }
         };
-        await pass(0, L('חזן הכנסת', 'The chazan'), L('חזן הכנסת נוטל את ספר התורה ונותנו לראש הכנסת…', 'The chazan takes the Sefer Torah and gives it to the head of the assembly…'));
-        await pass(1, L('ראש הכנסת', 'The head of the assembly'), L('…וראש הכנסת נותנו לסגן…', '…and the head gives it to the segan…'));
-        await pass(2, L('הסגן', 'The segan'), L('…והסגן נותנו לכם', '…and the segan gives it to you'));
+        /** One hands it to the next: both reach out, it moves across, the giver's arms come down. */
+        const hand = async (i: number, who: Label, text: Label) => {
+          const giver = chain[i];
+          const taker = chain[i + 1];
+          taker.faceTowards(giver.root.position.x, giver.root.position.z);
+          giver.holdBoth(true, 1);
+          taker.holdBoth(true, 1);
+          const talk = c.talk({ who, icon: '📜', text });
+          talk.catch(() => undefined); // (skipped meanwhile: awaited below)
+          await c.sleep(600);
+          giver.heldBoth = null;
+          await glide(() => taker.handsMid(new Vector3()), 900);
+          taker.heldBoth = torah.root;
+          taker.holdBoth(true, 0);
+          giver.holdBoth(false);
+          await talk;
+        };
+        // facing the chazan, so the scroll comes down the row toward you
+        await hand(0, L('חזן הכנסת', 'The chazan'), L('חזן הכנסת נוטל את ספר התורה ונותנו לראש הכנסת…', 'The chazan takes the Sefer Torah and gives it to the head of the assembly…'));
+        await hand(1, L('ראש הכנסת', 'The head of the assembly'), L('…וראש הכנסת נותנו לסגן…', '…and the head gives it to the segan…'));
+        chain[2].faceTowards(life.eye.x, life.eye.z);
+        chain[2].holdBoth(true, 1);
+        await c.talk({ who: L('הסגן', 'The segan'), icon: '📜', text: L('…והסגן נותנו לכם', '…and the segan gives it to you') });
         await c.press(chain[2].root, L('לקבל את ספר התורה ולקרוא', 'Take the Sefer Torah and read'), L('קבלו את ספר התורה מהסגן, עמדו וקראו. לחצו E', 'Take the Sefer Torah from the segan, stand and read. Press E'), { where: ezratNashim, range: 6, hit: [1.6, 3.4, 1.6] });
-        c.carry(scroll, { position: new Vector3(0, -0.35, -0.7) });
+        chain[2].heldBoth = null;
+        // into your hands, in front of you, and then you open it to Acharei Mot
+        const inFront = () => {
+          const d = life.gaze.setY(0).normalize();
+          return new Vector3(life.eye.x + d.x * 0.9, life.eye.y - 0.45, life.eye.z + d.z * 0.9);
+        };
+        await glide(inFront, 800);
+        chain[2].holdBoth(false);
+        c.carry(torah.root, { position: new Vector3(0, -0.5, -1.75) });
+        for (let k = 0; k <= 1; k += 0.04) {
+          torah.open(k);
+          await c.sleep(40);
+        }
+        torah.open(1);
         await c.talk(you(L('"אַחֲרֵי מוֹת שְׁנֵי בְּנֵי אַהֲרֹן…" ו"אַךְ בֶּעָשׂוֹר לַחֹדֶשׁ הַשְּׁבִיעִי הַזֶּה יוֹם הַכִּפֻּרִים הוּא…"', '"After the death of the two sons of Aharon…" and "But on the tenth of this seventh month is the Day of Atonement…"')));
+        for (let k = 1; k >= 0; k -= 0.05) {
+          torah.open(k);
+          await c.sleep(40);
+        }
+        torah.open(0);
         c.say(L('📜 גללתם את הספר, הנחתם אותו בחיקכם ואמרתם: "יותר ממה שקראתי לפניכם כתוב כאן". את "ובעשור" אמרתם בעל פה, וברכתם שמונה ברכות: על התורה, על העבודה, על ההודאה, על מחילת העוון, על המקדש, על ישראל, על הכהנים ועל שאר התפילה', '📜 You roll up the scroll, hold it close and say: "More than I have read before you is written here". "And on the tenth" you say by heart, and then eight blessings: on the Torah, the avodah, thanksgiving, forgiveness, the Mikdash, Israel, the Kohanim and the rest of the prayer'), 'done');
         await c.sleep(3500);
       },
@@ -1228,12 +1614,12 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         const both = new Group();
         const mR = goldMachta();
         mR.getObjectByName('coals')!.visible = false;
-        mR.position.set(0.32, -0.55, -0.9);
-        mR.rotation.y = Math.PI / 2;
+        mR.position.set(0.32, -0.55, -1.25);
+        mR.rotation.y = -Math.PI / 2; // held by the handles, the pans ahead
         const kL = kafModel();
         kL.getObjectByName('ketoret')!.visible = false;
-        kL.position.set(-0.36, -0.5, -0.8);
-        kL.rotation.y = Math.PI / 2;
+        kL.position.set(-0.36, -0.5, -1.0);
+        kL.rotation.y = -Math.PI / 2;
         both.add(mR, kL);
         c.carry(both, { position: new Vector3(0, 0, 0) });
         c.chime(0.2, 'take');
@@ -1279,7 +1665,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: OWN,
       serve: async (c) => {
         const gate = S(Lo.ENE - 4, Lo.C, -90);
-        await c.go(gate, L('לבשתם את בגדיכם. צאו דרך שער ניקנור ועזרת הנשים אל השער המזרחי', 'You have put on your own clothes. Go out through the Nikanor Gate and Ezrat Nashim to the eastern gate'), 4);
+        // the people who will walk you home are waiting at the gate already
         const crowd: Person[] = [];
         for (let i = 0; i < 10; i++) {
           const a = (i / 10) * Math.PI * 2;
@@ -1288,6 +1674,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
           crowd.push(p);
         }
         c.onEnd(() => crowd.forEach((p) => p.remove()));
+        await changeGarments(c, 'gold', 'chol', L('🧺 קידשתם ידיים ורגליים, פשטתם את בגדי הזהב ולבשתם את בגדיכם שלכם', '🧺 You wash your hands and feet, take off the golden garments and put on your own clothes'), '🧺');
+        await c.go(gate, L('לבשתם את בגדיכם. צאו דרך שער ניקנור ועזרת הנשים אל השער המזרחי', 'You have put on your own clothes. Go out through the Nikanor Gate and Ezrat Nashim to the eastern gate'), 4);
         crowd[1].raiseHand(true);
         await c.talk({ who: L('העם', 'The people'), icon: '🎉', text: L('"יצא בשלום מן הקודש! נלווה אותך עד ביתך!"', '"He came out of the Kodesh in peace! We will walk you home!"') });
         const s = c.spot(gate.x + 2.5, gate.y, gate.z, [1, 6, 10]);
@@ -1299,9 +1687,17 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     }),
   ];
 
+  // all Israel came up for Yom Kippur: the courts full while one of its steps runs
+  for (const st of steps) {
+    const serve = st.serve;
+    if (serve) st.serve = (c) => (festivalCrowd(true), serve(c));
+  }
+
   const reset = () => {
+    festivalCrowd(false);
     for (const b of beasts) b.hide();
-    kalpi.visible = sadin.visible = false;
+    kalpi.visible = false;
+    hideSadin();
     lotHashem.visible = lotAzazel.visible = false;
     for (const kn of kanim) kn.stand.visible = kn.mizrak.visible = false;
     leftMachta.visible = leftKaf.visible = false;

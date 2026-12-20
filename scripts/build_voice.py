@@ -92,11 +92,40 @@ def lines() -> dict:
     return {l: {norm(t) for t in v if norm(t)} for l, v in out.items()}
 
 
+NIKUD = re.compile('[\u0591-\u05C7]')
+# A fix carries as little nikud as works: full nikud made the voice worse (tried 2026-12).
+# Words the voice misreads in plain text, and the spelling it reads right: found by
+# transcribing every recording with Whisper and comparing it with the line (scripts/check_voice.py).
+# Only whole words are swapped, so a fix touches no other word.
+FIXES: dict = {
+    # sha'ar (gate), not se'ar (hair)
+    'שער': 'שַׁעַר', 'השער': 'הַשַּׁעַר', 'בשער': 'בַּשַּׁעַר', 'ושער': 'וְשַׁעַר', 'שערי': 'שַׁעֲרֵי', 'השערים': 'הַשְּׁעָרִים',
+    # evarim (limbs), not ivrim (Hebrews)
+    'האיברים': 'האֵברים', 'איברי': 'אֵברי',
+    # leviyim, not Elohim
+    'הלויים': 'הלֵוִיִּים', 'והלויים': 'והלֵוִיִּים',
+    # bein ha'arbayim, not arba'im (forty)
+    'הערביים': 'הערבַּיִם',
+    'ימינך': 'יְמִינְךָ',
+    # Shmouel's corrections (2026-12-20): habitu, Nikanor. The voice says a vowel for a silent
+    # shva even with nikud; picked by ear: a yod before it (ולִיחְצוּ), or a space after it (הַגְ בַּה)
+    'הביטו': 'הַבִּיטוּ', 'ניקנור': 'נִיקָנוֹר',
+    'ולחצו': 'ולִיחְצוּ', 'לחצו': 'לִיחְצוּ', 'עמדו': 'עִימְדוּ', 'ועמדו': 'ועִימְדוּ', 'הגבה': 'הַגְ בַּה',
+}
+
+
+def fix_words(t: str) -> str:
+    parts = re.split(r'([\u05D0-\u05EA\u0591-\u05C7"\'׳״]+)', t)
+    return ''.join(FIXES.get(w, w) for w in parts)
+
+
 def spoken(t: str, lang: str) -> str:
-    """What the voice is given: the Name read as "Hashem", no emoji."""
+    """What the voice is given: the Name read as "Hashem", no emoji, and the misread words fixed."""
     t = EMOJI.sub('', t)
     if lang == 'he':
         t = t.replace('ה׳', 'השם').replace("ה'", 'השם')
+        t = norm(t)
+        return fix_words(t)
     return norm(t)
 
 
@@ -155,6 +184,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--prune', action='store_true')
+    ap.add_argument('--force', action='store_true', help='record every line again')
+    ap.add_argument('--fixed', action='store_true', help='record again the Hebrew lines that have a word from FIXES')
     ap.add_argument('--lang', choices=['he', 'en'], action='append')
     ap.add_argument('--engine', choices=['edge', 'google'], default='edge')
     a = ap.parse_args()
@@ -163,7 +194,9 @@ def main() -> None:
         want = {key(t): t for t in all_lines[lang]}
         d = OUT / lang
         d.mkdir(parents=True, exist_ok=True)
-        missing = [k for k in want if not (d / f'{k}.mp3').exists()]
+        def redo(t: str) -> bool:
+            return a.force or (a.fixed and lang == 'he' and fix_words(norm(t)) != norm(t))
+        missing = [k for k, t in want.items() if redo(t) or not (d / f'{k}.mp3').exists()]
         print(f'{lang}: {len(want)} lines, {sum(len(t) for t in want.values())} chars, {len(missing)} to record')
         if a.list:
             continue

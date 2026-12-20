@@ -280,9 +280,10 @@ export class PlayerController {
    * Parochot), ignoring walls, then stand them at the last point.
    * Points are foot positions.
    */
-  autoWalk(points: Vector3[], onDone?: () => void, speed = 3): void {
+  /** Walk along `points`; `backward` keeps the face turned the other way (out of the Kodesh HaKodashim). */
+  autoWalk(points: Vector3[], onDone?: () => void, speed = 3, backward = false): void {
     if (points.length < 2) return;
-    this.auto = { pts: points.map((p) => p.clone()), seg: 0, d: 0, speed, onDone };
+    this.auto = { pts: points.map((p) => p.clone()), seg: 0, d: 0, speed, onDone, back: backward };
     this.vel.set(0, 0);
     this.position.copy(points[0]);
   }
@@ -291,7 +292,7 @@ export class PlayerController {
     return !!this.auto;
   }
 
-  private auto: { pts: Vector3[]; seg: number; d: number; speed: number; onDone?: () => void } | null = null;
+  private auto: { pts: Vector3[]; seg: number; d: number; speed: number; onDone?: () => void; back?: boolean } | null = null;
 
   private stepAuto(dt: number): void {
     const a = this.auto!;
@@ -306,7 +307,7 @@ export class PlayerController {
         const end = a.pts[a.pts.length - 1];
         const prev = a.pts[a.pts.length - 2];
         this.auto = null;
-        this.setPose(end.x, end.z, (Math.atan2(-(end.x - prev.x), -(end.z - prev.z)) * 180) / Math.PI, end.y);
+        this.setPose(end.x, end.z, (Math.atan2(-(end.x - prev.x), -(end.z - prev.z)) * 180) / Math.PI + (a.back ? 180 : 0), end.y);
         a.onDone?.();
         return;
       }
@@ -316,7 +317,7 @@ export class PlayerController {
     const k = Math.min(1, a.d / Math.max(1e-6, f.distanceTo(t2)));
     this.position.lerpVectors(f, t2, k);
     // turn smoothly to face where we're going
-    const want = Math.atan2(-(t2.x - f.x), -(t2.z - f.z));
+    const want = Math.atan2(-(t2.x - f.x), -(t2.z - f.z)) + (a.back ? Math.PI : 0);
     let dy = want - this.yaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     this.yaw += dy * (1 - Math.exp(-dt * 4));

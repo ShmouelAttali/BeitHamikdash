@@ -64,7 +64,7 @@ const sunOf = (id: string): SunAt | null => {
 export const YOM_KIPPUR = [
   'yk-erev', 'yk-night',
   // golden garments
-  'yk-t1', 'yk-shechita', 'yk-ketoret1', 'yk-neirot', 'yk-haktarah', 'yk-musaf1',
+  'yk-t1', 'yk-shechita', 'yk-neirot', 'yk-ketoret1', 'yk-neirot2', 'yk-haktarah', 'yk-musaf1',
   // white
   'yk-t2', 'yk-vidui1', 'yk-goralot', 'yk-vidui2', 'yk-ketoret2', 'yk-dam-par', 'yk-dam-sair', 'yk-parochet', 'yk-hazahav', 'yk-azazel', 'yk-eimurim', 'yk-kriah',
   // golden
@@ -78,7 +78,7 @@ export const YOM_KIPPUR = [
 /** The sky through the day: erev Yom Kippur at sunset, the night, then dawn to nightfall. */
 const YK_SUN: Record<string, SunAt> = {
   'yk-erev': [6, 262], 'yk-night': [-20, 330],
-  'yk-t1': [-4, 100], 'yk-shechita': [1, 102], 'yk-ketoret1': [4, 104], 'yk-neirot': [7, 106], 'yk-haktarah': [10, 108], 'yk-musaf1': [16, 112],
+  'yk-t1': [-4, 100], 'yk-shechita': [1, 102], 'yk-neirot': [3, 103], 'yk-ketoret1': [5, 104], 'yk-neirot2': [7, 106], 'yk-haktarah': [10, 108], 'yk-musaf1': [16, 112],
   'yk-t2': [24, 118], 'yk-vidui1': [28, 122], 'yk-goralot': [32, 127], 'yk-vidui2': [36, 132], 'yk-ketoret2': [40, 138], 'yk-dam-par': [44, 145],
   'yk-dam-sair': [47, 152], 'yk-parochet': [50, 160], 'yk-hazahav': [52, 168], 'yk-azazel': [53, 178], 'yk-eimurim': [53, 186], 'yk-kriah': [51, 195],
   'yk-t3': [48, 203], 'yk-musaf2': [44, 210], 'yk-tamid2': [34, 228], 'yk-haktarah2': [30, 233],

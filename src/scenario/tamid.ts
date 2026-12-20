@@ -509,12 +509,14 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const tamidRunning = () => document.body.classList.contains('tamid-on');
   /** A payis: everyone holds out a finger, the memuneh picks a number and counts round the circle. */
   const payis = async (c: Ctx, won: Label) => {
-    await c.go(gazit, L('לכו אל לשכת הגזית, למקום הפייס', 'Walk to Lishkat HaGazit, to the payis'), 4);
-    // the Kohanim of the beit av stand round in a circle, the memuneh in the middle
-    const me = life.eye;
-    const away = Math.hypot(me.x - gazit.x, me.z - gazit.z) > 1 ? me : { x: gazit.x + 3, z: gazit.z };
+    // the Kohanim of the beit av are standing round in a circle already, the memuneh in the
+    // middle, with a gap on the side you come from
+    const me = life.eye.clone();
+    const d = Math.hypot(me.x - gazit.x, me.z - gazit.z);
+    const away = d > 1 ? { x: gazit.x + ((me.x - gazit.x) / d) * 3.6, z: gazit.z + ((me.z - gazit.z) / d) * 3.6 } : { x: gazit.x + 3, z: gazit.z };
     const circle = helpers.payisCircle(gazit.x, gazit.z, away.x, away.z);
     c.onEnd(() => circle.remove());
+    await c.go(gazit, L('לכו אל לשכת הגזית, למקום הפייס', 'Walk to Lishkat HaGazit, to the payis'), 4);
     const s = c.spot(gazit.x, gazit.y, gazit.z, [3, 4, 3]);
     await c.press(s, L('הוציאו אצבע', 'Hold out a finger'), L('עומדים במעגל. הביטו באמצע ולחצו E כדי להוציא אצבע', 'Stand in the circle. Look at the middle and press E to hold out a finger'), { where: gazit });
     const hand = payisHand();
@@ -1209,18 +1211,38 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     await pour(c, jug);
   }
 
-  /** Tip the jug over the cup and let the wine run into it. */
+  /**
+   * Bring the jug over the cup, its spout turned to the cup, tip it that way and let the wine
+   * run down from the spout into the cup; then back into the hands.
+   */
   async function pour(c: Ctx, jug: Object3D) {
-    const r0 = jug.rotation.z;
+    const parent = jug.parent;
+    const p0 = jug.position.clone();
+    const r0 = jug.rotation.clone();
+    const cup = sefel.clone().setY(sefel.y + 0.28);
+    // stand the jug just beside the cup, on the side you are, a little above it
+    const eye = life.eye.clone();
+    const toMe = new Vector3(eye.x - cup.x, 0, eye.z - cup.z).normalize();
+    const over = cup.clone().addScaledVector(toMe, 0.32).setY(cup.y + 0.3);
+    life.scene.attach(jug);
+    const from = jug.position.clone();
+    const yaw = Math.atan2(toMe.z, -toMe.x); // the spout (+X) toward the cup
+    jug.rotation.set(0, yaw, 0);
     for (let i = 1; i <= 10; i++) {
-      jug.rotation.z = r0 - 1.1 * (i / 10);
+      jug.position.lerpVectors(from, over, i / 10);
+      await c.sleep(35);
+    }
+    // tip it over the spout (Euler XYZ: the tip in the jug's own frame, then the turn)
+    for (let i = 1; i <= 12; i++) {
+      jug.rotation.z = -1.2 * (i / 12);
       await c.sleep(40);
     }
-    const spout = jug.localToWorld(new Vector3(0.16, 0.48, 0));
-    await liquid(life, spout, sefel.clone().setY(sefel.y + 0.28), {
+    jug.updateWorldMatrix(true, false);
+    const spout = jug.localToWorld(new Vector3(0.17, 0.47, 0));
+    await liquid(life, spout, cup, {
       color: 0x4a0b1c,
-      ms: 260,
-      arc: 0.06,
+      ms: 220,
+      arc: 0.02,
       width: 0.016,
       hold: 1500,
       drops: 4,
@@ -1229,7 +1251,13 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       opacity: 0.92,
     });
     jug.getObjectByName('wine')!.visible = false;
-    jug.rotation.z = r0;
+    jug.rotation.set(0, yaw, 0);
+    await c.sleep(200);
+    if (parent) {
+      parent.add(jug);
+      jug.position.copy(p0);
+      jug.rotation.copy(r0);
+    }
   }
 
   /**

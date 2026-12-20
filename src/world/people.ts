@@ -781,6 +781,7 @@ export class Crowd {
 
 const _v = new Vector3();
 const _hp = new Vector3();
+const _hm = new Vector3();
 const _d = new Vector3();
 const _f = new Vector3();
 const _q = new Quaternion();
@@ -820,6 +821,11 @@ export class Person {
   private labour: { motion: { bone: string; base: number; swing: number; lag?: number }[]; period: number; t: number } | null = null;
   /** Something held upright in the right hand (a torch), kept at the hand each frame; lives in the scene. */
   held: Object3D | null = null;
+  /**
+   * Something held in both hands in front of him (a Sefer Torah), kept between the hands each
+   * frame and turned with him; lives in the scene. Its own +Z faces him.
+   */
+  heldBoth: Object3D | null = null;
   speed = 3.2; // amot per second, a calm walk
   ground: ((x: number, z: number) => number) | null = null;
 
@@ -1062,6 +1068,23 @@ export class Person {
     this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns };
   }
 
+  /** Both arms forward and bent, the hands a little apart at the chest (to hold or hand on a Sefer Torah). */
+  holdBoth(on = true, reach = 0): void {
+    if (on) this.play('Idle_Loop', 0.3);
+    const f = 0.55 + reach * 0.5;
+    this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns: [['RightArm', f, 0, 0.5], ['LeftArm', f, 0, -0.5], ['RightForeArm', 0.9 - reach * 0.5], ['LeftForeArm', 0.9 - reach * 0.5]] };
+  }
+
+  /** Halfway between his hands, in the world. */
+  handsMid(out: Vector3): Vector3 {
+    const r = this.bones.RightHand;
+    const l = this.bones.LeftHand;
+    if (!r || !l) return this.root.getWorldPosition(out).setY(this.root.position.y + 1.9);
+    this.root.updateMatrixWorld(true);
+    r.getWorldPosition(out);
+    return out.add(l.getWorldPosition(_hm)).multiplyScalar(0.5);
+  }
+
   /** Bend the right arm up in front of the chest, the fist at shoulder height (to hold a torch). */
   holdUp(): void {
     this.arm = { up: 0, t: 1, turns: [['RightArm', 0.45], ['RightForeArm', 1.5]] };
@@ -1130,6 +1153,11 @@ export class Person {
       }
     }
     this.lookAtEyes(dt);
+    if (this.heldBoth) {
+      this.handsMid(this.heldBoth.position);
+      this.heldBoth.position.y -= 0.15; // the hands hold it a little above its middle
+      this.heldBoth.rotation.set(0, this.root.rotation.y - Math.PI / 2, 0);
+    }
     const hand = this.held && this.bones.RightHand;
     if (hand) {
       this.root.updateMatrixWorld(true);

@@ -476,8 +476,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
       source: L('תמיד ה, א; רמב"ם תמידין ומוספין ו, ד; סוכה ה, ח', 'Tamid 5:1; Rambam Temidin uMusafin 6:4; Sukkah 5:8'),
       serve: async (c) => {
-        await c.go(k.gazit, L('חזרו אל לשכת הגזית', 'Go back to Lishkat HaGazit'), 4);
-        // a row of the incoming Kohanim, in front of you (the payis circle stands on the same floor)
+        // a row of the incoming Kohanim, waiting there already (the payis circle stands on the same floor)
         const g = k.gazit;
         const row: Person[] = [];
         for (let i = 0; i < 5; i++) {
@@ -486,6 +485,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
           row.push(p);
         }
         c.onEnd(() => row.forEach((p) => p.remove()));
+        await c.go(k.gazit, L('חזרו אל לשכת הגזית', 'Go back to Lishkat HaGazit'), 4);
         await c.talk({
           who: L('כהן מהמשמר הנכנס', 'A Kohen of the incoming mishmar'),
           icon: '🙋',

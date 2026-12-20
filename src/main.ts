@@ -2,6 +2,7 @@ import './style.css';
 import { Box3, Object3D, Timer } from 'three';
 import { Stage } from './engine/stage';
 import { PlayerBody } from './engine/player-body';
+import { cinema } from './engine/cinema';
 import { loadModels, updateModelAnimations } from './world/models';
 import { afterPeopleAnimation, setPeopleGaze, updatePeople } from './world/people';
 import * as peopleKit from './world/people';
@@ -338,9 +339,10 @@ requestAnimationFrame(async () => {
       return;
     }
     if (intro?.active) intro.update(dt); // the opening flies the camera
+    else if (cinema.active) cinema.update(dt, stage.camera); // a short scene shot from outside
     else player.update(dt);
     life.update(dt);
-    body.root.visible = body.available && bodyShown() && !intro?.active;
+    body.root.visible = body.available && bodyShown() && !intro?.active && !cinema.active;
     if (body.root.visible) body.update(dt, player.position, stage.camera);
     updatePeople(dt);
     crowds?.update(dt);
@@ -354,7 +356,7 @@ requestAnimationFrame(async () => {
     afterPeopleAnimation(dt);
     daylight.update(dt);
     tamid.update(dt);
-    if (!intro?.active) explorer.update();
+    if (!intro?.active && !cinema.active) explorer.update();
     stage.followSun(intro?.active ? intro.focus : player.position);
     stage.render();
     adaptive.update(dt);
