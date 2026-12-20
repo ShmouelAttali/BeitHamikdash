@@ -179,7 +179,7 @@ function built(kind: 'par' | 'seir'): Group {
 
 export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; update: (dt: number) => void } {
   const { k, step, onFire, twoThatAreFour, holdMizrak, innerKarnot, karnot, parochetAt, westPool, mikveh } = y;
-  const { life, L, S, find, props, mizbeach, fire, y0, cx, cz, spots: P } = k;
+  const { life, L, S, find, props, y0, cx, cz, spots: P } = k;
   const Lo = k.w.layout;
   const ground = k.ground ?? k.w.ground;
   const floorAt = (x: number, z: number, fallback = y0) => {
@@ -836,21 +836,23 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       id: 'yk-ketoret2',
       title: L('הקטורת בקודש הקודשים', 'The ketoret in the Kodesh HaKodashim'),
       about: L(
-        'הכהן הגדול עולה למזבח וחותה גחלים במחתה של זהב, מהצד המערבי של האש, ומניח אותה על הרובד שבעזרה. מוציאים לו כף וכלי מלא קטורת דקה מן הדקה. הוא חופן מלוא חופניו ונותן בכף. המחתה בימינו והכף בשמאלו, הוא נכנס בין הפרוכות אל קודש הקודשים, מניח את המחתה על אבן השתיה, צובר את הקטורת על הגחלים, ומחכה עד שהבית מתמלא עשן. הוא יוצא אחורנית, ומתפלל בהיכל תפילה קצרה, כדי שהעם לא יבהל.',
-        'The Kohen Gadol goes up to the Mizbeach and scoops coals into a golden machta from the west side of the fire, and puts it down on the pavement in the Azara. They bring him a kaf and a vessel full of the finest ketoret. He takes two handfuls and puts them in the kaf. With the machta in his right hand and the kaf in his left he goes in between the Parochot to the Kodesh HaKodashim, puts the machta on the Even HaShetiya, heaps the ketoret on the coals and waits until the house fills with smoke. He walks out backwards and says a short prayer in the Heichal, so the people won\'t be frightened.',
+        'הכהן הגדול עולה למזבח וחותה גחלים במחתה של זהב מן הצד המערבי, מהמערכה השנייה שהיא של הקטורת, ומניח אותה על הרובד שבעזרה. מוציאים לו כף וכלי מלא קטורת דקה מן הדקה. הוא חופן מלוא חופניו ונותן בכף. המחתה בימינו והכף בשמאלו, הוא נכנס בין הפרוכות אל קודש הקודשים, מניח את המחתה על אבן השתיה, צובר את הקטורת על הגחלים, ומחכה עד שהבית מתמלא עשן. הוא יוצא אחורנית, ומתפלל בהיכל תפילה קצרה, כדי שהעם לא יבהל.',
+        'The Kohen Gadol goes up to the Mizbeach and scoops coals into a golden machta from the west side, from the second ma\'arachah, the one for the ketoret, and puts it down on the pavement in the Azara. They bring him a kaf and a vessel full of the finest ketoret. He takes two handfuls and puts them in the kaf. With the machta in his right hand and the kaf in his left he goes in between the Parochot to the Kodesh HaKodashim, puts the machta on the Even HaShetiya, heaps the ketoret on the coals and waits until the house fills with smoke. He walks out backwards and says a short prayer in the Heichal, so the people won\'t be frightened.',
       ),
       source: L('ויקרא טז, יב–יג; רמב"ם עבודת יום הכיפורים ד, א; יומא ה, א', 'Vayikra 16:12–13; Rambam Avodat Yom HaKippurim 4:1; Yoma 5:1'),
       garments: WHITE,
       serve: async (c) => {
         startSmoke(false);
         leftMachta.visible = leftKaf.visible = false;
-        // coals from the west side of the great fire (Rambam 4:1)
+        // coals "from the side near the west" (Rambam 4:1; Yoma 45b), where the second ma'arachah
+        // of the ketoret burns (Temidin uMusafin 2:8). Today's fourth ma'arachah is only to adorn the
+        // Mizbeach (Rambam 2:5), not for this machta.
         const machta = goldMachta();
         machta.getObjectByName('coals')!.visible = false;
         machta.rotation.y = Math.PI / 2;
         c.carry(machta, { position: new Vector3(0.25, -0.5, -0.9) });
-        const west = fire.clone().add(new Vector3(-1.2, -0.4, 0));
-        await c.press(mizbeach, L('לחתות גחלים במחתה של זהב', 'Scoop coals into the golden machta'), L('קחו את מחתת הזהב, עלו בכבש וחתו גחלים מן הצד המערבי של האש', 'With the golden machta, walk up the kevesh and scoop coals from the west side of the fire'), { where: P.byFire, range: 12, enabled: () => life.eye.distanceTo(fire) < 10, look: west });
+        const coals = c.spot(k.second.x, k.topY, k.second.z, [2, 2, 2]);
+        await c.press(coals, L('לחתות גחלים במחתה של זהב', 'Scoop coals into the golden machta'), L('קחו את מחתת הזהב, עלו בכבש אל המערכה השנייה, בצד המערבי של המזבח, וחתו ממנה גחלים', 'With the golden machta, walk up the kevesh to the second ma\'arachah, on the west side of the Mizbeach, and scoop coals from it'), { where: k.secondSpot, range: 8, look: k.second.clone().setY(k.topY + 0.6) });
         machta.getObjectByName('coals')!.visible = true;
         c.chime(0.25, 'crunch');
         const s = c.spot(rovad.x - 1, rovad.y, rovad.z, [2, 1, 2]);
