@@ -30,7 +30,7 @@ import { buildWorkers } from './world/workers';
 import { buildLishkot } from './world/lishkot';
 import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { loadPhotos } from './world/photoTextures';
-import { loadDone, loadFailed, loadProgress, loadStep } from './ui/loading';
+import { loadDone, loadFailed, loadGate, loadProgress, loadStep } from './ui/loading';
 import { Intro } from './ui/intro';
 import { addPauseMenu, setFrozen } from './ui/pause-menu';
 import { lang } from './ui/i18n';
@@ -84,15 +84,8 @@ const sticks = touch ? addTouchSticks(player) : null;
 const intro = Intro.wanted() ? new Intro(stage.camera, life.audio, daylight, { touch, showMenu: () => hud.showOverlay(true) }) : null;
 if (intro) {
   hud.showOverlay(false);
-  // a click on the loading screen lets the browser play the music when the flight begins
-  const hint = document.querySelector<HTMLElement>('#loading .sound-hint');
-  for (const ev of ['pointerdown', 'click'] as const) {
-    document.getElementById('loading')?.addEventListener(ev, () => {
-      life.audio.unlock();
-      hint?.remove();
-    });
-  }
-  if (hint) hint.hidden = false;
+  // a click on the loading screen already lets the browser play the music (then no "enter" is needed)
+  for (const ev of ['pointerdown', 'click'] as const) document.getElementById('loading')?.addEventListener(ev, () => life.audio.unlock());
 }
 addSoundButton(life.audio);
 addInteractPrompt(life.interactions);
@@ -306,6 +299,9 @@ requestAnimationFrame(async () => {
     intro.onReveal = () => crowds?.bowFor(8);
   }
   hud.setReady();
+  // The opening plays with music: browsers allow sound only after a tap, so unless one came
+  // already, the loading screen ends with an "enter" button and the flight starts on that tap.
+  if (intro && life.audio.ctx.state !== 'running') await loadGate(() => life.audio.unlock());
   loadDone();
   intro?.begin();
   // The Levi'im's recorded songs download in the background, so they start at once.

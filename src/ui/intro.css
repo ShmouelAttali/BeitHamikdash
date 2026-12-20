@@ -75,13 +75,25 @@ body.intro-on .intro { pointer-events: auto; cursor: pointer; }
   border: 1px solid rgba(231,185,90,.7); background: rgba(28,20,14,.55); color: #f3d27a;
   animation: intro-pulse 2.4s ease-in-out infinite;
 }
+/* who made it, and the copyright line (src/ui/about.ts) */
+.intro .title .credit {
+  position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center;
+  color: #fdf6e3; text-shadow: 0 1px 8px rgba(0,0,0,.9);
+}
+.intro .title .credit .by { font-family: 'Frank Ruhl Libre', 'Times New Roman', serif; font-size: clamp(16px, 2vw, 20px); letter-spacing: 1px; }
+.intro .title .credit .copy { font-size: 12px; opacity: .7; margin-top: 2px; }
 @keyframes intro-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 
 .intro .veil { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity .35s ease; pointer-events: none; z-index: 2; }
 .intro .veil.on { opacity: 1; transition: none; }
 
-/* the loading screen: the music can be turned on before the flight starts */
-#loading .sound-hint { font-size: 15px; color: #f3d27a; opacity: .85; cursor: pointer; }
+/* the loading screen's last step: "enter" (the tap that lets the music play) */
+#loading .enter {
+  margin-top: 8px; padding: 14px 40px; border-radius: 999px; border: none; cursor: pointer;
+  background: linear-gradient(180deg, #f3d27a, #c9922f); color: #2a1c0c; font: 700 clamp(18px, 2.6vw, 24px)/1 'Frank Ruhl Libre', 'Segoe UI', serif;
+  box-shadow: 0 6px 24px rgba(0,0,0,.45), 0 0 30px rgba(231,185,90,.25); animation: intro-pulse 2.4s ease-in-out infinite;
+}
+#loading.gate { cursor: pointer; }
 
 /* the scenario cards' title in the same lettering as the opening's */
 .overlay h1 { font-family: 'Frank Ruhl Libre', 'Times New Roman', serif; font-weight: 800; }

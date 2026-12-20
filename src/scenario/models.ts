@@ -10,9 +10,11 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  SphereGeometry,
   TorusGeometry,
   Vector2,
 } from 'three';
+import { modelBox } from '../world/models';
 
 /**
  * Simple placeholder models for the morning Tamid, made in code. The world
@@ -27,17 +29,71 @@ const shade = <T extends Group | Mesh>(o: T): T => {
   return o;
 };
 
-/** Parts of the korban wrapped in white linen, for carrying (Tamid 4:3). */
+/**
+ * The parts of the korban as they were carried and laid on the kevesh (Tamid 4:3): the head and
+ * the right hind leg; the two forelegs; the tail and the left hind leg; the chest and the neck;
+ * the two flanks; the innards in a silver bowl. `count` picks how many: 1 is the fats (the
+ * tail), 5 or more the whole olah laid out in a row along X, about 0.55 amah apiece.
+ */
 export function bundleModel(count = 3): Group {
   const g = new Group();
-  const linen = new MeshStandardMaterial({ color: 0xf1ece0, roughness: 0.95 });
-  for (let i = 0; i < count; i++) {
-    const m = new Mesh(new BoxGeometry(0.5, 0.22, 0.3), linen);
-    m.position.set((i - (count - 1) / 2) * 0.55, 0.11, (i % 2) * 0.12);
-    m.rotation.y = (i - 1) * 0.3;
+  const order: PartName[] = count === 1 ? ['tail'] : ['head', 'leg', 'side', 'tail', 'foreleg', 'side', 'chest', 'innards', 'leg', 'foreleg'];
+  const n = count === 1 ? 1 : Math.min(order.length, count <= 5 ? count + 1 : count);
+  for (let i = 0; i < n; i++) {
+    const m = part(order[i]);
+    m.position.set((i - (n - 1) / 2) * (count <= 3 ? 0.5 : 0.62), 0, (i % 2) * 0.1 - 0.05);
+    m.rotation.y = ((i * 37) % 9 - 4) * 0.06;
     g.add(m);
   }
   return shade(g);
+}
+
+type PartName = 'head' | 'leg' | 'foreleg' | 'side' | 'chest' | 'tail' | 'innards';
+/** Sizes in amot: length along X, height, width. */
+const PART_SIZE: Record<Exclude<PartName, 'innards'>, [MeatModel, number, number, number]> = {
+  head: ['meat-head', 0.5, 0.3, 0.24],
+  leg: ['meat-leg', 0.75, 0.25, 0.26],
+  foreleg: ['meat-leg', 0.6, 0.2, 0.21],
+  side: ['meat-ribs', 0.7, 0.22, 0.32],
+  chest: ['meat-ribs', 0.5, 0.2, 0.3],
+  tail: ['meat-tail', 0.4, 0.26, 0.32],
+};
+type MeatModel = 'meat-head' | 'meat-leg' | 'meat-ribs' | 'meat-tail';
+const MEAT = new MeshStandardMaterial({ color: 0x9c3a34, roughness: 0.55 });
+const FAT = new MeshStandardMaterial({ color: 0xeadfcf, roughness: 0.7 });
+
+function part(name: PartName): Group {
+  const g = new Group();
+  if (name === 'innards') {
+    // the kravayim, washed, in a silver bowl (bazach)
+    const silver = new MeshPhysicalMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.25 });
+    const bowl = new Mesh(new LatheGeometry([[0, 0], [0.14, 0], [0.22, 0.06], [0.25, 0.14], [0.23, 0.14], [0.2, 0.07], [0, 0.02]].map(([r, h]) => new Vector2(r, h)), 24), silver);
+    bowl.material.side = DoubleSide;
+    g.add(bowl);
+    const gut = new MeshStandardMaterial({ color: 0xc98c80, roughness: 0.45 });
+    for (let k = 0; k < 5; k++) {
+      const t = new Mesh(new TorusGeometry(0.075 - k * 0.006, 0.026, 8, 18), gut);
+      t.rotation.x = Math.PI / 2 + (k % 2 ? 0.3 : -0.25);
+      t.position.set(Math.cos(k * 2.4) * 0.07, 0.07 + k * 0.012, Math.sin(k * 2.4) * 0.07);
+      g.add(t);
+    }
+    return g;
+  }
+  const [file, x, y, z] = PART_SIZE[name];
+  const m = modelBox(file, x, y, z);
+  if (m) {
+    g.add(m);
+    return g;
+  }
+  // no model: a rounded lump of meat with a layer of fat
+  const meat = new Mesh(new SphereGeometry(0.5, 14, 10), MEAT);
+  meat.scale.set(x, y, z);
+  meat.position.y = y / 2;
+  const fat = new Mesh(new SphereGeometry(0.5, 14, 10), FAT);
+  fat.scale.set(x * 0.9, y * 0.4, z * 0.85);
+  fat.position.y = y * 0.85;
+  g.add(meat, fat);
+  return g;
 }
 
 /** The silver mizrak, the bowl the blood was carried in. */

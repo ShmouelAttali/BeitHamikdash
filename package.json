@@ -13,7 +13,7 @@
     "url": "git+https://github.com/ShmouelAttali/BeitHamikdash.git"
   },
   "keywords": [],
-  "author": "",
+  "author": "שמואל אטלי (Shmouel Attali)",
   "bugs": {
     "url": "https://github.com/ShmouelAttali/BeitHamikdash/issues"
   },
@@ -28,5 +28,6 @@
     "vite": "^8.4.3"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "license": "SEE LICENSE IN LICENSE"
 }

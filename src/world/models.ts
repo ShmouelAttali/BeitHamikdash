@@ -16,6 +16,11 @@ export const MODELS = {
   machta: { height: 0.2, yaw: Math.PI }, // the silver fire pan (sized by length in tool-models)
   olive: { height: 9, yaw: 0 }, // an old olive tree, ~4.5 m
   jar: { height: 1.8, yaw: 0 },
+  // the parts of the korban after the shechitah (Tamid 4:3), sized by modelBox in scenario/models.ts
+  'meat-head': { height: 0.3, yaw: Math.PI / 2 },
+  'meat-leg': { height: 0.22, yaw: 0 },
+  'meat-ribs': { height: 0.22, yaw: 0 },
+  'meat-tail': { height: 0.26, yaw: Math.PI / 2 },
   kiyor: { height: 3, yaw: 0, tint: 0xdcae88 }, // the bronze Kiyor with its 12 spouts; its texture came out gold, warm it toward copper // a clay storage jar for oil or wine
   // people (Meshy, rigged): three Kohanim of different ages, a man and a woman of Yisrael, each
   // with a light copy for crowds (scripts/lod.mjs); they move with peopleClip's motions
@@ -246,11 +251,12 @@ export function modelBox(name: ModelName, x: number, y: number, z: number): Grou
   return m ? copy(name, x / m.size.x, y / m.size.y, z / m.size.z) : null;
 }
 
-const mixers = new Set<AnimationMixer>();
+const mixers = new Map<AnimationMixer, (dt: number) => void>();
 
 /**
- * The walking clip of a rigged model (Meshy's "Walking"), ready to blend in and out.
- * `set(speed)` with speed in amot/s: 0 stands still in the rest pose.
+ * A model's walking clip, driven by how fast it moves. Call set(speed) whenever the speed
+ * changes (calling it every frame is fine too); at 0 the animal or person settles into
+ * standing on its own, even if set() is not called again.
  */
 export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alwaysOn?: boolean; restWhenStill?: boolean } = {}): { set(speed: number): void; stop(): void } | null {
   const clip = loaded.get(name)?.clips.find((c) => /walk/i.test(c.name)) ?? loaded.get(name)?.clips[0];
@@ -259,8 +265,23 @@ export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alw
   const action: AnimationAction = mixer.clipAction(clip).setLoop(LoopRepeat, Infinity);
   action.play();
   action.weight = o.alwaysOn ? 1 : 0;
-  mixers.add(mixer);
+  action.timeScale = 0;
   let weight = 0;
+  let target = 0;
+  let pace = 0;
+  const tick = (dt: number) => {
+    if (o.alwaysOn) return;
+    // ease in and out of the stride over about a fifth of a second
+    weight += (target - weight) * Math.min(1, dt * 10);
+    if (target === 0 && weight < 0.02) {
+      // standing: back to the rest pose, clock stopped
+      weight = 0;
+      action.time = 0;
+      action.timeScale = 0;
+    } else action.timeScale = target ? pace : pace * weight;
+    action.weight = weight;
+  };
+  mixers.set(mixer, tick);
   return {
     stop() {
       mixers.delete(mixer);
@@ -273,18 +294,19 @@ export function walkCycle(name: ModelName, obj: Object3D, stride = 2.4, o: { alw
         if (o.restWhenStill && speed <= 0.05) action.time = 0; // back to the arms-down frame
         return;
       }
-      const target = speed > 0.05 ? 1 : 0;
-      weight += (target - weight) * 0.15;
-      action.weight = weight;
+      target = speed > 0.05 ? 1 : 0;
       // the clip covers about one stride at normal pace
-      action.timeScale = Math.max(0.3, speed / stride);
+      if (target) pace = Math.max(0.3, speed / stride);
     },
   };
 }
 
 /** Advance every walk cycle (call once a frame). */
 export function updateModelAnimations(dt: number): void {
-  for (const m of mixers) m.update(dt);
+  for (const [m, tick] of mixers) {
+    tick(dt);
+    m.update(dt);
+  }
 }
 
 /** The animation clips that came with a model (empty if none or not loaded). */

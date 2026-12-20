@@ -18,6 +18,7 @@ import type { Ctx, Spot, StepDef, Zones } from './runner';
 import { moreSteps } from './more-steps';
 import { bowDown } from '../world/crowds';
 import { Helpers } from './helpers';
+import type { Person } from '../world/people';
 import { setupSources } from './sources';
 
 /**
@@ -303,11 +304,13 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
 
   // the parts, wrapped in linen, lying on the west side of the lower half of the kevesh (Tamid 4:3)
   const parts = bundleModel(5);
+  parts.name = 'korban-parts';
   parts.position.set(keveshParts.x, keveshParts.y, keveshParts.z);
   parts.rotation.x = Math.atan2(topY - y0, keveshFootZ - zSouth) * -1;
   parts.visible = false;
   props.add(parts);
   const tableParts = bundleModel(5);
+  tableParts.name = 'korban-parts-table';
   tableParts.position.set(partsTable.x, partsTable.y + 0.9, partsTable.z);
   tableParts.visible = false;
   props.add(tableParts);
@@ -1063,9 +1066,21 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       ),
       source: L('תמיד ז, ב; סוטה ז, ו', 'Tamid 7:2; Sotah 7:6'),
       serve: async (c) => {
+        // the Kohanim stand on the steps of the Ulam: you and the others who served inside to the
+        // south of your brother Kohanim (Tamid 7:2), all facing the people
+        const brothers: Person[] = [];
+        const stand = (dx: number, dz: number, seed: number) => {
+          const k = helpers.kohen(ulamTop.x + dx, ulamTop.z + dz, 0, seed, true);
+          brothers.push(k);
+        };
+        [2.2, 4.4, 6.6, 8.8].forEach((dz, i) => stand(0, dz, 60 + i));
+        for (let i = 1; i <= 9; i++) stand(0, -2.2 * i, 70 + i);
+        for (let i = 0; i < 8; i++) stand(1.5, -3.3 - 2.2 * i, 80 + i);
+        c.onEnd(() => brothers.forEach((k) => k.remove()));
         await c.go(ulamTop, L('עמדו על מדרגות האולם, מול העם', 'Stand on the steps of the Ulam, facing the people'), 3.5);
         const s = c.spot(ulamTop.x + 4, ulamTop.y, ulamTop.z, [1, 4, 12]);
         await c.press(s, L('לברך את העם', 'Bless the people'), L('הביטו אל העם (מזרחה) ולחצו E', 'Face the people (east) and press E'), { where: ulamTop, range: 8 });
+        brothers.forEach((k, i) => setTimeout(() => k.bless(true), i * 40));
         const hands = blessingHands();
         c.carry(hands, { position: new Vector3(0, 0.3, -1.05) });
         raiseIn(life, hands, 0.5, 700);
@@ -1078,6 +1093,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           await c.sleep(2600);
         }
         c.drop();
+        brothers.forEach((k) => k.bless(false));
         c.say(L('🙌 "ברוך ה׳ אלקי ישראל מן העולם ועד העולם"', '🙌 "Blessed is Hashem, G-d of Israel, forever and ever"'), 'done');
         await c.sleep(1500);
       },

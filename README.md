@@ -31,3 +31,8 @@ Add `?sandbox` to open a small test yard for walking, effects and sound. Engine 
 - **Phase 3 – Polish:** higher-detail models, sound, people.
 
 Deployed to GitHub Pages from `main` by `.github/workflows/deploy.yml`.
+
+## Copyright
+
+© 2026 שמואל אטלי (Shmouel Attali). All rights reserved; see [LICENSE](LICENSE).
+Third-party material (texts, motions, textures, font, libraries) keeps its own license; see [CREDITS.md](CREDITS.md).

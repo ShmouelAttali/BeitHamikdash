@@ -13,7 +13,7 @@ import {
  * ASSUMPTION: the layout of the design (border bands, a lattice of medallions with keruvim and
  * pomegranates), the gold rod and rings it hangs from, and the depth of the folds.
  */
-export function buildParochot(o: { w: number; h: number; positions: { x: number; open: 'north' | 'south' }[]; floorY: number; z: number }): Group {
+export function buildParochot(o: { w: number; h: number; positions: { x: number; open: 'north' | 'south'; gap: 'east' | 'west' }[]; floorY: number; z: number }): Group {
   const g = new Group();
   const { w, h } = o;
   const tex = designTexture(w, h);
@@ -31,8 +31,8 @@ export function buildParochot(o: { w: number; h: number; positions: { x: number;
   });
   const goldRod = new MeshPhysicalMaterial({ color: 0xf2c15a, metalness: 1, roughness: 0.2, clearcoat: 0.3 });
 
-  for (const { x, open } of o.positions) {
-    g.add(curtain(w, h, open, mat, x, o.floorY, o.z));
+  for (const { x, open, gap } of o.positions) {
+    g.add(curtain(w, h, open, gap, mat, x, o.floorY, o.z));
     // the rod it hangs from, with a ring every 1.25 amot
     const rod = new Mesh(new CylinderGeometry(0.12, 0.12, w + 0.6, 16), goldRod);
     rod.rotation.x = Math.PI / 2;
@@ -64,7 +64,7 @@ function pleat(x: number, y: number, h: number): number {
   return ringFold * amp + broad * (0.1 + 0.16 * (1 - u));
 }
 
-function curtain(w: number, h: number, open: 'north' | 'south', mat: Material, x: number, floorY: number, z: number): Mesh {
+function curtain(w: number, h: number, open: 'north' | 'south', gap: 'east' | 'west', mat: Material, x: number, floorY: number, z: number): Mesh {
   const m = new Mesh(new PlaneGeometry(w, h, 240, 200), mat);
   // The curtain's local +X runs north. Its bottom corner on the open side is folded back and
   // pinned up (perufah, Yoma 5:1), leaving a way through: every point of the corner triangle is
@@ -78,6 +78,16 @@ function curtain(w: number, h: number, open: 'north' | 'south', mat: Material, x
   const bx = edge - sgn * foldW, by = -h / 2; // ... to (bx, by)
   const dx = bx - ax, dy = by - ay;
   const len2 = dx * dx + dy * dy;
+  // The amah traksin between the two curtains is only an amah wide, so each curtain's folds
+  // swell mostly away from it, keeping the passage between them open (local +Z is east).
+  const toGap = gap === 'east' ? 1 : -1;
+  const fold = (x: number, y: number) => {
+    const d = pleat(x, y, h);
+    return d * toGap > 0 ? d * 0.1 : d;
+  };
+  // the folded corner lies on the east face; when that face is the passage's, keep it close
+  const lie = toGap > 0 ? 0.16 : 0.55;
+  const slope = toGap > 0 ? 0.01 : 0.04;
   const p = m.geometry.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const px = p.getX(i), py = p.getY(i);
@@ -90,12 +100,12 @@ function curtain(w: number, h: number, open: 'north' | 'south', mat: Material, x
       const mx = 2 * fx - px, my = 2 * fy - py;
       // leaves the fold line on the cloth, then lies flatter over the folds the further it goes
       const s = Math.min(1, d / 0.8);
-      const under = pleat(fx, fy + h / 2, h);
-      p.setXYZ(i, mx, my, under * (1 - s) + (0.55 + d * 0.04 + pleat(mx, my + h / 2, h) * 0.25) * s);
+      const under = fold(fx, fy + h / 2);
+      p.setXYZ(i, mx, my, under * (1 - s) + (lie + d * slope + fold(mx, my + h / 2) * 0.25) * s);
     } else {
       // the hem rests on the floor in a slight curve where the folds meet it
       const lift = py < -h / 2 + 0.01 ? 0.02 : 0;
-      p.setXYZ(i, px, py + lift, pleat(px, py + h / 2, h));
+      p.setXYZ(i, px, py + lift, fold(px, py + h / 2));
     }
   }
   m.geometry.computeVertexNormals();

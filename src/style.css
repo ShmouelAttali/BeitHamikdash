@@ -292,5 +292,23 @@ body.in-play:not(.paused) .pause-btn {
 .pause-menu .pm-tools .toolbar .keys-btn { display: block; }
 /* a window opened from the pause menu shows above it */
 body.paused .map-modal, body.paused .keys-panel { z-index: 22; }
+/* about / credits (src/ui/about.ts), opened from the pause menu */
+.about-panel {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 22; width: min(520px, calc(100vw - 24px));
+  max-height: 85vh; overflow: auto; background: rgba(28,20,14,.98); border: 1px solid rgba(231,185,90,.7); border-radius: 18px; padding: 16px 20px;
+  box-shadow: 0 10px 40px rgba(0,0,0,.6);
+}
+.about-panel[hidden] { display: none; }
+.about-panel h2 { margin: 0 0 8px; text-align: center; color: var(--gold); }
+.about-panel h3 { margin: 14px 0 6px; color: var(--gold); font-size: 17px; }
+.about-panel p { margin: 4px 0; text-align: center; }
+.about-panel .ab-name { font-family: 'Frank Ruhl Libre', serif; font-size: 22px; font-weight: 700; }
+.about-panel .ab-note { font-size: 13px; opacity: .75; }
+.about-panel ul { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.about-panel li { display: flex; flex-direction: column; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+.about-panel li span { opacity: .85; }
+.about-panel li em { font-style: normal; font-size: 12px; color: var(--gold); opacity: .85; }
+.about-panel .row { display: flex; justify-content: center; margin-top: 12px; }
+.about-panel button.go { background: var(--gold); color: #2a1c0c; font-weight: 700; border: none; border-radius: 10px; padding: 8px 22px; font: inherit; cursor: pointer; }
 @media (max-width: 420px) { .pause-menu .pm-tools .toolbar { grid-template-columns: 1fr; } }
 @media (pointer: coarse) { .pause-menu button.go kbd { display: none; } }

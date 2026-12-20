@@ -1,7 +1,8 @@
 import { Box3, CylinderGeometry, Group, Object3D, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, SphereGeometry, Vector3, type Material } from 'three';
 import { Builder } from './builder';
 import { AZARA, BIG_LISHKOT, CHEIL, DUCHAN, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, LISHKOT, PLACEMENT } from './measurements';
-import { ashlarTexture, clonePbr, marbleTexture, pavingTexture, type PbrSet } from './textures';
+import { ashlarTexture, clonePbr, kiyorTexture, marbleTexture, pavingTexture, templeCoursesTexture, type PbrSet } from './textures';
+import { ExtrudeGeometry, Shape } from 'three';
 import { photo } from './photoTextures';
 
 export interface Temple {
@@ -96,6 +97,24 @@ export function gateDoors(
   return g;
 }
 
+/** Texture coordinates from world position rather than each box's own centre, so courses line up. */
+function worldUV(m: Mesh, tile: number): void {
+  const g = m.geometry;
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  const uv = g.getAttribute('uv');
+  const c = m.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) + c.x;
+    const y = pos.getY(i) + c.y;
+    const z = pos.getZ(i) + c.z;
+    if (Math.abs(nor.getX(i)) > 0.5) uv.setXY(i, z / tile, y / tile);
+    else if (Math.abs(nor.getY(i)) > 0.5) uv.setXY(i, x / tile, z / tile);
+    else uv.setXY(i, x / tile, y / tile);
+  }
+  uv.needsUpdate = true;
+}
+
 export function buildTemple(): Temple {
   const b = new Builder('temple');
 
@@ -115,6 +134,12 @@ export function buildTemple(): Temple {
     map: m.map, roughnessMap: m.roughnessMap, normalMap: m.normalMap, clearcoat: 0.35, clearcoatRoughness: 0.35,
   });
   const MARBLE_TILE = 30;
+  // the Heichal's own walls: white and blue-grey marble, a course out and a course in (Bava Batra 4a)
+  const hc = clonePbr(templeCoursesTexture());
+  const hstone = new MeshPhysicalMaterial({
+    map: hc.map, roughnessMap: hc.roughnessMap, normalMap: hc.normalMap, clearcoat: 0.2, clearcoatRoughness: 0.45,
+  });
+  const HTILE = 16; // 8 courses of 2 amot
   const bronze = new MeshStandardMaterial({ color: 0xb98a52, metalness: 1, roughness: 0.38 });
   const soregMat = new MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.8 });
   // the gates were changed to gold, except Nikanor's, whose bronze shone like gold (Middot 2:3)
@@ -425,30 +450,30 @@ export function buildTemple(): Temple {
   const west = e(H.length);
 
   // foundation
-  b.box(ulamBack, xUlamFront, base, fl, C - fw, C + fw, marble, MARBLE_TILE, false).userData.surface = 'marble';
-  b.box(west, ulamBack, base, fl, C - bw, C + bw, marble, MARBLE_TILE, false).userData.surface = 'marble';
+  b.box(ulamBack, xUlamFront, base, fl, C - fw, C + fw, hstone, HTILE, false).userData.surface = 'marble';
+  b.box(west, ulamBack, base, fl, C - bw, C + bw, hstone, HTILE, false).userData.surface = 'marble';
   b.zone(ulamBack, xUlamFront, C - fw, C + fw, fl);
   b.zone(west, ulamBack, C - bw, C + bw, fl);
 
   // Ulam front wall, with the great 20 × 40 opening
-  b.wall(e(H.ulamWall), xUlamFront, fl, top, C - fw, C + fw, marble, MARBLE_TILE, [
+  b.wall(e(H.ulamWall), xUlamFront, fl, top, C - fw, C + fw, hstone, HTILE, [
     { at: C, width: H.ulamGate.width, bottom: fl, top: fl + H.ulamGate.height },
   ]);
   // Ulam end walls and ceiling
   const ulamInW = e(H.ulamWall + H.ulam);
   const ulamInE = e(H.ulamWall);
-  b.box(ulamInW, ulamInE, fl, top, C - fw, C - fw + 5, marble, MARBLE_TILE);
-  b.box(ulamInW, ulamInE, fl, top, C + fw - 5, C + fw, marble, MARBLE_TILE);
-  b.box(ulamInW, ulamInE, fl + H.ulamInnerHeight, top, C - fw + 5, C + fw - 5, marble, MARBLE_TILE, false);
+  b.box(ulamInW, ulamInE, fl, top, C - fw, C - fw + 5, hstone, HTILE);
+  b.box(ulamInW, ulamInE, fl, top, C + fw - 5, C + fw, hstone, HTILE);
+  b.box(ulamInW, ulamInE, fl + H.ulamInnerHeight, top, C - fw + 5, C + fw - 5, hstone, HTILE, false);
   // wall between Ulam and Heichal, with the 10 × 20 doorway
-  b.wall(ulamBack, ulamInW, fl, top, C - fw, C + fw, marble, MARBLE_TILE, [
+  b.wall(ulamBack, ulamInW, fl, top, C - fw, C + fw, hstone, HTILE, [
     { at: C, width: H.heichalGate.width, bottom: fl, top: fl + H.heichalGate.height },
   ]);
   // body: thick side masses (walls + three storeys of chambers), west mass, and the upper storey
-  b.box(west, ulamBack, fl, top, C - bw, C - iw, marble, MARBLE_TILE);
-  b.box(west, ulamBack, fl, top, C + iw, C + bw, marble, MARBLE_TILE);
-  b.box(west, hallEnd, fl, top, C - iw, C + iw, marble, MARBLE_TILE);
-  b.box(hallEnd, ulamBack, fl + H.hallHeight, top, C - iw, C + iw, marble, MARBLE_TILE, false);
+  b.box(west, ulamBack, fl, top, C - bw, C - iw, hstone, HTILE);
+  b.box(west, ulamBack, fl, top, C + iw, C + bw, hstone, HTILE);
+  b.box(west, hallEnd, fl, top, C - iw, C + iw, hstone, HTILE);
+  b.box(hallEnd, ulamBack, fl + H.hallHeight, top, C - iw, C + iw, hstone, HTILE, false);
 
   // the 12 steps up to the Ulam (Middot 3:6)
   const sw = H.stepsWidth / 2;
@@ -472,23 +497,53 @@ export function buildTemple(): Temple {
       [west, ulamBack, C + bw - 1, C + bw],
       [west, west + 1, C - bw, C + bw],
     ];
-    const spikes: Vector3[] = [];
-    for (const [x0, x1, z0, z1] of edges) {
-      b.box(x0, x1, top, pTop, z0, z1, marble, MARBLE_TILE);
-      const alongX = x1 - x0 > z1 - z0;
-      const len = alongX ? x1 - x0 : z1 - z0;
-      for (let d = 0.3; d < len; d += 0.6) {
-        spikes.push(alongX ? new Vector3(x0 + d, pTop, (z0 + z1) / 2) : new Vector3((x0 + x1) / 2, pTop, z0 + d));
-      }
-    }
-    const iron = new MeshStandardMaterial({ color: 0x3b3a38, metalness: 0.8, roughness: 0.45 });
-    const blade = new BoxGeometry(0.06, H.kalehOrev, 0.3);
-    blade.translate(0, H.kalehOrev / 2, 0);
-    const orev = new InstancedMesh(blade, iron, spikes.length);
+    // the kaleh orev: "a plate of iron like a sword, an amah high" all around on the parapet,
+    // so birds could not perch (Rambam 4:3). A thin blade with a sharp edge, one per side.
+    const blade = new ExtrudeGeometry(new Shape().moveTo(-0.09, 0).lineTo(0.09, 0).lineTo(0.012, H.kalehOrev).lineTo(-0.012, H.kalehOrev).closePath(), {
+      depth: 1, bevelEnabled: false,
+    });
+    const iron = new MeshStandardMaterial({ color: 0x3d3c3a, metalness: 0.85, roughness: 0.4 });
+    const orev = new InstancedMesh(blade, iron, edges.length);
     const mtx2 = new Matrix4();
-    spikes.forEach((p, i) => orev.setMatrixAt(i, mtx2.makeTranslation(p.x, p.y, p.z)));
+    const rot = new Matrix4();
+    const coping = 0.3; // ASSUMPTION: a moulded coping along the parapet's top, overhanging a little
+    edges.forEach(([x0, x1, z0, z1], i) => {
+      b.box(x0, x1, top, pTop - 0.45, z0, z1, hstone, HTILE);
+      const alongX = x1 - x0 > z1 - z0;
+      const ox = alongX ? 0 : coping;
+      const oz = alongX ? coping : 0;
+      b.box(x0 - ox, x1 + ox, pTop - 0.45, pTop, z0 - oz, z1 + oz, hstone, HTILE);
+      // the blade runs along the middle of the parapet; the unit extrusion runs along +z
+      if (alongX) {
+        rot.makeRotationY(Math.PI / 2);
+        mtx2.makeTranslation(x0, pTop, (z0 + z1) / 2).multiply(rot).multiply(new Matrix4().makeScale(1, 1, x1 - x0));
+      } else {
+        mtx2.makeTranslation((x0 + x1) / 2, pTop, z0).multiply(new Matrix4().makeScale(1, 1, z1 - z0));
+      }
+      orev.setMatrixAt(i, mtx2);
+    });
+    orev.castShadow = true;
     orev.name = 'kaleh-orev';
     b.group.add(orev);
+  }
+  // the kiyor, a carved border 1 amah high at the top of each storey: above the hall (40) and
+  // above the upper storey (45 + 40) (Middot 4:6; Rambam 4:3). On the sides and the back; the
+  // Ulam's front has its ledges (rovdin) instead.
+  {
+    const k = kiyorTexture();
+    for (const tex of [k.map, k.roughnessMap, k.normalMap]) tex.offset.y = 0.25; // a band's local v runs -0.25..0.25
+    const kiyorMat = new MeshPhysicalMaterial({ map: k.map, roughnessMap: k.roughnessMap, normalMap: k.normalMap, clearcoat: 0.3, clearcoatRoughness: 0.4 });
+    const p = 0.45; // how far it stands out from the wall
+    for (const y of [fl + 40, fl + 85]) {
+      const y1 = y + 1;
+      b.box(ulamBack - p, xUlamFront + p, y, y1, C - fw - p, C - fw, kiyorMat, 2, false); // Ulam, north side
+      b.box(ulamBack - p, xUlamFront + p, y, y1, C + fw, C + fw + p, kiyorMat, 2, false); // Ulam, south side
+      b.box(ulamBack - p, ulamBack, y, y1, C - fw, C - bw, kiyorMat, 2, false); // the Ulam's shoulders, facing west
+      b.box(ulamBack - p, ulamBack, y, y1, C + bw, C + fw, kiyorMat, 2, false);
+      b.box(west - p, ulamBack, y, y1, C - bw - p, C - bw, kiyorMat, 2, false); // the body's sides
+      b.box(west - p, ulamBack, y, y1, C + bw, C + bw + p, kiyorMat, 2, false);
+      b.box(west - p, west, y, y1, C - bw, C + bw, kiyorMat, 2, false); // the back
+    }
   }
   // the ledges (rovdin) up the Ulam's front: an amah plain, then a 3-amah ledge, to the top (Rambam 4:9)
   {
@@ -497,7 +552,7 @@ export function buildTemple(): Temple {
     const gw = H.ulamGate.width / 2;
     for (let y = fl + plain; y + ledge <= top; y += plain + ledge) {
       const segs: [number, number][] = y < fl + H.ulamGate.height + 10 ? [[C - fw, C - gw - 6], [C + gw + 6, C + fw]] : [[C - fw, C + fw]];
-      for (const [z0, z1] of segs) b.box(xUlamFront, xUlamFront + proud, y, y + ledge, z0, z1, marble, MARBLE_TILE, false);
+      for (const [z0, z1] of segs) b.box(xUlamFront, xUlamFront + proud, y, y + ledge, z0, z1, hstone, HTILE, false);
     }
   }
   // five oak lintels above the Ulam opening, with a course of stones between each (Rambam 4:8)
@@ -512,7 +567,7 @@ export function buildTemple(): Temple {
       const half = gw + 1 + i;
       const y = fl + H.ulamGate.height + i * 2;
       g.add(b.box(xUlamFront - 0.2, xUlamFront + 0.55, y, y + 1, C - half, C + half, oak, 3, false));
-      g.add(b.box(xUlamFront - 0.2, xUlamFront + 0.45, y + 1, y + 2, C - half, C + half, marble, MARBLE_TILE, false));
+      g.add(b.box(xUlamFront - 0.2, xUlamFront + 0.45, y + 1, y + 2, C - half, C + half, hstone, HTILE, false));
     }
   }
   // two small doors (pishpashim) on either side of the great gate of the Heichal. Through the
@@ -620,6 +675,11 @@ export function buildTemple(): Temple {
     ENW, ENE, soreg: { x0: sx0, x1: sx1, z0: sz0, z1: sz1 },
     wallT: t, gazitX, mokedX,
   };
+
+  // the Heichal's courses line up from box to box, so the waves run unbroken round the building
+  b.group.traverse((o) => {
+    if ((o as Mesh).isMesh && (o as Mesh).material === hstone) worldUV(o as Mesh, HTILE);
+  });
 
   return {
     layout,

@@ -3,6 +3,7 @@ import { addPerson, Crowd, Person, seat, seeded, setCrowdShadows, type Place, ty
 import type { Layout } from './temple';
 import { DUCHAN, LEVELS } from './measurements';
 import { buildInstruments, whoPlays } from './instruments';
+import { lambModel } from './animals';
 
 /**
  * Where the people stand, in free roam and during the quests. The player does the avodah,
@@ -10,8 +11,8 @@ import { buildInstruments, whoPlays } from './instruments';
  * Heichal); the crowds keep to the edges of the courts:
  *
  *   - the Levi'im on the Duchan, at least twelve (Arachin 2:3), facing the people
- *   - Yisraelim of the Ma'amad and the people in Ezrat Yisrael, behind the Duchan (Ta'anit 4:2)
- *   - people in Ezrat Nashim
+ *   - only the Ma'amad in Ezrat Yisrael, behind the Duchan, on a weekday (Ta'anit 4:2)
+ *   - people in Ezrat Nashim, some waiting with korbanot by the steps to the Nikanor Gate
  *   - Kohanim waiting their turn along the walls of Ezrat Kohanim
  *   - the Kohanim of the beit av in the Beit HaMoked: the elders sitting on the stone benches,
  *     the young ones asleep on the floor (Tamid 1:1)
@@ -62,22 +63,6 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     const y = floorY ?? ground(x, z);
     return { x, y: Number.isNaN(y) ? 0 : y, z, yaw, dress, pose };
   };
-  /** Rows of people across a rectangle, with a little jitter so they don't look like soldiers. */
-  // rows are deep enough (along x, the way they face) for each to bow down full length
-  // `floorY`: stand on this floor (the courts have chambers under them, and ground() finds those)
-  const rows = (x0: number, x1: number, z0: number, z1: number, stepX: number, stepZ: number, yaw: number, dress: Place['dress'], keep: (x: number, z: number) => boolean = () => true, fill = 1, floorY?: number): Place[] => {
-    const out: Place[] = [];
-    for (let x = x0; x <= x1; x += stepX) {
-      for (let z = z0; z <= z1; z += stepZ) {
-        if (rnd() > thin * fill) continue;
-        const px = x + (rnd() - 0.5) * 0.4;
-        const pz = z + (rnd() - 0.5) * stepZ * 0.4;
-        if (!keep(px, pz) || !free(px, pz, floorY)) continue;
-        out.push(at(px, pz, yaw + (rnd() - 0.5) * 40, dress, undefined, floorY));
-      }
-    }
-    return out;
-  };
 
   // --- the Levi'im on the Duchan: two rows on the steps, around the middle, facing east ---
   const lev: Place[] = [];
@@ -119,11 +104,24 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     return out;
   };
 
-  // --- Ezrat Yisrael: the Ma'amad stand at the front by the Duchan, watching the avodah; behind
-  // them people stand together. The walk from the Nikanor Gate and the player's place stay clear ---
-  const eyKeep = (_x: number, z: number) => Math.abs(z - L.C) > 7 && !(z > L.C && z < L.C + 15);
-  const ey = rows(L.xYisrael + 4.6, L.xYisrael + 4.6, L.ZN + 6, L.ZS - 6, 4.2, 2.6, 180, 'yisrael', eyKeep, 0.8, LEVELS.ezratYisrael)
-    .concat(groups(L.xYisrael + 8.2, L.AE - 2, L.ZN + 8, L.ZS - 8, 7, LEVELS.ezratYisrael, eyKeep));
+  // --- Ezrat Yisrael on a weekday: only the Ma'amad, who stand over the Tamid for all Israel
+  // while the rest of the mishmar's Yisraelim stay in their towns (Ta'anit 4:2). One loose row
+  // behind the Duchan, the middle (the walk from the Nikanor Gate) left clear; Ezrat Yisrael is
+  // only 11 amot wide (Middot 2:6). The owners of the day's korbanot wait in front of them
+  // (scenario/korbanot-day.ts) and, until then, in Ezrat Nashim (below) ---
+  const eyKeep = (_x: number, z: number) => Math.abs(z - L.C) > 7 && !(z > L.C && z < L.C + 15) && Math.abs(z - L.C) < 34;
+  // (built by hand: ground() finds the Levi'im's chambers under parts of this floor, so the
+  // rows' floor test would drop most of them; they stand on the court's own level)
+  const ey: Place[] = [];
+  for (const [dx, z0] of [[6.2, 0], [8.6, 1.3]] as const) {
+    for (let z = L.C - 33 + z0; z <= L.C + 33; z += 2.6) {
+      if (rnd() > thin * 0.7) continue;
+      const x = L.xYisrael + dx + (rnd() - 0.5) * 0.5;
+      const pz = z + (rnd() - 0.5) * 0.8;
+      if (!eyKeep(x, pz) || !free(x, pz)) continue;
+      ey.push(at(x, pz, 180 + (rnd() - 0.5) * 30, 'yisrael', undefined, LEVELS.ezratYisrael));
+    }
+  }
   const ezratYisrael = new Crowd('ezrat-yisrael', ey, ['bow'], 3);
 
   // --- Ezrat Nashim: people about in groups, more of them near the 15 steps and the Nikanor Gate ---
@@ -138,6 +136,16 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
       if (i > 0 && Math.hypot(p.x - en[i - 1].x, p.z - en[i - 1].z) > 3) g++;
       if ((g * 7919) % 5 < 2) p.look = 'yisrael-woman';
     });
+  }
+  // people who brought korbanot, waiting with their lambs and goats below the 15 steps to the
+  // Nikanor Gate: nothing is offered before the morning Tamid (Pesachim 58b)
+  const lambs: { x: number; z: number; yaw: number }[] = [];
+  for (const [dz, n] of [[-9, 2], [-15, 1], [-21, 2], [9, 1], [14, 2], [20, 1]] as const) {
+    const x = L.ENW + 6 + (rnd() - 0.5) * 2;
+    const z = L.C + dz + (rnd() - 0.5) * 1.5;
+    if (!free(x, z, LEVELS.ezratNashim)) continue;
+    for (let k = 0; k < n; k++) en.push(at(x + k * 0.9, z + k * 0.8, 180 + (rnd() - 0.5) * 40, 'yisrael', undefined, LEVELS.ezratNashim));
+    lambs.push({ x: x - 1.1, z: z - 0.6, yaw: 180 + (rnd() - 0.5) * 50 });
   }
   const ezratNashim = new Crowd('ezrat-nashim', en, ['bow'], 9);
 
@@ -243,6 +251,13 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   group.name = 'people';
   for (const c of all) group.add(c.group);
   group.add(instruments);
+  for (const l of lambs) {
+    const m = lambModel();
+    m.position.set(l.x, LEVELS.ezratNashim, l.z);
+    m.rotation.y = (l.yaw * Math.PI) / 180;
+    m.traverse((o) => (o.userData.collision = 'none'));
+    group.add(m);
+  }
   for (const w of walkers) group.add(w.root);
 
   // people stand in the way: a small box round each standing person in the courts

@@ -3,6 +3,7 @@ import type { AudioEngine } from '../engine/audio/engine';
 import type { Daylight } from '../engine/daylight';
 import { lang, onLangChange } from './i18n';
 import './intro.css';
+import { COPYRIGHT, MADE_BY } from './about';
 
 /**
  * The opening: as soon as the world is built, the camera flies in from far off over
@@ -131,7 +132,7 @@ export class Intro {
     this.root.innerHTML = `
       <div class="bars"><div class="bar top"></div><div class="bar bottom"></div></div>
       <div class="caption"></div>
-      <div class="title"><h1></h1><div class="sub"></div><div class="press"></div></div>
+      <div class="title"><h1></h1><div class="sub"></div><div class="press"></div><div class="credit"><div class="by"></div><div class="copy"></div></div></div>
       <div class="hint"></div>
       <button class="sound" type="button"></button>
       <div class="veil"></div>`;
@@ -218,6 +219,8 @@ export class Intro {
   private onInput = (e: Event): void => {
     // a tap meant for the loading screen (it is still fading out) is not a skip
     if (e.target instanceof Element && e.target.closest('#loading')) return;
+    // the "play music" button turns the music on; it doesn't skip the flight
+    if (e.target instanceof Element && e.target.closest('.intro .sound')) return;
     if (this.phase === 'fly') {
       e.stopPropagation();
       e.preventDefault();
@@ -402,6 +405,8 @@ export class Intro {
     this.titleEl.querySelector('h1')!.textContent = U.title[l];
     this.titleEl.querySelector('.sub')!.textContent = U.tagline[l];
     this.titleEl.querySelector('.press')!.textContent = (this.touch ? U.startTouch : U.start)[l];
+    this.titleEl.querySelector('.credit .by')!.textContent = MADE_BY[l];
+    this.titleEl.querySelector('.credit .copy')!.textContent = COPYRIGHT[l];
     this.hint.textContent = (this.touch ? U.skipTouch : U.skip)[l];
     this.soundBtn.textContent = U.sound[l];
     this.shown = -1;

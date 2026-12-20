@@ -1,4 +1,5 @@
-import { CapsuleGeometry, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry } from 'three';
+import { CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Experience } from '../engine/experience';
 
 /**
@@ -16,32 +17,44 @@ const linen = new MeshStandardMaterial({ color: 0xf4f0e6, roughness: 0.95 });
 
 export type HandPose = 'point' | 'bless' | 'open';
 
-const seg = (r: number, len: number) => {
-  const g = new CapsuleGeometry(r, len, 4, 10);
-  g.rotateX(Math.PI / 2); // along Z
+
+/** A tapering segment along -Z from its base: radius r0 at the base, r1 at the tip. */
+const taper = (r0: number, r1: number, len: number) => {
+  const g = new CylinderGeometry(r1, r0, len, 12, 1);
+  g.rotateX(-Math.PI / 2); // along -Z, the tip end (r1) at -Z
   g.translate(0, 0, -len / 2);
   return g;
 };
 
-/** One finger: two joints that curl toward the palm. */
+/**
+ * One finger: three joints that curl toward the palm, each a little thinner than the one
+ * before, with rounded knuckles and a nail on the back of the last one.
+ */
 function finger(len: number, r: number, curl: number, splay: number): Group {
   const root = new Group();
   root.rotation.y = splay;
-  const p1 = len * 0.48;
-  const p2 = len * 0.52;
-  const a = new Mesh(seg(r, p1), skin);
-  root.add(a);
-  root.rotation.x = -curl * 0.9;
-  const j = new Group();
-  j.position.z = -p1;
-  j.rotation.x = -curl * 1.2;
-  const b = new Mesh(seg(r * 0.92, p2), skin);
-  j.add(b);
-  const n = new Mesh(new SphereGeometry(r * 0.75, 8, 6), nail);
-  n.scale.set(1, 0.35, 1.3);
-  n.position.set(0, r * 0.6, -p2 * 0.75);
-  j.add(n);
-  root.add(j);
+  root.rotation.x = -curl * 0.8;
+  const lens = [len * 0.46, len * 0.3, len * 0.24];
+  const radii = [r, r * 0.9, r * 0.8, r * 0.7];
+  let parent: Group = root;
+  for (let k = 0; k < 3; k++) {
+    const knuckle = new Mesh(new SphereGeometry(radii[k] * 1.04, 12, 8), skin);
+    parent.add(knuckle);
+    parent.add(new Mesh(taper(radii[k], radii[k + 1], lens[k]), skin));
+    const j = new Group();
+    j.position.z = -lens[k];
+    if (k < 2) j.rotation.x = -curl * (k === 0 ? 1.1 : 0.8);
+    parent.add(j);
+    parent = j;
+  }
+  // the rounded fingertip and its nail
+  const tip = new Mesh(new SphereGeometry(radii[3], 12, 8), skin);
+  tip.scale.set(1, 0.9, 1.1);
+  parent.add(tip);
+  const n = new Mesh(new SphereGeometry(radii[3] * 0.95, 10, 6), nail);
+  n.scale.set(1, 0.3, 1.5);
+  n.position.set(0, radii[3] * 0.62, lens[2] * 0.3);
+  parent.add(n);
   return root;
 }
 
@@ -50,30 +63,38 @@ export function handModel(side: 1 | -1, pose: HandPose, sleeveLen = 0.5): Group 
   const g = new Group();
   const w = 0.17;
   const palmLen = 0.19;
-  // the palm: a flattened capsule
-  const palm = new Mesh(new CapsuleGeometry(w / 2 - 0.012, palmLen - w + 0.03, 6, 14), skin);
-  palm.rotation.x = Math.PI / 2;
-  palm.scale.set(1, 1, 0.36);
+  // the palm: a flat rounded slab, a little wider at the knuckles than at the wrist
+  const palmGeo = new RoundedBoxGeometry(w, 0.06, palmLen, 4, 0.028);
+  const pos = palmGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const k = (pos.getZ(i) + palmLen / 2) / palmLen; // 0 at the knuckles, 1 at the wrist
+    pos.setX(i, pos.getX(i) * (1 - 0.14 * k));
+    pos.setY(i, pos.getY(i) * (1 + 0.15 * k) - (pos.getY(i) < 0 ? 0.004 * Math.sin(Math.PI * k) : 0));
+  }
+  palmGeo.computeVertexNormals();
+  const palm = new Mesh(palmGeo, skin);
   palm.position.z = -palmLen / 2;
   g.add(palm);
   // fingers: index, middle, ring, little
-  const x = (i: number) => side * (-0.058 + i * 0.039);
-  const lens = [0.155, 0.17, 0.16, 0.125];
-  const r = [0.0185, 0.019, 0.018, 0.0155];
+  const x = (i: number) => side * (-0.062 + i * 0.041);
+  const lens = [0.16, 0.175, 0.165, 0.13];
+  const r = [0.0205, 0.021, 0.02, 0.0175];
   const curls =
-    pose === 'point' ? [0, 1.25, 1.3, 1.3] : pose === 'bless' ? [0.04, 0.04, 0.04, 0.04] : [0.1, 0.1, 0.12, 0.14];
-  // Birkat Kohanim: two fingers together, a gap, two together
-  const splays = pose === 'bless' ? [0.07, 0.04, -0.13, -0.17] : pose === 'open' ? [0.12, 0.03, -0.05, -0.13] : [0.02, 0, -0.02, -0.04];
+    pose === 'point' ? [0, 1.25, 1.3, 1.3] : pose === 'bless' ? [0.03, 0.03, 0.03, 0.03] : [0.1, 0.1, 0.12, 0.14];
+  // Birkat Kohanim: index and middle together, a wide gap, ring and little together
+  const splays = pose === 'bless' ? [0.13, 0.13, -0.15, -0.15] : pose === 'open' ? [0.12, 0.03, -0.05, -0.13] : [0.02, 0, -0.02, -0.04];
   for (let i = 0; i < 4; i++) {
     const f = finger(lens[i], r[i], curls[i], splays[i] * side);
-    f.position.set(x(i) + (pose === 'bless' ? side * (i < 2 ? -0.006 : 0.008) : 0), 0, -palmLen + 0.012);
+    // the pairs pressed together (no gap inside a pair)
+    const pair = pose === 'bless' ? side * (i === 0 ? 0.001 : i === 1 ? -0.001 : i === 2 ? 0.001 : -0.002) : 0;
+    f.position.set(x(i) + pair, 0, -palmLen + 0.012);
     g.add(f);
   }
   // the thumb, from the inner side of the palm
-  const thumb = finger(0.12, 0.021, pose === 'point' ? 0.9 : 0.1, 0);
-  thumb.position.set(-side * (w / 2 - 0.005), -0.012, -0.05);
+  const thumb = finger(pose === 'bless' ? 0.11 : 0.12, 0.025, pose === 'point' ? 0.9 : 0.1, 0);
+  thumb.position.set(-side * (w / 2 - 0.012), -0.014, pose === 'bless' ? -0.035 : -0.05);
   if (pose === 'point') thumb.rotation.set(-0.4, side * 0.35, side * 0.6);
-  else if (pose === 'bless') thumb.rotation.set(0, side * 1.35, 0); // straight in toward the other thumb
+  else if (pose === 'bless') thumb.rotation.set(0.05, side * 1.2, 0); // out from the index finger, across to the other thumb
   else thumb.rotation.set(0, side * 0.75, side * 0.6);
   g.add(thumb);
   // wrist and sleeve (the ketonet's sleeve reached the wrist)
@@ -114,8 +135,8 @@ export function blessingHands(): Group {
     const h = handModel(side, 'bless', 1.6);
     h.rotation.order = 'ZXY';
     h.rotation.x = Math.PI / 2 - 0.1; // fingers up, palm facing out
-    h.rotation.z = side * 0.28; // the arms come up from the shoulders, out to the sides
-    h.position.x = side * 0.17;
+    h.rotation.z = side * 0.06; // the hands upright and side by side, the thumbs meeting
+    h.position.x = side * 0.155;
     g.add(h);
   }
   return g;

@@ -1,9 +1,10 @@
-import { Box3, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Vector3 } from 'three';
+import { Box3, BoxGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Vector3 } from 'three';
 import { Builder } from './builder';
 import { AZARA, PLACEMENT } from './measurements';
 import { gateDoors } from './temple';
 import { plantOlives } from './trees';
-import { ashlarTexture, pavingTexture, terrainTexture } from './textures';
+import { ashlarTexture, herodianAshlarTexture, pavingTexture, terrainTexture } from './textures';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { photo, photoRepeated } from './photoTextures';
 import type { GroundFn } from '../engine/controls';
 
@@ -81,7 +82,9 @@ export function buildSite(): Site {
 
   // --- Retaining walls (Herodian ashlar), rising above the paving, with five gates ---
   const ash = photo('large_sandstone_blocks') ?? { ...ashlarTexture(), size: 24 };
-  const wallMat = new MeshStandardMaterial({ map: ash.map, roughnessMap: ash.roughnessMap, normalMap: ash.normalMap });
+  // the outer walls: big blocks with drafted margins, as still seen in the Kotel (12 amot = 6 courses)
+  const her = { ...herodianAshlarTexture(), size: 12 };
+  const wallMat = new MeshStandardMaterial({ map: her.map, roughnessMap: her.roughnessMap, normalMap: her.normalMap });
   const b = new Builder('har-habayit');
   group.add(b.group);
   const thick = 6;
@@ -96,13 +99,13 @@ export function buildSite(): Site {
   const open = (at: number) => ({ at, width: GATE.width, bottom: 0, top: GATE.height });
   const bottom = -WALL_DEPTH - 30;
   // north and south walls run the whole width, past the corners
-  b.wall(-HALF - thick, HALF + thick, bottom, WALL_TOP, -HALF - thick, -HALF, wallMat, ash.size, G.north.map((g) => open(g.at)));
-  b.wall(-HALF - thick, HALF + thick, bottom, WALL_TOP, HALF, HALF + thick, wallMat, ash.size, G.south.map((g) => open(g.at)));
-  b.wall(-HALF - thick, -HALF, bottom, WALL_TOP, -HALF, HALF, wallMat, ash.size, G.west.map((g) => open(g.at)));
+  b.wall(-HALF - thick, HALF + thick, bottom, WALL_TOP, -HALF - thick, -HALF, wallMat, her.size, G.north.map((g) => open(g.at)));
+  b.wall(-HALF - thick, HALF + thick, bottom, WALL_TOP, HALF, HALF + thick, wallMat, her.size, G.south.map((g) => open(g.at)));
+  b.wall(-HALF - thick, -HALF, bottom, WALL_TOP, -HALF, HALF, wallMat, her.size, G.west.map((g) => open(g.at)));
   // the east wall: low above the Shushan gate
   const le = LOW_EAST.width / 2;
-  b.wall(HALF, HALF + thick, bottom, WALL_TOP, -HALF, HALF, wallMat, ash.size, [{ at: C, width: LOW_EAST.width, bottom, top: WALL_TOP }]);
-  b.wall(HALF, HALF + thick, bottom, LOW_EAST.top, C - le, C + le, wallMat, ash.size, G.east.map((g) => open(g.at)));
+  b.wall(HALF, HALF + thick, bottom, WALL_TOP, -HALF, HALF, wallMat, her.size, [{ at: C, width: LOW_EAST.width, bottom, top: WALL_TOP }]);
+  b.wall(HALF, HALF + thick, bottom, LOW_EAST.top, C - le, C + le, wallMat, her.size, G.east.map((g) => open(g.at)));
   const gates: Record<string, Object3D> = {};
   const doorMat = new MeshStandardMaterial({ color: 0xc99a4e, metalness: 1, roughness: 0.35, envMapIntensity: 1.4 });
   const addGate = (id: string, x: number, z: number, facing: '+x' | '-x' | '+z' | '-z') => {
@@ -132,8 +135,17 @@ export function buildSite(): Site {
       }
     }
     const h = STAV.roof;
-    const geo = new CylinderGeometry(STAV.radius * 0.85, STAV.radius, h, 16);
-    geo.translate(0, h / 2, 0);
+    // ASSUMPTION: each column on a square plinth with a round moulding, and a plain capital under
+    // a square abacus; one merged shape, so the colonnade stays a single draw call
+    const R = STAV.radius;
+    const part = (g: BoxGeometry | CylinderGeometry, y: number) => g.translate(0, y, 0);
+    const geo = mergeGeometries([
+      part(new BoxGeometry(2.6 * R, 0.5, 2.6 * R), 0.25),
+      part(new CylinderGeometry(R * 1.15, R * 1.25, 0.45, 12, 1, true), 0.72),
+      part(new CylinderGeometry(R * 0.85, R, h - 1.9, 12, 1, true), 0.95 + (h - 1.9) / 2),
+      part(new CylinderGeometry(R * 1.3, R * 0.85, 0.6, 12, 1, true), h - 0.95 + 0.3),
+      part(new BoxGeometry(2.8 * R, 0.4, 2.8 * R), h - 0.2),
+    ]);
     const cols = new InstancedMesh(geo, colMat, pts.length);
     const m = new Matrix4();
     pts.forEach(([x, z], i) => {
@@ -145,12 +157,30 @@ export function buildSite(): Site {
     group.add(cols);
     // the roof, open above the eastern gate so the low wall there can be seen over
     const r = depth + 1.5;
-    const roof = (x0: number, x1: number, z0: number, z1: number) => b.box(x0, x1, h, h + 1.5, z0, z1, roofMat, ash.size, false);
-    roof(-HALF, HALF, -HALF, -HALF + r);
-    roof(-HALF, HALF, HALF - r, HALF);
-    roof(-HALF, -HALF + r, -HALF + r, HALF - r);
-    roof(HALF - r, HALF, -HALF + r, C - le);
-    roof(HALF - r, HALF, C + le, HALF - r);
+    // each roof wing gets a beam (architrave) along the inner row and a cornice overhanging the court
+    const wing = (x0: number, x1: number, z0: number, z1: number, inner: '+x' | '-x' | '+z' | '-z') => {
+      b.box(x0, x1, h, h + 1.5, z0, z1, roofMat, ash.size, false);
+      const o = 0.7; // the cornice's overhang
+      const beam = 1.1; // half the architrave's width
+      if (inner === '+z') {
+        b.box(x0, x1, h - 1.2, h, -HALF + depth - beam, -HALF + depth + beam, roofMat, ash.size, false);
+        b.box(x0, x1, h + 1.5, h + 2.1, z1 - 0.5, z1 + o, roofMat, ash.size, false);
+      } else if (inner === '-z') {
+        b.box(x0, x1, h - 1.2, h, HALF - depth - beam, HALF - depth + beam, roofMat, ash.size, false);
+        b.box(x0, x1, h + 1.5, h + 2.1, z0 - o, z0 + 0.5, roofMat, ash.size, false);
+      } else if (inner === '+x') {
+        b.box(-HALF + depth - beam, -HALF + depth + beam, h - 1.2, h, z0, z1, roofMat, ash.size, false);
+        b.box(x1 - 0.5, x1 + o, h + 1.5, h + 2.1, z0, z1, roofMat, ash.size, false);
+      } else {
+        b.box(HALF - depth - beam, HALF - depth + beam, h - 1.2, h, z0, z1, roofMat, ash.size, false);
+        b.box(x0 - o, x0 + 0.5, h + 1.5, h + 2.1, z0, z1, roofMat, ash.size, false);
+      }
+    };
+    wing(-HALF, HALF, -HALF, -HALF + r, '+z');
+    wing(-HALF, HALF, HALF - r, HALF, '-z');
+    wing(-HALF, -HALF + r, -HALF + r, HALF - r, '+x');
+    wing(HALF - r, HALF, -HALF + r, C - le, '-x');
+    wing(HALF - r, HALF, C + le, HALF - r, '-x');
   }
 
   plantOlives(group, terrainHeight, HALF);
