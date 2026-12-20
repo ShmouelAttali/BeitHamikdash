@@ -32,6 +32,14 @@ export const ITEMS: Record<string, InfoEntry> = {
     },
     source: 'רמב"ם בית הבחירה ב, יד; זבחים סב ע"ב',
   },
+  rovuvah: {
+    name: { he: 'הרובה: החלון שבכבש', en: 'The Rovuvah: the Window in the Kevesh' },
+    text: {
+      he: 'חלון קטן, אמה על אמה, בצד מערב של הכבש. כשקרבן חטאת של עוף נפסל, לא שרפו אותו מיד: הניחו אותו בחלון הזה עד שתעובר צורתו, כלומר עד שיתקלקל ויעבור לילה, ורק אז הוציאו אותו לבית השריפה.',
+      en: 'A small window, one amah by one amah, in the west side of the kevesh. When a bird sin-offering (chatat ha\'of) became unfit, it was not burned right away: it was put in this window until its form spoiled, after a night had passed, and only then taken out to be burned.',
+    },
+    source: 'מידות ג, ג (מקום החלון לאורך הכבש ועומקו: הנחה)',
+  },
   nivreshet: {
     name: { he: 'הנברשת של הילני המלכה', en: "Queen Heleni's Golden Lamp" },
     text: {

@@ -191,7 +191,9 @@ export function buildVessels(L: Layout): Vessels {
       const niche = new Mesh(worldBox(ROV.depth, ROV.y1 - ROV.y0, 2 * ROV.half, 6), inside);
       niche.position.set(cx - M.kevesh.width / 2 + ROV.depth / 2, y0 + (ROV.y0 + ROV.y1) / 2, zSouth + kLen / 2 + ROV.z);
       niche.receiveShadow = true;
-      b.group.add(niche);
+      const rovuvah = item('rovuvah');
+      rovuvah.add(niche);
+      add(rovuvah);
     }
     // the top (walkable), surrounded by the karnot
     b.zone(cx - (M.base - 4) / 2, cx + (M.base - 4) / 2, cz - (M.base - 4) / 2, cz + (M.base - 4) / 2, topY);
