@@ -110,7 +110,7 @@ FIXES: dict = {
     # Shmouel's corrections (2026-12-20): habitu, Nikanor. The voice says a vowel for a silent
     # shva even with nikud; picked by ear: a yod before it (ולִיחְצוּ), or a space after it (הַגְ בַּה)
     'הביטו': 'הַבִּיטוּ', 'ניקנור': 'נִיקָנוֹר',
-    'ולחצו': 'ולִיחְצוּ', 'לחצו': 'לִיחְצוּ', 'עמדו': 'עִימְדוּ', 'ועמדו': 'ועִימְדוּ', 'הגבה': 'הַגְ בַּה',
+    'ולחצו': 'ולִח צֻ', 'לחצו': 'לִיחְצוּ', 'עמדו': 'עִימְדוּ', 'ועמדו': 'ועִימְדוּ', 'הגבה': 'הַגְ בַּה',
 }
 
 
@@ -186,6 +186,7 @@ def main() -> None:
     ap.add_argument('--prune', action='store_true')
     ap.add_argument('--force', action='store_true', help='record every line again')
     ap.add_argument('--fixed', action='store_true', help='record again the Hebrew lines that have a word from FIXES')
+    ap.add_argument('--word', action='append', help='record again the Hebrew lines that have this word (after a change to its fix)')
     ap.add_argument('--lang', choices=['he', 'en'], action='append')
     ap.add_argument('--engine', choices=['edge', 'google'], default='edge')
     a = ap.parse_args()
@@ -195,6 +196,8 @@ def main() -> None:
         d = OUT / lang
         d.mkdir(parents=True, exist_ok=True)
         def redo(t: str) -> bool:
+            if lang == 'he' and a.word and any(w in norm(t).split() for w in a.word):
+                return True
             return a.force or (a.fixed and lang == 'he' and fix_words(norm(t)) != norm(t))
         missing = [k for k, t in want.items() if redo(t) or not (d / f'{k}.mp3').exists()]
         print(f'{lang}: {len(want)} lines, {sum(len(t) for t in want.values())} chars, {len(missing)} to record')
