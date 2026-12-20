@@ -115,6 +115,51 @@ export function buildSite(o: { low?: boolean } = {}): Site {
   for (const g of G.south) addGate(g.id, g.at, HALF - 0.3, '-z');
   for (const g of G.west) addGate(g.id, -HALF + 0.3, g.at, '+x');
   for (const g of G.east) addGate(g.id, HALF - 0.3, g.at, '-x');
+
+  // Outside, the gates open high on the retaining walls, far above the valleys round about. Each
+  // gets a landing in front of it and a long stair down along the wall to the ground, so the
+  // doors don't hang in the air. ASSUMPTION: the stairs, where they run and how wide they are;
+  // the Mishnah names the gates (Middot 1:3) but not how one climbed up to them.
+  {
+    const RISE = 0.5;
+    const RUN = 0.8;
+    const LANDING = 8; // how far the landing and the stair stand out from the wall
+    const lw = GATE.width / 2 + 2; // half the landing's width along the wall
+    // (the Chulda gates in the south already have their broad stair, in jerusalem.ts)
+    const flights: { at: number; side: 'n' | 's' | 'e' | 'w'; down: 1 | -1 }[] = [
+      { at: C, side: 'e', down: 1 }, // Shushan: down toward the south, the City of David
+      { at: C, side: 'w', down: 1 }, // Kiponos
+      { at: 0, side: 'n', down: 1 }, // Tadi: east, away from the Antonia
+    ];
+    for (const f of flights) {
+      // (u: out from the wall's outer face, v: along the wall) to world (x, z)
+      const alongX = f.side === 'n' || f.side === 's';
+      const out = f.side === 'e' || f.side === 's' ? 1 : -1;
+      const face = HALF + thick;
+      const xz = (u: number, v: number): [number, number] => (alongX ? [v, out * (face + u)] : [out * (face + u), v]);
+      const rect = (u0: number, u1: number, v0: number, v1: number) => {
+        const [ax, az] = xz(u0, v0);
+        const [bx, bz] = xz(u1, v1);
+        return [Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz)] as const;
+      };
+      const groundAt = (v: number) => terrainHeight(...xz(LANDING / 2, v));
+      // the stair starts at the landing's edge and runs along the wall until it reaches the ground
+      const v0 = f.at + f.down * lw;
+      let count = Math.ceil(-groundAt(v0) / RISE);
+      for (let k = 0; k < 4; k++) count = Math.ceil(-groundAt(v0 + f.down * count * RUN) / RISE);
+      const v1 = v0 + f.down * count * RUN;
+      const base = -count * RISE;
+      let low = base;
+      for (let v = f.at - f.down * lw; Math.abs(v - v1) > 1; v += f.down) low = Math.min(low, groundAt(v));
+      const [lx0, lx1, lz0, lz1] = rect(0, LANDING, f.at - lw, f.at + lw);
+      b.box(lx0, lx1, low - 3, 0, lz0, lz1, wallMat, her.size, false);
+      b.zone(lx0, lx1, lz0, lz1, 0);
+      const [sx0, sx1, sz0, sz1] = rect(0, LANDING, v0, v1);
+      b.box(sx0, sx1, low - 3, base, sz0, sz1, wallMat, her.size, false);
+      const up = (alongX ? (f.down > 0 ? '-x' : '+x') : (f.down > 0 ? '-z' : '+z')) as '+x' | '-x' | '+z' | '-z';
+      b.steps(sx0, sx1, sz0, sz1, base, count, RISE, up, wallMat, her.size);
+    }
+  }
   const colliders: Box3[] = b.colliders;
 
   // --- The colonnade: two rows of columns along all four walls, under one roof ---
@@ -185,7 +230,11 @@ export function buildSite(o: { low?: boolean } = {}): Site {
   group.add(buildJerusalem({ low: o.low }));
   plantOlives(group, terrainHeight, HALF, outsideCity);
 
-  const ground: GroundFn = (x, z) => (Math.abs(x) <= HALF && Math.abs(z) <= HALF ? 0 : terrainHeight(x, z));
+  const ground: GroundFn = (x, z) => {
+    if (Math.abs(x) <= HALF && Math.abs(z) <= HALF) return 0;
+    const h = b.ground(x, z); // the landings and stairs outside the gates
+    return Number.isNaN(h) ? terrainHeight(x, z) : h;
+  };
 
   // Start inside the Eastern (Shushan) Gate, facing west toward where the Temple will stand.
   return { group, gates, colliders, ground, spawn: { x: 235, z: -87.5, yaw: 90 } };
