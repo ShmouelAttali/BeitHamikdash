@@ -1,7 +1,7 @@
 import {
   Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, CatmullRomCurve3, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry,
   LatheGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, PointLight,
-  SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material,
+  BackSide, ShapeUtils, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material,
 } from 'three';
 import { Builder } from './builder';
 import { worldBox } from './geometry';
@@ -167,7 +167,12 @@ export function buildVessels(L: Layout): Vessels {
     }
     // kevesh (ramp) on the south, rising northward
     const kLen = M.keveshAndMizbeach - M.base;
-    const ramp = shadowed(new Mesh(buildRamp(M.kevesh.width, kLen, topY - y0), plaster));
+    // the rovuvah: an amah-square window in the west side of the kevesh, where a bird sin-offering
+    // that became unfit was put until it spoiled (Middot 3:3). ASSUMPTION: near the foot, its sill
+    // a little above the floor, one amah deep. It is cut through the kevesh's west face as a real
+    // opening, with stone walls inside, so it reads as a hollow and not as a black plate.
+    const ROV = { z: kLen / 2 - 6.5, y0: 0.15, y1: 1.15, half: 0.5, depth: 1 };
+    const ramp = shadowed(new Mesh(buildRamp(M.kevesh.width, kLen, topY - y0, ROV), plaster));
     ramp.position.set(cx, y0, zSouth + kLen / 2);
     b.group.add(ramp);
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth, zSouth + kLen, (_x, z) => y0 + ((zSouth + kLen - z) / kLen) * (topY - y0));
@@ -177,13 +182,16 @@ export function buildVessels(L: Layout): Vessels {
     const AIR = 0.12;
     b.box(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, topY - 0.9, topY, zSouth - 2 + AIR, zSouth, plaster, 6, false);
     b.zone(cx - M.kevesh.width / 2, cx + M.kevesh.width / 2, zSouth - 2, zSouth, topY);
-    // the rovuvah: an amah-square window in the west side of the kevesh, where a bird sin-offering
-    // that became unfit was put until it spoiled (Middot 3:3; Rambam 2:14). ASSUMPTION: near the foot.
     {
-      const lx = cx - M.kevesh.width / 2;
-      const lz = zSouth + kLen - 6.5;
-      const lip = new MeshStandardMaterial({ color: 0x2a231d, roughness: 1 });
-      b.box(lx - 0.04, lx + 0.02, y0 + 0.15, y0 + 1.15, lz - 0.5, lz + 0.5, lip, 1, false);
+      // the inside of the rovuvah: the walls of a one-amah box, seen from within (BackSide), so its
+      // open west face is the hole cut in the kevesh. The stone is a little darker, as in a hollow.
+      const inside = plaster.clone();
+      inside.side = BackSide;
+      inside.color.setHex(0x8f857c);
+      const niche = new Mesh(worldBox(ROV.depth, ROV.y1 - ROV.y0, 2 * ROV.half, 6), inside);
+      niche.position.set(cx - M.kevesh.width / 2 + ROV.depth / 2, y0 + (ROV.y0 + ROV.y1) / 2, zSouth + kLen / 2 + ROV.z);
+      niche.receiveShadow = true;
+      b.group.add(niche);
     }
     // the top (walkable), surrounded by the karnot
     b.zone(cx - (M.base - 4) / 2, cx + (M.base - 4) / 2, cz - (M.base - 4) / 2, cz + (M.base - 4) / 2, topY);
@@ -956,25 +964,42 @@ export function buildVessels(L: Layout): Vessels {
   return { group: b.group, builder: b, items, points };
 }
 
-function buildRamp(w: number, len: number, h: number): BufferGeometry {
+/** A hole cut in the ramp's west side, in the ramp's local units: centred at `z`, from `y0` to `y1`. */
+interface RampHole { z: number; y0: number; y1: number; half: number }
+
+function buildRamp(w: number, len: number, h: number, hole?: RampHole): BufferGeometry {
   const x = w / 2;
   const l = len / 2;
   // Ramp rises toward -Z: low end at +l, high end at -l.
-  const tri = [
+  const tri: number[][] = [
     // slope
     [-x, 0, l], [x, 0, l], [x, h, -l], [-x, 0, l], [x, h, -l], [-x, h, -l],
-    // west side
-    [-x, 0, l], [-x, h, -l], [-x, 0, -l],
     // east side
     [x, 0, l], [x, 0, -l], [x, h, -l],
-  ].flat();
+  ];
+  // west side: the triangle (z, y) = (l, 0), (-l, h), (-l, 0), less the hole
+  const outline = [new Vector2(l, 0), new Vector2(-l, 0), new Vector2(-l, h)];
+  const holes = hole
+    ? [[
+      new Vector2(hole.z - hole.half, hole.y0), new Vector2(hole.z - hole.half, hole.y1),
+      new Vector2(hole.z + hole.half, hole.y1), new Vector2(hole.z + hole.half, hole.y0),
+    ]]
+    : [];
+  const pts = [...outline, ...holes.flat()];
+  for (const f of ShapeUtils.triangulateShape(outline, holes)) {
+    const [a, b, c] = f.map((i) => [-x, pts[i].y, pts[i].x]);
+    // face west (-X): the cross product's x is the sign of the turn in (z, y)
+    const turn = (b[2] - a[2]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[2] - a[2]);
+    tri.push(...(turn > 0 ? [a, b, c] : [a, c, b]));
+  }
+  const flat = tri.flat();
   const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(tri, 3));
+  g.setAttribute('position', new Float32BufferAttribute(flat, 3));
   // planar UVs in world units (6 amot per texture tile)
   const uv: number[] = [];
-  for (let i = 0; i < tri.length; i += 3) {
-    const side = i >= 18 * 1; // after the 6 slope vertices
-    uv.push(side ? tri[i + 2] / 6 : tri[i] / 6, side ? tri[i + 1] / 6 : tri[i + 2] / 6);
+  for (let i = 0; i < flat.length; i += 3) {
+    const side = i >= 18; // after the 6 slope vertices
+    uv.push(side ? flat[i + 2] / 6 : flat[i] / 6, side ? flat[i + 1] / 6 : flat[i + 2] / 6);
   }
   g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
