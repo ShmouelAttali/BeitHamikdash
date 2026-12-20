@@ -9,6 +9,7 @@ import { lambModel } from '../world/animals';
 import { hasModel, model, walkCycle } from '../world/models';
 import { addPerson, Person, type Dress } from '../world/people';
 import { MIZBEACH as M } from '../world/measurements';
+import { charcoal } from './ash';
 import { bloodMark, liquid } from './blood';
 import { bundleModel, mizrakModel } from './models';
 import type { MoreKit } from './more-steps';
@@ -371,7 +372,13 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       if (mat.map) mat.color.setHex(0xffd27a);
       mesh.material = mat;
     });
-    m.getObjectByName('coals')!.visible = true;
+    // real coals, black with glowing embers, as on the Mizbeach (ash.ts)
+    const coals = m.getObjectByName('coals')!;
+    coals.clear();
+    const lumps = charcoal(0.2, 0.2, 26, 12, 0.05);
+    lumps.position.y = 0.05;
+    coals.add(lumps);
+    coals.visible = true;
     return m;
   };
   const leftMachta = goldMachta();
@@ -379,7 +386,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   leftKaf.getObjectByName('ketoret')!.visible = false;
   leftMachta.visible = leftKaf.visible = false;
   leftMachta.position.set(evenTop.x + 1.2, evenTop.y + 0.02, Lo.C);
-  leftMachta.rotation.y = Math.PI; // its handle toward the door, east
+  leftMachta.rotation.y = 0; // its handle toward the door, east
   leftKaf.position.set(evenTop.x + 1.6, evenTop.y + 0.02, Lo.C + 0.9);
   props.add(leftMachta, leftKaf);
   // the smoke of the ketoret filling the house
@@ -849,8 +856,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         // Mizbeach (Rambam 2:5), not for this machta.
         const machta = goldMachta();
         machta.getObjectByName('coals')!.visible = false;
-        machta.rotation.y = Math.PI / 2;
-        c.carry(machta, { position: new Vector3(0.25, -0.5, -0.9) });
+        machta.rotation.y = -Math.PI / 2; // held by the handle, the pan ahead
+        c.carry(machta, { position: new Vector3(0.25, -0.5, -1.25) });
         const coals = c.spot(k.second.x, k.topY, k.second.z, [2, 2, 2]);
         await c.press(coals, L('לחתות גחלים במחתה של זהב', 'Scoop coals into the golden machta'), L('קחו את מחתת הזהב, עלו בכבש אל המערכה השנייה, בצד המערבי של המזבח, וחתו ממנה גחלים', 'With the golden machta, walk up the kevesh to the second ma\'arachah, on the west side of the Mizbeach, and scoop coals from it'), { where: k.secondSpot, range: 8, look: k.second.clone().setY(k.topY + 0.6) });
         machta.getObjectByName('coals')!.visible = true;
@@ -860,7 +867,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         c.drop();
         const onRovad = goldMachta();
         onRovad.position.set(rovad.x - 1, rovad.y + 0.02, rovad.z);
-        onRovad.rotation.y = Math.PI;
+        onRovad.rotation.y = 0; // handle east, toward you
         props.add(onRovad);
         c.onEnd(() => onRovad.removeFromParent());
         c.chime(0.2, 'place');
@@ -892,11 +899,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         onRovad.removeFromParent();
         const both = new Group();
         const mR = goldMachta();
-        mR.position.set(0.32, -0.55, -0.9);
-        mR.rotation.y = Math.PI / 2;
+        mR.position.set(0.32, -0.55, -1.25);
+        mR.rotation.y = -Math.PI / 2; // held by the handles, the pans ahead
         const kL = kafModel();
-        kL.position.set(-0.36, -0.5, -0.8);
-        kL.rotation.y = Math.PI / 2;
+        kL.position.set(-0.36, -0.5, -1.0);
+        kL.rotation.y = -Math.PI / 2;
         both.add(mR, kL);
         c.carry(both, { position: new Vector3(0, 0, 0) });
         c.say(L('🔥 המחתה בימין, כי היא כבדה וחמה, והכף בשמאל', '🔥 The machta in your right hand, as it is heavy and hot, and the kaf in your left'), 'note');
@@ -1267,12 +1274,12 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         const both = new Group();
         const mR = goldMachta();
         mR.getObjectByName('coals')!.visible = false;
-        mR.position.set(0.32, -0.55, -0.9);
-        mR.rotation.y = Math.PI / 2;
+        mR.position.set(0.32, -0.55, -1.25);
+        mR.rotation.y = -Math.PI / 2; // held by the handles, the pans ahead
         const kL = kafModel();
         kL.getObjectByName('ketoret')!.visible = false;
-        kL.position.set(-0.36, -0.5, -0.8);
-        kL.rotation.y = Math.PI / 2;
+        kL.position.set(-0.36, -0.5, -1.0);
+        kL.rotation.y = -Math.PI / 2;
         both.add(mR, kL);
         c.carry(both, { position: new Vector3(0, 0, 0) });
         c.chime(0.2, 'take');
