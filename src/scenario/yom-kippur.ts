@@ -1,6 +1,6 @@
 import {
   Box3, BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry,
-  SphereGeometry, Sprite, SpriteMaterial, TorusGeometry, Vector3,
+  SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3,
 } from 'three';
 import type { Label } from '../engine/interact';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
@@ -299,8 +299,41 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   };
   // the kalpi of wood with the two golden lots (Yoma 3:9; 4:1)
   const kalpi = new Group();
-  const lotHashem = new Mesh(new BoxGeometry(0.03, 0.22, 0.32), goldMat);
-  const lotAzazel = new Mesh(new BoxGeometry(0.03, 0.22, 0.32), goldMat);
+  // each lot is written on: one "לה'", the other "לעזאזל" (Yoma 4:1)
+  const lotFace = (text: string): MeshStandardMaterial => {
+    const cv = document.createElement('canvas');
+    cv.width = 320;
+    cv.height = 220;
+    const font = `bold ${text.length > 4 ? 84 : 110}px "Frank Ruhl Libre", serif`;
+    const map = new CanvasTexture(cv);
+    map.colorSpace = SRGBColorSpace;
+    const draw = () => {
+      const g = cv.getContext('2d')!;
+      g.fillStyle = '#c9a03e';
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.strokeStyle = '#7a5a14';
+      g.lineWidth = 8;
+      g.strokeRect(10, 10, cv.width - 20, cv.height - 20);
+      g.fillStyle = '#3a2806';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.direction = 'rtl';
+      g.font = font;
+      g.fillText(text, cv.width / 2, cv.height / 2 + 6);
+      map.needsUpdate = true;
+    };
+    draw();
+    // the page's Hebrew font may still be loading: draw again once it is there
+    document.fonts?.load(font, text).then(draw, () => undefined);
+    return new MeshStandardMaterial({ map, metalness: 0.6, roughness: 0.45 });
+  };
+  // BoxGeometry faces: +x, -x, +y, -y, +z, -z; the writing on both broad faces
+  const lot = (text: string) => {
+    const face = lotFace(text);
+    return new Mesh(new BoxGeometry(0.03, 0.22, 0.32), [face, face, goldMat, goldMat, goldMat, goldMat]);
+  };
+  const lotHashem = lot("לה'");
+  const lotAzazel = lot('לעזאזל');
   {
     const wood = new MeshStandardMaterial({ color: 0x7a5434, roughness: 0.85 });
     const b = new Mesh(new BoxGeometry(0.7, 1.0, 0.7), wood);
