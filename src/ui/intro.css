@@ -87,8 +87,13 @@ body.intro-on .intro { pointer-events: auto; cursor: pointer; }
 .intro .veil { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity .35s ease; pointer-events: none; z-index: 2; }
 .intro .veil.on { opacity: 1; transition: none; }
 
-/* the loading screen: the music can be turned on before the flight starts */
-#loading .sound-hint { font-size: 15px; color: #f3d27a; opacity: .85; cursor: pointer; }
+/* the loading screen's last step: "enter" (the tap that lets the music play) */
+#loading .enter {
+  margin-top: 8px; padding: 14px 40px; border-radius: 999px; border: none; cursor: pointer;
+  background: linear-gradient(180deg, #f3d27a, #c9922f); color: #2a1c0c; font: 700 clamp(18px, 2.6vw, 24px)/1 'Frank Ruhl Libre', 'Segoe UI', serif;
+  box-shadow: 0 6px 24px rgba(0,0,0,.45), 0 0 30px rgba(231,185,90,.25); animation: intro-pulse 2.4s ease-in-out infinite;
+}
+#loading.gate { cursor: pointer; }
 
 /* the scenario cards' title in the same lettering as the opening's */
 .overlay h1 { font-family: 'Frank Ruhl Libre', 'Times New Roman', serif; font-weight: 800; }

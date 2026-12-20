@@ -53,6 +53,42 @@ export function nextPaint(): Promise<void> {
   return new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 }
 
+/**
+ * Everything is ready, but the browser holds sound back until a tap: end the loading screen
+ * with an "enter" button. Any tap, click or key goes in; `onTap` runs inside it (to unlock sound).
+ */
+export function loadGate(onTap: () => void): Promise<void> {
+  for (const k of Object.keys(frac) as LoadStep[]) frac[k] = 1;
+  paint();
+  if (!root) return Promise.resolve();
+  root.querySelector('.bar')?.remove();
+  pct?.remove();
+  status?.remove();
+  const btn = document.createElement('button');
+  btn.className = 'enter';
+  btn.type = 'button';
+  btn.textContent = lang() === 'he' ? '▶ כניסה למקדש' : '▶ Enter the Mikdash';
+  root.appendChild(btn);
+  root.classList.add('gate');
+  btn.focus();
+  return new Promise((resolve) => {
+    const go = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      root.removeEventListener('click', go);
+      removeEventListener('keydown', key, true);
+      onTap();
+      btn.remove();
+      resolve();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (!['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) go(e);
+    };
+    root.addEventListener('click', go);
+    addEventListener('keydown', key, true);
+  });
+}
+
 /** Everything is ready: fill the bar and fade the screen away (the title screen is underneath). */
 export function loadDone(): void {
   for (const k of Object.keys(frac) as LoadStep[]) frac[k] = 1;
