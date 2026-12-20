@@ -158,15 +158,16 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
 }
 
 /**
- * A Kohen walks down to the mikveh, goes all the way under, comes up, climbs back and stands a
- * while at the top, then goes again. Returns the per-frame step.
+ * A Kohen walks down to the edge of the mikveh, stands there a while facing the water, climbs
+ * back and stands a while at the top, then goes again. He never walks into the water in his
+ * clothes. Returns the per-frame step.
  */
 function immersing(p: Person, path: [number, number][], dipAt: number, ground: (x: number, z: number) => number): (dt: number) => void {
   p.ground = ground;
   p.speed = 2.6;
   let leg = -1; // walking to path[leg]; -1 = waiting at the top
   let wait = 3;
-  let dip = 0; // seconds into the immersion
+  let edge = 0; // seconds left standing at the pool's edge
   const next = () => {
     leg++;
     if (leg >= path.length) {
@@ -176,8 +177,10 @@ function immersing(p: Person, path: [number, number][], dipAt: number, ground: (
       return;
     }
     void p.walkTo(path[leg][0], path[leg][1]).then(() => {
-      if (leg === dipAt) dip = 0.001;
-      else next();
+      if (leg === dipAt) {
+        p.face(0); // facing east, to the water
+        edge = 5;
+      } else next();
     });
   };
   return (dt) => {
@@ -186,17 +189,9 @@ function immersing(p: Person, path: [number, number][], dipAt: number, ground: (
       if (wait <= 0) next();
       return;
     }
-    if (dip > 0) {
-      // down under the water and up again: 1.2 amot lower for a moment
-      dip += dt;
-      const g = ground(p.root.position.x, p.root.position.z);
-      const d = dip < 1 ? dip : dip < 2.2 ? 1 : Math.max(0, 3.2 - dip);
-      p.root.position.y = g - 1.2 * Math.sin((Math.min(d, 1) * Math.PI) / 2);
-      if (dip > 3.2) {
-        dip = 0;
-        p.root.position.y = g;
-        next();
-      }
+    if (edge > 0) {
+      edge -= dt;
+      if (edge <= 0) next();
     }
   };
 }

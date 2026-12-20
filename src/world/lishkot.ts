@@ -545,14 +545,14 @@ export function buildLishkot(L: Layout): Lishkot {
           f.userData.fx = { type: 'flame', size: 0.25 };
           sub.add(f);
         }
-        // a Kohen goes down, immerses, comes up and goes back to the fire (workers.ts)
+        // a Kohen goes down to the edge of the mikveh, stands there a while, comes up and goes back to the fire (workers.ts)
         const pmz = (pz0 + pz1) / 2;
         const w = worker(sub, 'tevilah', hx0 + 5, fl, hz1 + 1, 0);
         w.userData.worker.path = [
-          [hx0 + 1.5, hz1 + 0.8], [hx0 + 1.5, hz0 + 0.7], [hx0 + 4, hz0 + 1.1], [hx0 + 4.2, pmz], [px0 + 4.4, pmz],
-          [hx0 + 4.2, pmz], [hx0 + 4, hz0 + 1.1], [hx0 + 1.5, hz0 + 0.7], [hx0 + 1.5, hz1 + 0.8], [hx0 + 5, hz1 + 1],
+          [hx0 + 1.5, hz1 + 0.8], [hx0 + 1.5, hz0 + 0.7], [hx0 + 4, hz0 + 1.1], [px0 - 0.6, pmz],
+          [hx0 + 4, hz0 + 1.1], [hx0 + 1.5, hz0 + 0.7], [hx0 + 1.5, hz1 + 0.8], [hx0 + 5, hz1 + 1],
         ];
-        w.userData.worker.dipAt = 4;
+        w.userData.worker.dipAt = 3; // he stops at the pool's edge (he does not walk in dressed)
       }
     }
     // the pin lands inside the hall, facing the fire
