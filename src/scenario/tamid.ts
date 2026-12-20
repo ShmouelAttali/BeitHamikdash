@@ -509,12 +509,14 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const tamidRunning = () => document.body.classList.contains('tamid-on');
   /** A payis: everyone holds out a finger, the memuneh picks a number and counts round the circle. */
   const payis = async (c: Ctx, won: Label) => {
-    await c.go(gazit, L('לכו אל לשכת הגזית, למקום הפייס', 'Walk to Lishkat HaGazit, to the payis'), 4);
-    // the Kohanim of the beit av stand round in a circle, the memuneh in the middle
-    const me = life.eye;
-    const away = Math.hypot(me.x - gazit.x, me.z - gazit.z) > 1 ? me : { x: gazit.x + 3, z: gazit.z };
+    // the Kohanim of the beit av are standing round in a circle already, the memuneh in the
+    // middle, with a gap on the side you come from
+    const me = life.eye.clone();
+    const d = Math.hypot(me.x - gazit.x, me.z - gazit.z);
+    const away = d > 1 ? { x: gazit.x + ((me.x - gazit.x) / d) * 3.6, z: gazit.z + ((me.z - gazit.z) / d) * 3.6 } : { x: gazit.x + 3, z: gazit.z };
     const circle = helpers.payisCircle(gazit.x, gazit.z, away.x, away.z);
     c.onEnd(() => circle.remove());
+    await c.go(gazit, L('לכו אל לשכת הגזית, למקום הפייס', 'Walk to Lishkat HaGazit, to the payis'), 4);
     const s = c.spot(gazit.x, gazit.y, gazit.z, [3, 4, 3]);
     await c.press(s, L('הוציאו אצבע', 'Hold out a finger'), L('עומדים במעגל. הביטו באמצע ולחצו E כדי להוציא אצבע', 'Stand in the circle. Look at the middle and press E to hold out a finger'), { where: gazit });
     const hand = payisHand();

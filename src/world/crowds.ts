@@ -35,6 +35,11 @@ export interface Crowds {
   update(dt: number): void;
   /** Free spots the player should keep clear: none of the crowds stand there. */
   colliders: Box3[];
+  /**
+   * A festival day (Yom Kippur): the courts full. All Israel in Ezrat Yisrael, not only the
+   * Ma'amad, and Ezrat Nashim crowded with men and women (Yoma 6:2; 7:1). Built the first time.
+   */
+  festival(on: boolean): void;
 }
 
 export function buildCrowds(L: Layout, ground: (x: number, z: number) => number, o: { low?: boolean; avoid?: { x: number; z: number; r: number }[]; solid?: Box3[] } = {}): Crowds {
@@ -266,6 +271,44 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     colliders.push(new Box3(new Vector3(p.x - 0.5, p.y, p.z - 0.5), new Vector3(p.x + 0.5, p.y + 3, p.z + 0.5)));
   }
 
+  // --- a festival day: built when first asked for (see festival) ---
+  let feast: Crowd[] | null = null;
+  const buildFeast = (): Crowd[] => {
+    const fr = seeded(17);
+    // Ezrat Yisrael from wall to Duchan, in loose rows, the way from the Nikanor Gate kept clear
+    const fy: Place[] = [];
+    const fyKeep = (_x: number, z: number) => !(z > L.C - 1 && z < L.C + 15) && Math.abs(z - L.C) < 34;
+    for (let dx = 4.4; dx <= 10.2; dx += 1.45) {
+      for (let z = L.C - 33 + (dx * 7) % 1.3; z <= L.C + 33; z += 1.45) {
+        if (fr() > thin * 0.85) continue;
+        const x = L.xYisrael + dx + (fr() - 0.5) * 0.4;
+        const pz = z + (fr() - 0.5) * 0.5;
+        if (!fyKeep(x, pz) || !free(x, pz)) continue;
+        fy.push(at(x, pz, 180 + (fr() - 0.5) * 30, 'yisrael', undefined, LEVELS.ezratYisrael));
+      }
+    }
+    // Ezrat Nashim: everyone facing west, toward the Nikanor Gate and the Heichal, in many rows;
+    // a way kept open from the eastern gate to the steps, and room round the place of the reading
+    const fn: Place[] = [];
+    const fnKeep = (x: number, z: number) => Math.abs(z - L.C) > 6.5 && !((x < L.ENW + ch || x > L.ENE - ch) && (z < L.ZN + ch || z > L.ZS - ch));
+    for (let x = L.ENW + 5; x <= L.ENE - 6; x += 1.7) {
+      for (let z = L.ZN + 6; z <= L.ZS - 6; z += 1.7) {
+        if (fr() > thin * 0.6) continue;
+        const px = x + (fr() - 0.5) * 0.8;
+        const pz = z + (fr() - 0.5) * 0.8;
+        if (!fnKeep(px, pz) || !free(px, pz, LEVELS.ezratNashim) || en.some((q) => Math.hypot(q.x - px, q.z - pz) < 1.2)) continue;
+        fn.push(at(px, pz, 180 + (fr() - 0.5) * 40, 'yisrael', undefined, LEVELS.ezratNashim));
+      }
+    }
+    // men and women, each in their own blocks
+    fn.forEach((q) => {
+      if (Math.floor((q.z - L.ZN) / 12) % 3 === 1) q.look = 'yisrael-woman';
+    });
+    const made = [new Crowd('festival-yisrael', fy, ['bow'], 21), new Crowd('festival-nashim', fn, ['bow'], 23)];
+    for (const c of made) group.add(c.group);
+    return made;
+  };
+
   // everyone in the courts bows when the people bow, the Kohanim too (the Levi'im go on singing)
   const people = [ezratYisrael, ezratNashim, kohanim];
   let bowing = 0;
@@ -282,6 +325,18 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     bowFor(seconds) {
       this.bow(true);
       bowing = seconds;
+    },
+    festival(on) {
+      if (on && !feast) feast = buildFeast();
+      if (!feast) return;
+      for (const c of feast) {
+        c.group.visible = on;
+        const i = people.indexOf(c);
+        if (on && i < 0) people.push(c);
+        if (!on && i >= 0) people.splice(i, 1);
+      }
+      // the Ma'amad's rows are inside the full court
+      ezratYisrael.group.visible = !on;
     },
     play(on) {
       leviim.setPose(on ? 'play' : null);
@@ -304,6 +359,11 @@ let current: Crowds | null = null;
 /** The people bow down (if there are crowds), e.g. at the trumpets in the Shir shel Yom (Tamid 7:3). */
 export function bowDown(seconds = 4): void {
   current?.bowFor(seconds);
+}
+
+/** The courts full, as on a festival (Yom Kippur), or back to an ordinary day. */
+export function festivalCrowd(on: boolean): void {
+  current?.festival(on);
 }
 
 /** The Levi'im take up their instruments and play, or put them down (for a song with no recording, e.g. Haazinu). */

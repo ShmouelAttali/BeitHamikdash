@@ -5,13 +5,14 @@ import {
 import { cinema, type Shot } from '../engine/cinema';
 import type { Label } from '../engine/interact';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
-import { bowDown } from '../world/crowds';
+import { bowDown, festivalCrowd } from '../world/crowds';
 import { lambModel } from '../world/animals';
 import { hasModel, model, walkCycle } from '../world/models';
 import { addPerson, Person, type Dress } from '../world/people';
 import { MIZBEACH as M } from '../world/measurements';
 import { charcoal } from './ash';
 import { handModel } from './hands';
+import { seferTorah } from './sefer-torah';
 import { bloodMark, liquid } from './blood';
 import { bundleModel, mizrakModel } from './models';
 import type { MoreKit } from './more-steps';
@@ -211,15 +212,18 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     life.scene.add(p.root);
     return p;
   };
-  /** People standing in a row `d` amot in front of the player, facing them. */
-  const before = (n: number, d: number, dress: Dress, seed: number): Person[] => {
-    const eye = life.eye;
-    const f = life.tools.hands.getWorldDirection(new Vector3()).negate().setY(0).normalize();
+  /**
+   * People already waiting at `at` before you come: a row `d` amot in front of where you will
+   * stand (the way the spot faces), facing that place.
+   */
+  const waitingAt = (at: Spot, n: number, d: number, dress: Dress, seed: number): Person[] => {
+    const yaw = ((at.yaw ?? 0) * Math.PI) / 180;
+    const f = new Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); // 0 = north, 90 = west
     const side = new Vector3(-f.z, 0, f.x);
     return Array.from({ length: n }, (_, i) => {
       const o = (i - (n - 1) / 2) * 1.5;
-      const p = person(dress, eye.x + f.x * d + side.x * o, eye.z + f.z * d + side.z * o, 0, seed + i);
-      p.faceTowards(eye.x, eye.z);
+      const p = person(dress, at.x + f.x * d + side.x * o, at.z + f.z * d + side.z * o, 0, seed + i);
+      p.faceTowards(at.x, at.z);
       return p;
     });
   };
@@ -657,6 +661,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     void cinema.play(orbit(at, 4.6, 0.5, a0 + 1.0, a0 + 0.35, 3), Infinity);
     await c.sleep(2800);
     const dark = veil(c, text, 1600, icon);
+    dark.catch(() => undefined); // skipped while dark: the step's own await reports it
     await c.sleep(1300);
     fig.remove();
     fig = kohenGadol(to, me.x, y, me.z, me.yaw);
@@ -719,11 +724,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const tevilah = (n: number, from: 'chol' | 'gold' | 'white', to: 'gold' | 'white'): ((c: Ctx) => Promise<void>) => async (c) => {
     const first = from === 'chol';
     const at = first ? S(mikveh.x, mikveh.z, 0) : roof;
-    if (first) {
-      await c.go(at, L('לכו אל המקווה שבפינה הצפונית-מערבית של בית המוקד. הטבילה הראשונה אפשר גם מחוץ לעזרה', 'Go to the mikveh in the north-west corner of Beit HaMoked. The first immersion may also be outside the Azara'), 3.5);
-    } else {
-      await c.go(at, L('עלו במדרגות שבלשכת המדיחין, בדרום העזרה, אל גג בית הפרוה. שם הבריכה של הכהן הגדול', 'Climb the stair in Lishkat HaMedichin, on the south side of the Azara, to the roof of Beit HaParvah. The Kohen Gadol\'s pool is there'), 3.5);
-    }
+    // the Kohen with the kiton is waiting there already
     const kohen = person('kohen', at.x + 1.2, at.z + 2.4, -90, 300 + n);
     kohen.faceTowards(at.x, at.z);
     kohen.holdUp();
@@ -732,6 +733,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     life.scene.add(kiton);
     kohen.held = kiton;
     c.onEnd(() => kohen.remove());
+    if (first) {
+      await c.go(at, L('לכו אל המקווה שבפינה הצפונית-מערבית של בית המוקד. הטבילה הראשונה אפשר גם מחוץ לעזרה', 'Go to the mikveh in the north-west corner of Beit HaMoked. The first immersion may also be outside the Azara'), 3.5);
+    } else {
+      await c.go(at, L('עלו במדרגות שבלשכת המדיחין, בדרום העזרה, אל גג בית הפרוה. שם הבריכה של הכהן הגדול', 'Climb the stair in Lishkat HaMedichin, on the south side of the Azara, to the roof of Beit HaParvah. The Kohen Gadol\'s pool is there'), 3.5);
+    }
     if (!first) await kiddush(c, kohen, at, true);
     // the sheet is spread between him and the people (Yoma 3:4)
     if (first) putSadin(at.x - 2.2, at.z, 'z', at.y);
@@ -858,9 +864,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: CHOL,
       serve: async (c) => {
         k.resetMorning();
-        await c.go(oathSpot, L('אתם הכהן הגדול. זקני הכהונה מחכים לכם בבית אבטינס, בדרום העזרה, שם מכינים את הקטורת', 'You are the Kohen Gadol. The elders of the Kehunah wait for you in Beit Avtinas, on the south side of the Azara, where the ketoret is made'), 4);
-        const elders = before(3, 3, 'kohen', 410);
+        const elders = waitingAt(oathSpot, 3, 3, 'kohen', 410);
         c.onEnd(() => elders.forEach((e) => e.remove()));
+        await c.go(oathSpot, L('אתם הכהן הגדול. זקני הכהונה מחכים לכם בבית אבטינס, בדרום העזרה, שם מכינים את הקטורת', 'You are the Kohen Gadol. The elders of the Kehunah wait for you in Beit Avtinas, on the south side of the Azara, where the ketoret is made'), 4);
         await c.talk([
           elder(L('"אישי כהן גדול! אנו שלוחי בית דין, ואתה שלוחנו ושליח בית דין."', '"My master, Kohen Gadol! We are the messengers of the Beit Din, and you are our messenger and the messenger of the Beit Din."')),
           elder(L('"משביעין אנו עליך במי ששיכן שמו בבית הזה, שלא תשנה דבר מכל מה שאמרנו לך."', '"We make you swear by the One who made His Name dwell in this House, that you will not change anything of all that we told you."')),
@@ -881,9 +887,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       source: L('יומא א, ו–ח; ב, ב; רמב"ם עבודת יום הכיפורים א, ז–ח; ב, ה', 'Yoma 1:6–8; 2:2; Rambam Avodat Yom HaKippurim 1:7–8; 2:5'),
       garments: CHOL,
       serve: async (c) => {
-        await c.go(eitzSpot, L('הלילה יורד. חזרו ללשכת הכהן הגדול, לשכת העץ שבצפון העזרה', 'Night falls. Go back to the Kohen Gadol\'s chamber, Lishkat HaEitz, on the north side of the Azara'), 4);
-        const young = before(2, 2.6, 'kohen', 430);
+        const young = waitingAt(eitzSpot, 2, 2.6, 'kohen', 430);
         c.onEnd(() => young.forEach((p) => p.remove()));
+        await c.go(eitzSpot, L('הלילה יורד. חזרו ללשכת הכהן הגדול, לשכת העץ שבצפון העזרה', 'Night falls. Go back to the Kohen Gadol\'s chamber, Lishkat HaEitz, on the north side of the Azara'), 4);
         await c.talk([
           { who: L('תלמיד חכם', 'A scholar'), icon: '📖', text: L('"נקרא לפניך בספר דניאל, באיוב ובעזרא, כדי שלא תירדם…"', '"We will read before you from Daniel, Iyov and Ezra, so you don\'t fall asleep…"') },
         ]);
@@ -1097,6 +1103,10 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       source: L('רמב"ם עבודת יום הכיפורים ד, א; יומא ד, ב–ג', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 4:2–3'),
       garments: WHITE,
       serve: async (c) => {
+        // the Kohen who will stir the blood is waiting on the Ulam's steps already
+        const stirrer = person('kohen', stirAt.x, stirAt.z, 0, 460);
+        stirrer.faceTowards(parSpot.x, parSpot.z);
+        c.onEnd(() => stirrer.remove());
         par.place(parAt.x, parAt.z, -90);
         await vidui(
           c,
@@ -1107,9 +1117,6 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         );
         await slaughter(c, par, parAt, -90, L('עכשיו שחטו את הפר: הביטו בו ולחצו E', 'Now slaughter the par: look at it and press E'));
         const mizrak = holdMizrak(c);
-        const stirrer = person('kohen', stirAt.x, stirAt.z, 0, 460);
-        stirrer.faceTowards(parSpot.x, parSpot.z);
-        c.onEnd(() => stirrer.remove());
         const at = S(stirAt.x + 2.2, stirAt.z, 90, y0);
         await c.press(stirrer.root, L('לתת את הדם לכהן הממרס', 'Give the blood to the stirring Kohen'), L('תנו את המזרק לכהן שעומד על הרובד הרביעי של מדרגות האולם', 'Give the mizrak to the Kohen standing on the fourth row of the Ulam\'s steps'), { where: at, range: 6, hit: [1.6, 3.4, 1.6] });
         c.drop();
@@ -1382,6 +1389,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       serve: async (c) => {
         seirB.place(gateAt.x, gateAt.z, 180);
         seirB.ribbon.visible = true;
+        // the man who will lead it to the desert waits by the gate already
+        const iti = person('kohen', gateAt.x + 1.5, gateAt.z - 1.2, 180, 480);
+        c.onEnd(() => iti.remove());
         const at = S(gateAt.x - 2.6, gateAt.z, -90, y0);
         await vidui(
           c,
@@ -1390,8 +1400,6 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
           L('לכו אל השעיר המשתלח, ליד שער ניקנור. הביטו בראשו ולחצו E', 'Go to the goat to be sent away, by the Nikanor Gate. Look at its head and press E'),
           L('"אָנָּא הַשֵּׁם, חָטְאוּ עָווּ פָּשְׁעוּ לְפָנֶיךָ עַמְּךָ בֵּית יִשְׂרָאֵל. אָנָּא הַשֵּׁם, כַּפֶּר נָא לַחֲטָאִים וְלַעֲוֹנוֹת וְלַפְּשָׁעִים שֶׁחָטְאוּ וְשֶׁעָווּ וְשֶׁפָּשְׁעוּ לְפָנֶיךָ עַמְּךָ בֵּית יִשְׂרָאֵל, כַּכָּתוּב בְּתוֹרַת מֹשֶׁה עַבְדֶּךָ: כִּי בַיּוֹם הַזֶּה יְכַפֵּר עֲלֵיכֶם…"', '"Please, Hashem, Your people the house of Israel have sinned, done wrong and rebelled before You. Please, Hashem, forgive the sins, wrongs and rebellions that Your people the house of Israel have done before You, as it is written in the Torah of Moshe Your servant: For on this day He will atone for you…"'),
         );
-        const iti = person('kohen', gateAt.x + 1.5, gateAt.z - 1.2, 180, 480);
-        c.onEnd(() => iti.remove());
         await c.press(iti.root, L('למסור את השעיר', 'Hand over the goat'), L('מסרו את השעיר לאיש העתי, שיוליך אותו אל המדבר', 'Hand the goat to the man who will lead it to the desert'), { where: at, range: 7, hit: [1.6, 3.4, 1.6] });
         // out through the gate, Ezrat Nashim and its eastern gate
         const out = Lo.ENE + 4;
@@ -1414,17 +1422,20 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: WHITE,
       serve: async (c) => {
         k.tableParts.visible = true;
+        // the Kohanim who will carry the par and the goat out are waiting by the table
+        const carriers = [0, 1].map((i) => person('kohen', P.partsTable.x + 2 + i * 1.4, P.partsTable.z - 2, 0, 490 + i));
+        for (const p of carriers) p.faceTowards(P.partsTable.x, P.partsTable.z);
+        c.onEnd(() => carriers.forEach((p) => p.remove()));
         await c.press(k.tableParts, L('להוציא את האימורים', 'Take out the eimurim'), L('לכו אל בית המטבחיים בצפון, הוציאו את האימורים של הפר והשעיר ותנו אותם בכלי', 'Go to the slaughter area in the north, take out the eimurim of the par and the goat and put them in a vessel'), { where: P.partsTable, range: 7, hit: [3, 3, 2] });
         k.tableParts.visible = false;
         c.carry(bundleModel(2), { position: new Vector3(0, -0.55, -0.95) });
-        const carriers = [0, 1].map((i) => person('kohen', P.partsTable.x + 2 + i * 1.4, P.partsTable.z - 2, 0, 490 + i));
         for (const p of carriers) {
           p.holdUp();
           const b = bundleModel(2);
           life.scene.add(b);
           p.held = b;
+          c.onEnd(() => b.removeFromParent());
         }
-        c.onEnd(() => carriers.forEach((p) => p.remove()));
         for (const [i, p] of carriers.entries()) void p.walkTo(Lo.ENE + 4, Lo.C - 1 + i * 2);
         const s = c.spot(P.keveshParts.x, P.keveshParts.y, P.keveshParts.z, [4, 2, 4]);
         await c.press(s, L('להניח את הכלי', 'Put the vessel down'), L('הניחו את הכלי עם האימורים בחצי התחתון של הכבש, עד שתחזרו בבגדי זהב', 'Put the vessel with the eimurim on the lower half of the kevesh, until you come back in the golden garments'), { where: P.keveshParts, range: 7 });
@@ -1444,36 +1455,77 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       source: L('יומא ז, א; רמב"ם עבודת יום הכיפורים ג, ח–יא', 'Yoma 7:1; Rambam Avodat Yom HaKippurim 3:8–11'),
       garments: WHITE,
       serve: async (c) => {
-        await c.go(ezratNashim, L('השעיר הגיע למדבר! צאו דרך שער ניקנור לעזרת הנשים, שם העם מחכה לקריאה', 'The goat has reached the desert! Go out through the Nikanor Gate to Ezrat Nashim, where the people wait for the reading'), 4);
+        // they are there already, waiting with the Sefer Torah, in a row from the west (the
+        // Nikanor Gate) to where you will stand: the chazan, the head of the assembly, the segan
         const chain = [
-          person('levi', ezratNashim.x - 3, ezratNashim.z - 2.5, 0, 500),
-          person('yisrael', ezratNashim.x - 1.5, ezratNashim.z - 3, 0, 501),
-          person('kohen', ezratNashim.x, ezratNashim.z - 2.5, 0, 502),
+          person('levi', ezratNashim.x - 5.8, ezratNashim.z, 0, 500),
+          person('yisrael', ezratNashim.x - 4.3, ezratNashim.z, 180, 501),
+          person('kohen', ezratNashim.x - 2.8, ezratNashim.z, 180, 502),
         ];
-        for (const p of chain) p.faceTowards(ezratNashim.x, ezratNashim.z);
-        c.onEnd(() => chain.forEach((p) => p.remove()));
-        const scroll = new Group();
-        const parch = new MeshStandardMaterial({ color: 0xece2c8, roughness: 0.9 });
-        for (const s of [-1, 1]) {
-          const r = new Mesh(new CylinderGeometry(0.12, 0.12, 0.75, 14), parch);
-          r.position.x = s * 0.13;
-          scroll.add(r);
-        }
-        life.scene.add(scroll);
-        c.onEnd(() => scroll.removeFromParent());
-        const pass = async (i: number, who: Label, text: Label) => {
-          chain[i].holdUp();
-          chain[i].held = scroll;
-          await c.talk({ who, icon: '📜', text });
-          chain[i].held = null;
-          chain[i].raiseHand(false);
+        const torah = seferTorah();
+        life.scene.add(torah.root);
+        chain[0].holdBoth(true);
+        chain[0].heldBoth = torah.root;
+        c.onEnd(() => {
+          chain.forEach((p) => p.remove());
+          torah.root.removeFromParent();
+        });
+        await c.go(ezratNashim, L('השעיר הגיע למדבר! צאו דרך שער ניקנור לעזרת הנשים, שם העם מחכה לקריאה', 'The goat has reached the desert! Go out through the Nikanor Gate to Ezrat Nashim, where the people wait for the reading'), 4);
+        /** Glide the scroll from where it is to `to()` (both hands of the one taking it), over `ms`. */
+        const glide = async (to: () => Vector3, ms: number) => {
+          const from = torah.root.position.clone();
+          const t0 = performance.now();
+          for (;;) {
+            const k = Math.min(1, (performance.now() - t0) / ms);
+            torah.root.position.lerpVectors(from, to(), k * k * (3 - 2 * k));
+            if (k >= 1) return;
+            await c.sleep(16);
+          }
         };
-        await pass(0, L('חזן הכנסת', 'The chazan'), L('חזן הכנסת נוטל את ספר התורה ונותנו לראש הכנסת…', 'The chazan takes the Sefer Torah and gives it to the head of the assembly…'));
-        await pass(1, L('ראש הכנסת', 'The head of the assembly'), L('…וראש הכנסת נותנו לסגן…', '…and the head gives it to the segan…'));
-        await pass(2, L('הסגן', 'The segan'), L('…והסגן נותנו לכם', '…and the segan gives it to you'));
+        /** One hands it to the next: both reach out, it moves across, the giver's arms come down. */
+        const hand = async (i: number, who: Label, text: Label) => {
+          const giver = chain[i];
+          const taker = chain[i + 1];
+          taker.faceTowards(giver.root.position.x, giver.root.position.z);
+          giver.holdBoth(true, 1);
+          taker.holdBoth(true, 1);
+          const talk = c.talk({ who, icon: '📜', text });
+          talk.catch(() => undefined); // (skipped meanwhile: awaited below)
+          await c.sleep(600);
+          giver.heldBoth = null;
+          await glide(() => taker.handsMid(new Vector3()), 900);
+          taker.heldBoth = torah.root;
+          taker.holdBoth(true, 0);
+          giver.holdBoth(false);
+          await talk;
+        };
+        // facing the chazan, so the scroll comes down the row toward you
+        await hand(0, L('חזן הכנסת', 'The chazan'), L('חזן הכנסת נוטל את ספר התורה ונותנו לראש הכנסת…', 'The chazan takes the Sefer Torah and gives it to the head of the assembly…'));
+        await hand(1, L('ראש הכנסת', 'The head of the assembly'), L('…וראש הכנסת נותנו לסגן…', '…and the head gives it to the segan…'));
+        chain[2].faceTowards(life.eye.x, life.eye.z);
+        chain[2].holdBoth(true, 1);
+        await c.talk({ who: L('הסגן', 'The segan'), icon: '📜', text: L('…והסגן נותנו לכם', '…and the segan gives it to you') });
         await c.press(chain[2].root, L('לקבל את ספר התורה ולקרוא', 'Take the Sefer Torah and read'), L('קבלו את ספר התורה מהסגן, עמדו וקראו. לחצו E', 'Take the Sefer Torah from the segan, stand and read. Press E'), { where: ezratNashim, range: 6, hit: [1.6, 3.4, 1.6] });
-        c.carry(scroll, { position: new Vector3(0, -0.35, -0.7) });
+        chain[2].heldBoth = null;
+        // into your hands, in front of you, and then you open it to Acharei Mot
+        const inFront = () => {
+          const d = life.gaze.setY(0).normalize();
+          return new Vector3(life.eye.x + d.x * 0.9, life.eye.y - 0.45, life.eye.z + d.z * 0.9);
+        };
+        await glide(inFront, 800);
+        chain[2].holdBoth(false);
+        c.carry(torah.root, { position: new Vector3(0, -0.5, -1.75) });
+        for (let k = 0; k <= 1; k += 0.04) {
+          torah.open(k);
+          await c.sleep(40);
+        }
+        torah.open(1);
         await c.talk(you(L('"אַחֲרֵי מוֹת שְׁנֵי בְּנֵי אַהֲרֹן…" ו"אַךְ בֶּעָשׂוֹר לַחֹדֶשׁ הַשְּׁבִיעִי הַזֶּה יוֹם הַכִּפֻּרִים הוּא…"', '"After the death of the two sons of Aharon…" and "But on the tenth of this seventh month is the Day of Atonement…"')));
+        for (let k = 1; k >= 0; k -= 0.05) {
+          torah.open(k);
+          await c.sleep(40);
+        }
+        torah.open(0);
         c.say(L('📜 גללתם את הספר, הנחתם אותו בחיקכם ואמרתם: "יותר ממה שקראתי לפניכם כתוב כאן". את "ובעשור" אמרתם בעל פה, וברכתם שמונה ברכות: על התורה, על העבודה, על ההודאה, על מחילת העוון, על המקדש, על ישראל, על הכהנים ועל שאר התפילה', '📜 You roll up the scroll, hold it close and say: "More than I have read before you is written here". "And on the tenth" you say by heart, and then eight blessings: on the Torah, the avodah, thanksgiving, forgiveness, the Mikdash, Israel, the Kohanim and the rest of the prayer'), 'done');
         await c.sleep(3500);
       },
@@ -1613,8 +1665,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: OWN,
       serve: async (c) => {
         const gate = S(Lo.ENE - 4, Lo.C, -90);
-        await changeGarments(c, 'gold', 'chol', L('🧺 קידשתם ידיים ורגליים, פשטתם את בגדי הזהב ולבשתם את בגדיכם שלכם', '🧺 You wash your hands and feet, take off the golden garments and put on your own clothes'), '🧺');
-        await c.go(gate, L('לבשתם את בגדיכם. צאו דרך שער ניקנור ועזרת הנשים אל השער המזרחי', 'You have put on your own clothes. Go out through the Nikanor Gate and Ezrat Nashim to the eastern gate'), 4);
+        // the people who will walk you home are waiting at the gate already
         const crowd: Person[] = [];
         for (let i = 0; i < 10; i++) {
           const a = (i / 10) * Math.PI * 2;
@@ -1623,6 +1674,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
           crowd.push(p);
         }
         c.onEnd(() => crowd.forEach((p) => p.remove()));
+        await changeGarments(c, 'gold', 'chol', L('🧺 קידשתם ידיים ורגליים, פשטתם את בגדי הזהב ולבשתם את בגדיכם שלכם', '🧺 You wash your hands and feet, take off the golden garments and put on your own clothes'), '🧺');
+        await c.go(gate, L('לבשתם את בגדיכם. צאו דרך שער ניקנור ועזרת הנשים אל השער המזרחי', 'You have put on your own clothes. Go out through the Nikanor Gate and Ezrat Nashim to the eastern gate'), 4);
         crowd[1].raiseHand(true);
         await c.talk({ who: L('העם', 'The people'), icon: '🎉', text: L('"יצא בשלום מן הקודש! נלווה אותך עד ביתך!"', '"He came out of the Kodesh in peace! We will walk you home!"') });
         const s = c.spot(gate.x + 2.5, gate.y, gate.z, [1, 6, 10]);
@@ -1634,7 +1687,14 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     }),
   ];
 
+  // all Israel came up for Yom Kippur: the courts full while one of its steps runs
+  for (const st of steps) {
+    const serve = st.serve;
+    if (serve) st.serve = (c) => (festivalCrowd(true), serve(c));
+  }
+
   const reset = () => {
+    festivalCrowd(false);
     for (const b of beasts) b.hide();
     kalpi.visible = false;
     hideSadin();
