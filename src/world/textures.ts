@@ -338,3 +338,151 @@ export function fieldstoneTexture(size = 1024, cells = 9): PbrSet {
     normalMap: toTexture(normalFromHeight(height, size, 3), false),
   };
 }
+
+/**
+ * The Heichal's walls as Herod built them (Bava Batra 4a): stones of kuchla, shisha and marmara
+ * (blue-grey and white marbles), laid "one course out and one course in" so the plaster would
+ * hold. The Sages said to leave it without gold, for it looked like the waves of the sea.
+ * One tile is `rows` courses high; every other course is set back, and has the bluer stone.
+ */
+export function templeCoursesTexture(size = 1024, rows = 8): PbrSet {
+  const r = rng(4004);
+  const grain = fbm(size, 4011, 6, 8);
+  const blotch = fbm(size, 4019, 4, 3);
+  const wave = fbm(size, 4027, 4, 4);
+  const height = new Float32Array(size * size);
+  const tone = new Float32Array(size * size); // per-stone shade
+  const recess = new Uint8Array(size * size);
+  const shadow = new Float32Array(size * size); // under the course above
+  const rowH = size / rows;
+  const bevel = Math.max(3, Math.round(rowH * 0.06));
+  for (let row = 0; row < rows; row++) {
+    const out = row % 2 === 0;
+    const y0 = Math.round(row * rowH);
+    const y1 = Math.round((row + 1) * rowH);
+    let x = Math.floor(r() * size);
+    const startX = x;
+    while (x < startX + size) {
+      const len = Math.round((2.5 + r() * 3) * rowH);
+      const x1 = Math.min(x + len, startX + size);
+      const t = (r() - 0.5) * 0.08;
+      for (let yy = y0; yy < y1; yy++) {
+        for (let xx = x; xx < x1; xx++) {
+          const i = yy * size + (xx % size);
+          const dy = Math.min(yy - y0, y1 - 1 - yy);
+          const dx = Math.min(xx - x, x1 - 1 - xx);
+          const base = out ? 1 : 0.45;
+          let h = base + grain[i] * 0.03;
+          if (out && dy < bevel) h = 0.45 + (base - 0.45) * (dy / bevel) ** 0.6; // rounded arris
+          if (dx < 2) h -= 0.06; // the fine joint between stones
+          height[i] = h;
+          tone[i] = t;
+          recess[i] = out ? 0 : 1;
+          // canvas y grows downward, so the course above is at smaller y
+          shadow[i] = out ? 0 : Math.max(0, 1 - (yy - y0) / (rowH * 0.35));
+        }
+      }
+      x = x1;
+    }
+  }
+  const map = canvasOf(size, (img) => {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = y * size + x;
+        // soft wavy veins running along the courses
+        const v = Math.sin((x / size) * Math.PI * 8 + (y / size) * Math.PI * 3 + wave[i] * 9);
+        const vein = Math.pow(1 - Math.abs(v), 12) * 0.3;
+        const k = (0.93 + grain[i] * 0.07 + (blotch[i] - 0.5) * 0.08 + tone[i]) * (1 - shadow[i] * 0.22);
+        // white marble out, kuchla (blue-grey) in
+        const c = recess[i] ? [206, 216, 224] : [250, 247, 240];
+        img.data[i * 4] = Math.min(255, (c[0] * (1 - vein) + 140 * vein) * k);
+        img.data[i * 4 + 1] = Math.min(255, (c[1] * (1 - vein) + 152 * vein) * k);
+        img.data[i * 4 + 2] = Math.min(255, (c[2] * (1 - vein) + 170 * vein) * k);
+        img.data[i * 4 + 3] = 255;
+      }
+    }
+  });
+  const rough = canvasOf(size, (img) => {
+    for (let i = 0; i < size * size; i++) {
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = (0.3 + grain[i] * 0.14 + recess[i] * 0.1) * 255;
+      img.data[i * 4 + 3] = 255;
+    }
+  });
+  return {
+    map: toTexture(map, true),
+    roughnessMap: toTexture(rough, false),
+    normalMap: toTexture(normalFromHeight(height, size, 10), false),
+  };
+}
+
+/**
+ * The kiyor, the carved border that ran around the Heichal at the top of each storey
+ * (Middot 4:6; Rambam, Beit HaBechirah 4:3). One tile is 2 amot wide and holds two bands, each
+ * 1 amah high: a bead moulding above and below, and rosettes in square panels between.
+ * ASSUMPTION: the motif; rosettes are the commonest carving of that time in Jerusalem.
+ */
+export function kiyorTexture(size = 512): PbrSet {
+  const grain = fbm(size, 5011, 5, 8);
+  const height = new Float32Array(size * size);
+  const band = size / 2; // one amah
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      const by = y % band; // 0..band within one band
+      const v = by / band;
+      let h = 0.5;
+      if (v < 0.12 || v > 0.88) {
+        // bead moulding: a row of small round beads
+        const cy = v < 0.12 ? 0.06 : 0.94;
+        const bx = ((x % (band / 8)) / (band / 8)) - 0.5;
+        const d = Math.hypot(bx * 2, (v - cy) / 0.06);
+        h = d < 1 ? 0.6 + 0.4 * Math.sqrt(1 - d * d) : 0.55;
+      } else if (v < 0.17 || v > 0.83) h = 0.75; // fillet
+      else {
+        // panels half an amah wide, each with a six-petal rosette
+        const pw = band / 2;
+        const px = (x % pw) / pw - 0.5;
+        const py = (v - 0.5) / 0.66;
+        const rr = Math.hypot(px, py) * 2;
+        const a = Math.atan2(py, px);
+        const petal = 0.62 + 0.28 * Math.cos(a * 6);
+        if (Math.abs(px) > 0.46) h = 0.75; // panel frame
+        else if (rr < 0.16) h = 0.95; // centre boss
+        else if (rr < petal * 0.85) h = 0.5 + 0.35 * (1 - rr / (petal * 0.85));
+        else if (rr < 0.9 && rr > 0.84) h = 0.62; // ring
+        else h = 0.35;
+      }
+      height[i] = h + grain[i] * 0.03;
+    }
+  }
+  const map = canvasOf(size, (img) => {
+    for (let i = 0; i < size * size; i++) {
+      const k = 0.78 + height[i] * 0.24 + grain[i] * 0.04;
+      img.data[i * 4] = Math.min(255, 248 * k);
+      img.data[i * 4 + 1] = Math.min(255, 244 * k);
+      img.data[i * 4 + 2] = Math.min(255, 236 * k);
+      img.data[i * 4 + 3] = 255;
+    }
+  });
+  const rough = canvasOf(size, (img) => {
+    for (let i = 0; i < size * size; i++) {
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = (0.42 + grain[i] * 0.1) * 255;
+      img.data[i * 4 + 3] = 255;
+    }
+  });
+  return {
+    map: toTexture(map, true),
+    roughnessMap: toTexture(rough, false),
+    normalMap: toTexture(normalFromHeight(height, size, 8), false),
+  };
+}
+
+/**
+ * Herodian ashlar as on the Kotel: big blocks of Jerusalem limestone, each with a smooth drafted
+ * margin cut around a slightly raised, rougher boss. Courses about 2 amot high.
+ */
+export function herodianAshlarTexture(size = 1024): PbrSet {
+  return stoneCourses({
+    size, rows: 6, minLen: 1.6, maxLen: 4, base: [222, 202, 166], variation: 0.22, margin: 18, grout: 3, seed: 73,
+  });
+}
