@@ -601,30 +601,34 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       L('רמב"ם עבודת יום הכיפורים ד, א; יומא ג, ד', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 3:4'),
       async (c) => c.say(L('👑 היום הכהן הגדול עושה הכול בעצמו. אתם שוחטים רוב שניים, וכהן אחר גומר', '👑 Today the Kohen Gadol does it all himself. You cut most of the two signs, and another Kohen finishes'), 'note'),
     ),
+    // the daily order (Tamid 3:9, 6:1; Yoma 33a, Abaye): five lamps before the ketoret, two after
+    as(
+      'yk-neirot',
+      'neirot5',
+      L('מזבח הזהב והטבת חמישה נרות', 'The golden Mizbeach and five lamps'),
+      L(
+        'אחרי זריקת הדם הכהן הגדול נכנס להיכל, מנקה את מזבח הזהב ומטיב חמישה נרות במנורה, ככל סדר התמיד של כל יום. את השמן ממלאים בכוז בלשכת בית השמניה.',
+        'After the blood the Kohen Gadol goes into the Heichal, clears the golden Mizbeach and tends five lamps of the Menorah, just like the order of every day. The kuz is filled with oil in Lishkat Beit HaShemaniyah.',
+      ),
+      L('רמב"ם עבודת יום הכיפורים ד, א; יומא ג, ד; תמיד ג, ט', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 3:4; Tamid 3:9'),
+    ),
     as(
       'yk-ketoret1',
       'ketoret',
       L('קטורת של שחר', 'The morning ketoret'),
       L(
-        'אחרי זריקת הדם הכהן הגדול נכנס להיכל ומקטיר את קטורת השחר על מזבח הזהב, כמו בכל יום: גחלים במחתה מהמערכה השנייה, והקטורת מבית אבטינס.',
-        'After the blood the Kohen Gadol goes into the Heichal and offers the morning ketoret on the golden Mizbeach, as on every day: coals in the machta from the second ma\'arachah, and the ketoret from Beit Avtinas.',
+        'אחרי חמשת הנרות הכהן הגדול מקטיר את קטורת השחר על מזבח הזהב, כמו בכל יום: גחלים במחתה מהמערכה השנייה, והקטורת מבית אבטינס.',
+        'After the five lamps the Kohen Gadol offers the morning ketoret on the golden Mizbeach, as on every day: coals in the machta from the second ma\'arachah, and the ketoret from Beit Avtinas.',
       ),
       L('רמב"ם עבודת יום הכיפורים ד, א; יומא ג, ד', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 3:4'),
     ),
-    W({
-      id: 'yk-neirot',
-      title: L('הטבת הנרות', 'Tending the lamps'),
-      about: L('אחרי הקטורת הכהן הגדול מטיב את נרות המנורה. את השמן ממלאים בכוז בלשכת בית השמניה.', 'After the ketoret the Kohen Gadol tends the lamps of the Menorah. The kuz is filled with oil in Lishkat Beit HaShemaniyah.'),
-      source: L('רמב"ם עבודת יום הכיפורים ד, א; ב, ב', 'Rambam Avodat Yom HaKippurim 4:1; 2:2'),
-      tools: ['kuz'],
-      garments: GOLD,
-      serve: async (c) => {
-        await k.tendLamps(c, 0, 7);
-        c.say(L('🕎 הנרות מוטבים', '🕎 The lamps are tended'), 'done');
-        await c.sleep(1200);
-      },
-      result: () => step('neirot5').result?.(),
-    }),
+    as(
+      'yk-neirot2',
+      'neirot2',
+      L('הטבת שני הנרות', 'The last two lamps'),
+      L('אחרי הקטורת הכהן הגדול חוזר אל המנורה ומטיב את שני הנרות האחרונים.', 'After the ketoret the Kohen Gadol goes back to the Menorah and tends the last two lamps.'),
+      L('רמב"ם עבודת יום הכיפורים ד, א; תמיד ו, א', 'Rambam Avodat Yom HaKippurim 4:1; Tamid 6:1'),
+    ),
     as(
       'yk-haktarah',
       'haktarah',

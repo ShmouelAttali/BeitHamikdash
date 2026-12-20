@@ -74,7 +74,7 @@ The Kohen Gadol, in `yom-kippur.ts`, in the Rambam's order (Avodat Yom HaKippuri
 
 - Each step names what he wears (`StepDef.garments`, shown on the card): ordinary clothes, the 8 golden or the 4 white garments, his own.
 - Five immersions (`tevilah()`): the first in the mikveh of Beit HaMoked (it may be outside the holy place, Rambam 2:3), the rest on the roof of Lishkat HaParvah, up the stair in Lishkat HaMedichin. A linen sheet is spread each time, and a Kohen pours from a golden kiton for each washing (2:5).
-- The everyday steps he does are wrapped with `as()`: the morning Tamid, ketoret, lamps (all 7, from Beit HaShemaniyah), parts; in the afternoon `ba-shechita`, `ba-haktarah`, `ba-ketoret`, `ba-neirot`.
+- The everyday steps he does are wrapped with `as()`: the morning Tamid, five lamps (with the golden Mizbeach), ketoret, the last two lamps (the daily order, Yoma 33a), parts; in the afternoon `ba-shechita`, `ba-haktarah`, `ba-ketoret`, `ba-neirot`.
 - The par and the goats are Meshy models (`public/models/par.glb`, `seir.glb`, rigged with a walk); `Beast` walks them. The goat to be sent away is always `seirB`.
 - Into the Kodesh HaKodashim through the engine's Parochet passage; `allowKodesh(true)` lifts the zone rule for the Kohen Gadol only during those steps. The machta and the kaf stay on the Even HaShetiya, with the smoke (sprites), until `yk-hotzaah`.
 - Every sprinkling is counted "one, one and one…" (Yoma 5:3); marks stay before the Even HaShetiya, on the Parochet and on the golden Mizbeach.
