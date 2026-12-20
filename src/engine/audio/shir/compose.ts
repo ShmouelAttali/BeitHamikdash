@@ -1,5 +1,5 @@
 import { PSALMS } from './psalms-data';
-import type { Cue, Score, Syllable, VerseData } from './types';
+import type { Cue, Score, Syllable, VerseData, PsalmData } from './types';
 
 /**
  * Composes the Shir shel Yom for one weekday from the words of its psalm.
@@ -155,9 +155,10 @@ function phraseTune(style: DayStyle, syl: Syllable[], final: boolean, lift: numb
   return out;
 }
 
-export function compose(day: number, opts: { chalil?: boolean } = {}): Score {
+/** Compose a day's psalm in its style, or another song (opts.psalm, e.g. the Hallel) in that day's style. */
+export function compose(day: number, opts: { chalil?: boolean; psalm?: PsalmData } = {}): Score {
   const style = STYLES[day];
-  const data = PSALMS[day];
+  const data = opts.psalm ?? PSALMS[day];
   const r = rng(data.psalm * 7919);
   const B = style.beat;
   const sections = splitSections(data.verses.length);

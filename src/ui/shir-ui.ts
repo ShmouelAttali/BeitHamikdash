@@ -36,6 +36,8 @@ const T = {
     he: `לויים שרים · ילדי הלויים · כינורות · נבלים · צלצל · חצוצרות${chalil ? ' · חלילים' : ''}`,
     en: `Levi'im singing · Levite boys · kinnorot · nevalim · cymbal · trumpets${chalil ? ' · chalilim' : ''}`,
   }),
+  hallel: { he: '🎶 הלויים קוראים את ההלל · תהילים קיג–קיח', en: '🎶 The Levi\'im read the Hallel · Tehillim 113–118' } as L,
+  hallelMood: { he: 'שמחת החג', en: 'the joy of the festival' } as L,
   tune: (name: L, mood: L): L => ({ he: `מנגינה: ${name.he}, ${mood.he}`, en: `Tune: ${name.en}, ${mood.en}` }),
   loading: { he: '⏳ טוענים את ההקלטה…', en: '⏳ Loading the recording…' },
   recording: { he: '🎧 הקלטה', en: '🎧 Recording' },
@@ -178,7 +180,8 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
     const l = lang();
     const d = music.day;
     const ps = music.psalm(d);
-    title.textContent = T.title(d, ps.psalm)[l];
+    title.textContent = music.hallel ? T.hallel[l] : T.title(d, ps.psalm)[l];
+    days.style.display = music.hallel ? 'none' : '';
     const today = new Date().getDay();
     dayBtns.forEach((b, i) => {
       b.textContent = SHORT[i][l];
@@ -187,15 +190,17 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
       b.title = DAYS[i][l] + (i === today ? ` (${T.today[l]})` : '');
     });
     close.textContent = `✕ ${T.stop[l]}`;
-    const rec = music.recording(d);
+    const rec = music.hallel ? undefined : music.recording(d);
     recBtn.hidden = !rec;
     recBtn.textContent = music.useRecording ? T.recording[l] : T.composed[l];
     recBtn.classList.toggle('on', music.useRecording);
     recBtn.title = T.recTip[l];
     const usingRec = !!rec && music.useRecording;
-    inst.textContent = T.instruments(music.withChalil)[l];
+    inst.textContent = T.instruments(music.hallel || music.withChalil)[l];
     const st = music.style(d);
-    tune.textContent = usingRec && rec
+    tune.textContent = music.hallel
+      ? `${T.tune(st.name, T.hallelMood)[l]}. ${T.note[l]}`
+      : usingRec && rec
       ? `${rec.credit[l]}${rec.synced ? '' : ` · ${T.approx[l]}`}`
       : `${T.tune(st.name, st.mood)[l]}. ${T.note[l]}`;
     inst.hidden = usingRec;

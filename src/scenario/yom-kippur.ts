@@ -939,7 +939,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       'neirot5',
       L('מזבח הזהב והטבת חמישה נרות', 'The golden Mizbeach and five lamps'),
       L(
-        'אחרי זריקת הדם הכהן הגדול נכנס להיכל, מנקה את מזבח הזהב ומטיב חמישה נרות במנורה, ככל סדר התמיד של כל יום. את השמן ממלאים בכוז בלשכת בית השמניה.',
+        'אחרי זריקת הדם הכהן הגדול נכנס להיכל, מנקה את מזבח הזהב ומטיב חמישה נרות במנורה, ככל סדר התמיד של כל יום. את השמן ממלאים בכוז בלשכת בית שמניה.',
         'After the blood the Kohen Gadol goes into the Heichal, clears the golden Mizbeach and tends five lamps of the Menorah, just like the order of every day. The kuz is filled with oil in Lishkat Beit HaShemaniyah.',
       ),
       L('רמב"ם עבודת יום הכיפורים ד, א; יומא ג, ד; תמיד ג, ט', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 3:4; Tamid 3:9'),

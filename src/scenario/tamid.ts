@@ -431,7 +431,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         holding()
           ? L(`הביטו במנורה ולחצו E כדי להיטיב נר (${done()} מתוך ${upTo})`, `Look at the Menorah and press E to tend a lamp (${done()} of ${upTo})`)
           : src.kuzIsAtOil()
-            ? L('קודם ממלאים את הכוז בשמן זית זך. לכו ללשכת בית השמניה, בפינה הדרומית-מערבית של עזרת הנשים, וקחו את הכוז', 'First the kuz is filled with pure olive oil. Go to Lishkat Beit HaShemaniyah, in the south-west corner of Ezrat Nashim, and take the kuz')
+            ? L('קודם ממלאים את הכוז בשמן זית זך. לכו ללשכת בית שמניה, בפינה הדרומית-מערבית של עזרת הנשים, וקחו את הכוז', 'First the kuz is filled with pure olive oil. Go to Lishkat Beit HaShemaniyah, in the south-west corner of Ezrat Nashim, and take the kuz')
             : L('קחו את הכוז, שהשארתם על המעלה שלפני המנורה', 'Take the kuz you left on the step before the Menorah'),
       where: () => (holding() ? menorahSpot : kuzSpot()),
       look: () => (holding() ? lampsAt ?? mn : wp(kuz.model)),
@@ -964,7 +964,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         c.drop();
         c.chime(0.2, 'salt');
         wineJug.visible = true;
-        c.say(L('🍷 הכהן התשיעי הביא את כד היין לניסוך מלשכת בית השמניה, והניח אותו לידם', '🍷 The ninth Kohen brought the jug of wine for the nesech from Lishkat Beit HaShemaniyah and set it beside them'), 'done');
+        c.say(L('🍷 הכהן התשיעי הביא את כד היין לניסוך מלשכת בית שמניה, והניח אותו לידם', '🍷 The ninth Kohen brought the jug of wine for the nesech from Lishkat Beit HaShemaniyah and set it beside them'), 'done');
         await c.sleep(1500);
       },
       result: () => {
