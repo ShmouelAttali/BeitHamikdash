@@ -845,49 +845,90 @@ export class Person {
     const okLook = look && [...choice, ...looksFor('woman')].includes(look);
     this.look = okLook ? look! : choice[Math.floor(rnd() * choice.length)];
     const full = this.look === 'kohen' ? 'kohen' : (this.look as ModelName);
-    const name: ModelName = !lod && hasModel(full) ? full : lodOf(this.look);
+    const light = lodOf(this.look);
+    const name: ModelName = !lod && hasModel(full) ? full : light;
+    // a light copy far off, swapped for the full model when you come near (see update)
+    if (name !== full && hasModel(full)) this.detail = { light, full, near: false };
+    this.dress = dress;
+    this.cloth = dress === 'kohen' ? 0xffffff : CLOTH[dress][Math.floor(rnd() * CLOTH[dress].length)];
+    this.sash = SASH[Math.floor(rnd() * SASH.length)];
+    this.size = 0.95 + rnd() * 0.08;
+    this.idleName = ['Idle_Loop', 'Idle_Loop', 'Idle_FoldArms_Loop'][Math.floor(rnd() * 3)];
+    this.idleStart = rnd();
+    this.wear(name);
+  }
+
+  private dress: Dress;
+  private cloth: number;
+  private sash: number;
+  private size: number;
+  private idleName: string;
+  private idleStart: number;
+  /** For people made light: both models, and whether the full one is on now. */
+  private detail: { light: ModelName; full: ModelName; near: boolean } | null = null;
+  private bodies = new Map<ModelName, Object3D>();
+
+  /** Put on the body made from model `name` (built once, then kept), carrying the motion over. */
+  private wear(name: ModelName): void {
+    const was = this.root.children.find((o) => this.bodies.get(this.modelName) === o);
+    const idleNow = this.idle ? { clip: this.idle.getClip().name, time: this.idle.time } : null;
+    const walkTime = this.walking?.time ?? 0;
+    let m = this.bodies.get(name);
+    if (!m) {
+      m = model(name) ?? undefined;
+      const base = baseMaterial(this.look);
+      if (!m || !base) return;
+      const own = m.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
+      const mat = dressMaterial((own?.material as MeshStandardMaterial) ?? base, this.dress, false, this.cloth, this.sash);
+      m.traverse((o) => {
+        const mesh = o as SkinnedMesh;
+        if (!mesh.isMesh) return;
+        mesh.material = mat as Material;
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.frustumCulled = false; // skinned bounds don't follow the walk
+      });
+      m.scale.multiplyScalar(this.size);
+      this.bodies.set(name, m);
+    }
+    if (was) this.root.remove(was);
+    this.root.add(m);
     this.modelName = name;
-    const m = model(name);
-    const base = baseMaterial(this.look);
-    if (!m || !base) return;
-    const own = m.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
-    const mat = dressMaterial(
-      (own?.material as MeshStandardMaterial) ?? base,
-      dress,
-      false,
-      dress === 'kohen' ? 0xffffff : CLOTH[dress][Math.floor(rnd() * CLOTH[dress].length)],
-      SASH[Math.floor(rnd() * SASH.length)],
-    );
+    this.bones = {};
     m.traverse((o) => {
       if ((o as Bone).isBone) this.bones[o.name] = o as Bone;
-      const mesh = o as SkinnedMesh;
-      if (!mesh.isMesh) return;
-      mesh.material = mat as Material;
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.frustumCulled = false; // skinned bounds don't follow the walk
     });
-    m.scale.multiplyScalar(0.95 + rnd() * 0.08);
-    this.root.add(m);
+    this.armBase.clear();
+    this.legs = [];
+    this.walk?.stop();
+    this.walk = null;
     // the head's own forward: the figure faces +X, so +X in the root, seen from the head at rest
     const head = this.bones.Head;
+    this.headFwd = null;
     if (head) {
+      const r = this.root.rotation.y;
+      this.root.rotation.y = 0;
       this.root.updateMatrixWorld(true);
       head.getWorldQuaternion(_hq);
       this.headFwd = new Vector3(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(_q)).applyQuaternion(_hq.invert()).normalize();
+      this.root.rotation.y = r;
+      this.root.updateMatrixWorld(true);
     }
     // the people's motions: standing quietly (some with folded arms) and a calm walk
-    const idle = peopleClip(['Idle_Loop', 'Idle_Loop', 'Idle_FoldArms_Loop'][Math.floor(rnd() * 3)], name);
+    const idle = peopleClip(idleNow?.clip ?? this.idleName, name) ?? peopleClip(this.idleName, name);
     const walk = peopleClip('Walk_Formal_Loop', name);
     if (idle && walk) {
       this.mixer = new AnimationMixer(m);
       this.idle = this.mixer.clipAction(idle);
-      this.idle.time = rnd() * idle.duration;
+      this.idle.time = idleNow ? idleNow.time : this.idleStart * idle.duration;
       this.idle.play();
       this.walking = this.mixer.clipAction(walk);
-      this.walking.weight = 0;
+      this.walking.weight = this.walkW;
+      this.walking.time = walkTime;
       this.walking.play();
+      this.idle.weight = 1 - this.walkW;
       return;
     }
+    this.mixer = this.idle = this.walking = null;
     this.walk = walkCycle(name, m, 2.4, { alwaysOn: true, restWhenStill: true });
     this.walk?.set(0);
     // standing still, the legs go back together (the clip's first frame is mid-stride)
@@ -895,6 +936,19 @@ export class Person {
       const b = this.bones[n];
       if (b) this.legs.push([b, b.quaternion.clone()]);
     }
+  }
+
+  /** Light people far off, full ones near: swap when you cross about a dozen amot. */
+  private pickDetail(): void {
+    const d = this.detail;
+    const eye = eyes?.();
+    if (!d || !eye || !this.root.visible) return;
+    this.root.getWorldPosition(_hp);
+    const dist = Math.hypot(_hp.x - eye.x, _hp.z - eye.z);
+    const near = d.near ? dist < 16 : dist < 12;
+    if (near === d.near) return;
+    d.near = near;
+    this.wear(near ? d.full : d.light);
   }
 
   /** Stand doing one of the people's motions instead of the quiet idle (e.g. 'Idle_Talking_Loop', 'Sitting_Idle_Loop'). */
@@ -1015,6 +1069,7 @@ export class Person {
 
   update(dt: number): void {
     if (!this.available) return;
+    this.pickDetail();
     let speed = 0;
     if (this.target) {
       const p = this.root.position;
