@@ -299,10 +299,10 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       const ay = k.ground(ax, az);
       if (!Number.isNaN(ay) && Math.abs(ay - k.lamb.position.y) < 1) k.lamb.position.set(ax, ay, az);
       k.lamb.rotation.y = Math.PI;
-      // he stands at its left shoulder, bent over it, both hands on its head (tuned with
+      // he stands at its left side by the head, bent over it, both hands on its head (tuned with
       // Person.semichah's pose)
-      await walk(h.p, [[k.lamb.position.x + 0.6, k.lamb.position.z + 0.9], [k.lamb.position.x - 0.25, k.lamb.position.z + 0.75]], 3);
-      h.p.face(110);
+      await walk(h.p, [[k.lamb.position.x + 0.3, k.lamb.position.z + 1.3], [k.lamb.position.x - 0.68, k.lamb.position.z + 0.55]], 3);
+      h.p.face(90);
       h.p.semichah(true);
       c.sub({ hint: L('הבעלים סומך את ידיו על ראש הבהמה. הקשיבו למה שהוא אומר…', 'The owner leans his hands on the animal\'s head. Listen to what he says…') });
       c.say(L('🙌 הבעלים סומך את שתי ידיו בכל כוחו על ראש הבהמה', '🙌 The owner leans both hands with all his strength on the animal\'s head'), 'note');
