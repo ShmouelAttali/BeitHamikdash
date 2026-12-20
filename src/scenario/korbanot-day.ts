@@ -2,7 +2,7 @@ import { Box3, Group, Vector3, type Object3D } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Interactable, Label } from '../engine/interact';
 import { lambModel } from '../world/animals';
-import { addPerson, Person } from '../world/people';
+import { addPerson, Person, type Look } from '../world/people';
 import { hitBox } from './models';
 import { Skip, type Ctx, type Spot, type StepDef } from './runner';
 import type { TamidWorld } from './tamid';
@@ -191,8 +191,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
   let here: Here[] = [];
   let memuneh: { p: Person; hit: Object3D } | null = null;
 
-  const person = (dress: 'kohen' | 'yisrael', x: number, z: number, yaw: number, seed: number) => {
-    const p = addPerson(new Person(dress, seed, false));
+  const person = (dress: 'kohen' | 'yisrael', x: number, z: number, yaw: number, seed: number, look?: Look) => {
+    const p = addPerson(new Person(dress, seed, false, look));
     p.ground = k.ground;
     const y = k.ground(x, z);
     p.place(x, Number.isNaN(y) ? Lo.azaraFloor : y, z, yaw);
@@ -241,8 +241,9 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       besideHim(h);
       here.push(h);
     });
-    // the memuneh, at the edge of Ezrat Kohanim, facing the people
-    const m = person('kohen', xY - 3, Lo.C - 8, 0, 99);
+    // the memuneh: an elder Kohen standing right by the path in from the Nikanor Gate, facing it,
+    // where you can't miss him (he was behind the Duchan, and players couldn't find him)
+    const m = person('kohen', xY + 2.5, Lo.C - 3, 0, 99, 'kohen-elder');
     memuneh = m;
   };
 
@@ -289,8 +290,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
         korban === 'k-shelamim' && h.o.id !== 'shelamim' ? PRAISE
         : korban === 'k-olah' && h.o.id !== 'olah' ? OLAH_VIDUI
         : [h.o.words, h.o.wordsSay ?? h.o.words];
-      // in front of you, so you see it: the animal facing west, and he stands east of it,
-      // facing west, his hands between its horns (Rambam 3:14)
+      // in front of you, so you see it: the animal facing west, and he beside it, his hands
+      // between its horns (Rambam 3:14)
       const eye = k.life.eye;
       const fwd = k.life.tools.hands.getWorldDirection(new Vector3()).negate().setY(0).normalize();
       const ax = eye.x + fwd.x * 5;
@@ -298,8 +299,10 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       const ay = k.ground(ax, az);
       if (!Number.isNaN(ay) && Math.abs(ay - k.lamb.position.y) < 1) k.lamb.position.set(ax, ay, az);
       k.lamb.rotation.y = Math.PI;
-      await walk(h.p, [[k.lamb.position.x + 1.0, k.lamb.position.z]], 3);
-      h.p.face(180);
+      // he stands at its left shoulder, bent over it, both hands on its head (tuned with
+      // Person.semichah's pose)
+      await walk(h.p, [[k.lamb.position.x + 0.6, k.lamb.position.z + 0.9], [k.lamb.position.x - 0.25, k.lamb.position.z + 0.75]], 3);
+      h.p.face(110);
       h.p.semichah(true);
       c.sub({ hint: L('הבעלים סומך את ידיו על ראש הבהמה. הקשיבו למה שהוא אומר…', 'The owner leans his hands on the animal\'s head. Listen to what he says…') });
       c.say(L('🙌 הבעלים סומך את שתי ידיו בכל כוחו על ראש הבהמה', '🙌 The owner leans both hands with all his strength on the animal\'s head'), 'note');
@@ -357,9 +360,9 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
         chosen = null;
         c.sub({
           hint: here.length
-            ? L('אנשים מחכים עם הקרבנות שלהם בעזרת ישראל. הביטו במישהו ולחצו E כדי לדבר איתו. כשתסיימו, דברו עם הממונה', 'People are waiting with their korbanot in Ezrat Yisrael. Look at one and press E to talk to him. When you are done, talk to the memuneh')
+            ? L('אנשים מחכים עם הקרבנות שלהם בעזרת ישראל. הביטו במישהו ולחצו E כדי לדבר איתו. כשתסיימו, דברו עם הממונה (הכהן הזקן ליד השביל משער ניקנור)', 'People are waiting with their korbanot in Ezrat Yisrael. Look at one and press E to talk to him. When you are done, talk to the memuneh (the elder Kohen by the path from the Nikanor Gate)')
             : L('כל הקרבנות של היום הוקרבו! לכו אל הממונה', 'All of today\'s korbanot are offered! Go to the memuneh'),
-          where: here.length ? wait : { x: xY - 3, z: Lo.C - 6, y: NaN },
+          where: here.length ? wait : { x: xY + 4.5, z: Lo.C - 3, y: NaN },
           target: undefined,
         });
         await c.until(() => !!chosen);

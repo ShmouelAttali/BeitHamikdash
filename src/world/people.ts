@@ -793,6 +793,13 @@ export function setPeopleGaze(f: () => Vector3): void {
   eyes = f;
 }
 
+/**
+ * Semichah: bent over the animal, both hands pressed down on its head (Rambam, Ma'aseh
+ * HaKorbanot 3:13). Tuned for a lamb facing west with him standing at its left shoulder,
+ * 0.25 amah west and 0.75 south of its middle, facing 110° (see scenario/korbanot-day.ts).
+ */
+const SEMICHAH: [string, number, number?, number?][] = [['Spine', 0.4], ['Spine01', 0.3], ['Spine02', 0.2], ['RightArm', 1.0, 0, 0.35], ['LeftArm', 1.0, 0, -0.35], ['RightForeArm', 0.2], ['LeftForeArm', 0.2]];
+
 /** Birkat Kohanim: both arms up beside the head, the hands above it (Sotah 7:6). */
 const BLESS: [string, number, number?, number?][] = [['RightArm', 2.5, 0.5, 0], ['LeftArm', 2.5, -0.5, 0], ['RightForeArm', 0.3], ['LeftForeArm', 0.3]];
 
@@ -978,8 +985,9 @@ export class Person {
   }
 
   /** Lean forward with both hands held out and down: semichah, the hands on the animal's head (Menachot 9:8). */
-  semichah(on = true): void {
-    this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns: [['Spine', 0.35], ['RightArm', 1.15], ['LeftArm', 1.15]] };
+  semichah(on = true, turns: [string, number, number?, number?][] = SEMICHAH): void {
+    if (on) this.play('Idle_Loop', 0.3); // from arms down at the sides, not folded
+    this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns };
   }
 
   /**
