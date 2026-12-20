@@ -1,5 +1,6 @@
 import type { Label } from '../engine/interact';
 import { lang, onLangChange } from './i18n';
+import { addAbout } from './about';
 
 /**
  * The three screens: the start screen ('main', choosing a scenario), playing, and the pause
@@ -60,7 +61,8 @@ export function addPauseMenu(o: {
   voiceBtn.className = 'pm-voice';
   const exitBtn = document.createElement('button');
   exitBtn.className = 'pm-exit';
-  panel.append(head, resumeBtn, slot, voiceBtn, exitBtn);
+  const about = addAbout();
+  panel.append(head, resumeBtn, slot, voiceBtn, about.button, exitBtn);
   document.body.append(panel);
 
   // phones (and anyone with a free mouse): a small ⏸ button while playing
@@ -100,6 +102,7 @@ export function addPauseMenu(o: {
       else if (m !== 'pause' && bar.parentElement === slot) document.body.append(bar);
     }
     panel.hidden = m !== 'pause';
+    if (m !== 'pause') about.close();
     if (m === 'pause' && was !== 'pause') panel.dataset.openedAt = String(performance.now());
     if (m === 'pause') render();
     if ((m === 'pause') !== (was === 'pause')) o.freeze(m === 'pause');

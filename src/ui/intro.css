@@ -75,6 +75,13 @@ body.intro-on .intro { pointer-events: auto; cursor: pointer; }
   border: 1px solid rgba(231,185,90,.7); background: rgba(28,20,14,.55); color: #f3d27a;
   animation: intro-pulse 2.4s ease-in-out infinite;
 }
+/* who made it, and the copyright line (src/ui/about.ts) */
+.intro .title .credit {
+  position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center;
+  color: #fdf6e3; text-shadow: 0 1px 8px rgba(0,0,0,.9);
+}
+.intro .title .credit .by { font-family: 'Frank Ruhl Libre', 'Times New Roman', serif; font-size: clamp(16px, 2vw, 20px); letter-spacing: 1px; }
+.intro .title .credit .copy { font-size: 12px; opacity: .7; margin-top: 2px; }
 @keyframes intro-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 
 .intro .veil { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity .35s ease; pointer-events: none; z-index: 2; }
