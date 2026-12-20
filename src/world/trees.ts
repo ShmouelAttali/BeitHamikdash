@@ -6,7 +6,7 @@ import { model } from './models';
  * Uses the generated olive tree (public/models/olive.glb); without it, no trees are added.
  * Each part of the tree becomes one InstancedMesh, so the whole grove is a few draw calls.
  */
-export function plantOlives(parent: Object3D, height: (x: number, z: number) => number, half: number): void {
+export function plantOlives(parent: Object3D, height: (x: number, z: number) => number, half: number, keep: (x: number, z: number) => boolean = () => true): void {
   const tree = model('olive');
   if (!tree) return;
   tree.updateMatrixWorld(true);
@@ -22,6 +22,7 @@ export function plantOlives(parent: Object3D, height: (x: number, z: number) => 
     const x = east ? half + 40 + r * 700 : (rand() * 2 - 1) * (half + 40 + r * 500);
     const z = east ? (rand() * 2 - 1) * 450 : (rand() * 2 - 1) * (half + 40 + r * 500);
     if (Math.abs(x) < half + 35 && Math.abs(z) < half + 35) continue; // keep clear of the walls
+    if (!keep(x, z)) continue; // and out of the city
     const s = 1 + rand() * 0.6;
     q.setFromAxisAngle(up, rand() * Math.PI * 2);
     spots.push(new Matrix4().compose(new Vector3(x, height(x, z) - 0.2, z), q, new Vector3(s, s, s)));
