@@ -92,79 +92,36 @@ def lines() -> dict:
     return {l: {norm(t) for t in v if norm(t)} for l, v in out.items()}
 
 
-NAKDAN = 'https://nakdan-2-0.loadbalancer.dicta.org.il/api'
 NIKUD = re.compile('[\u0591-\u05C7]')
-# Hebrew lines with nikud added (Dicta's Nakdan), kept so a re-run doesn't ask again and a
-# wrong word can be corrected by hand here: { the line as written: the line with nikud }
-NIKUD_FILE = ROOT / 'scripts' / 'voice-nikud.json'
-# Words of the Mikdash the Nakdan reads otherwise (the kevesh is the ramp, not a lamb or a road)
-WORDS = {
-    'כבש': 'כֶּבֶשׁ', 'הכבש': 'הַכֶּבֶשׁ', 'לכבש': 'לַכֶּבֶשׁ', 'בכבש': 'בַּכֶּבֶשׁ', 'מהכבש': 'מֵהַכֶּבֶשׁ',
-    'כיור': 'כִּיּוֹר', 'הכיור': 'הַכִּיּוֹר', 'מחתה': 'מַחְתָּה', 'המחתה': 'הַמַּחְתָּה', 'במחתה': 'בַּמַּחְתָּה',
-    'מזרק': 'מִזְרָק', 'המזרק': 'הַמִּזְרָק', 'במזרק': 'בַּמִּזְרָק', 'מזרקים': 'מִזְרָקִים',
-    'דשן': 'דֶּשֶׁן', 'הדשן': 'הַדֶּשֶׁן', 'סובב': 'סוֹבֵב', 'הסובב': 'הַסּוֹבֵב', 'יסוד': 'יְסוֹד', 'היסוד': 'הַיְּסוֹד',
-    'פייס': 'פַּיִס', 'הפייס': 'הַפַּיִס', 'תמיד': 'תָּמִיד', 'התמיד': 'הַתָּמִיד', 'מערכה': 'מַעֲרָכָה', 'המערכה': 'הַמַּעֲרָכָה',
-    'עזרה': 'עֲזָרָה', 'העזרה': 'הָעֲזָרָה', 'בעזרה': 'בָּעֲזָרָה', 'לעזרה': 'לָעֲזָרָה',
-    'אימורים': 'אֵימוּרִים', 'האימורים': 'הָאֵימוּרִים', 'מגיס': 'מָגִיס', 'המגיס': 'הַמָּגִיס',
-    'שה': 'שֶׂה', 'טלה': 'טָלֶה', 'הטלה': 'הַטָּלֶה', 'חבורה': 'חֲבוּרָה', 'החבורה': 'הַחֲבוּרָה',
-    'ממונה': 'מְמֻנֶּה', 'הממונה': 'הַמְמֻנֶּה', 'סגן': 'סְגָן', 'הסגן': 'הַסְּגָן', 'מגרפה': 'מַגְרֵפָה', 'המגרפה': 'הַמַּגְרֵפָה',
-    'לויים': 'לְוִיִּם', 'הלויים': 'הַלְוִיִּם', 'כהן': 'כֹּהֵן', 'הכהן': 'הַכֹּהֵן', 'כהנים': 'כֹּהֲנִים', 'הכהנים': 'הַכֹּהֲנִים',
+# A fix carries as little nikud as works: full nikud made the voice worse (tried 2026-12).
+# Words the voice misreads in plain text, and the spelling it reads right: found by
+# transcribing every recording with Whisper and comparing it with the line (scripts/check_voice.py).
+# Only whole words are swapped, so a fix touches no other word.
+FIXES: dict = {
+    # sha'ar (gate), not se'ar (hair)
+    'שער': 'שַׁעַר', 'השער': 'הַשַּׁעַר', 'בשער': 'בַּשַּׁעַר', 'ושער': 'וְשַׁעַר', 'שערי': 'שַׁעֲרֵי', 'השערים': 'הַשְּׁעָרִים',
+    # evarim (limbs), not ivrim (Hebrews)
+    'האיברים': 'האֵברים', 'איברי': 'אֵברי',
+    # leviyim, not Elohim
+    'הלויים': 'הלֵוִיִּים', 'והלויים': 'והלֵוִיִּים',
+    # bein ha'arbayim, not arba'im (forty)
+    'הערביים': 'הערבַּיִם',
+    'ימינך': 'יְמִינְךָ',
 }
-_nikud_cache = None
 
 
-def _nikud() -> dict:
-    global _nikud_cache
-    if _nikud_cache is None:
-        _nikud_cache = json.loads(NIKUD_FILE.read_text()) if NIKUD_FILE.exists() else {}
-    return _nikud_cache
-
-
-def save_nikud() -> None:
-    if _nikud_cache is not None:
-        NIKUD_FILE.write_text(json.dumps(dict(sorted(_nikud_cache.items())), ensure_ascii=False, indent=1) + '\n')
-
-
-def vocalize(t: str) -> str:
-    """Add nikud to the words that have none: the Mikdash words above, the rest by the Nakdan."""
-    cache = _nikud()
-    if t not in cache:
-        body = {'task': 'nakdan', 'data': t, 'genre': 'modern', 'addmorph': False, 'keepqq': False,
-                'nodageshdefmem': False, 'patachma': False, 'keepmetagim': True}
-        for attempt in range(4):
-            try:
-                req = urllib.request.Request(NAKDAN, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    toks = json.loads(r.read())
-                break
-            except Exception as e:  # network
-                if attempt == 3:
-                    raise
-                print('  nakdan retry', e)
-                time.sleep(2 ** attempt)
-        out = []
-        for tok in toks:
-            w = tok['word']
-            if tok.get('sep') or not tok.get('options') or NIKUD.search(w):
-                out.append(w)
-            else:
-                out.append(tok['options'][0].replace('|', ''))
-        cache[t] = ''.join(out)
-    # the Mikdash words win over the Nakdan's guess
-    # no meteg (a reading mark the voice doesn't need)
-    words = re.split(r'([^\u05D0-\u05EA\u0591-\u05C7"\'׳״]+)', cache[t].replace('\u05BD', ''))
-    plain = [NIKUD.sub('', w) for w in words]
-    return ''.join(WORDS.get(pw, w) for w, pw in zip(words, plain))
+def fix_words(t: str) -> str:
+    parts = re.split(r'([\u05D0-\u05EA\u0591-\u05C7"\'׳״]+)', t)
+    return ''.join(FIXES.get(w, w) for w in parts)
 
 
 def spoken(t: str, lang: str) -> str:
-    """What the voice is given: the Name read as "Hashem", no emoji, and Hebrew with nikud."""
+    """What the voice is given: the Name read as "Hashem", no emoji, and the misread words fixed."""
     t = EMOJI.sub('', t)
     if lang == 'he':
         t = t.replace('ה׳', 'השם').replace("ה'", 'השם')
         t = norm(t)
-        # a line from the sources has its nikud already; the others get it here
-        return t if len(NIKUD.findall(t)) > len(t) / 6 else vocalize(t)
+        return fix_words(t)
     return norm(t)
 
 
@@ -223,8 +180,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--prune', action='store_true')
-    ap.add_argument('--force', action='store_true', help='record every line again (e.g. after changing the nikud)')
-    ap.add_argument('--nikud', action='store_true', help='only add nikud to the Hebrew lines (scripts/voice-nikud.json), no recording')
+    ap.add_argument('--force', action='store_true', help='record every line again')
+    ap.add_argument('--fixed', action='store_true', help='record again the Hebrew lines that have a word from FIXES')
     ap.add_argument('--lang', choices=['he', 'en'], action='append')
     ap.add_argument('--engine', choices=['edge', 'google'], default='edge')
     a = ap.parse_args()
@@ -233,15 +190,9 @@ def main() -> None:
         want = {key(t): t for t in all_lines[lang]}
         d = OUT / lang
         d.mkdir(parents=True, exist_ok=True)
-        if lang == 'he' and (a.nikud or not a.list):
-            for i, t in enumerate(want.values()):
-                spoken(t, 'he')
-                if i % 100 == 0:
-                    save_nikud()
-            save_nikud()
-            if a.nikud:
-                continue
-        missing = [k for k in want if a.force or not (d / f'{k}.mp3').exists()]
+        def redo(t: str) -> bool:
+            return a.force or (a.fixed and lang == 'he' and fix_words(norm(t)) != norm(t))
+        missing = [k for k, t in want.items() if redo(t) or not (d / f'{k}.mp3').exists()]
         print(f'{lang}: {len(want)} lines, {sum(len(t) for t in want.values())} chars, {len(missing)} to record')
         if a.list:
             continue
