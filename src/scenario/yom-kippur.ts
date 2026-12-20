@@ -1,6 +1,6 @@
 import {
   Box3, BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry,
-  SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3,
+  Raycaster, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3,
 } from 'three';
 import type { Label } from '../engine/interact';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
@@ -10,6 +10,7 @@ import { hasModel, model, walkCycle } from '../world/models';
 import { addPerson, Person, type Dress } from '../world/people';
 import { MIZBEACH as M } from '../world/measurements';
 import { charcoal } from './ash';
+import { handModel } from './hands';
 import { bloodMark, liquid } from './blood';
 import { bundleModel, mizrakModel } from './models';
 import type { MoreKit } from './more-steps';
@@ -434,6 +435,24 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const hzMarks = innerKarnot.map((h) => mark(h.at.clone().add(new Vector3(h.x * 0.06, -0.1, 0)), new Vector3(h.x, 0, 0), 0.25));
   const hzTopMark = mark(new Vector3(hz.x, innerKarnot[0].at.y + 0.08, hz.z + Math.abs(innerKarnot[2].at.z - hz.z) * 0.5), new Vector3(0, 1, 0), 0.35);
   const allMarks = [...kkMarks, ...parochetMarks, ...hzMarks, hzTopMark];
+  // The Parochet hangs in folds: put each mark on the cloth itself, where a ray from the east meets it
+  let marksOnCloth = false;
+  const parochetMarksOnCloth = () => {
+    const cloth = find('item:parochet');
+    if (marksOnCloth || !cloth) return;
+    marksOnCloth = true;
+    cloth.updateWorldMatrix(true, true);
+    const ray = new Raycaster();
+    for (const m of parochetMarks) {
+      ray.set(new Vector3(parochetAt.x + 3, m.position.y, m.position.z), new Vector3(-1, 0, 0));
+      const hit = ray.intersectObject(cloth, true)[0];
+      if (!hit) continue;
+      const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new Vector3(1, 0, 0);
+      if (n.x < 0) n.negate();
+      m.position.copy(hit.point).addScaledVector(n, 0.02);
+      m.lookAt(m.position.clone().add(n));
+    }
+  };
 
   // ---------- helpers ----------
   /** Fade to dark and back, saying what happened while it was dark. */
@@ -529,17 +548,65 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   /** Sprinkle `n` times, counting as the Mishnah does: "one; one and one; one and two…" (Yoma 5:3). */
   const COUNT = ['אחת', 'אחת ואחת', 'אחת ושתיים', 'אחת ושלוש', 'אחת וארבע', 'אחת וחמש', 'אחת ושש', 'אחת ושבע'];
   const COUNT_EN = ['One', 'one and one', 'one and two', 'one and three', 'one and four', 'one and five', 'one and six', 'one and seven'];
+  /** Move over `ms`, calling `fn` with 0..1 (eased). */
+  const anim = async (c: Ctx, ms: number, fn: (t: number) => void) => {
+    const t0 = performance.now();
+    for (;;) {
+      const t = Math.min(1, (performance.now() - t0) / ms);
+      fn(t * t * (3 - 2 * t));
+      if (t >= 1) return;
+      await c.sleep(16);
+    }
+  };
+  /**
+   * Sprinkle `n` times with the right index finger (Rambam Ma'aseh HaKorbanot 5:7, 9), the mizrak
+   * in the left hand. Before each one the finger is dipped in the blood; then a flick "like one who
+   * whips" (Yoma 5:3): the first upward, the rest downward. Counted as the Mishnah does.
+   */
   const sprinkle = async (c: Ctx, from: Object3D, to: (i: number) => Vector3, marks: Mark[], n = 8, counted = true) => {
+    const parent = from.parent;
+    const keep = from.position.clone();
+    from.position.set(-0.3, -0.62, -1.05);
+    const hand = handModel(1, 'point', 0.6);
+    hand.rotation.order = 'YXZ';
+    const rest = new Vector3(0.2, -0.36, -0.6);
+    const dip = from.position.clone().add(new Vector3(0.06, 0.26, 0.32));
+    hand.position.copy(rest);
+    hand.rotation.set(0, 0.2, -0.15);
+    parent?.add(hand);
+    // the tip of the index finger
+    const tip = new Object3D();
+    tip.position.set(-0.058, 0, -0.33);
+    hand.add(tip);
+    const done = () => {
+      hand.removeFromParent();
+      from.position.copy(keep);
+    };
+    c.onEnd(done);
     for (let i = 0; i < n; i++) {
+      // dip the finger in the blood
+      await anim(c, 220, (t) => {
+        hand.position.lerpVectors(rest, dip, t);
+        hand.rotation.x = -0.25 * t;
+      });
+      c.chime(0.06, 'blood');
+      await c.sleep(120);
+      const up = i === 0;
+      await anim(c, 200, (t) => {
+        hand.position.lerpVectors(dip, rest, t);
+        hand.rotation.x = -0.25 + (0.25 + (up ? -0.35 : 0.45)) * t; // wind up: down for the upward flick, up for the downward ones
+      });
       if (counted) c.say(L(`"${COUNT[i]}"`, `"${COUNT_EN[i]}"`), 'note');
-      // the first upward, like a man swinging a whip; the rest downward (Yoma 5:3)
-      from.rotation.x = i === 0 ? 0.5 : -0.6;
-      await liquid(life, from.getWorldPosition(new Vector3()).add(new Vector3(0, 0.15, 0)), to(i), { color: BLOOD, ms: 320, arc: i === 0 ? 0.6 : 0.25, width: 0.03, drops: 5, splash: 6 });
-      from.rotation.x = 0;
+      // the flick
+      const flick = anim(c, 110, (t) => (hand.rotation.x = up ? -0.35 + 0.8 * t : 0.45 - 0.9 * t));
+      const at = tip.getWorldPosition(new Vector3());
+      await Promise.all([flick, liquid(life, at, to(i), { color: BLOOD, ms: 300, arc: up ? 0.5 : 0.15, width: 0.012, drops: 4, splash: 4 })]);
       marks[i % marks.length]?.show(200);
       c.chime(0.1, 'blood');
-      await c.sleep(450);
+      await anim(c, 160, (t) => (hand.rotation.x = (up ? 0.45 : -0.45) * (1 - t)));
+      await c.sleep(250);
     }
+    done();
   };
 
   // ---------- the steps ----------
@@ -1016,7 +1083,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: WHITE,
       serve: async (c) => {
         for (const kn of kanim) kn.stand.visible = kn.mizrak.visible = true;
-        const toParochet = (i: number) => parochetAt.clone().add(new Vector3(0.1, -1 + (i % 2) * 0.5, -0.8 + (i % 4) * 0.5));
+        parochetMarksOnCloth();
+        const toParochet = (i: number) => parochetMarks[i % parochetMarks.length].position.clone();
         for (const [n, kn, he, en] of [[0, kanim[0], 'הפר', 'par'], [1, kanim[1], 'השעיר', 'goat']] as const) {
           const at = S(kn.stand.position.x + 1.8, kn.stand.position.z, 90, Lo.heichalFloor);
           await c.press(kn.stand, L(`לקחת את דם ${he}`, `Take the ${en}'s blood`), L(`קחו את דם ${he} מעל הכן`, `Take the ${en}'s blood from the stand`), { where: at, range: 6, hit: [1.2, 2, 1.2] });
@@ -1040,6 +1108,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await c.sleep(1500);
       },
       result: () => {
+        parochetMarksOnCloth();
         parochetMarks.forEach((m) => m.show(1));
         for (const kn of kanim) kn.mizrak.visible = false;
       },
