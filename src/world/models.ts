@@ -16,6 +16,11 @@ export const MODELS = {
   machta: { height: 0.2, yaw: Math.PI }, // the silver fire pan (sized by length in tool-models)
   olive: { height: 9, yaw: 0 }, // an old olive tree, ~4.5 m
   jar: { height: 1.8, yaw: 0 },
+  // the parts of the korban after the shechitah (Tamid 4:3), sized by modelBox in scenario/models.ts
+  'meat-head': { height: 0.3, yaw: Math.PI / 2 },
+  'meat-leg': { height: 0.22, yaw: 0 },
+  'meat-ribs': { height: 0.22, yaw: 0 },
+  'meat-tail': { height: 0.26, yaw: Math.PI / 2 },
   kiyor: { height: 3, yaw: 0, tint: 0xdcae88 }, // the bronze Kiyor with its 12 spouts; its texture came out gold, warm it toward copper // a clay storage jar for oil or wine
   // people (Meshy, rigged): three Kohanim of different ages, a man and a woman of Yisrael, each
   // with a light copy for crowds (scripts/lod.mjs); they move with peopleClip's motions

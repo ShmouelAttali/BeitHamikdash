@@ -793,6 +793,9 @@ export function setPeopleGaze(f: () => Vector3): void {
   eyes = f;
 }
 
+/** Birkat Kohanim: both arms up beside the head, the hands above it (Sotah 7:6). */
+const BLESS: [string, number, number?, number?][] = [['RightArm', 2.5, 0.5, 0], ['LeftArm', 2.5, -0.5, 0], ['RightForeArm', 0.3], ['LeftForeArm', 0.3]];
+
 /** A rigged person who can walk to a place, turn, and lift a hand. */
 export class Person {
   readonly root = new Group();
@@ -804,7 +807,7 @@ export class Person {
   private yaw = 0;
   private bones: Record<string, Bone> = {};
   /** The right arm's pose on top of the clip: held out (the payis finger) or bent up to hold a torch. */
-  private arm: { up: number; t: number; turns: [string, number][] } | null = null;
+  private arm: { up: number; t: number; turns: [string, number, number?, number?][] } | null = null;
   private armBase = new Map<Bone, { pre: Quaternion; post: Quaternion }>();
   /** A repeated motion of the arms and back (see work). */
   private labour: { motion: { bone: string; base: number; swing: number; lag?: number }[]; period: number; t: number } | null = null;
@@ -991,6 +994,12 @@ export class Person {
     else this.play('Idle_Loop', 0);
   }
 
+  /** Both hands raised above the head for Birkat Kohanim (Sotah 7:6), or down again. */
+  bless(on = true, turns: [string, number, number?, number?][] = BLESS): void {
+    if (on) this.play('Idle_Loop', 0.3); // from arms down at the sides, not folded
+    this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns };
+  }
+
   /** Bend the right arm up in front of the chest, the fist at shoulder height (to hold a torch). */
   holdUp(): void {
     this.arm = { up: 0, t: 1, turns: [['RightArm', 0.45], ['RightForeArm', 1.5]] };
@@ -1044,7 +1053,7 @@ export class Person {
     const a = this.arm;
     if (a) {
       a.up += (a.t - a.up) * Math.min(1, dt * 6);
-      for (const [n, x] of a.turns) {
+      for (const [n, x, y = 0, z = 0] of a.turns) {
         const b = this.bones[n];
         if (!b) continue;
         // The clip doesn't always write the arm again each frame (a paused, unchanged pose), so
@@ -1053,7 +1062,7 @@ export class Person {
         const k = this.armBase.get(b);
         if (k && b.quaternion.equals(k.post)) b.quaternion.copy(k.pre);
         const pre = b.quaternion.clone();
-        b.quaternion.multiply(new Quaternion().setFromEuler(new Euler(x * a.up, 0, 0)));
+        b.quaternion.multiply(new Quaternion().setFromEuler(new Euler(x * a.up, y * a.up, z * a.up)));
         this.armBase.set(b, { pre, post: b.quaternion.clone() });
       }
     }
