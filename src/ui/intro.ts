@@ -22,7 +22,8 @@ import { COPYRIGHT, MADE_BY } from './about';
  */
 
 /** Times (s) in the music, set in scripts/build_overture.py. */
-const T = { whoosh: 24.6, reveal: 26, end: 36, loopIn: 40 } as const;
+/** bow: the last teki'ah of the trumpets' teki'ah-teru'ah-teki'ah (Tamid 7:3: at each teki'ah, a bow). */
+const T = { whoosh: 24.6, reveal: 26, bow: 29.6, end: 37.5, loopIn: 40 } as const;
 
 type Label = { he: string; en: string };
 
@@ -38,7 +39,7 @@ const CAPTIONS: { from: number; to: number; text: Label; src: Label }[] = [
     src: { he: 'שמות כה, ח', en: 'Exodus 25:8' },
   },
   {
-    from: 27.5, to: 34,
+    from: 27, to: 33,
     text: { he: 'מי שלא ראה בית המקדש בבנינו — לא ראה בנין מפואר מעולם', en: 'Whoever has not seen the Beit HaMikdash standing has never seen a magnificent building' },
     src: { he: 'סוכה נא ע״ב', en: 'Sukkah 51b' },
   },
@@ -67,9 +68,9 @@ const KEYS: [number, [number, number, number], [number, number, number]][] = [
   [22.4, [175, 62, -84], [-40, 45, AXIS_Z]], // over Har HaBayit and the Ezrat Nashim
   [24.6, [22, 72, AXIS_Z], [-70, 52, AXIS_Z]], // whoosh: low over the Nikanor gate
   [26, [-14, 62, AXIS_Z], [-79, 86, AXIS_Z]], // over the Mizbeach as the trumpets sound
-  [29, [-6, 25, -156], [-9, 13, -128]], // down into Ezrat Yisrael, a few amot over the people bowing at the trumpets
-  [31.5, [-5, 24, -132], [-9, 13, -104]], // gliding along their rows, the Levi'im on the Duchan beside them
-  [34, [-30, 110, -160], [-70, 40, AXIS_Z]], // up over the north wall, then into the slow circle
+  [29.2, [-6, 25, -156], [-9, 13, -128]], // down into Ezrat Yisrael, a few amot over the people as they bow at the last teki'ah
+  [33, [-5, 24, -130], [-9, 13, -102]], // gliding along their rows as they go down on their faces
+  [35.8, [-30, 110, -160], [-70, 40, AXIS_Z]], // up over the north wall as they rise, then into the slow circle
 ];
 
 function orbitAt(t: number, pos: Vector3, look: Vector3): void {
@@ -103,8 +104,8 @@ export class Intro {
   private veil: HTMLDivElement;
   private shown = -1;
   private revealed = false;
-  /** Called once as the trumpets sound at the reveal (the people in the Azara bow). */
-  onReveal: (() => void) | null = null;
+  /** Called once at the trumpets' last teki'ah: the people in the Azara bow. */
+  onBow: (() => void) | null = null;
   /** Called when a scenario starts and the opening is over. */
   onEnd: (() => void) | null = null;
   private readonly touch: boolean;
@@ -346,9 +347,9 @@ export class Intro {
     this.camera.lookAt(this._l);
     this.focus.set(this._l.x, 20, this._l.z);
     if (this.phase === 'fly') this.captions(t);
-    if (this.phase === 'fly' && !this.revealed && t >= T.reveal + 0.3 && t < T.reveal + 3) {
+    if (this.phase === 'fly' && !this.revealed && t >= T.bow && t < T.bow + 3) {
       this.revealed = true;
-      this.onReveal?.();
+      this.onBow?.();
     }
   }
 

@@ -32,6 +32,7 @@ import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { loadPhotos } from './world/photoTextures';
 import { loadDone, loadFailed, loadGate, loadProgress, loadStep } from './ui/loading';
 import { Intro } from './ui/intro';
+import { buildIntroCrowd } from './ui/intro-crowd';
 import { addPauseMenu, setFrozen } from './ui/pause-menu';
 import { lang } from './ui/i18n';
 
@@ -287,16 +288,26 @@ requestAnimationFrame(async () => {
   await loadStep('ready');
   // Prepare the shaders now, behind the loading screen, so the first steps don't stutter.
   await stage.renderer.compileAsync(stage.scene, stage.camera).catch(() => {});
+  let many: ReturnType<typeof buildIntroCrowd> | null = null;
+  let manyUp = 0;
   if (intro) {
     // For the opening: the Mizbeach's smoke as a tall, thick pillar, rising straight (Avot 5:5),
     // already full when the flight begins; and at the trumpets all the people in the Azara bow (Tamid 7:3).
     const fire = stage.scene.getObjectByName('anchor:mizbeach-fire');
     const pillar = fire ? life.addSmoke(fire, 5, 5, 170) : null;
     for (let i = 0; i < 80 && pillar; i++) pillar.update(0.2);
+    // and Ezrat Yisrael full of people, as on a festival (the game itself shows a weekday)
+    many = crowds ? buildIntroCrowd(temple.layout) : null;
+    if (many) stage.scene.add(many.group);
     intro.onEnd = () => {
       if (pillar) pillar.visible = false;
+      many?.group.removeFromParent();
     };
-    intro.onReveal = () => crowds?.bowFor(8);
+    intro.onBow = () => {
+      crowds?.bowFor(5.5);
+      many?.setPose('bow');
+      if (many) manyUp = peopleKit.motionClock.time.value + 5.5; // they get up with everyone else
+    };
   }
   hud.setReady();
   // The opening plays with music: browsers allow sound only after a tap, so unless one came
@@ -325,6 +336,10 @@ requestAnimationFrame(async () => {
     if (body.root.visible) body.update(dt, player.position, stage.camera);
     updatePeople(dt);
     crowds?.update(dt);
+    if (many && manyUp > 0 && peopleKit.motionClock.time.value >= manyUp) {
+      manyUp = 0;
+      many.setPose(null);
+    }
     workers?.update(dt, player.position);
     updateModelAnimations(dt);
     body.afterAnimation();
