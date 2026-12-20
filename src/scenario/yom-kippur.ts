@@ -294,10 +294,31 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     sadin.visible = false;
     props.add(sadin);
   }
-  const putSadin = (x: number, z: number, along: 'x' | 'z') => {
-    sadin.position.set(x, floorAt(x, z), z);
+  // two Kohanim hold it up by its poles, so it is seen to be spread there for you
+  let sadinHolders: Person[] = [];
+  const hideSadin = () => {
+    sadin.visible = false;
+    sadinHolders.forEach((p) => p.remove());
+    sadinHolders = [];
+  };
+  const putSadin = (x: number, z: number, along: 'x' | 'z', y = floorAt(x, z)) => {
+    hideSadin();
+    sadin.position.set(x, y, z);
     sadin.rotation.y = along === 'x' ? 0 : Math.PI / 2;
     sadin.visible = true;
+    sadin.updateMatrixWorld(true);
+    sadinHolders = [-1, 1].map((sd, i) => {
+      // just outside each pole, on the people's side, facing the sheet
+      const at = sadin.localToWorld(new Vector3(sd * 3.35, 0, 0.45));
+      const back = sadin.localToWorld(new Vector3(sd * 3.35, 0, -1));
+      const p = addPerson(new Person('kohen', 610 + i, false));
+      p.ground = () => y;
+      p.place(at.x, y, at.z, 0);
+      p.faceTowards(back.x, back.z);
+      p.holdUp();
+      life.scene.add(p.root);
+      return p;
+    });
   };
   // the kalpi of wood with the two golden lots (Yoma 3:9; 4:1)
   const kalpi = new Group();
@@ -515,9 +536,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     c.onEnd(() => kohen.remove());
     if (!first) await kiddush(c, kohen, at, true);
     // the sheet is spread between him and the people (Yoma 3:4)
-    if (first) putSadin(at.x - 2.2, at.z, 'z');
-    else putSadin(pv.x, pv.z - 3.9, 'x');
-    c.onEnd(() => (sadin.visible = false));
+    if (first) putSadin(at.x - 2.2, at.z, 'z', at.y);
+    else putSadin(pv.x, pv.z - 3.9, 'x', at.y);
+    c.onEnd(hideSadin);
     c.say(L('🧺 פרסו סדין של בוץ ביניכם לבין העם', '🧺 A linen sheet is spread between you and the people'), 'note');
     const pool = first ? c.spot(at.x, at.y, at.z, [4, 3, 4]) : c.spot(poolAt.x, poolAt.y, poolAt.z, [6, 1.6, 6]);
     await c.press(pool, L('לפשוט ולטבול', 'Undress and immerse'), L(`טבילה ${n} מתוך 5: לחצו E כדי לפשוט את ${from === 'gold' ? 'בגדי הזהב' : from === 'white' ? 'בגדי הלבן' : 'בגדי החול'} ולטבול`, `Immersion ${n} of 5: press E to take off the ${from === 'gold' ? 'golden' : from === 'white' ? 'white' : 'ordinary'} clothes and immerse`), { where: at, range: 8, look: first ? undefined : poolAt });
@@ -525,7 +546,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     await veil(c, to === 'gold'
       ? L('💧 טבלתם, עליתם והסתפגתם, ולבשתם את שמונת בגדי הזהב', '💧 You immerse, come up and dry yourself, and put on the eight golden garments')
       : L('💧 טבלתם, עליתם והסתפגתם, ולבשתם את ארבעת בגדי הלבן', '💧 You immerse, come up and dry yourself, and put on the four white garments'), 2600, '💧');
-    sadin.visible = false;
+    hideSadin();
     await kiddush(c, kohen, at, false);
     c.say(to === 'gold'
       ? L(`👑 טבילה ${n} מתוך 5. אתם בבגדי זהב`, `👑 Immersion ${n} of 5. You are in the golden garments`)
@@ -1416,7 +1437,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
 
   const reset = () => {
     for (const b of beasts) b.hide();
-    kalpi.visible = sadin.visible = false;
+    kalpi.visible = false;
+    hideSadin();
     lotHashem.visible = lotAzazel.visible = false;
     for (const kn of kanim) kn.stand.visible = kn.mizrak.visible = false;
     leftMachta.visible = leftKaf.visible = false;
