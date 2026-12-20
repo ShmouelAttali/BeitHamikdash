@@ -798,7 +798,7 @@ export function setPeopleGaze(f: () => Vector3): void {
  * HaKorbanot 3:13). Tuned for a lamb facing west with him standing at its left side by the
  * head, 0.68 amah west and 0.55 south of its middle, facing north (scenario/korbanot-day.ts).
  */
-const SEMICHAH: [string, number, number?, number?][] = [['Spine', 0.45], ['Spine01', 0.35], ['Spine02', 0.25], ['RightArm', 1.5, 0, 0.7], ['LeftArm', 1.5, 0, -0.7], ['RightForeArm', 0.15], ['LeftForeArm', 0.15]];
+const SEMICHAH: [string, number, number?, number?][] = [['Spine', 0.45], ['Spine01', 0.35], ['Spine02', 0.25], ['RightArm', 1.5, 0, 0.56], ['LeftArm', 1.5, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.6], ['LeftHand', -0.6]];
 
 /** Birkat Kohanim: both arms up beside the head, the hands above it (Sotah 7:6). */
 const BLESS: [string, number, number?, number?][] = [['RightArm', 2.5, 0.5, 0], ['LeftArm', 2.5, -0.5, 0], ['RightForeArm', 0.3], ['LeftForeArm', 0.3]];
