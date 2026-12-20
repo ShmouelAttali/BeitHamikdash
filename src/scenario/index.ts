@@ -12,6 +12,7 @@ import { FREE_SUN, loadSaved, save, scenario, type SunAt } from './scenarios';
 import { QUOTES } from './quotes';
 import { Voice } from './voice';
 import { GuideKohen } from './guide-kohen';
+import { addEndScreen } from './end-screen';
 
 /**
  * The scenarios (scenarios.ts): the start screen lists them, and one is played straight
@@ -35,6 +36,8 @@ export function setupScenarios(
     onMenu: () => void;
     /** Move the sun (the sky follows the scenario's time of day). */
     sun?: (at: SunAt) => void;
+    /** The end screen shows (or went away): the player stands still and the mouse is free. */
+    ended?: (on: boolean) => void;
   },
 ): { update: (dt: number) => void; runner: ScenarioRunner; voice: Voice; play: (id: string, resume?: boolean, from?: string) => void; leave: () => void } {
   const tamid = buildTamid(life, world);
@@ -89,6 +92,69 @@ export function setupScenarios(
     voice,
   });
 
+  // What the end screen tells: the steps done (not skipped) and the time played, kept with the
+  // saved scenario so a run picked up later counts what was done before it.
+  type Stats = { id: string; played: string[]; seconds: number };
+  const STATS_KEY = 'scenario-stats';
+  let stats: Stats | null = null;
+  const saveStats = () => {
+    try {
+      localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    } catch {
+      /* private mode */
+    }
+  };
+  const loadStats = (id: string): Stats | null => {
+    try {
+      const v = JSON.parse(localStorage.getItem(STATS_KEY) ?? 'null') as Stats | null;
+      return v?.id === id && Array.isArray(v.played) ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  const prevStepDone = runner.onStepDone;
+  runner.onStepDone = (step, role) => {
+    prevStepDone?.(step, role);
+    if (stats && !stats.played.includes(step.id)) stats.played.push(step.id);
+    saveStats();
+  };
+
+  const endScreen = addEndScreen({
+    again: () => {
+      o.ended?.(false);
+      if (current) play(current.id);
+    },
+    menu: () => {
+      o.ended?.(false);
+      runner.stop();
+      tamid.reset();
+      voice.stop();
+      o.onMenu();
+    },
+    stay: () => {
+      o.ended?.(false);
+      o.onPlay();
+    },
+  });
+  let endTimer = 0;
+  const showEnd = () => {
+    const sc = current ? scenario(current.id) : null;
+    if (!sc || !current || !stats) return;
+    const played = new Set(stats.played);
+    endScreen.show({
+      icon: sc.icon,
+      title: sc.title,
+      done: sc.done,
+      doneSub: sc.doneSub,
+      seconds: stats.seconds,
+      steps: current.steps
+        .map((id) => runner.steps[runner.indexOf(id)])
+        .filter((st) => !!st)
+        .map((st) => ({ title: st.title, source: st.source, played: played.has(st.id) })),
+    });
+    o.ended?.(true);
+  };
+
   /** Play a scenario from its start, or from where it was left (`resume`), or from step `from`. */
   function play(id: string, resume = false, from?: string, list?: string[]) {
     const sc = scenario(id);
@@ -103,7 +169,15 @@ export function setupScenarios(
     const prior = [...(sc.prior ?? []), ...steps.slice(0, k)].map((s) => runner.indexOf(s)).filter((i) => i >= 0);
     if (life.tools.held) life.tools.putBack();
     tamid.reset();
+    clearTimeout(endTimer);
+    if (endScreen.shown()) {
+      endScreen.hide();
+      o.ended?.(false);
+    }
     current = { id, steps };
+    // a run picked up where it was left goes on counting; a new one starts from nothing
+    stats = (k > 0 && loadStats(id)) || { id, played: [], seconds: 0 };
+    saveStats();
     if (sc.day && life.music) life.music.day = sc.day();
     // where it starts: its own place at the beginning (before the first step looks round), or where the step played is done
     const at = k === 0 && sc.startAt ? world.points[sc.startAt] : null;
@@ -144,6 +218,14 @@ export function setupScenarios(
     if (s.finished) {
       save(null);
       voice.stop();
+      if (lastStep) {
+        // a moment to see the last of it, then the end screen
+        const run = current.id;
+        clearTimeout(endTimer);
+        endTimer = window.setTimeout(() => {
+          if (current?.id === run && runner.state?.finished) showEnd();
+        }, 2000);
+      }
       lastStep = '';
     } else if ((s.part ?? s.step).id !== lastStep) {
       lastStep = (s.part ?? s.step).id;
@@ -187,11 +269,13 @@ export function setupScenarios(
       }
     : null;
 
+  let statsAge = 0;
   return {
     runner,
     voice,
     /** Leave the scenario for the start screen; it stays saved, so the start screen offers to continue it. */
     leave: () => {
+      clearTimeout(endTimer);
       runner.stop();
       life.tools.putBack();
       tamid.reset();
@@ -203,6 +287,14 @@ export function setupScenarios(
       if (go && !current) go();
       tamid.update(dt);
       runner.update(dt);
+      if (stats && runner.state && !runner.state.finished) {
+        stats.seconds += dt;
+        statsAge += dt;
+        if (statsAge > 5) {
+          statsAge = 0;
+          saveStats();
+        }
+      }
       guideKohen.update(dt);
       ui.update(camera);
     },

@@ -106,6 +106,8 @@ const showMenu = () => {
 };
 // filled in once the scenarios are built
 let leaveScenario: () => void = showMenu;
+/** A scenario's end screen shows (src/scenario/end-screen.ts): no walking, no Esc, the mouse free. */
+let ended = false;
 let voiceCtl: { enabled: boolean; canSpeak: () => boolean } | undefined;
 /** The pause menu (Esc, or ⏸ on phones): the game stands still behind it. */
 const pause = addPauseMenu({
@@ -141,7 +143,7 @@ const cursor = touch
   ? null
   : setupFreeCursor({
       canvas: stage.renderer.domElement,
-      playing: () => pause.mode() !== 'main',
+      playing: () => pause.mode() !== 'main' && !ended,
       lock: () => player.lockPointer(),
       pause: () => pause.open(),
     });
@@ -152,7 +154,7 @@ let lastBlur = -1e9;
 addEventListener('blur', () => (lastBlur = performance.now()));
 document.addEventListener('pointerlockchange', () => {
   if (touch || cursor?.isFree() || cursor?.ownExit() || document.pointerLockElement === stage.renderer.domElement) return;
-  if (pause.mode() !== 'play') return;
+  if (pause.mode() !== 'play' || ended) return;
   if (document.hasFocus() && performance.now() - lastBlur > 400) pause.open();
 });
 // no sound from a hidden tab either
@@ -263,6 +265,12 @@ requestAnimationFrame(async () => {
       showMenu();
     },
     sun: (at) => daylight.set(at[0], at[1]),
+    ended: (on) => {
+      ended = on;
+      player.enabled = !on;
+      sticks?.show(!on);
+      if (on && !touch && document.pointerLockElement) document.exitPointerLock();
+    },
   });
   leaveScenario = tamid.leave;
   voiceCtl = { get enabled() { return tamid.voice.enabled; }, set enabled(v) { tamid.voice.enabled = v; }, canSpeak: () => tamid.voice.canSpeak(lang()) };

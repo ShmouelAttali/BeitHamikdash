@@ -1,0 +1,58 @@
+/* ---------- the end of a scenario (src/scenario/end-screen.ts): styled like the pause menu ---------- */
+.end-screen {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 18; width: min(520px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+  background: rgba(28,20,14,.97); border: 1px solid rgba(231,185,90,.7); border-radius: 18px; padding: 20px 22px;
+  box-shadow: 0 0 0 100vmax rgba(10,8,5,.5), 0 10px 40px rgba(0,0,0,.5); text-align: center;
+  animation: es-in .6s ease-out;
+}
+@keyframes es-in { from { opacity: 0; transform: translate(-50%, -46%); } }
+.end-screen[hidden] { display: none; }
+.end-screen .es-ic { font-size: 46px; line-height: 1; }
+.end-screen h2 { margin: 0; color: var(--gold); font-size: 26px; }
+.end-screen .es-done { margin: 2px 0 0; font-size: 18px; font-weight: 600; }
+.end-screen .es-sub { margin: 0; font-size: 14.5px; opacity: .85; line-height: 1.5; }
+.end-screen .es-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0; }
+.end-screen .es-stats div {
+  display: flex; flex-direction: column; gap: 2px; padding: 8px 4px; border-radius: 10px;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(231,185,90,.35);
+}
+.end-screen .es-stats b { color: var(--gold); font-size: 19px; font-variant-numeric: tabular-nums; }
+.end-screen .es-stats span { font-size: 12.5px; opacity: .8; }
+.end-screen .es-list-btn { background: none; border: none; color: var(--gold); font: inherit; font-size: 14.5px; cursor: pointer; padding: 2px; }
+.end-screen .es-steps {
+  list-style: none; margin: 0; padding: 4px 8px; text-align: start; max-height: 34vh; overflow-y: auto;
+  background: rgba(0,0,0,.2); border-radius: 10px;
+}
+.end-screen .es-steps li { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(231,185,90,.15); font-size: 14.5px; }
+.end-screen .es-steps li:last-child { border-bottom: none; }
+.end-screen .es-steps i { font-style: normal; flex: none; width: 1.3em; text-align: center; }
+.end-screen .es-steps li.did i { color: #8fd18a; }
+.end-screen .es-steps li.skip { opacity: .7; }
+.end-screen .es-steps small { display: block; font-size: 12px; opacity: .75; }
+.end-screen .es-buttons { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.end-screen .es-buttons button {
+  font: inherit; font-size: 16px; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid rgba(231,185,90,.5);
+  border-radius: 10px; padding: 10px 14px; cursor: pointer;
+}
+.end-screen .es-buttons button:hover { background: rgba(231,185,90,.18); }
+.end-screen .es-buttons button.go { background: var(--gold); color: #2a1c0c; font-weight: 700; font-size: 18px; }
+.end-screen .es-buttons small { display: block; font-size: 12px; opacity: .7; margin-top: 2px; }
+/* nothing else to press while it shows */
+body.scenario-ended .pause-btn, body.scenario-ended .tamid-card, body.scenario-ended .stick { display: none !important; }
+/* a phone held sideways: everything on one screen, the buttons side by side */
+@media (max-height: 520px) {
+  .end-screen { width: min(760px, calc(100vw - 24px)); gap: 6px; padding: 10px 16px; }
+  .end-screen .es-ic { display: none; }
+  .end-screen h2 { font-size: 20px; }
+  .end-screen .es-done { font-size: 15px; }
+  .end-screen .es-sub { font-size: 12.5px; line-height: 1.35; }
+  .end-screen .es-stats { margin: 0; }
+  .end-screen .es-stats div { padding: 4px; }
+  .end-screen .es-stats b { font-size: 16px; }
+  .end-screen .es-list-btn { font-size: 13px; padding: 0; }
+  .end-screen .es-buttons { flex-direction: row; margin-top: 0; }
+  .end-screen .es-buttons button { flex: 1; font-size: 14px; padding: 8px 6px; }
+  .end-screen .es-buttons button.go { font-size: 15px; }
+  .end-screen .es-buttons small { display: none; }
+}
