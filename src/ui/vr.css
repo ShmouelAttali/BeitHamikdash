@@ -1,0 +1,15 @@
+/* The 🥽 buttons (src/ui/vr-button.ts): only where the browser can show VR. */
+.vr-float, .vr-btn { display: none; }
+body.xr-ok .vr-btn { display: inline-block; }
+/* on the start screen VR starts with a scenario, not from the toolbar */
+body.xr-ok:not(.in-play) .toolbar .vr-btn { display: none; }
+body.xr-ok.in-play:not(.paused) .vr-float {
+  display: block; position: fixed; top: 10px; inset-inline-end: 62px; z-index: 12; width: 42px; height: 42px; padding: 0;
+  background: var(--panel); color: var(--ink); border: 1px solid rgba(231,185,90,.6); border-radius: 10px;
+  font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,.35);
+}
+body.scenario-ended .vr-float { display: none !important; }
+.vr-note {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 30; padding: 10px 16px;
+  background: rgba(28,20,14,.95); color: var(--ink); border: 1px solid rgba(231,185,90,.7); border-radius: 10px;
+}

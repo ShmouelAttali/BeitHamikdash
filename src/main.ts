@@ -9,6 +9,8 @@ import * as peopleKit from './world/people';
 import { buildCrowds } from './world/crowds';
 import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
+import { XRMode, headsetBrowser } from './engine/xr';
+import { addVrButtons } from './ui/vr-button';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
 import { Experience } from './engine/experience';
 import { Daylight } from './engine/daylight';
@@ -57,6 +59,7 @@ const adaptive = new AdaptiveResolution((s) => {
 });
 
 const player = new PlayerController(stage.camera, stage.renderer.domElement);
+player.noPointerLock = headsetBrowser;
 const touch = isTouchDevice();
 const life = new Experience(stage.scene, stage.camera, player);
 setPeopleGaze(() => life.eye);
@@ -69,6 +72,8 @@ const play = () => {
   life.start();
   player.enabled = true;
   sticks?.show(true);
+  // in a headset's browser, choosing a scenario goes straight into VR (the click allows it)
+  if (headsetBrowser && xr.supported && !xr.presenting) void xr.enter().catch(() => {});
   if (!touch) player.lockPointer();
 };
 const hud = new Hud(
@@ -141,6 +146,12 @@ const pause = addPauseMenu({
     canSpeak: () => !!voiceCtl?.canSpeak(),
   },
 });
+// VR (a Meta Quest's browser, or a PC headset): the 🥽 button shows only where the browser can.
+const xr = new XRMode(stage, player, life, () => stage.tier);
+addVrButtons(xr, {
+  // from the pause menu, VR goes straight back to playing
+  beforeEnter: () => pause.resume(),
+});
 const cursor = touch
   ? null
   : setupFreeCursor({
@@ -155,13 +166,14 @@ const cursor = touch
 let lastBlur = -1e9;
 addEventListener('blur', () => (lastBlur = performance.now()));
 document.addEventListener('pointerlockchange', () => {
+  if (xr.presenting) return; // in VR the mouse isn't used
   if (touch || cursor?.isFree() || cursor?.ownExit() || document.pointerLockElement === stage.renderer.domElement) return;
   if (pause.mode() !== 'play' || ended) return;
   if (document.hasFocus() && performance.now() - lastBlur > 400) pause.open();
 });
 // no sound from a hidden tab either
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) life.audio.setPaused(true);
+  if (document.hidden && !xr.presenting) life.audio.setPaused(true);
   else if (pause.mode() === 'play' || intro?.active) life.audio.setPaused(false);
 });
 
@@ -330,6 +342,7 @@ requestAnimationFrame(async () => {
   const timer = new Timer();
   let frames = 0;
   let acc = 0;
+  let fpsNow = 0;
   stage.renderer.setAnimationLoop(() => {
     timer.update();
     const dt = timer.getDelta();
@@ -339,10 +352,13 @@ requestAnimationFrame(async () => {
       return;
     }
     if (intro?.active) intro.update(dt); // the opening flies the camera
-    else if (cinema.active) cinema.update(dt, stage.camera); // a short scene shot from outside
+    else if (cinema.active) {
+      cinema.update(dt, stage.camera); // a short scene shot from outside
+      if (xr.presenting) xr.followShot(); // in VR: standing at the shot's place, no flying camera
+    } else if (xr.presenting) xr.step(dt); // in VR the headset looks and the controllers walk
     else player.update(dt);
     life.update(dt);
-    body.root.visible = body.available && bodyShown() && !intro?.active && !cinema.active;
+    body.root.visible = body.available && bodyShown() && !intro?.active && !cinema.active && !xr.presenting;
     if (body.root.visible) body.update(dt, player.position, stage.camera);
     updatePeople(dt);
     crowds?.update(dt);
@@ -356,14 +372,16 @@ requestAnimationFrame(async () => {
     afterPeopleAnimation(dt);
     daylight.update(dt);
     tamid.update(dt);
-    if (!intro?.active && !cinema.active) explorer.update();
+    if (!intro?.active && !cinema.active && !xr.presenting) explorer.update();
+    if (xr.presenting) xr.update(fpsNow);
     stage.followSun(intro?.active ? intro.focus : player.position);
     stage.render();
-    adaptive.update(dt);
+    if (!xr.presenting) adaptive.update(dt); // the headset keeps its own resolution
     frames++;
     acc += dt;
     if (acc > 0.5) {
-      hud.fps(frames / acc, resScale);
+      fpsNow = frames / acc;
+      hud.fps(fpsNow, resScale);
       frames = 0;
       acc = 0;
     }
@@ -371,5 +389,5 @@ requestAnimationFrame(async () => {
 });
 
 // Handy for debugging in the browser console.
-Object.assign(window, { stage, player, life, daylight, pause, intro });
+Object.assign(window, { stage, player, life, daylight, pause, intro, xr });
 export {};
