@@ -2,6 +2,7 @@ import {
   Box3, BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry,
   Raycaster, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3,
 } from 'three';
+import { cinema, type Shot } from '../engine/cinema';
 import type { Label } from '../engine/interact';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
 import { bowDown } from '../world/crowds';
@@ -74,6 +75,7 @@ export class Beast {
     this.root.name = `beast:${kind}`;
     if (m.userData.built !== true && hasModel(kind)) this.walk = walkCycle(kind, m, kind === 'par' ? 2.4 : kind === 'lamb' ? 1.2 : 1.5, { restWhenStill: true });
     this.walk?.set(0);
+    m.updateWorldMatrix(true, true); // the model's own turn (facing +X) counts in the box
     const b = new Box3().setFromObject(m);
     const len = b.max.x - b.min.x;
     this.head = new Vector3(b.max.x - len * 0.12, b.max.y - (b.max.y - b.min.y) * 0.12, 0);
@@ -475,6 +477,153 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     }
   };
 
+  // ---------- you, seen from outside ----------
+  type Garb = 'gold' | 'white' | 'chol';
+  /**
+   * A stand-in for you, the Kohen Gadol, for the short scenes shot from outside. The white
+   * garments are the four of every Kohen (the model's own); the golden add the me'il of tekhelet
+   * with pomegranates and bells on its hem, the ephod, the choshen with its twelve stones, the
+   * shoham stones on the shoulders and the tzitz on the forehead (Shemot 28; Rambam Klei
+   * HaMikdash 9). Ordinary clothes: a Yisrael's.
+   */
+  const kohenGadol = (garb: Garb, x: number, y: number, z: number, yawDeg: number): Person => {
+    const p = addPerson(new Person(garb === 'chol' ? 'yisrael' : 'kohen', 777, false));
+    p.ground = () => y;
+    p.place(x, y, z, yawDeg);
+    life.scene.add(p.root);
+    if (garb === 'white') {
+      // on Yom Kippur all four are of white linen, the avnet too (Yoma 3:6; Rambam Klei HaMikdash 8:2):
+      // the model's coloured avnet turns white
+      p.root.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh) return;
+        const mat = (mesh.material as MeshStandardMaterial).clone();
+        mat.onBeforeCompile = (sh) => {
+          sh.fragmentShader = sh.fragmentShader.replace(
+            '#include <map_fragment>',
+            `#include <map_fragment>
+            {
+              vec3 c = diffuseColor.rgb;
+              float mx = max(c.r, max(c.g, c.b));
+              float mn = min(c.r, min(c.g, c.b));
+              float sat = (mx - mn) / max(mx, 1e-3);
+              // blue, purple and deep red threads (skin is never bluer than green, nor that red)
+              float dyed = max(smoothstep(0.5, 0.65, sat) * (1.0 - smoothstep(0.3, 0.4, c.g / max(c.r, 1e-3))), step(c.g, c.b) * smoothstep(0.1, 0.2, sat));
+              float lum = dot(c, vec3(0.3, 0.55, 0.15));
+              diffuseColor.rgb = mix(c, vec3(0.86, 0.85, 0.8) * clamp(0.55 + lum, 0.6, 1.0), dyed);
+            }`,
+          );
+        };
+        mat.customProgramCacheKey = () => 'linen-avnet';
+        mesh.material = mat;
+      });
+    }
+    if (garb !== 'gold') return p;
+    p.root.updateMatrixWorld(true);
+    const bone = (n: string) => p.root.getObjectByName(n);
+    const spine = bone('Spine') ?? p.root;
+    const chest = bone('Spine02') ?? spine;
+    const headB = bone('Head') ?? chest;
+    const w = (o: Object3D) => o.getWorldPosition(new Vector3());
+    const fwd = new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), p.root.rotation.y);
+    const side = new Vector3(0, 1, 0).cross(fwd).normalize(); // to his left
+    const put = (on: Object3D, mesh: Object3D, at: Vector3) => {
+      mesh.position.copy(at);
+      mesh.rotation.y = p.root.rotation.y;
+      mesh.traverse((o) => (o.userData.collision = 'none'));
+      life.scene.add(mesh);
+      on.attach(mesh);
+    };
+    const cy = w(chest).y;
+    const top = cy + 0.36; // the shoulders
+    const hem = y + 0.18;
+    // the me'il: all of tekhelet, to the feet; worn over the white ketonet, so the linen below the
+    // shoulders turns blue (the mitznefet on the head stays white)
+    const uTop = { value: top };
+    p.root.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      const mat = (mesh.material as MeshStandardMaterial).clone();
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTop = uTop;
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying float vWorldY;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y;');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uTop;')
+          .replace(
+            '#include <map_fragment>',
+            `#include <map_fragment>
+            {
+              vec3 c = diffuseColor.rgb;
+              float mn = min(c.r, min(c.g, c.b));
+              float mx = max(c.r, max(c.g, c.b));
+              float sat = (mx - mn) / max(mx, 1e-3);
+              float white = smoothstep(0.1, 0.22, mn) * (1.0 - smoothstep(0.16, 0.3, sat)) * (1.0 - smoothstep(uTop - 0.05, uTop + 0.05, vWorldY));
+              float lum = dot(c, vec3(0.3, 0.55, 0.15));
+              diffuseColor.rgb = mix(c, vec3(0.06, 0.13, 0.38) * clamp(lum * 1.2, 0.45, 1.0), white);
+            }`,
+          );
+      };
+      mat.customProgramCacheKey = () => 'meil';
+      mesh.material = mat;
+    });
+    // its hem: pomegranates of tekhelet, argaman and tola'at shani, with golden bells between
+    const hemRing = new Group();
+    const colors = [0x1f3f8a, 0x6a2a6e, 0xa3192b];
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const bell = i % 2 === 1;
+      const m = new Mesh(new SphereGeometry(bell ? 0.035 : 0.04, 8, 6), bell ? goldMat : new MeshStandardMaterial({ color: colors[(i / 2) % 3 | 0], roughness: 0.7 }));
+      m.position.set(Math.cos(a) * 0.5, -0.04, Math.sin(a) * 0.5);
+      hemRing.add(m);
+    }
+    put(p.root, hemRing, new Vector3(x, hem, z));
+    // the ephod: woven of gold, tekhelet, argaman, shani and linen; its belt and shoulder straps
+    const ephodMat = new MeshStandardMaterial({ color: 0xc69a3c, metalness: 0.6, roughness: 0.45 });
+    const belt = new Mesh(new CylinderGeometry(0.36, 0.37, 0.16, 28, 1, true), ephodMat);
+    belt.material.side = DoubleSide;
+    put(p.root, belt, new Vector3(x, cy - 0.34, z));
+    const apron = new Mesh(new BoxGeometry(0.05, 0.75, 0.62), ephodMat);
+    put(p.root, apron, new Vector3(x, cy - 0.7, z).addScaledVector(fwd, -0.36));
+    for (const sd of [-1, 1]) {
+      const strap = new Mesh(new BoxGeometry(0.6, 0.05, 0.09), ephodMat);
+      put(chest, strap, new Vector3(x, top - 0.02, z).addScaledVector(side, sd * 0.17));
+      // the two shoham stones on the shoulders, with the names of the tribes
+      const shoham = new Mesh(new SphereGeometry(0.06, 12, 8), new MeshStandardMaterial({ color: 0x1f7a5a, roughness: 0.2, metalness: 0.2 }));
+      shoham.scale.y = 0.6;
+      put(chest, shoham, new Vector3(x, top + 0.02, z).addScaledVector(side, sd * 0.17));
+    }
+    // the choshen: a span square of gold settings, twelve stones in four rows of three
+    const choshen = new Group();
+    const frame = new Mesh(new BoxGeometry(0.03, 0.3, 0.27), goldMat);
+    choshen.add(frame);
+    const stones = [0xb3122e, 0x8fbf3a, 0x2e8b57, 0xd2552c, 0x1a3fa8, 0xe8e8f0, 0xd99a2b, 0x6b8e9e, 0x7a3a8c, 0x2fa3a0, 0x101010, 0x4a7a3a];
+    stones.forEach((c, i) => {
+      const st = new Mesh(new BoxGeometry(0.025, 0.055, 0.06), new MeshStandardMaterial({ color: c, roughness: 0.15, metalness: 0.1 }));
+      st.position.set(0.02, 0.105 - (i / 3 | 0) * 0.07, -0.075 + (i % 3) * 0.075);
+      choshen.add(st);
+    });
+    put(chest, choshen, new Vector3(x, cy - 0.06, z).addScaledVector(fwd, 0.25));
+    // the tzitz: a golden plate on the forehead, "Kodesh LaShem"
+    const hy = w(headB).y;
+    const tzitz = new Mesh(new BoxGeometry(0.02, 0.06, 0.3), goldMat);
+    put(headB, tzitz, new Vector3(x, hy + 0.14, z).addScaledVector(fwd, 0.17));
+    return p;
+  };
+  /** A slow turn around `at`, `r` amot out and `h` up, from angle a0 to a1 (radians) over `s` seconds. */
+  const orbit = (at: Vector3, r: number, h: number, a0: number, a1: number, s: number): Shot => (t, cam) => {
+    const k = Math.min(1, t / s);
+    const a = a0 + (a1 - a0) * (k * k * (3 - 2 * k));
+    cam.position.set(at.x + Math.cos(a) * r, at.y + h, at.z + Math.sin(a) * r);
+    cam.lookAt(at);
+  };
+  /** Where you stand now (the camera's foot), and which way you face (Person degrees). */
+  const yourPlace = (y: number): { x: number; z: number; y: number; yaw: number } => {
+    const d = life.gaze;
+    return { x: life.eye.x, z: life.eye.z, y, yaw: (Math.atan2(-d.z, d.x) * 180) / Math.PI };
+  };
+
   // ---------- helpers ----------
   /** Fade to dark and back, saying what happened while it was dark. */
   const veil = async (c: Ctx, text: Label, ms = 3000, icon = '') => {
@@ -491,6 +640,32 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       window.setTimeout(() => v.remove(), 1300);
     }
   };
+  /**
+   * A short scene from outside: you, in the garments you take off, then (in the dark, while you
+   * immerse and dress) in the ones you put on; then back to your own eyes.
+   */
+  const changeGarments = async (c: Ctx, from: Garb, to: Garb, text: Label, icon = '💧') => {
+    const y = life.eye.y - 2.8;
+    const me = yourPlace(y);
+    let fig = kohenGadol(from, me.x, y, me.z, me.yaw);
+    c.onEnd(() => {
+      fig.remove();
+      cinema.stop();
+    });
+    const at = new Vector3(me.x, y + 1.7, me.z);
+    const a0 = (-me.yaw * Math.PI) / 180; // straight in front of you
+    void cinema.play(orbit(at, 4.6, 0.5, a0 + 1.0, a0 + 0.35, 3), Infinity);
+    await c.sleep(2800);
+    const dark = veil(c, text, 1600, icon);
+    await c.sleep(1300);
+    fig.remove();
+    fig = kohenGadol(to, me.x, y, me.z, me.yaw);
+    cinema.cut(orbit(at, 4.6, 0.5, a0 - 0.5, a0 + 0.4, 4.2), Infinity);
+    await dark;
+    await c.sleep(3400);
+    fig.remove();
+    cinema.stop();
+  };
 
   /** Kneel by an animal and slaughter it (no knife shown); it is gone after. */
   const slaughter = async (c: Ctx, b: Beast, at: { x: number; z: number }, yaw: number, hint: Label, standYaw = 90) => {
@@ -501,11 +676,34 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   };
 
   /** Semichah with both hands and a vidui, word for word (Rambam 4:1–2); then the people answer. */
-  const vidui = async (c: Ctx, b: Beast, standAt: Spot, hint: Label, words: Label) => {
+  const vidui = async (c: Ctx, b: Beast, standAt: Spot, hint: Label, words: Label, garbNow: Garb = 'white') => {
     await c.press(b.root, L('סמיכה ווידוי', 'Semichah and vidui'), hint, { where: standAt, range: 6, hit: [2.4, 2.4, 2.4], look: b.headAt() });
+    // semichah, seen from outside: both hands pressed on its head, and the vidui (Rambam 3:13; 4:1)
+    const head = b.headAt();
+    const y = life.eye.y - 2.8;
+    const me = yourPlace(y);
+    // he stands beside its head, on your side, close enough to lean his hands on it
+    const ux0 = head.x - b.root.position.x, uz0 = head.z - b.root.position.z, ul = Math.hypot(ux0, uz0) || 1;
+    const ux = ux0 / ul, uz = uz0 / ul; // along the body, toward the head
+    const pSign = (me.x - head.x) * -uz + (me.z - head.z) * ux > 0 ? 1 : -1;
+    const px = -uz * pSign, pz = ux * pSign; // across the body, toward where you stood
+    const fx = head.x + px * 0.8 + ux * 0.15, fz = head.z + pz * 0.8 + uz * 0.15;
+    const fig = kohenGadol(garbNow, fx, y, fz, me.yaw);
+    fig.faceTowards(head.x, head.z);
+    fig.semichah(true);
+    const off = () => {
+      fig.remove();
+      cinema.stop();
+    };
+    c.onEnd(off);
+    const mid = new Vector3((fx + head.x) / 2, y + 1.6, (fz + head.z) / 2);
+    // from in front of its head, on the far side: his face over its head, and his hands on it
+    const ahead = Math.atan2(uz - pz * 0.7, ux - px * 0.7);
+    void cinema.play(orbit(mid, 4.2, 0.3, ahead + 0.25, ahead - 0.2, 6), Infinity);
     c.chime(0.15, 'place');
     await c.talk(you(words));
     await baruchShem(c);
+    off();
   };
 
   /** The golden kiton: a Kohen pours over your hands and feet (Rambam 2:5). */
@@ -543,9 +741,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     const pool = first ? c.spot(at.x, at.y, at.z, [4, 3, 4]) : c.spot(poolAt.x, poolAt.y, poolAt.z, [6, 1.6, 6]);
     await c.press(pool, L('לפשוט ולטבול', 'Undress and immerse'), L(`טבילה ${n} מתוך 5: לחצו E כדי לפשוט את ${from === 'gold' ? 'בגדי הזהב' : from === 'white' ? 'בגדי הלבן' : 'בגדי החול'} ולטבול`, `Immersion ${n} of 5: press E to take off the ${from === 'gold' ? 'golden' : from === 'white' ? 'white' : 'ordinary'} clothes and immerse`), { where: at, range: 8, look: first ? undefined : poolAt });
     c.chime(0.25, 'splash');
-    await veil(c, to === 'gold'
+    await changeGarments(c, from, to, to === 'gold'
       ? L('💧 טבלתם, עליתם והסתפגתם, ולבשתם את שמונת בגדי הזהב', '💧 You immerse, come up and dry yourself, and put on the eight golden garments')
-      : L('💧 טבלתם, עליתם והסתפגתם, ולבשתם את ארבעת בגדי הלבן', '💧 You immerse, come up and dry yourself, and put on the four white garments'), 2600, '💧');
+      : L('💧 טבלתם, עליתם והסתפגתם, ולבשתם את ארבעת בגדי הלבן', '💧 You immerse, come up and dry yourself, and put on the four white garments'));
     hideSadin();
     await kiddush(c, kohen, at, false);
     c.say(to === 'gold'
@@ -1415,6 +1613,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: OWN,
       serve: async (c) => {
         const gate = S(Lo.ENE - 4, Lo.C, -90);
+        await changeGarments(c, 'gold', 'chol', L('🧺 קידשתם ידיים ורגליים, פשטתם את בגדי הזהב ולבשתם את בגדיכם שלכם', '🧺 You wash your hands and feet, take off the golden garments and put on your own clothes'), '🧺');
         await c.go(gate, L('לבשתם את בגדיכם. צאו דרך שער ניקנור ועזרת הנשים אל השער המזרחי', 'You have put on your own clothes. Go out through the Nikanor Gate and Ezrat Nashim to the eastern gate'), 4);
         const crowd: Person[] = [];
         for (let i = 0; i < 10; i++) {

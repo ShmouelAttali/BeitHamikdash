@@ -249,6 +249,11 @@ export class Experience {
     return this.camera.getWorldPosition(new Vector3());
   }
 
+  /** Which way the player looks, in world space. */
+  get gaze(): Vector3 {
+    return this.camera.getWorldDirection(new Vector3());
+  }
+
   /** Flames grouped by their parent (one Menorah). */
   get menorahFlames(): Map<Object3D, FlameHandle[]> {
     return this.flames.byParent;

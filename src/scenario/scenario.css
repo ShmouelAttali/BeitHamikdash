@@ -162,3 +162,20 @@
   /* phone on its side: a narrow card on one side, the middle of the view stays open */
   .tamid-card { inset-inline-end: auto; width: min(340px, 45vw); inset-inline-start: 8px; max-height: 48vh; }
 }
+
+/* A short scene shot from outside (engine/cinema.ts): letterbox bars, and the hints step aside */
+body.cinema-on::before,
+body.cinema-on::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: #000;
+  z-index: 30;
+  pointer-events: none;
+}
+body.cinema-on::before { top: 0; }
+body.cinema-on::after { bottom: 0; }
+body.cinema-on .look-hint,
+body.cinema-on .minimap { display: none !important; }
