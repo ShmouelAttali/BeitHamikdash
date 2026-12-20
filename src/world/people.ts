@@ -594,7 +594,32 @@ export function seat(look: Look = looksFor('kohen')[0]): { height: number; back:
 
 function baseMaterial(look: Look): MeshStandardMaterial | null {
   const r = rig(look);
-  return r ? (r.mesh.material as MeshStandardMaterial) : null;
+  return r ? sharpen(r.mesh.material as MeshStandardMaterial, look) : null;
+}
+
+/**
+ * The light (-lod) copies are the full models simplified, with the same UV layout, but their
+ * pictures were shrunk to 512 (faces came out blurred up close). Give them the full model's
+ * own 2048 pictures, which are loaded anyway for the people near you.
+ */
+const sharpened = new Map<string, MeshStandardMaterial>();
+function sharpen(mat: MeshStandardMaterial, look: Look): MeshStandardMaterial {
+  const full = look === 'kohen' ? 'kohen' : (look as ModelName);
+  const key = `${mat.uuid}:${full}`;
+  const done = sharpened.get(key);
+  if (done) return done;
+  let out = mat;
+  const src = hasModel(full) ? (model(full)?.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined) : undefined;
+  const fm = src?.material as MeshStandardMaterial | undefined;
+  if (fm && fm !== mat && fm.map && mat.map && fm.map.image !== mat.map.image) {
+    out = mat.clone();
+    out.map = fm.map;
+    if (fm.normalMap) out.normalMap = fm.normalMap;
+    if (fm.roughnessMap) out.roughnessMap = fm.roughnessMap;
+    if (fm.metalnessMap) out.metalnessMap = fm.metalnessMap;
+  }
+  sharpened.set(key, out);
+  return out;
 }
 
 // ---------------- crowds ----------------
@@ -885,7 +910,7 @@ export class Person {
       const base = baseMaterial(this.look);
       if (!m || !base) return;
       const own = m.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
-      const mat = dressMaterial((own?.material as MeshStandardMaterial) ?? base, this.dress, false, this.cloth, this.sash);
+      const mat = dressMaterial(own?.material ? sharpen(own.material as MeshStandardMaterial, this.look) : base, this.dress, false, this.cloth, this.sash);
       m.traverse((o) => {
         const mesh = o as SkinnedMesh;
         if (!mesh.isMesh) return;
