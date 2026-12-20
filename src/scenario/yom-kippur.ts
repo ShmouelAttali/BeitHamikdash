@@ -491,7 +491,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
    * HaMikdash 9). Ordinary clothes: a Yisrael's.
    */
   const kohenGadol = (garb: Garb, x: number, y: number, z: number, yawDeg: number): Person => {
-    const p = addPerson(new Person(garb === 'chol' ? 'yisrael' : 'kohen', 777, false));
+    const p = addPerson(new Person('kohen', 777, false)); // the same man in every garment
     p.ground = () => y;
     p.place(x, y, z, yawDeg);
     life.scene.add(p.root);
@@ -522,13 +522,52 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         mesh.material = mat;
       });
     }
-    if (garb !== 'gold') return p;
     p.root.updateMatrixWorld(true);
     const bone = (n: string) => p.root.getObjectByName(n);
-    const spine = bone('Spine') ?? p.root;
-    const chest = bone('Spine02') ?? spine;
-    const headB = bone('Head') ?? chest;
     const w = (o: Object3D) => o.getWorldPosition(new Vector3());
+    // the rig's spine runs Hips -> Spine02 -> Spine01 -> Spine (Spine is the upper chest)
+    const hips = bone('Hips') ?? p.root;
+    const chest = bone('Spine') ?? hips;
+    const headB = bone('Head') ?? chest;
+    const shoulderY = w(bone('LeftArm') ?? chest).y;
+    /** Dye the white linen below `topY` (world) another colour: the face, beard and mitznefet stay. */
+    const dye = (topY: number, rgb: [number, number, number], key: string) => {
+      const uTop = { value: topY };
+      p.root.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh) return;
+        const mat = (mesh.material as MeshStandardMaterial).clone();
+        mat.onBeforeCompile = (sh) => {
+          sh.uniforms.uTop = uTop;
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying float vWorldY;')
+            .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y;');
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uTop;')
+            .replace(
+              '#include <map_fragment>',
+              `#include <map_fragment>
+              {
+                vec3 c = diffuseColor.rgb;
+                float mn = min(c.r, min(c.g, c.b));
+                float mx = max(c.r, max(c.g, c.b));
+                float sat = (mx - mn) / max(mx, 1e-3);
+                float white = smoothstep(0.1, 0.22, mn) * (1.0 - smoothstep(0.28, 0.4, sat)) * (1.0 - smoothstep(uTop - 0.05, uTop + 0.05, vWorldY));
+                float lum = dot(c, vec3(0.3, 0.55, 0.15));
+                diffuseColor.rgb = mix(c, vec3(${rgb.map((v) => v.toFixed(3)).join(', ')}) * clamp(lum * 1.2, 0.45, 1.0), white);
+              }`,
+            );
+        };
+        mat.customProgramCacheKey = () => key;
+        mesh.material = mat;
+      });
+    };
+    if (garb === 'chol') {
+      // his own clothes: an ordinary robe (ASSUMPTION: plain dark brown wool); the same face
+      dye(shoulderY + 0.05, [0.2, 0.13, 0.08], 'chol-robe');
+      return p;
+    }
+    if (garb !== 'gold') return p;
     const fwd = new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), p.root.rotation.y);
     const side = new Vector3(0, 1, 0).cross(fwd).normalize(); // to his left
     const put = (on: Object3D, mesh: Object3D, at: Vector3) => {
@@ -538,40 +577,13 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       life.scene.add(mesh);
       on.attach(mesh);
     };
-    const cy = w(chest).y;
-    const top = cy + 0.36; // the shoulders
+    const cy = w(chest).y; // the upper chest
+    const top = shoulderY + 0.08; // the tops of the shoulders
+    const waist = w(hips).y + 0.12;
     const hem = y + 0.18;
     // the me'il: all of tekhelet, to the feet; worn over the white ketonet, so the linen below the
     // shoulders turns blue (the mitznefet on the head stays white)
-    const uTop = { value: top };
-    p.root.traverse((o) => {
-      const mesh = o as Mesh;
-      if (!mesh.isMesh) return;
-      const mat = (mesh.material as MeshStandardMaterial).clone();
-      mat.onBeforeCompile = (sh) => {
-        sh.uniforms.uTop = uTop;
-        sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying float vWorldY;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y;');
-        sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uTop;')
-          .replace(
-            '#include <map_fragment>',
-            `#include <map_fragment>
-            {
-              vec3 c = diffuseColor.rgb;
-              float mn = min(c.r, min(c.g, c.b));
-              float mx = max(c.r, max(c.g, c.b));
-              float sat = (mx - mn) / max(mx, 1e-3);
-              float white = smoothstep(0.1, 0.22, mn) * (1.0 - smoothstep(0.16, 0.3, sat)) * (1.0 - smoothstep(uTop - 0.05, uTop + 0.05, vWorldY));
-              float lum = dot(c, vec3(0.3, 0.55, 0.15));
-              diffuseColor.rgb = mix(c, vec3(0.06, 0.13, 0.38) * clamp(lum * 1.2, 0.45, 1.0), white);
-            }`,
-          );
-      };
-      mat.customProgramCacheKey = () => 'meil';
-      mesh.material = mat;
-    });
+    dye(shoulderY + 0.03, [0.06, 0.13, 0.38], 'meil');
     // its hem: pomegranates of tekhelet, argaman and tola'at shani, with golden bells between
     const hemRing = new Group();
     const colors = [0x1f3f8a, 0x6a2a6e, 0xa3192b];
@@ -585,18 +597,18 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     put(p.root, hemRing, new Vector3(x, hem, z));
     // the ephod: woven of gold, tekhelet, argaman, shani and linen; its belt and shoulder straps
     const ephodMat = new MeshStandardMaterial({ color: 0xc69a3c, metalness: 0.6, roughness: 0.45 });
-    const belt = new Mesh(new CylinderGeometry(0.36, 0.37, 0.16, 28, 1, true), ephodMat);
+    const belt = new Mesh(new CylinderGeometry(0.3, 0.31, 0.16, 28, 1, true), ephodMat);
     belt.material.side = DoubleSide;
-    put(p.root, belt, new Vector3(x, cy - 0.34, z));
+    put(hips, belt, new Vector3(x, waist, z));
     const apron = new Mesh(new BoxGeometry(0.05, 0.75, 0.62), ephodMat);
-    put(p.root, apron, new Vector3(x, cy - 0.7, z).addScaledVector(fwd, -0.36));
+    put(p.root, apron, new Vector3(x, waist - 0.36, z).addScaledVector(fwd, -0.36));
     for (const sd of [-1, 1]) {
       const strap = new Mesh(new BoxGeometry(0.6, 0.05, 0.09), ephodMat);
-      put(chest, strap, new Vector3(x, top - 0.02, z).addScaledVector(side, sd * 0.17));
+      put(chest, strap, new Vector3(x, top, z).addScaledVector(side, sd * 0.19));
       // the two shoham stones on the shoulders, with the names of the tribes
       const shoham = new Mesh(new SphereGeometry(0.06, 12, 8), new MeshStandardMaterial({ color: 0x1f7a5a, roughness: 0.2, metalness: 0.2 }));
       shoham.scale.y = 0.6;
-      put(chest, shoham, new Vector3(x, top + 0.02, z).addScaledVector(side, sd * 0.17));
+      put(chest, shoham, new Vector3(x, top + 0.03, z).addScaledVector(side, sd * 0.19).addScaledVector(fwd, 0.06));
     }
     // the choshen: a span square of gold settings, twelve stones in four rows of three
     const choshen = new Group();
@@ -608,13 +620,13 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       st.position.set(0.02, 0.105 - (i / 3 | 0) * 0.07, -0.075 + (i % 3) * 0.075);
       choshen.add(st);
     });
-    put(chest, choshen, new Vector3(x, cy - 0.06, z).addScaledVector(fwd, 0.25));
+    put(chest, choshen, new Vector3(x, cy - 0.2, z).addScaledVector(fwd, 0.25)); // on his heart
     // the tzitz: a golden plate on the forehead, "Kodesh LaShem"
     const hy = w(headB).y;
     const tzitz = new Mesh(new BoxGeometry(0.02, 0.06, 0.3), goldMat);
-    put(headB, tzitz, new Vector3(x, hy + 0.14, z).addScaledVector(fwd, 0.17));
+    put(headB, tzitz, new Vector3(x, hy + 0.3, z).addScaledVector(fwd, 0.16)); // on the forehead, below the mitznefet
     return p;
-  };
+
   /** A slow turn around `at`, `r` amot out and `h` up, from angle a0 to a1 (radians) over `s` seconds. */
   const orbit = (at: Vector3, r: number, h: number, a0: number, a1: number, s: number): Shot => (t, cam) => {
     const k = Math.min(1, t / s);
