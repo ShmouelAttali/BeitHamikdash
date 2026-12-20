@@ -626,7 +626,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     const tzitz = new Mesh(new BoxGeometry(0.02, 0.06, 0.3), goldMat);
     put(headB, tzitz, new Vector3(x, hy + 0.3, z).addScaledVector(fwd, 0.16)); // on the forehead, below the mitznefet
     return p;
-
+  };
   /** A slow turn around `at`, `r` amot out and `h` up, from angle a0 to a1 (radians) over `s` seconds. */
   const orbit = (at: Vector3, r: number, h: number, a0: number, a1: number, s: number): Shot => (t, cam) => {
     const k = Math.min(1, t / s);
