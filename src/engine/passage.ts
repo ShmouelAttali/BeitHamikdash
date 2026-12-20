@@ -52,9 +52,10 @@ export function setupParochetPassage(life: Experience, player: PlayerController,
       const path = going ? inside : outside;
       // start from where we stand, then join the path
       const start = player.position.clone();
+      // out again backwards, little by little, face to the Kodesh (Yoma 52b; Rambam Avodat YK 4:1)
       player.autoWalk([start, ...path], () => {
         if (going) guide.note(T.note);
-      });
+      }, going ? 3 : 1.6, !going);
     },
   });
 }
