@@ -822,7 +822,7 @@ export function buildVessels(L: Layout): Vessels {
     const g = item('parochet');
     const w = L.innerHalf * 2;
     const h = 40;
-    g.add(buildParochot({ w, h, floorY: fl, z: L.C, positions: [{ x: L.hallWest - 0.05, open: 'south' }, { x: L.kkEast + 0.05, open: 'north' }] }));
+    g.add(buildParochot({ w, h, floorY: fl, z: L.C, positions: [{ x: L.hallWest, open: 'south', gap: 'west' }, { x: L.kkEast, open: 'north', gap: 'east' }] }));
     b.colliders.push(boxCollider(L.kkEast, L.hallWest, fl, fl + h, L.C - L.innerHalf, L.C + L.innerHalf));
     add(g);
   }
