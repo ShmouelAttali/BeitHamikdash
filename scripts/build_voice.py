@@ -107,9 +107,10 @@ FIXES: dict = {
     # bein ha'arbayim, not arba'im (forty)
     'הערביים': 'הערבַּיִם',
     'ימינך': 'יְמִינְךָ',
-    # as Shmouel wrote them (2026-12-20): habitu, velichtzu, Nikanor, ve'imdu, hagbah
-    'הביטו': 'הַבִּיטוּ', 'ולחצו': 'ולִחְצוּ', 'לחצו': 'לִחְצוּ', 'ניקנור': 'נִיקָנוֹר',
-    'עמדו': 'עִמְדוּ', 'ועמדו': 'ועִמְדוּ', 'הגבה': 'הגְבַּה',
+    # Shmouel's corrections (2026-12-20): habitu, Nikanor. The voice says a vowel for a silent
+    # shva even with nikud; picked by ear: a yod before it (ולִיחְצוּ), or a space after it (הַגְ בַּה)
+    'הביטו': 'הַבִּיטוּ', 'ניקנור': 'נִיקָנוֹר',
+    'ולחצו': 'ולִיחְצוּ', 'לחצו': 'לִיחְצוּ', 'עמדו': 'עִימְדוּ', 'ועמדו': 'ועִימְדוּ', 'הגבה': 'הַגְ בַּה',
 }
 
 
