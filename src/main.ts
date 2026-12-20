@@ -172,7 +172,7 @@ requestAnimationFrame(async () => {
     intro?.load(),
   ]);
   await loadStep('temple');
-  const site = buildSite();
+  const site = buildSite({ low: stage.tier === 'low' });
   const temple = buildTemple();
   Object.assign(window, { temple });
   loadProgress('temple', 1);

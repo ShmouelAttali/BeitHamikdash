@@ -3,6 +3,8 @@ import { Builder } from './builder';
 import { AZARA, PLACEMENT } from './measurements';
 import { gateDoors } from './temple';
 import { plantOlives } from './trees';
+import { buildJerusalem, outsideCity } from './jerusalem';
+import { terrainHeight } from './terrain';
 import { ashlarTexture, herodianAshlarTexture, pavingTexture, terrainTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { photo, photoRepeated } from './photoTextures';
@@ -32,18 +34,7 @@ export interface Site {
   spawn: { x: number; z: number; yaw: number };
 }
 
-function terrainHeight(x: number, z: number): number {
-  // The mount sits on a ridge; Kidron valley drops away to the east,
-  // the Tyropoeon valley to the west, hills rise beyond.
-  const d = Math.max(Math.abs(x), Math.abs(z));
-  const ridge = -WALL_DEPTH + Math.max(0, d - HALF - 40) * 0.04;
-  const kidron = -35 * Math.exp(-(((x - 420) / 90) ** 2));
-  const hills = Math.sin(x * 0.004) * 18 + Math.cos(z * 0.005 + 1) * 14 + Math.sin((x + z) * 0.011) * 5;
-  const far = Math.max(0, d - 700) * 0.08;
-  return ridge + kidron + hills * Math.min(1, Math.max(0, (d - HALF - 30) / 300)) + far;
-}
-
-export function buildSite(): Site {
+export function buildSite(o: { low?: boolean } = {}): Site {
   const group = new Group();
   group.name = 'site';
 
@@ -54,10 +45,17 @@ export function buildSite(): Site {
     for (const t of [t0.map, t0.roughnessMap, t0.normalMap]) t.repeat.set(120, 120);
     terr = { ...t0, size: 8000 / 120 };
   }
-  const terrainGeo = new PlaneGeometry(8000, 8000, 256, 256);
+  // the grid is denser near Har HaBayit (the city and its valleys) and coarser far out
+  const seg = o.low ? 200 : 320;
+  const terrainGeo = new PlaneGeometry(8000, 8000, seg, seg);
   terrainGeo.rotateX(-Math.PI / 2);
   const p = terrainGeo.getAttribute('position');
-  for (let i = 0; i < p.count; i++) p.setY(i, terrainHeight(p.getX(i), p.getZ(i)));
+  const warp = (v: number) => Math.sign(v) * 4000 * Math.abs(v / 4000) ** 1.5;
+  for (let i = 0; i < p.count; i++) {
+    const x = warp(p.getX(i));
+    const z = warp(p.getZ(i));
+    p.setXYZ(i, x, terrainHeight(x, z), z);
+  }
   terrainGeo.computeVertexNormals();
   const terrainMat = new MeshStandardMaterial({ map: terr.map, roughnessMap: terr.roughnessMap, normalMap: terr.normalMap, roughness: 1 });
   breakTiling(terrainMat);
@@ -97,7 +95,7 @@ export function buildSite(): Site {
     south: [{ at: -90, id: 'gate-chulda-west' }, { at: 30, id: 'gate-chulda-east' }],
   };
   const open = (at: number) => ({ at, width: GATE.width, bottom: 0, top: GATE.height });
-  const bottom = -WALL_DEPTH - 30;
+  const bottom = -WALL_DEPTH - 90; // deep enough to meet the valleys round about
   // north and south walls run the whole width, past the corners
   b.wall(-HALF - thick, HALF + thick, bottom, WALL_TOP, -HALF - thick, -HALF, wallMat, her.size, G.north.map((g) => open(g.at)));
   b.wall(-HALF - thick, HALF + thick, bottom, WALL_TOP, HALF, HALF + thick, wallMat, her.size, G.south.map((g) => open(g.at)));
@@ -183,7 +181,9 @@ export function buildSite(): Site {
     wing(HALF - r, HALF, C + le, HALF - r, '-x');
   }
 
-  plantOlives(group, terrainHeight, HALF);
+  // Jerusalem round about: the walls, the houses, the Antonia, Herod's palace, the Shiloach
+  group.add(buildJerusalem({ low: o.low }));
+  plantOlives(group, terrainHeight, HALF, outsideCity);
 
   const ground: GroundFn = (x, z) => (Math.abs(x) <= HALF && Math.abs(z) <= HALF ? 0 : terrainHeight(x, z));
 
