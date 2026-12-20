@@ -219,6 +219,8 @@ export class Intro {
   private onInput = (e: Event): void => {
     // a tap meant for the loading screen (it is still fading out) is not a skip
     if (e.target instanceof Element && e.target.closest('#loading')) return;
+    // the "play music" button turns the music on; it doesn't skip the flight
+    if (e.target instanceof Element && e.target.closest('.intro .sound')) return;
     if (this.phase === 'fly') {
       e.stopPropagation();
       e.preventDefault();
