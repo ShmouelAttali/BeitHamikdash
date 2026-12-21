@@ -1,6 +1,9 @@
 import { Color, Fog, HemisphereLight, MathUtils } from 'three';
 import type { Stage } from './stage';
 
+/** Seconds between rebuilds of the reflections while the sun moves. */
+const ENV_EVERY = 0.25;
+
 /**
  * Time of day: moves the sun (and with it the sky, the light, the fog and the
  * exposure) smoothly to a new place, e.g. before dawn for Seder HaShachar or
@@ -39,11 +42,18 @@ export class Daylight {
     };
   }
 
-  /** Move the sun to (elevation, azimuth) over `seconds` (0 = at once). */
-  set(elevation: number, azimuth: number, seconds = 4): void {
+  /**
+   * Move the sun to (elevation, azimuth) over `seconds` (0 = at once). Left out, the time
+   * follows how far the sun goes: a small step takes about 4 seconds, night to morning about 10.
+   */
+  set(elevation: number, azimuth: number, seconds?: number): void {
     if (Math.abs(elevation - this.to[0]) < 0.01 && Math.abs(azimuth - this.to[1]) < 0.01) return;
     this.from = [this.elev, this.az];
     this.to = [elevation, azimuth];
+    if (seconds === undefined) {
+      const far = Math.abs(elevation - this.elev) + 0.3 * Math.abs(azimuth - this.az);
+      seconds = MathUtils.clamp(4 + far * 0.12, 4, 10);
+    }
     this.dur = Math.max(0.001, seconds);
     this.t = seconds <= 0 ? 1 : 0;
     if (seconds <= 0) this.apply(true);
@@ -53,8 +63,10 @@ export class Daylight {
     if (this.t >= 1) return;
     this.t = Math.min(1, this.t + dt / this.dur);
     this.sinceEnv += dt;
-    // rebuilding the environment map is the costly part: a few times a second is plenty
-    this.apply(this.t >= 1 || this.sinceEnv > 0.35);
+    // The sun, the sky and the shadows move every frame. Rebuilding the reflections is the
+    // costly part (about as much as drawing a whole frame), so it happens four times a second
+    // (and once more at the end).
+    this.apply(this.t >= 1 || this.sinceEnv > ENV_EVERY);
   }
 
   private apply(env: boolean): void {
@@ -81,12 +93,13 @@ export class Daylight {
       this.hemi.color.copy(new Color(0x8a9ccc)).lerp(b.hemiSky, day);
       this.hemi.groundColor.copy(new Color(0x5a4a38)).lerp(b.hemiGround, day);
     }
+    s.aimSun(skyE, this.az, e > 0.5); // the sky and the shadows, every frame
+    s.scene.environmentIntensity = b.env * (0.6 + 0.4 * day);
     (s.scene.fog as Fog).color.copy(new Color(0x232a40)).lerp(b.fog, day).lerp(new Color(0xd89a70), warm * day * 0.35);
     if (env) {
       this.sinceEnv = 0;
       s.groundBounce.copy(new Color(0x5a5a70)).lerp(b.bounce, day);
-      s.setSun(skyE, this.az, e > 0.5); // the sky and the reflections
-      s.scene.environmentIntensity = b.env * (0.6 + 0.4 * day);
+      s.updateEnvironment(); // the reflections
     }
   }
 }
