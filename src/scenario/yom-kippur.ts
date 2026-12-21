@@ -15,7 +15,7 @@ import { kohenGadolFigure, type KgGarb } from './kohen-gadol';
 import { handModel } from './hands';
 import { seferTorah } from './sefer-torah';
 import { bloodMark, liquid } from './blood';
-import { bundleModel, mizrakModel } from './models';
+import { bundleModel, eimurimModel, mizrakModel } from './models';
 import type { MoreKit } from './more-steps';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { Line } from './talk';
@@ -1300,7 +1300,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         c.onEnd(() => carriers.forEach((p) => p.remove()));
         await c.press(k.tableParts, L('להוציא את האימורים', 'Take out the eimurim'), L('לכו אל בית המטבחיים בצפון, הוציאו את האימורים של הפר והשעיר ותנו אותם בכלי', 'Go to the slaughter area in the north, take out the eimurim of the par and the goat and put them in a vessel'), { where: P.partsTable, range: 7, hit: [3, 3, 2] });
         k.tableParts.visible = false;
-        c.carry(bundleModel(2), { position: new Vector3(0, -0.55, -0.95) });
+        c.carry(eimurimModel('cattle'), { position: new Vector3(0, -0.55, -0.95) }); // the par's and the goat's: no alyah
         for (const p of carriers) {
           p.holdUp();
           const b = bundleModel(2);
@@ -1435,7 +1435,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         }
         c.drop();
         await onFire(c, bundleModel(3), { what: L('לקחת את איברי שני האילים', 'Pick up the parts of the two rams'), at: P.partsTable }, L('להקטיר את האיל שלכם ואת איל העם', 'Put your ram and the people\'s ram on the fire'));
-        const vessel = bundleModel(2);
+        const vessel = eimurimModel('cattle');
         const sp = c.spot(P.keveshParts.x, P.keveshParts.y, P.keveshParts.z, [4, 2, 4]);
         await c.press(sp, L('לקחת את הכלי עם האימורים', 'Take the vessel with the eimurim'), L('קחו את אימורי הפר והשעיר מהכבש', 'Take the eimurim of the par and the goat from the kevesh'), { where: P.keveshParts, range: 7 });
         await onFire(c, vessel, null, L('להקטיר את אימורי הפר והשעיר', 'Burn the eimurim of the par and the goat'));

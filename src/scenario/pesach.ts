@@ -6,6 +6,7 @@ import { leviimPlay } from '../world/crowds';
 import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import { addPerson, Crowd, Person, type Dress, type Place } from '../world/people';
 import { bloodMark, liquid } from './blood';
+import { eimurimModel } from './models';
 import type { MoreKit } from './more-steps';
 import type { Ctx, StepDef } from './runner';
 import type { Line } from './talk';
@@ -130,16 +131,9 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
   {
     const pts = [new Vector2(0.001, 0), new Vector2(0.3, 0.02), new Vector2(0.42, 0.12), new Vector2(0.45, 0.18)];
     magis.add(new Mesh(new LatheGeometry(pts, 24), new MeshStandardMaterial({ color: 0xb08a5a, metalness: 0.9, roughness: 0.35, side: DoubleSide })));
-    const fat = new Group();
+    const fat = eimurimModel('sheep', false); // with the alyah: the Pesach is a lamb or a kid; here a lamb
     fat.name = 'eimurim';
-    const fm = new MeshStandardMaterial({ color: 0xf1e6cf, roughness: 0.6 });
-    const km = new MeshStandardMaterial({ color: 0x6d2620, roughness: 0.5 });
-    for (const [x, z, s, m] of [[-0.12, 0, 0.13, fm], [0.1, 0.08, 0.11, fm], [0.05, -0.12, 0.08, km], [-0.05, 0.14, 0.08, km], [0.16, -0.06, 0.09, fm]] as const) {
-      const b = new Mesh(new SphereGeometry(s, 10, 8), m);
-      b.scale.y = 0.55;
-      b.position.set(x, 0.08, z);
-      fat.add(b);
-    }
+    fat.position.y = 0.03;
     fat.visible = false;
     magis.add(fat);
     magis.traverse((o) => (o.userData.collision = 'none'));
