@@ -17,7 +17,7 @@ import { COPYRIGHT, MADE_BY } from './about';
  * scenario cards (the Hud's overlay). The circle keeps turning behind the cards
  * until a scenario starts.
  *
- * ?nointro (and the test links ?scenario= / ?at= / ?sandbox) skip all of this;
+ * ?nointro (and the test links ?scenario= / ?at= / ?sandbox, and ?shirsync for tapping song times) skip all of this;
  * ?intro=T freezes the flight at T seconds (for screenshots).
  */
 
@@ -156,7 +156,7 @@ export class Intro {
   /** Should the opening run at all? (not for test links, or when asked not to) */
   static wanted(): boolean {
     const q = new URLSearchParams(location.search);
-    return !['nointro', 'scenario', 'at', 'sandbox'].some((k) => q.has(k));
+    return !['nointro', 'scenario', 'at', 'sandbox', 'shirsync'].some((k) => q.has(k));
   }
 
   /** Download the music (during loading; the flight goes on without it if it fails). */
