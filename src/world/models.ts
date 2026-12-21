@@ -29,11 +29,19 @@ export const MODELS = {
   'kohen-young': { height: 3.05, yaw: Math.PI / 2 },
   'yisrael-man': { height: 3.0, yaw: Math.PI / 2 },
   'yisrael-woman': { height: 2.85, yaw: Math.PI / 2 },
+  // more men of Yisrael for the crowds (2026-12-21): a young man, an old man and a boy, barefoot
+  // as on Har HaBayit (Berachot 9:5)
+  'yisrael-young': { height: 3.0, yaw: Math.PI / 2 },
+  'yisrael-old': { height: 2.9, yaw: Math.PI / 2 },
+  'yisrael-boy': { height: 2.75, yaw: Math.PI / 2 },
   'kohen-elder-lod': { height: 3.0, yaw: Math.PI / 2 },
   'kohen-mid-lod': { height: 3.1, yaw: Math.PI / 2 },
   'kohen-young-lod': { height: 3.05, yaw: Math.PI / 2 },
   'yisrael-man-lod': { height: 3.0, yaw: Math.PI / 2 },
   'yisrael-woman-lod': { height: 2.85, yaw: Math.PI / 2 },
+  'yisrael-young-lod': { height: 3.0, yaw: Math.PI / 2 },
+  'yisrael-old-lod': { height: 2.9, yaw: Math.PI / 2 },
+  'yisrael-boy-lod': { height: 2.75, yaw: Math.PI / 2 },
   kohen: { height: 3.05, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
   par: { height: 2.9, yaw: Math.PI / 2 }, // a young bull, ~1.3 m at the shoulder (rigged, faces +Z in the file): the Kohen Gadol's par on Yom Kippur
   seir: { height: 2, yaw: Math.PI / 2 }, // a he-goat, ~0.8 m at the shoulder (rigged, faces +Z): the goats of Yom Kippur

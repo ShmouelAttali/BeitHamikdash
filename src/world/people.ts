@@ -58,12 +58,13 @@ const SASH = [0x5a4632, 0x3f352b, 0x6b5a45, 0x4a4038, 0x70553a];
  * The generated people (models.ts): Kohanim old, middle-aged and young, and a man and a woman
  * of Yisrael. Crowds use each one's light copy (`-lod`). If none loaded, the one old Kohen.
  */
-export type Look = 'kohen-elder' | 'kohen-mid' | 'kohen-young' | 'yisrael-man' | 'yisrael-woman' | 'kohen';
+export type Look = 'kohen-elder' | 'kohen-mid' | 'kohen-young' | 'yisrael-man' | 'yisrael-young' | 'yisrael-old' | 'yisrael-boy' | 'yisrael-woman' | 'kohen';
 const LOOKS: Record<Dress, Look[]> = {
   kohen: ['kohen-elder', 'kohen-mid', 'kohen-young'],
   // ASSUMPTION: the Levi'im on the Duchan in light garments like the Kohanim's (recoloured, no avnet)
   levi: ['kohen-mid', 'kohen-young'],
-  yisrael: ['yisrael-man'],
+  // men of all ages, the boys fewer (listed twice = twice as likely)
+  yisrael: ['yisrael-man', 'yisrael-young', 'yisrael-old', 'yisrael-man', 'yisrael-young', 'yisrael-old', 'yisrael-boy'],
 };
 /** The looks a dress can have, among the models that loaded. */
 export function looksFor(dress: Dress | 'woman'): Look[] {
