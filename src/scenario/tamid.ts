@@ -18,6 +18,7 @@ import type { Ctx, Spot, StepDef, Zones } from './runner';
 import { moreSteps } from './more-steps';
 import { bowDown } from '../world/crowds';
 import { Helpers } from './helpers';
+import { kohenGadolDay } from './kohen-gadol-day';
 import type { Person } from '../world/people';
 import { setupSources } from './sources';
 
@@ -128,6 +129,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
 
   // the other Kohanim, beside the player where the Mishnah has more than one
   const helpers = new Helpers(life, w.ground);
+
 
   // ---------- things that change in the world ----------
   const props = new Group();
@@ -353,6 +355,35 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const sefel = sefelObj ? wp(sefelObj) : new Vector3(cx - (M.base - 4) / 2 + 1.9, topY + 0.07, cz + (M.base - 4) / 2 - 0.45);
   const jugTop = new Vector3(sefel.x + 1.6, topY + 0.07, sefel.z - 1.6);
   const wineSpot = S(sefel.x + 2.5, sefel.z - 2.2, 135, topY);
+
+  // the Kohen Gadol on a weekday and on Shabbat (kohen-gadol-day.ts); he walks on the kevesh and
+  // the top of the Mizbeach too
+  const kgGround = (x: number, z: number): number => {
+    if (Math.abs(x - cx) < 8 && z > zSouth && z < keveshFootZ) return keveshY(z);
+    if (Math.abs(x - cx) < M.base / 2 - 1 && Math.abs(z - cz) < M.base / 2 - 1) return topY;
+    return w.ground(x, z);
+  };
+  const kgd = kohenGadolDay(life, kgGround, helpers, {
+    ulamTop,
+    insideGate,
+    keveshFoot: new Vector3(cx + 3, y0, keveshFootZ + 2),
+    keveshMid: new Vector3(cx + 3, keveshY(zSouth + 14), zSouth + 14),
+    byFire: new Vector3(byFire.x + 1.5, topY, byFire.z),
+    fire,
+    sefel,
+    wineSpot: new Vector3(wineSpot.x, topY, wineSpot.z),
+    lishkah: (() => {
+      const e = find('item:lishkat-haeitz');
+      const b = e ? new Box3().setFromObject(e).getCenter(new Vector3()) : new Vector3(Lo.xYisrael - 94, y0, Lo.ZN + 6);
+      return new Vector3(b.x + 2, y0, b.z + 3);
+    })(),
+    // out of his chamber along the north side (clear of the Ulam), past the rings, to the Duchan and back
+    walk: [new Vector3(Lo.xUlamFront + 6, y0, Lo.ZN + 8), new Vector3(cx + 4, y0, Lo.ZN + 10), new Vector3(Lo.xYisrael - 6, y0, Lo.C - 8)],
+  });
+  /** The afternoon: he offers only the second half of his chavitin (more-steps.ts sets it). */
+  let kgEvening = false;
+  /** He is seen only by a Kohen on a weekday or Shabbat (Yom Kippur has its own). */
+  const kgHere = (c: Ctx) => c.role() === 'kohen';
 
   // the silver machta for terumat hadeshen: "the machta is put in the corner between the
   // kevesh and the Mizbeach, on the west of the kevesh" (Tamid 1:4)
@@ -1079,10 +1110,17 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         for (let i = 1; i <= 9; i++) stand(0, -2.2 * i, 70 + i);
         for (let i = 0; i < 8; i++) stand(1.5, -3.3 - 2.2 * i, 80 + i);
         c.onEnd(() => brothers.forEach((k) => k.remove()));
+        // the Kohen Gadol goes in to bow first, held by three, and comes out to stand with them (Tamid 7:1)
+        let kgIn = !kgHere(c);
+        if (kgHere(c)) {
+          void kgd.bow(c, { x: ulamTop.x, z: ulamTop.z - 1.1 }).then(() => (kgIn = true)).catch(() => undefined);
+          c.onEnd(() => kgd.hide());
+        }
         await c.go(ulamTop, L('עמדו על מדרגות האולם, מול העם', 'Stand on the steps of the Ulam, facing the people'), 3.5);
         const s = c.spot(ulamTop.x + 4, ulamTop.y, ulamTop.z, [1, 4, 12]);
-        await c.press(s, L('לברך את העם', 'Bless the people'), L('הביטו אל העם (מזרחה) ולחצו E', 'Face the people (east) and press E'), { where: ulamTop, range: 8 });
+        await c.press(s, L('לברך את העם', 'Bless the people'), L('הביטו אל העם (מזרחה) ולחצו E', 'Face the people (east) and press E'), { where: ulamTop, range: 8, enabled: () => kgIn });
         brothers.forEach((k, i) => setTimeout(() => k.bless(true), i * 40));
+        kgd.bless(true);
         const hands = blessingHands();
         c.carry(hands, { position: new Vector3(0, 0.3, -1.05) });
         raiseIn(life, hands, 0.5, 700);
@@ -1096,6 +1134,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         }
         c.drop();
         brothers.forEach((k) => k.bless(false));
+        kgd.bless(false);
         c.say(L('🙌 "ברוך ה׳ אלקי ישראל מן העולם ועד העולם"', '🙌 "Blessed is Hashem, G-d of Israel, forever and ever"'), 'done');
         await c.sleep(1500);
       },
@@ -1111,10 +1150,43 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       source: L('תמיד ז, ג–ד; סוכה ד, ט; ה, ה', 'Tamid 7:3–4; Sukkah 4:9; 5:5'),
       serve: async (c) => {
         parts.visible = true;
+        // the Kohen Gadol: in the morning he offers the parts, his chavitin and the wine himself; toward
+        // evening only the second half of his chavitin (kohen-gadol-day.ts)
+        const kgMorning = kgHere(c) && !kgEvening;
+        if (kgHere(c)) {
+          kgd.waitAtKevesh();
+          c.onEnd(() => kgd.hide());
+        }
         await c.press(parts, L('לקחת את האיברים', 'Pick up the parts'), L('קחו את האיברים מהכבש', 'Pick up the parts from the kevesh'), { where: keveshParts, range: 7, hit: [3, 3, 2] });
         parts.visible = false;
         c.carry(bundleModel(3), { position: new Vector3(0, -0.6, -1.0) });
         if (c.role() === 'kohenGadol') c.say(L('👑 הכהן הגדול מקריב חלק ראשון כשהוא רוצה', '👑 The Kohen Gadol offers first whenever he wishes'));
+        if (kgMorning) {
+          // he goes up with the segan at his right, and the Kohanim hand him the parts (Tamid 7:3)
+          const up = kgd.goUp(c).catch(() => undefined);
+          c.say(L('👑 היום הכהן הגדול רוצה להקריב בעצמו', '👑 Today the Kohen Gadol wishes to offer himself'), 'note');
+          const kgSpot = S(cx + 1, zSouth + 15, 0, keveshY(zSouth + 15));
+          await c.press(kgd.person!.root, L('להושיט לכהן הגדול', 'Hand them to the Kohen Gadol'), L('עלו בכבש והושיטו את האיברים לכהן הגדול', 'Walk up the kevesh and hand the parts to the Kohen Gadol'), { where: kgSpot, range: 7, hit: [1.4, 3.4, 1.4] });
+          await up;
+          c.drop();
+          c.chime(0.2, 'take');
+          // stand by and watch him offer: the parts, his chavitin, the wine
+          const watchKg = S(cx + 6, zSouth + 6, 0, keveshY(zSouth + 6));
+          c.sub({ hint: L('עמדו בראש הכבש וראו את הכהן הגדול מקריב', 'Stand at the top of the kevesh and watch the Kohen Gadol offer'), where: watchKg, look: () => kgd.person?.root.position.clone().setY(topY + 2) ?? null });
+          const thrown = bundleModel(3);
+          thrown.visible = false;
+          props.add(thrown);
+          c.onEnd(() => thrown.removeFromParent());
+          await kgd.offerParts(c, thrown);
+          await kgd.offerChavitin(c, false);
+          wineJug.visible = false;
+          await kgd.pourWine(c);
+          void kgd.comeDown().catch(() => undefined);
+          await blowTrumpets(c);
+          await song(c);
+          if (life.tools.held?.id === 'chatzotzrah') life.tools.putBack();
+          return;
+        }
         await c.go(byFire, L('עלו בכבש אל האש', 'Walk up the kevesh to the fire'), 4);
         await c.press(mizbeach, L('לזרוק את האיברים על האש', 'Put the parts on the fire'), L('הביטו באש ולחצו E', 'Look at the fire and press E'), {
           where: byFire,
@@ -1124,6 +1196,11 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         });
         c.drop();
         c.chime(0.3, 'wood');
+        // toward evening the Kohen Gadol comes up for the other half of his chavitin
+        if (kgHere(c) && kgEvening) {
+          c.sub({ hint: L('הכהן הגדול עולה להקריב את מחצית החביתין השנייה. ראו אותו', 'The Kohen Gadol comes up to offer the other half of his chavitin. Watch him'), where: byFire, look: () => kgd.person?.root.position.clone().setY(topY + 2) ?? null });
+          await kgd.offerChavitin(c, true);
+        }
         // the segan hands the wine up to the Kohen at the south-west corner (Tamid 7:3)
         wineJug.position.copy(jugTop);
         wineJug.rotation.set(0, 0, 0);
@@ -1399,6 +1476,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     openHeichal: () => openHeichal(),
     allowKodesh: (on: boolean) => (kodeshOpen = on),
     allowAzara: (on: boolean) => (azaraOpen = on),
+    kg: kgd,
+    setKgEvening: (on: boolean) => (kgEvening = on),
   });
   steps.push(...more.steps);
   const resetAll = () => {

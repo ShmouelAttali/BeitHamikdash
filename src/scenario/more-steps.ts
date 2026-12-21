@@ -5,6 +5,7 @@ import { MIZBEACH as M } from '../world/measurements';
 import { bloodMark, liquid } from './blood';
 import { korbanotDay, type OwnerHook } from './korbanot-day';
 import { bundleModel, cupModel, jugModel, mizrakModel } from './models';
+import type { KohenGadolDay } from './kohen-gadol-day';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { TamidWorld } from './tamid';
 import { bowDown, leviimPlay } from '../world/crowds';
@@ -73,6 +74,10 @@ export interface MoreKit {
   placeLamb: (s: Spot, yaw?: number) => void;
   /** Which of the two Tamid rings the lamb goes to: the morning's (west) or the afternoon's (east). */
   setRingSide: (side: 'west' | 'east') => void;
+  /** The Kohen Gadol on a weekday and on Shabbat (kohen-gadol-day.ts). */
+  kg: KohenGadolDay;
+  /** Toward evening he offers only the other half of his chavitin. */
+  setKgEvening: (on: boolean) => void;
   tableParts: Object3D;
   blood: { neCorner: Vector3; swCorner: Vector3; neMarks: Mark[]; swMarks: Mark[]; pool: Mark };
   tendLamps: (c: Ctx, from: number, upTo: number) => Promise<void>;
@@ -458,9 +463,17 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       'haktarah',
       L('הקטרה, נסכים ושיר', 'Onto the fire, the wine and the song'),
       L(
-        'כמו בבוקר: האיברים על האש, ניסוך היין בקרן הדרומית-מערבית, והלויים שרים את שיר של יום. אחר כך מוסיפים שני גזירי עצים למערכה.',
-        'As in the morning: the parts onto the fire, the wine at the south-west corner, and the Levi\'im sing the Shir shel Yom. Then two more logs are put on the fire.',
+        'כמו בבוקר: האיברים על האש, ניסוך היין בקרן הדרומית-מערבית, והלויים שרים את שיר של יום. אחר כך מוסיפים שני גזירי עצים למערכה. והכהן הגדול מקריב את מחצית החביתין השנייה שלו.',
+        'As in the morning: the parts onto the fire, the wine at the south-west corner, and the Levi\'im sing the Shir shel Yom. Then two more logs are put on the fire. And the Kohen Gadol offers the second half of his chavitin.',
       ),
+      async (c) => {
+        k.setKgEvening(true);
+        try {
+          await step('haktarah').serve!(c);
+        } finally {
+          k.setKgEvening(false);
+        }
+      },
     ),
   ];
   built.push(...bein);
@@ -512,6 +525,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
       source: L('במדבר כח, ט–י; רמב"ם תמידין ומוספין ד, ט', 'Bamidbar 28:9–10; Rambam Temidin uMusafin 4:9'),
       serve: async (c) => {
+        if (c.role() === 'kohen') k.kg.wander(c); // the Kohen Gadol about the Azara (kohen-gadol-day.ts)
         mishmarot(true);
         await k.bringLamb(c, false);
         await slaughter(c, north.at, L('שחטו את הכבש ליד הטבעות', 'Slaughter the lamb by the rings'));
@@ -558,6 +572,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
       source: L('ראש השנה לא א; רמב"ם תמידין ומוספין ו, ט', 'Rosh Hashanah 31a; Rambam Temidin uMusafin 6:9'),
       serve: async (c) => {
+        if (c.role() === 'kohen') k.kg.wander(c); // the Kohen Gadol about the Azara (kohen-gadol-day.ts)
         await c.go(P.duchan, L('לכו אל הדוכן של הלויים', 'Go to the Duchan of the Levi\'im'), 4);
         const s = c.spot(P.duchan.x - 3, P.duchan.y, P.duchan.z - 6, [10, 6, 6]);
         await c.press(s, L('להקשיב לשירה', 'Listen to the song'), L('הביטו בדוכן ולחצו E', 'Look at the Duchan and press E'), { where: P.duchan, range: 12 });
@@ -585,6 +600,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
       source: L('מנחות יא, ז; רמב"ם תמידין ומוספין ה, ד, י; מידות א, ו', 'Menachot 11:7; Rambam Temidin uMusafin 5:4, 10; Middot 1:6'),
       serve: async (c) => {
+        if (c.role() === 'kohen') k.kg.wander(c); // the Kohen Gadol about the Azara (kohen-gadol-day.ts)
         mishmarot(true);
         // 1. from the bakery to the marble table
         bakery.visible = true;
@@ -644,6 +660,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
       source: L('ויקרא כד, ז; מנחות יא, ז; רמב"ם תמידין ומוספין ב, ח', 'Vayikra 24:7; Menachot 11:7; Rambam Temidin uMusafin 2:8'),
       serve: async (c) => {
+        if (c.role() === 'kohen') k.kg.wander(c); // the Kohen Gadol about the Azara (kohen-gadol-day.ts)
         mishmarot(true);
         oldBread.visible = levonah.visible = true;
         await c.press(levonah, L('לקחת את הבזיכים', 'Take the bowls of levonah'), L('קחו את שני בזיכי הלבונה הישנים משולחן הזהב שבאולם', 'Take the two old bowls of levonah from the gold table in the Ulam'), { where: goldSpot, range: 7, hit: [1.4, 1, 1] });
@@ -1085,6 +1102,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
 
   // ---------- the people who bring korbanot (korbanot-day.ts) ----------
   const day = korbanotDay({
+    kgWander: (c: Ctx) => k.kg.wander(c),
     life,
     w: k.w,
     ground: k.ground ?? k.w.ground,
