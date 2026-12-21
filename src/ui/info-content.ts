@@ -147,26 +147,26 @@ export const ITEMS: Record<string, InfoEntry> = {
   'gate-shushan': {
     name: { he: 'שער שושן (שער המזרח)', en: 'Shushan Gate (the East Gate)' },
     text: {
-      he: 'השער המזרחי של הר הבית, ועליו צורת שושן הבירה. הכותל שמעליו נבנה נמוך, כדי שהכהן השורף את הפרה האדומה בהר המשחה יראה את פתח ההיכל בשעה שהוא מזה מדמה. להר הבית היו חמישה שערים, כל אחד רחב עשר אמות וגבוה עשרים, ולהם דלתות.',
-      en: 'The eastern gate of Har HaBayit, with a picture of the city of Shushan on it. The wall above it was built low, so the kohen burning the Parah Adumah on Har HaMishchah could see the door of the Heichal while sprinkling its blood. Har HaBayit had five gates, each 10 amot wide and 20 high, with doors.',
+      he: 'השער המזרחי של הר הבית, ועליו צורת שושן הבירה. הכותל שמעליו נבנה נמוך, כדי שהכהן השורף את הפרה האדומה בהר המשחה יראה את פתח ההיכל בשעה שהוא מזה מדמה. להר הבית היו חמישה שערים, כל אחד רחב עשר אמות וגבוה עשרים, ולהם דלתות. לפרה האדומה עשו כבש על קשתות, מהר הבית להר המשחה. הנחה שלנו: המדרגות לאורך החומה מחוץ לשער. המשנה מונה את השערים אבל לא אומרת איך עלו אליהם.',
+      en: 'The eastern gate of Har HaBayit, with a picture of the city of Shushan on it. The wall above it was built low, so the kohen burning the Parah Adumah on Har HaMishchah could see the door of the Heichal while sprinkling its blood. Har HaBayit had five gates, each 10 amot wide and 20 high, with doors. For the Parah Adumah they built a ramp on arches from Har HaBayit to Har HaMishchah. Our assumption: the stair along the wall outside the gate. The Mishnah lists the gates but does not say how one climbed up to them.',
     },
-    source: 'רמב"ם בית הבחירה ה, ב; ו, ה; מידות א, ג',
+    source: 'רמב"ם בית הבחירה ה, ב; ו, ה; מידות א, ג; פרה ג, ו (המדרגות שמחוץ לשער: הנחה)',
   },
   'gate-kiponos': {
     name: { he: 'שער קיפונוס (שער המערב)', en: 'Kiponos Gate (the West Gate)' },
     text: {
-      he: 'השער המערבי של הר הבית, שדרכו יצאו ובאו לעיר. בתוך כל חומות הר הבית היה סטיו לפנים מסטיו, שתי שורות של עמודים תחת גג אחד.',
-      en: 'The western gate of Har HaBayit, leading to and from the city. All around the inside of the walls ran a stav within a stav: two rows of columns under one roof.',
+      he: 'השער המערבי של הר הבית, שדרכו יצאו ובאו לעיר. בתוך כל חומות הר הבית היה סטיו לפנים מסטיו, שתי שורות של עמודים תחת גג אחד. בחפירות נמצא שהשערים במערב ובדרום נפתחו בגובה הרחוב, ומשם עלו בתוך ההר. הנחה שלנו: המדרגות לאורך החומה מחוץ לשער. המשנה מונה את השערים אבל לא אומרת איך עלו אליהם.',
+      en: 'The western gate of Har HaBayit, leading to and from the city. All around the inside of the walls ran a stav within a stav: two rows of columns under one roof. Excavations found that the gates on the west and south opened at street level, and one climbed up inside the mount. Our assumption: the stair along the wall outside the gate. The Mishnah lists the gates but does not say how one climbed up to them.',
     },
-    source: 'רמב"ם בית הבחירה ה, א-ב; מידות א, ג',
+    source: 'רמב"ם בית הבחירה ה, א-ב; מידות א, ג (המדרגות שמחוץ לשער: הנחה)',
   },
   'gate-tadi': {
     name: { he: 'שער טדי (שער הצפון)', en: 'Tadi Gate (the North Gate)' },
     text: {
-      he: 'השער הצפוני של הר הבית. לא השתמשו בו בכל יום. כהן שנטמא בלילה יצא דרכו, במסיבה שמתחת לבית המוקד.',
-      en: 'The northern gate of Har HaBayit. It was not used every day. A kohen who became impure at night went out through it, by the tunnel under Beit HaMoked.',
+      he: 'השער הצפוני של הר הבית. לא השתמשו בו בכל יום. כהן שנטמא בלילה יצא דרכו, במסיבה שמתחת לבית המוקד. הנחה שלנו: המדרגות לאורך החומה מחוץ לשער. המשנה מונה את השערים אבל לא אומרת איך עלו אליהם.',
+      en: 'The northern gate of Har HaBayit. It was not used every day. A kohen who became impure at night went out through it, by the tunnel under Beit HaMoked. Our assumption: the stair along the wall outside the gate. The Mishnah lists the gates but does not say how one climbed up to them.',
     },
-    source: 'רמב"ם בית הבחירה ה, ב; מידות א, ג; א, ט',
+    source: 'רמב"ם בית הבחירה ה, ב; מידות א, ג; א, ט (המדרגות שמחוץ לשער: הנחה)',
   },
   'gate-chulda-west': {
     name: { he: 'שערי חולדה (דרום)', en: 'The Chulda Gates (South)' },
@@ -451,10 +451,10 @@ export const ITEMS: Record<string, InfoEntry> = {
   'lishkat-dir-haeitzim': {
     name: { he: 'לשכת דיר העצים', en: 'Chamber of the Wood' },
     text: {
-      he: 'כאן כהנים בעלי מום בדקו את העצים, וכל עץ שנמצאה בו תולעת לא עלה על המזבח.',
-      en: 'Kohanim with blemishes checked the wood here; any wood with a worm in it could not go on the Mizbeach.',
+      he: 'כאן כהנים בעלי מום בדקו את העצים, וכל עץ שנמצאה בו תולעת לא עלה על המזבח. הנחה שלנו: בבוקר הכהן מביא מכאן את גזרי העצים למערכה. המשנה אומרת רק "התחילו מעלין בגזירין", ולא מאיפה הביאו אותם.',
+      en: 'Kohanim with blemishes checked the wood here; any wood with a worm in it could not go on the Mizbeach. Our assumption: in the morning the Kohen takes the logs for the fire from here. The Mishnah only says "they began bringing up the logs", not where from.',
     },
-    source: 'מידות ב, ה',
+    source: 'מידות ב, ה; תמיד ב, ג (מקום העצים לסידור המערכה: הנחה)',
   },
   'lishkat-hametzoraim': {
     name: { he: 'לשכת המצורעים', en: 'Chamber of the Metzora\'im' },

@@ -23,7 +23,6 @@ export function buildIntroCrowd(L: Layout): Crowd {
           z,
           yaw: 180 + (rnd() - 0.5) * 24, // facing the Heichal
           dress: 'yisrael',
-          look: 'yisrael-man',
         });
       }
     }
