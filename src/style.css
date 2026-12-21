@@ -259,7 +259,7 @@ html[dir="rtl"] .held { padding: 6px 14px 6px 8px; }
 /* While playing the top toolbar is hidden: its buttons are in the pause menu (Esc, or ⏸). */
 body.in-play:not(.paused) .toolbar, body.in-play .menu-toggle { display: none !important; }
 /* on the start screen, the map and "back to the start point" mean nothing yet */
-body:not(.in-play) .toolbar .map-btn, body:not(.in-play) .toolbar .home-btn { display: none; }
+body:not(.in-play) .toolbar .map-btn, body:not(.in-play) .toolbar .home-btn, body:not(.in-play) .minimap, body:not(.in-play) .area-label { display: none; }
 .pause-btn { display: none; }
 body.in-play:not(.paused) .pause-btn {
   display: block; position: fixed; top: 10px; inset-inline-end: 12px; z-index: 12; width: 42px; height: 42px; padding: 0;

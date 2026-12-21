@@ -117,27 +117,25 @@ const showMenu = () => {
 let leaveScenario: () => void = showMenu;
 /** A scenario's end screen shows (src/scenario/end-screen.ts): no walking, no Esc, the mouse free. */
 let ended = false;
-let voiceCtl: { enabled: boolean; canSpeak: () => boolean } | undefined;
+let voiceCtl: { enabled: boolean; canSpeak: () => boolean; setPaused: (p: boolean) => void } | undefined;
+/** The reading aloud (its own audio, not the engine's) and the speech bubbles wait behind the pause menu and in a hidden tab. */
+const holdTalk = () => {
+  const on = pause.mode() === 'pause' || (document.hidden && !xr.presenting);
+  setFrozen(on);
+  voiceCtl?.setPaused(on);
+};
 /** The pause menu (Esc, or ⏸ on phones): the game stands still behind it. */
 const pause = addPauseMenu({
   freeze: (on) => {
-    setFrozen(on);
+    holdTalk();
     player.enabled = !on;
     life.audio.setPaused(on || document.hidden);
     sticks?.show(!on);
-    if (typeof speechSynthesis !== 'undefined') {
-      if (on) speechSynthesis.pause();
-      else speechSynthesis.resume();
-    }
   },
   onResume: () => {
     if (!touch && !cursor?.isFree()) player.lockPointer();
   },
-  onExit: () => {
-    setFrozen(false);
-    if (typeof speechSynthesis !== 'undefined') speechSynthesis.resume();
-    leaveScenario();
-  },
+  onExit: () => leaveScenario(),
   voice: {
     get enabled() {
       return voiceCtl?.enabled ?? false;
@@ -175,6 +173,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 // no sound from a hidden tab either
 document.addEventListener('visibilitychange', () => {
+  holdTalk();
   if (document.hidden && !xr.presenting) life.audio.setPaused(true);
   else if (pause.mode() === 'play' || intro?.active) life.audio.setPaused(false);
 });
@@ -291,7 +290,8 @@ requestAnimationFrame(async () => {
     },
   });
   leaveScenario = tamid.leave;
-  voiceCtl = { get enabled() { return tamid.voice.enabled; }, set enabled(v) { tamid.voice.enabled = v; }, canSpeak: () => tamid.voice.canSpeak(lang()) };
+  voiceCtl = { get enabled() { return tamid.voice.enabled; }, set enabled(v) { tamid.voice.enabled = v; }, canSpeak: () => tamid.voice.canSpeak(lang()), setPaused: (p) => tamid.voice.setPaused(p) };
+  holdTalk();
   Object.assign(window, { guide, tamid, __Box3: Box3 });
   // The player's own body (legs and feet when looking down): a Kohen in the white garments.
   // Shown in free roam and as a Kohen; a Levi, Yisrael or the Kohen Gadol dress differently.

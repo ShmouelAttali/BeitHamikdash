@@ -44,6 +44,7 @@ export class Voice {
   private recorded = new Map<Lang, Set<string>>();
   /** The recording playing now. */
   private audio: HTMLAudioElement | null = null;
+  private paused = false;
 
   constructor() {
     for (const l of ['he', 'en'] as Lang[]) {
@@ -108,7 +109,24 @@ export class Voice {
     a.onplay = () => this.onSpeaking?.(true);
     a.onended = done;
     a.onerror = done;
-    a.play().catch(() => done());
+    if (!this.paused) this.playAudio(a, done);
+  }
+
+  /** Start (or go on with) a recording. Pausing it before it began also rejects play(): that isn't its end. */
+  private playAudio(a: HTMLAudioElement, failed: () => void): void {
+    a.play().catch(() => {
+      if (!this.paused) failed();
+    });
+  }
+
+  /** Hold the reading where it is (the pause menu, a hidden tab), or go on from there. */
+  setPaused(p: boolean): void {
+    if (p === this.paused) return;
+    this.paused = p;
+    const a = this.audio;
+    if (!a) return;
+    if (p) a.pause();
+    else this.playAudio(a, () => this.audio === a && this.stop());
   }
 
   private stopAudio(): void {

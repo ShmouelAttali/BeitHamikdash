@@ -29,6 +29,8 @@ export class Talk {
   private el = document.createElement('div');
   private done: ((id: string | null) => void) | null = null;
   private timer = 0;
+  /** Counts the times it was closed, so the lines still to come are not said. */
+  private closed = 0;
   /** Read a line aloud (the device's voice); returns nothing. */
   speak: (text: string) => void = () => {};
   stopSpeaking: () => void = () => {};
@@ -64,7 +66,11 @@ export class Talk {
 
   /** Say a few lines one after the other. */
   async lines(lines: Line[]): Promise<void> {
-    for (const l of lines) await this.say(l);
+    const n = this.closed;
+    for (const l of lines) {
+      await this.say(l);
+      if (this.closed !== n) return;
+    }
   }
 
   /** Ask: the line with answers to choose from; resolves with the chosen answer's id (the last one on Esc). */
@@ -74,6 +80,7 @@ export class Talk {
 
   /** Close it at once (a step was skipped). */
   close(): void {
+    this.closed++;
     this.finish(null);
   }
 
@@ -98,9 +105,17 @@ export class Talk {
       if (!answers.length) {
         this.el.addEventListener('click', () => this.finish(null), { once: true });
         // long enough to read it: about 14 letters a second, at least 3 seconds
-        // (it waits while the game is paused)
-        const next = () => (isFrozen() ? (this.timer = window.setTimeout(next, 400)) : this.finish(null));
-        this.timer = window.setTimeout(next, Math.max(3000, (text.length / 11) * 1000 + 1500));
+        // (time in the pause menu or a hidden tab doesn't count)
+        let left = Math.max(3000, (text.length / 11) * 1000 + 1500);
+        let last = performance.now();
+        const next = () => {
+          const now = performance.now();
+          if (!isFrozen()) left -= now - last;
+          last = now;
+          if (left <= 0) this.finish(null);
+          else this.timer = window.setTimeout(next, 200);
+        };
+        this.timer = window.setTimeout(next, 200);
       }
     });
   }
