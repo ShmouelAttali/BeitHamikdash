@@ -145,10 +145,23 @@ export class Tools {
 
   private q = new Quaternion();
   private t = 0;
+  private v = new Vector3();
+  private s = new Vector3();
+  /** In VR: the controller the held tool sits in (instead of in front of the camera). */
+  anchor: Object3D | null = null;
 
   /** Keep the hands in front of the camera, with a little sway. */
   update(dt: number): void {
     this.t += dt;
+    if (this.anchor) {
+      // The tool's hold offset is from the eye; in VR the hand is the controller itself, so
+      // shift the group so the tool sits a little in front of the fist.
+      this.anchor.matrixWorld.decompose(this.v, this.hands.quaternion, this.s);
+      const m = this.held?.model.position;
+      this.hands.position.copy(this.v);
+      if (m) this.hands.position.sub(this.s.set(m.x, m.y, m.z + 0.25).applyQuaternion(this.hands.quaternion));
+      return;
+    }
     this.camera.getWorldPosition(this.hands.position);
     this.camera.getWorldQuaternion(this.q);
     this.hands.quaternion.slerp(this.q, 1 - Math.exp(-dt * 18)); // a slight lag feels like holding something

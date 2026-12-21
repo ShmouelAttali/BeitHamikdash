@@ -12,6 +12,8 @@ class Cinema {
   private t = 0;
   private length = 0;
   private resolve: (() => void) | null = null;
+  /** Counts shots and cuts, so VR can move the viewer once per shot instead of flying them. */
+  version = 0;
 
   get active(): boolean {
     return this.shot !== null;
@@ -23,6 +25,7 @@ class Cinema {
     this.shot = shot;
     this.t = 0;
     this.length = seconds;
+    this.version++;
     document.body.classList.add('cinema-on');
     return new Promise((r) => (this.resolve = r));
   }
@@ -33,6 +36,7 @@ class Cinema {
     this.shot = shot;
     this.t = 0;
     this.length = seconds;
+    this.version++;
   }
 
   update(dt: number, camera: Camera): void {

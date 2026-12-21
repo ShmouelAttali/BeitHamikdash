@@ -171,7 +171,13 @@ export class Stage {
     this.sun.position.set(cx + this.sunDir.x * 500, this.sunDir.y * 500, cz + this.sunDir.z * 500);
   }
 
+  /** In VR: the camera inside the player's rig that the headset drives (src/engine/xr.ts). */
+  xrCamera: PerspectiveCamera | null = null;
+  /** In VR: called around each render (true before, false after), to adjust for the rig's scale. */
+  xrRender: ((before: boolean) => void) | null = null;
+
   resize(): void {
+    if (this.renderer.xr.isPresenting) return; // the headset sets the size
     const w = innerWidth;
     const h = innerHeight;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.quality.maxPixelRatio) * this.resolutionScale);
@@ -181,6 +187,12 @@ export class Stage {
   }
 
   render(): void {
+    if (this.xrCamera && this.renderer.xr.isPresenting) {
+      this.xrRender?.(true);
+      this.renderer.render(this.scene, this.xrCamera);
+      this.xrRender?.(false);
+      return;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }
