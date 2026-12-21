@@ -23,6 +23,8 @@ import {
   type AnimationClip,
   type Material,
 } from 'three';
+import { PersonHands } from './personHands';
+import type { HandPose } from '../scenario/hands';
 import { hasModel, model, modelClips, peopleClip, walkCycle, type ModelName } from './models';
 
 /**
@@ -827,7 +829,7 @@ export function setPeopleGaze(f: () => Vector3): void {
 const SEMICHAH: [string, number, number?, number?][] = [['Spine', 0.45], ['Spine01', 0.35], ['Spine02', 0.25], ['RightArm', 1.5, 0, 0.56], ['LeftArm', 1.5, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.6], ['LeftHand', -0.6]];
 
 /** Birkat Kohanim: both arms up beside the head, the hands above it (Sotah 7:6). */
-const BLESS: [string, number, number?, number?][] = [['RightArm', 2.5, 0.5, 0], ['LeftArm', 2.5, -0.5, 0], ['RightForeArm', 0.3], ['LeftForeArm', 0.3]];
+const BLESS: [string, number, number?, number?][] = [['RightArm', 2.5, 0.5, 0], ['LeftArm', 2.5, -0.5, 0], ['RightForeArm', 0.3], ['LeftForeArm', 0.3], ['RightHand', 0, 0, -0.9], ['LeftHand', 0, 0.9, 0.9]];
 
 /** A rigged person who can walk to a place, turn, and lift a hand. */
 export class Person {
@@ -898,6 +900,10 @@ export class Person {
   /** For people made light: both models, and whether the full one is on now. */
   private detail: { light: ModelName; full: ModelName; near: boolean } | null = null;
   private bodies = new Map<ModelName, Object3D>();
+  /** Hands with fingers, on the full models only (see personHands). */
+  private handsOf = new Map<ModelName, PersonHands>();
+  private fingers: PersonHands | null = null;
+  private handPose: HandPose = 'relaxed';
 
   /** Put on the body made from model `name` (built once, then kept), carrying the motion over. */
   private wear(name: ModelName): void {
@@ -920,7 +926,13 @@ export class Person {
       });
       m.scale.multiplyScalar(this.size);
       this.bodies.set(name, m);
+      if (own && !name.endsWith('-lod')) {
+        const h = new PersonHands(own);
+        if (h.ok) this.handsOf.set(name, h);
+      }
     }
+    this.fingers = this.handsOf.get(name) ?? null;
+    this.fingers?.setPose(this.handPose);
     if (was) this.root.remove(was);
     this.root.add(m);
     this.modelName = name;
@@ -1071,6 +1083,7 @@ export class Person {
 
   /** Lean forward with both hands held out and down: semichah, the hands on the animal's head (Menachot 9:8). */
   semichah(on = true, turns: [string, number, number?, number?][] = SEMICHAH): void {
+    this.hands(on ? 'open' : 'relaxed');
     if (on) this.play('Idle_Loop', 0.3); // from arms down at the sides, not folded
     this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns };
   }
@@ -1089,8 +1102,15 @@ export class Person {
 
   /** Both hands raised above the head for Birkat Kohanim (Sotah 7:6), or down again. */
   bless(on = true, turns: [string, number, number?, number?][] = BLESS): void {
+    this.hands(on ? 'bless' : 'relaxed');
     if (on) this.play('Idle_Loop', 0.3); // from arms down at the sides, not folded
     this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns };
+  }
+
+  /** How his fingers are held: relaxed, open and flat, or spread for the blessing. */
+  hands(pose: HandPose): void {
+    this.handPose = pose;
+    this.fingers?.setPose(pose);
   }
 
   /** Both arms forward and bent, the hands a little apart at the chest (to hold or hand on a Sefer Torah). */
@@ -1177,6 +1197,7 @@ export class Person {
         this.armBase.set(b, { pre, post: b.quaternion.clone() });
       }
     }
+    this.fingers?.update();
     this.lookAtEyes(dt);
     if (this.heldBoth) {
       this.handsMid(this.heldBoth.position);
