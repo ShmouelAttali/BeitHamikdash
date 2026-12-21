@@ -46,6 +46,7 @@ export function addShirSync(music: LeviimMusic): void {
     <h2></h2><p class="how"></p>
     <div class="verse" dir="rtl" lang="he"></div>
     <div class="row"><button class="go big" type="button"></button></div>
+    <div class="seek" hidden dir="ltr"><button class="back" type="button">−5</button><input type="range" min="0" max="1" step="0.1" value="0"><button class="fwd" type="button">+5</button><span class="pos"></span></div>
     <div class="row"><button class="undo" type="button"></button><button class="again" type="button"></button></div>
     <ol class="times"></ol>
     <div class="out" hidden><p></p><textarea readonly dir="ltr"></textarea><button class="copy" type="button"></button></div>`;
@@ -59,6 +60,10 @@ export function addShirSync(music: LeviimMusic): void {
   const out = $('.out');
   const area = $<HTMLTextAreaElement>('.out textarea');
   const copy = $<HTMLButtonElement>('.copy');
+  const seekBox = $('.seek');
+  const slider = $<HTMLInputElement>('.seek input');
+  const pos = $('.seek .pos');
+  let dragging = false;
   for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown']) el.addEventListener(ev, (e) => e.stopPropagation());
 
   let taps: number[] = [];
@@ -74,6 +79,7 @@ export function addShirSync(music: LeviimMusic): void {
     undo.textContent = T.undo[l];
     again.textContent = T.again[l];
     undo.hidden = again.hidden = state !== 'playing';
+    seekBox.hidden = state !== 'playing' || !music.recordingDuration;
     undo.disabled = !taps.length;
     times.innerHTML = taps.map((t) => `<li>${mmss(t)}</li>`).join('');
     const v = music.psalm(day).verses[Math.min(taps.length, n - 1)];
@@ -111,6 +117,36 @@ export function addShirSync(music: LeviimMusic): void {
     render();
   });
   again.addEventListener('click', start);
+  // the slider: move back or forward in the song; taps after the new point are dropped
+  const seek = (t: number) => {
+    if (!music.recordingDuration) return;
+    const to = Math.max(0, Math.min(music.recordingDuration, t));
+    music.seekRecording(to);
+    taps = taps.filter((x) => x < to);
+    render();
+  };
+  slider.addEventListener('input', () => {
+    dragging = true;
+    pos.textContent = `${mmss(Number(slider.value))} / ${mmss(music.recordingDuration)}`;
+  });
+  slider.addEventListener('change', () => {
+    dragging = false;
+    seek(Number(slider.value));
+  });
+  $('.seek .back').addEventListener('click', () => seek((music.recordingTime ?? 0) - 5));
+  $('.seek .fwd').addEventListener('click', () => seek((music.recordingTime ?? 0) + 5));
+  const follow = () => {
+    const d = music.recordingDuration;
+    const t = music.recordingTime;
+    if (d && t !== null && !dragging) {
+      slider.max = String(d);
+      slider.value = String(Math.max(0, t));
+      pos.textContent = `${mmss(Math.max(0, t))} / ${mmss(d)}`;
+    }
+    if (seekBox.hidden === !!d && state === 'playing') render();
+    requestAnimationFrame(follow);
+  };
+  requestAnimationFrame(follow);
   copy.addEventListener('click', () => {
     area.select();
     void navigator.clipboard?.writeText(area.value).catch(() => document.execCommand('copy'));

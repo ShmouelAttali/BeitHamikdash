@@ -7,11 +7,10 @@
     "synced: true once the verse times were checked by ear."
   ],
   "2": {
-    "_note": "Estimated from the song's sections; tap exact times with ?shirsync=2.",
     "file": "day2-psalm82.m4a",
-    "verses": ["0:12", "0:20", "0:28", "0:37", "0:55", "1:09", "1:21", "1:34"],
-    "parts": ["0:47", "1:33"],
-    "synced": false,
+    "verses": ["0:46.0", "0:59.2", "1:12.6", "1:19.2", "2:07.8", "2:20.5", "2:27.2", "2:38.5"],
+    "parts": ["1:40", "2:36"],
+    "synced": true,
     "credit": { "he": "שיר מוקלט", "en": "Recorded song" }
   },
   "3": {
