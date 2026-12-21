@@ -115,6 +115,9 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
           float white = smoothstep(0.18, 0.32, mn) * (1.0 - smoothstep(0.1, 0.22, sat));
           // the avnet's colours: strongly saturated, or bluer than skin ever is
           float dyed = max(smoothstep(0.62, 0.75, sat) * step(c.g, c.r * 0.2), step(c.r * 1.05, c.b) * smoothstep(0.25, 0.4, sat));
+          // a texel with no alpha is never recoloured (an old man's white beard and hair)
+          white *= step(0.5, diffuseColor.a);
+          diffuseColor.a = 1.0;
           vec3 robe = vCloth * clamp(lum * 1.35, 0.0, 1.2);
           diffuseColor.rgb = mix(c, robe, white);
           diffuseColor.rgb = mix(diffuseColor.rgb, vSash * (0.6 + lum), dyed * (1.0 - white));
