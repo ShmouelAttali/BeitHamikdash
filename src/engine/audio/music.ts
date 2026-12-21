@@ -103,6 +103,23 @@ export class LeviimMusic {
     return this.score;
   }
 
+  /** Seconds into the recording file itself (after the cymbal's lead-in), or null if no recording plays. */
+  get recordingTime(): number | null {
+    return this.recSource ? this.elapsed - RECORDING_LEAD_IN : null;
+  }
+
+  /** Silence every other sound (wind, crowd, effects), for tapping along with a song. */
+  soloAudio(): void {
+    this.audio.ambient.gain.value = 0;
+    this.audio.sfx.gain.value = 0;
+  }
+
+  /** Make sound possible (call from a click). */
+  unlockAudio(): void {
+    this.audio.unlock();
+    this.audio.setPaused(false);
+  }
+
   /** Seconds into the song. */
   get elapsed(): number {
     return this.playing ? Math.max(0, this.audio.ctx.currentTime - this.startAt) : 0;

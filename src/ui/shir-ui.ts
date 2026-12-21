@@ -1,6 +1,7 @@
 import { END_CYMBAL, type LeviimMusic, type ShirEvent } from '../engine/audio/music';
 import { lang, onLangChange } from './i18n';
 import './shir.css';
+import { addShirSync } from './shir-sync';
 
 type L = { he: string; en: string };
 
@@ -44,12 +45,6 @@ const T = {
   composed: { he: '🎼 מנגינה', en: '🎼 Tune' },
   recTip: { he: 'לעבור בין ההקלטה לבין המנגינה שחוברה מהפרק', en: 'Switch between the recording and the tune made from the psalm' },
   approx: { he: 'הפסוקים מסומנים בערך', en: 'verse timing is approximate' },
-  sync: {
-    he: '🎯 מצב סנכרון: הקישו רווח (או געו כאן) בתחילת כל פסוק',
-    en: '🎯 Sync mode: press Space (or tap here) at the start of each verse',
-  },
-  syncNext: (v: number): L => ({ he: `הבא: פסוק ${v + 1}`, en: `next: verse ${v + 1}` }),
-  syncDone: { he: 'הזמנים מוכנים, העתיקו ושלחו:', en: 'Times ready, copy and send:' },
   note: {
     he: 'איש אינו יודע איך נשמעה שירת הלויים. המנגינה הזאת חוברה מתוך מילות הפרק וטעמיו.',
     en: 'No one knows how the Levi\'im sounded. This tune was made from the psalm\'s own words and te\'amim.',
@@ -73,7 +68,7 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
     <div class="verse en" dir="ltr" lang="en"></div>
     <div class="bar"><i></i></div>
     <div class="foot"><span class="inst"></span><button class="rec" type="button"></button></div>
-    <div class="sync" hidden><div class="msg"></div><textarea readonly hidden></textarea></div>
+
     <div class="foot tune"></div>`;
   document.body.appendChild(el);
   const $ = <E extends HTMLElement>(s: string) => el.querySelector(s) as E;
@@ -86,9 +81,6 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
   const inst = $('.inst');
   const tune = $('.tune');
   const recBtn = $<HTMLButtonElement>('.rec');
-  const syncBox = $('.sync');
-  const syncMsg = $('.sync .msg');
-  const syncOut = $<HTMLTextAreaElement>('.sync textarea');
   const close = $<HTMLButtonElement>('.x');
   for (const e of [el]) {
     // the panel is for reading and tapping; keep clicks away from the 3D view
@@ -119,42 +111,8 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
     render();
   });
 
-  // ?shirsync=N: tap along with a recording to get its verse times
-  const q = new URLSearchParams(location.search);
-  const syncing = q.has('shirsync');
-  if (syncing) {
-    music.day = Math.max(0, Math.min(6, Number(q.get('shirsync')) || 0));
-    music.everywhere = true;
-    music.start(); // begins once sound is unlocked by the start click
-  }
-  let taps: number[] = [];
-  const tap = () => {
-    if (!syncing || !music.isPlaying) return;
-    const n = music.psalm().verses.length;
-    if (taps.length >= n) return;
-    taps.push(Math.round(music.elapsed * 10) / 10);
-    renderSync();
-  };
-  const renderSync = () => {
-    if (!syncing) return;
-    const l = lang();
-    const n = music.psalm().verses.length;
-    syncBox.hidden = false;
-    syncMsg.textContent = `${T.sync[l]} · ${taps.length < n ? T.syncNext(taps.length)[l] : T.syncDone[l]}`;
-    syncOut.hidden = taps.length === 0;
-    syncOut.value = `day ${music.day}, psalm ${music.psalm().psalm}, verses: [${taps.join(', ')}]`;
-  };
-  if (syncing) {
-    addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && music.isPlaying) {
-        e.preventDefault();
-        e.stopPropagation();
-        tap();
-      }
-    }, true);
-    he.addEventListener('click', tap);
-    syncMsg.addEventListener('click', tap);
-  }
+  const syncing = new URLSearchParams(location.search).has('shirsync'); // see shir-sync.ts
+  if (syncing) addShirSync(music);
 
   const renderVerse = () => {
     const ps = music.psalm();
@@ -227,14 +185,11 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
       case 'start':
         verse = word = section = -1;
         statusMsg = null;
-        taps = [];
         el.hidden = false;
         document.body.classList.add('shir-on');
         render();
-        renderSync();
         break;
       case 'stop':
-        if (syncing && taps.length) break; // keep the times on screen
         el.hidden = true;
         document.body.classList.remove('shir-on');
         break;
