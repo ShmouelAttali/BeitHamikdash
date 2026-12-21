@@ -24,6 +24,7 @@ const P: Record<string, string> = {
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  vr: '<path d="M3 8h18v8h-6l-3-3-3 3H3z"/><circle cx="7.5" cy="12" r="1.5"/><circle cx="16.5" cy="12" r="1.5"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
 };
 
