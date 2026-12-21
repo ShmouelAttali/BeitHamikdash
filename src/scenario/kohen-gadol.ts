@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry,
-  SRGBColorSpace, Vector3,
+  BoxGeometry, BufferAttribute, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry,
+  SkinnedMesh, SRGBColorSpace, TorusGeometry, Vector3,
 } from 'three';
 import type { Experience } from '../engine/experience';
 import { addPerson, Person } from '../world/people';
@@ -10,20 +10,6 @@ export type KgGarb = 'gold' | 'white' | 'chol';
 
 const goldMat = new MeshStandardMaterial({ color: 0xd8b04a, metalness: 1, roughness: 0.3 });
 const shohamMat = new MeshStandardMaterial({ color: 0x173f33, roughness: 0.12, metalness: 0.1 });
-/** The ephod's weave: fine threads of five kinds. */
-const wovenTexture = (): CanvasTexture => {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const g = cv.getContext('2d')!;
-  const threads = ['#d6ad4a', '#1f3f8a', '#d6ad4a', '#6a2a6e', '#d6ad4a', '#a3192b', '#d6ad4a', '#ece6d6'];
-  for (let i = 0; i < 64; i += 2) {
-    g.fillStyle = threads[(i / 2) % threads.length];
-    g.fillRect(0, i, 64, 2);
-  }
-  const t = new CanvasTexture(cv);
-  t.colorSpace = SRGBColorSpace;
-  return t;
-};
 /** The tzitz: gold, with "Kodesh LaShem" engraved (the Name as ה׳, as everywhere in the simulator). */
 const tzitzMat = (): MeshStandardMaterial => {
   const cv = document.createElement('canvas');
@@ -149,57 +135,89 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
     life.scene.add(mesh);
     on.attach(mesh);
   };
-  const cy = w(chest).y; // the upper chest
-  const top = shoulderY + 0.08; // the tops of the shoulders
-  const waist = w(hips).y + 0.12;
-  const hem = y + 0.18;
-  // the me'il: all of tekhelet, to the feet; worn over the white ketonet, so the linen below the
-  // shoulders turns blue (the mitznefet on the head stays white)
-  dye(shoulderY + 0.03, [0.06, 0.13, 0.38], 'meil');
-  // its hem: pomegranates of tekhelet, argaman and tola'at shani, with golden bells between
-  const hemRing = new Group();
-  const colors = [0x1f3f8a, 0x6a2a6e, 0xa3192b];
-  for (let i = 0; i < 36; i++) {
-    const a = (i / 36) * Math.PI * 2;
+  /** A point on him: `f` forward, `h` above his feet, `l` to his left (amot). */
+  const at = (f: number, h: number, l: number) => new Vector3(x, y + h, z).addScaledVector(fwd, f).addScaledVector(side, l);
+  const skinned = p.root.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
+  if (skinned) paintGoldGarments(p, skinned, x, y, z);
+  /** The bone that moves the body nearest a point (so what hangs there moves with his legs). */
+  const boneNear = (pt: Vector3): Object3D => {
+    if (!skinned) return hips;
+    const pos = skinned.geometry.attributes.position;
+    const si = skinned.geometry.attributes.skinIndex;
+    const sw = skinned.geometry.attributes.skinWeight;
+    const v = new Vector3();
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < pos.count; i += 3) {
+      skinned.getVertexPosition(i, v).applyMatrix4(skinned.matrixWorld);
+      const d = v.distanceToSquared(pt);
+      if (d < bd) (bd = d), (best = i);
+    }
+    let bi = 0, bw = -1;
+    for (let k = 0; k < 4; k++) if (sw.getComponent(best, k) > bw) (bw = sw.getComponent(best, k)), (bi = si.getComponent(best, k));
+    return skinned.skeleton.bones[bi] ?? hips;
+  };
+  // the hem of the me'il: 72 (Zevachim 88b), pomegranates of tekhelet, argaman and tola'at shani with
+  // golden bells between them, hanging round its lower edge (Shemot 28:33-34)
+  const colors = [0x2c5aa8, 0x6a2a6e, 0xa3192b];
+  const pomGeo = new SphereGeometry(0.03, 8, 6);
+  pomGeo.scale(1, 1.25, 1);
+  const bellGeo = new CylinderGeometry(0.012, 0.028, 0.045, 10, 1, true);
+  const pomMats = colors.map((c) => new MeshStandardMaterial({ color: c, roughness: 0.75 }));
+  const bellMat = goldMat.clone();
+  bellMat.side = DoubleSide;
+  const hemRows: [number, number, number, number][] = [];
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    hemRows.push([-0.045 + Math.cos(a) * 0.27, 0.27, Math.sin(a) * 0.47, i]);
+  }
+  for (const [f, h, l, i] of hemRows) {
     const bell = i % 2 === 1;
-    const m = new Mesh(new SphereGeometry(bell ? 0.035 : 0.04, 8, 6), bell ? goldMat : new MeshStandardMaterial({ color: colors[(i / 2) % 3 | 0], roughness: 0.7 }));
-    m.position.set(Math.cos(a) * 0.5, -0.04, Math.sin(a) * 0.5);
-    hemRing.add(m);
+    const m = new Mesh(bell ? bellGeo : pomGeo, bell ? bellMat : pomMats[(i / 2) % 3 | 0]);
+    const pt = at(f, h, l);
+    put(boneNear(at(f, h + 0.05, l)), m, pt);
   }
-  put(p.root, hemRing, new Vector3(x, hem, z));
-  // the ephod: woven of gold, tekhelet, argaman, shani and linen; its belt and shoulder straps
-  // woven of gold, tekhelet, argaman, tola'at shani and shesh, a gold thread with each (Shemot 28:6, 8;
-  // Yoma 72a); its belt (cheshev) is of the same weave, so it is not plain gold
-  const ephodMat = new MeshStandardMaterial({ map: wovenTexture(), metalness: 0.35, roughness: 0.6 });
-  const belt = new Mesh(new CylinderGeometry(0.3, 0.31, 0.16, 28, 1, true), ephodMat);
-  belt.material.side = DoubleSide;
-  put(hips, belt, new Vector3(x, waist, z));
-  const apron = new Mesh(new BoxGeometry(0.05, 0.75, 0.62), ephodMat);
-  put(p.root, apron, new Vector3(x, waist - 0.36, z).addScaledVector(fwd, -0.36));
+  // the shoham stones on his shoulders, in settings of gold, the names of the tribes on them
+  // (Shemot 28:9-12), where the shoulder straps of the ephod pass over
   for (const sd of [-1, 1]) {
-    const strap = new Mesh(new BoxGeometry(0.5, 0.018, 0.075), ephodMat);
-    put(chest, strap, new Vector3(x, top, z).addScaledVector(side, sd * 0.19));
-    // the two shoham stones on the shoulders, with the names of the tribes
-    // each in a setting of gold (mishbetzot zahav, Shemot 28:11), tilted a little forward
     const shoham = new Group();
-    const setting = new Mesh(new CylinderGeometry(0.052, 0.056, 0.022, 20), goldMat);
-    const stone = new Mesh(new CylinderGeometry(0.042, 0.044, 0.03, 20), shohamMat);
-    stone.position.y = 0.006;
+    const setting = new Mesh(new CylinderGeometry(0.05, 0.054, 0.024, 20), goldMat);
+    const stone = new Mesh(new SphereGeometry(0.04, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), shohamMat);
+    stone.scale.y = 0.45;
+    stone.position.y = 0.01;
     shoham.add(setting, stone);
-    shoham.children.forEach((o) => (o.rotation.z = -0.5));
-    put(chest, shoham, new Vector3(x, top + 0.03, z).addScaledVector(side, sd * 0.19).addScaledVector(fwd, 0.04));
+    shoham.children.forEach((o) => (o.rotation.x = -sd * 0.3)); // lying on the slope of the shoulder
+    const sh = bone(sd > 0 ? 'LeftShoulder' : 'RightShoulder') ?? chest;
+    put(sh, shoham, at(-0.04, SHOULDER_TOP + 0.01, sd * 0.16));
   }
-  // the choshen: a span square of gold settings, twelve stones in four rows of three
+  // the choshen: a span square of gold settings, twelve stones in four rows of three, on his heart
+  const chF = 0.25, chTop = 2.36, chBot = 2.02;
   const choshen = new Group();
-  const frame = new Mesh(new BoxGeometry(0.03, 0.3, 0.27), goldMat);
+  const frame = new Mesh(new BoxGeometry(0.025, chTop - chBot, 0.3), goldMat);
   choshen.add(frame);
   const stones = [0xb3122e, 0x8fbf3a, 0x2e8b57, 0xd2552c, 0x1a3fa8, 0xe8e8f0, 0xd99a2b, 0x6b8e9e, 0x7a3a8c, 0x2fa3a0, 0x101010, 0x4a7a3a];
   stones.forEach((c, i) => {
-    const st = new Mesh(new BoxGeometry(0.025, 0.055, 0.06), new MeshStandardMaterial({ color: c, roughness: 0.15, metalness: 0.1 }));
-    st.position.set(0.02, 0.105 - (i / 3 | 0) * 0.07, -0.075 + (i % 3) * 0.075);
+    const st = new Mesh(new BoxGeometry(0.02, 0.065, 0.07), new MeshStandardMaterial({ color: c, roughness: 0.15, metalness: 0.1 }));
+    st.position.set(0.014, 0.12 - (i / 3 | 0) * 0.08, -0.088 + (i % 3) * 0.088);
     choshen.add(st);
   });
-  put(chest, choshen, new Vector3(x, cy - 0.2, z).addScaledVector(fwd, 0.25)); // on his heart
+  choshen.rotation.z = 0.2; // lying on the slope of his chest
+  put(chest, choshen, at(chF, (chTop + chBot) / 2, 0));
+  // two chains of gold from its upper rings to the shoulder straps, and two cords of tekhelet from its
+  // lower rings to the rings of the ephod above the cheshev (Shemot 28:22-28)
+  const link = (from: Vector3, to: Vector3, r: number, mat: MeshStandardMaterial, on: Object3D) => {
+    const len = from.distanceTo(to);
+    const c = new Mesh(new CylinderGeometry(r, r, len, 6), mat);
+    c.position.copy(from).add(to).multiplyScalar(0.5);
+    c.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), to.clone().sub(from).normalize());
+    c.userData.collision = 'none';
+    life.scene.add(c);
+    on.attach(c);
+  };
+  const tekhelet = new MeshStandardMaterial({ color: 0x2c5aa8, roughness: 0.8 });
+  for (const sd of [-1, 1]) {
+    link(at(chF, chTop - 0.01, sd * 0.13), at(0.04, SHOULDER_TOP, sd * 0.15), 0.008, goldMat, chest);
+    link(at(chF, chBot + 0.01, sd * 0.13), at(0.28, 1.97, sd * 0.13), 0.008, tekhelet, chest);
+  }
   // the tzitz: a golden plate on the forehead, "Kodesh LaShem"
   const hy = w(headB).y;
   // two fingers wide, from ear to ear (Shabbat 63b; Rambam Klei HaMikdash 9:1): a thin band curved round
@@ -208,5 +226,114 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   const tzitz = new Mesh(new CylinderGeometry(0.17, 0.17, 0.055, 24, 1, true, Math.PI / 2 - arc / 2, arc), tzitzMat());
   tzitz.material.side = DoubleSide;
   put(headB, tzitz, new Vector3(x, hy + 0.3, z));
+  // its cords of tekhelet (Shemot 28:37; Rashi there): from its ends round the back of the head, tied
+  // at the nape, and one from its middle up over the mitznefet to the back
+  const ptil = new MeshStandardMaterial({ color: 0x2c5aa8, roughness: 0.8, side: DoubleSide });
+  const back = new Mesh(new CylinderGeometry(0.172, 0.172, 0.02, 24, 1, true, Math.PI / 2 + arc / 2, Math.PI * 2 - arc), ptil);
+  put(headB, back, new Vector3(x, hy + 0.3, z));
+  const over = new Mesh(new TorusGeometry(0.205, 0.01, 4, 24, Math.PI), ptil);
+  over.scale.z = 1.6;
+  put(headB, over, at(-0.06, hy - y + 0.3, 0));
+  const tail = new Mesh(new BoxGeometry(0.012, 0.16, 0.03), ptil);
+  put(headB, tail, at(-0.25, hy - y + 0.22, 0));
   return p;
+}
+
+/** The top of his shoulders, above his feet (the kohen model). */
+const SHOULDER_TOP = 2.55;
+const GOLD = 'vec3(0.86, 0.64, 0.2)';
+const TEKHELET = 'vec3(0.13, 0.3, 0.62)';
+/**
+ * The golden garments painted onto his body, so they move with him when he walks and bows: the me'il
+ * of tekhelet to the feet, without sleeves (the white sleeves of the ketonet show), the ephod behind him
+ * and round his sides down to the heels, its checkered weave of gold, tekhelet, argaman and shani with
+ * linen (Shemot 28:6; Rambam Klei HaMikdash 9:9-10), the cheshev tied in front with its ends hanging,
+ * and the two shoulder straps, up his back, over the shoulders and down to the choshen.
+ * Each vertex keeps where it sits on him standing (aRest: forward, up, left; amot above his feet).
+ */
+function paintGoldGarments(p: Person, mesh: SkinnedMesh, x: number, y: number, z: number): void {
+  const geo = mesh.geometry;
+  if (!geo.getAttribute('aRest')) {
+    const pos = geo.attributes.position;
+    const si = geo.attributes.skinIndex;
+    const sw = geo.attributes.skinWeight;
+    const arms = new Set(['LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'].map((n) => mesh.skeleton.bones.findIndex((b) => b.name === n)));
+    const rest = new Float32Array(pos.count * 3);
+    const arm = new Float32Array(pos.count);
+    const v = new Vector3();
+    const yaw = -p.root.rotation.y;
+    for (let i = 0; i < pos.count; i++) {
+      mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
+      v.set(v.x - x, v.y - y, v.z - z).applyAxisAngle(new Vector3(0, 1, 0), yaw);
+      rest[i * 3] = v.x;
+      rest[i * 3 + 1] = v.y;
+      rest[i * 3 + 2] = -v.z; // to his left
+      let a = 0;
+      for (let k = 0; k < 4; k++) if (arms.has(si.getComponent(i, k))) a += sw.getComponent(i, k);
+      arm[i] = a;
+    }
+    geo.setAttribute('aRest', new BufferAttribute(rest, 3));
+    geo.setAttribute('aArm', new BufferAttribute(arm, 1));
+  }
+  const mat = (mesh.material as MeshStandardMaterial).clone();
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aRest;\nattribute float aArm;\nvarying vec3 vRest;\nvarying float vArm;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest;\nvArm = aArm;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying float vArm;').replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      {
+        vec3 c = diffuseColor.rgb;
+        float f = vRest.x + 0.05, h = vRest.y, l = vRest.z;
+        // the me'il: below the neck, above the feet, not the sleeves
+        float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+        // the skin and the beard stay (orange-brown, or dark and not purple); the robe's trim is dyed too
+        float skin = step(c.b, c.g) * step(c.g, c.r) * step(0.08, c.r - c.b) * step(0.22, (mx - mn) / max(mx, 1e-3));
+        float hair = step(mx, 0.25) * step(c.b, c.g);
+        float linen = 1.0 - max(skin, hair);
+        // up to the neck: there only the cloth (not the beard or the skin)
+        float meil = step(0.25, h) * (1.0 - step(2.66, h)) * (h < 2.38 ? 1.0 : linen) * (1.0 - smoothstep(0.35, 0.6, vArm));
+        if (meil > 0.5) {
+          float lum = dot(c, vec3(0.3, 0.55, 0.15));
+          float shade = clamp(0.35 + lum * 0.8, 0.55, 1.08);
+          vec3 col = ${TEKHELET};
+          float th = atan(l, f); // 0 straight ahead
+          float al = abs(l);
+          // the ephod: from the cheshev down to the heels, round his back and sides, open in front
+          if (h > 0.42 && h < 1.86 && abs(th) > 0.42) {
+            float u = th * 0.32, cell = 0.07;
+            float ci = floor(u / cell), cj = floor(h / cell);
+            float k = mod(ci + cj * 2.0, 4.0);
+            vec3 w = k < 1.0 ? ${GOLD} : k < 2.0 ? vec3(0.16, 0.34, 0.68) : k < 3.0 ? vec3(0.78, 0.2, 0.1) : vec3(0.48, 0.14, 0.36);
+            vec2 g = abs(fract(vec2(u, h) / cell) - 0.5);
+            w = mix(w, ${GOLD}, step(0.42, max(g.x, g.y)));
+            // a border of gold and shani round its edges
+            float edge = min(abs(abs(th) - 0.42) * 0.32, h - 0.42);
+            w = edge < 0.035 ? (edge < 0.012 ? vec3(0.72, 0.16, 0.1) : ${GOLD}) : w;
+            col = w;
+          }
+          // the cheshev, its belt, all round, tied in front, its two ends hanging
+          float belt = step(1.84, h) * step(h, 1.98);
+          float ends = step(0.0, f) * step(abs(th), 0.5) * step(1.2, h) * step(h, 1.86) * step(abs(l - 0.0), 0.075) * step(0.018, abs(l));
+          if (belt + ends > 0.5) {
+            float s = fract(h / 0.028 + (ends > 0.5 ? 0.0 : th * 0.5));
+            col = s < 0.4 ? ${GOLD} : s < 0.6 ? vec3(0.16, 0.34, 0.68) : s < 0.8 ? vec3(0.78, 0.2, 0.1) : vec3(0.48, 0.14, 0.36);
+            if (abs(h - 1.84) < 0.012 || abs(h - 1.98) < 0.012) col = ${GOLD};
+          }
+          // the shoulder straps: up the back from the cheshev, over the shoulders, down to the choshen
+          float strapBack = step(f, 0.0) * step(1.96, h) * step(abs(al - 0.15), 0.045);
+          float strapTop = step(2.3, h) * step(abs(al - 0.14), 0.045);
+          if (strapBack + strapTop > 0.5) {
+            float s = fract((h + al) / 0.03);
+            col = s < 0.5 ? ${GOLD} : s < 0.7 ? vec3(0.16, 0.34, 0.68) : s < 0.85 ? vec3(0.78, 0.2, 0.1) : vec3(0.48, 0.14, 0.36);
+            if (abs(al - 0.15) > 0.033) col = ${GOLD};
+          }
+          diffuseColor.rgb = col * shade;
+        }
+      }`,
+    );
+  };
+  mat.customProgramCacheKey = () => 'kg-gold-garments';
+  mesh.material = mat;
 }
