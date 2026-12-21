@@ -55,6 +55,8 @@ export class LeviimMusic {
   private recBuffers = new Map<string, Promise<AudioBuffer>>();
   private recSource: AudioBufferSourceNode | null = null;
   private endCymbal: AudioBufferSourceNode | null = null;
+  private recBuffer: AudioBuffer | null = null;
+  private cymbalGain: GainNode | null = null;
   private loading = false;
 
   constructor(private audio: AudioEngine, private where: Object3D) {
@@ -106,6 +108,51 @@ export class LeviimMusic {
   /** Seconds into the recording file itself (after the cymbal's lead-in), or null if no recording plays. */
   get recordingTime(): number | null {
     return this.recSource ? this.elapsed - RECORDING_LEAD_IN : null;
+  }
+
+  /** Length of the recording playing now, in seconds (0 if none). */
+  get recordingDuration(): number {
+    return this.recSource && this.recBuffer ? this.recBuffer.duration : 0;
+  }
+
+  /**
+   * Jump to `t` seconds into the recording playing now (back or forward).
+   * Cues before that point are skipped, not replayed.
+   */
+  seekRecording(t: number): void {
+    const buf = this.recBuffer;
+    const sc = this.score;
+    if (!this.recSource || !buf || !sc || !this.source) return;
+    const c = this.audio.ctx;
+    const to = Math.max(0, Math.min(buf.duration - 0.05, t));
+    try {
+      this.recSource.stop();
+    } catch {
+      /* already stopped */
+    }
+    try {
+      this.endCymbal?.stop();
+    } catch {
+      /* not started */
+    }
+    const at = c.currentTime + 0.05;
+    const b = c.createBufferSource();
+    b.buffer = buf;
+    b.connect(this.source.gain);
+    b.start(at, to);
+    this.recSource = b;
+    this.startAt = at - (to + RECORDING_LEAD_IN);
+    const now = to + RECORDING_LEAD_IN;
+    this.cueI = sc.cues.findIndex((x) => x.t > now);
+    if (this.cueI < 0) this.cueI = sc.cues.length;
+    const close = sc.cues.find((x) => x.type === 'cymbal' && x.section === END_CYMBAL);
+    if (close && this.cymbalBuf && this.cymbalGain && close.t > now) {
+      const cy2 = c.createBufferSource();
+      cy2.buffer = this.cymbalBuf;
+      cy2.connect(this.cymbalGain);
+      cy2.start(this.startAt + close.t);
+      this.endCymbal = cy2;
+    }
   }
 
   /** Silence every other sound (wind, crowd, effects), for tapping along with a song. */
@@ -275,11 +322,14 @@ export class LeviimMusic {
         b.connect(src.gain);
         b.start(at + pre);
         this.recSource = b;
-        const cy = c.createBufferSource();
-        cy.buffer = this.cymbalBuf;
+        this.recBuffer = buf;
         const cg = c.createGain();
         cg.gain.value = 0.8;
-        cy.connect(cg).connect(src.gain);
+        cg.connect(src.gain);
+        this.cymbalGain = cg;
+        const cy = c.createBufferSource();
+        cy.buffer = this.cymbalBuf;
+        cy.connect(cg);
         cy.start(at);
         // and once more when the song ends
         const close = score.cues.find((x) => x.type === 'cymbal' && x.section === END_CYMBAL);
