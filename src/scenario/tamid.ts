@@ -693,7 +693,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         'הכהנים גורפים את האפר אל התפוח, תל אפר גדול באמצע המזבח. אחר כך מסדרים עצים: מערכה גדולה לקרבנות, ומערכה שנייה קטנה לגחלים של הקטורת.',
         'The Kohanim rake the ash onto the tapuach, a big mound of ash in the middle of the Mizbeach. Then they arrange the wood: a big fire for the korbanot, and a second small one for the ketoret coals.',
       ),
-      source: L('תמיד ב, ב–ה', 'Tamid 2:2–5'),
+      source: L('תמיד ב, ב–ה; מידות ב, ה', 'Tamid 2:2–5; Middot 2:5'),
       serve: async (c) => {
         // stand on the west side of the ash pile, away from the fire on the east (Tamid 2:4)
         const tp = S(tapuachP.x - 5, tapuachP.z, -90, topY);
@@ -703,9 +703,12 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         if (tapuach) tapuach.scale.setScalar(1.25);
         rake();
         c.chime(0.2, 'ash');
-        // the logs come from the stack beside the kevesh (sources.ts)
-        const ws = S(src.woodSpot.x, src.woodSpot.z, -90);
-        await c.press(src.woodStack, L('לקחת גזרי עצים', 'Take some logs'), L('רדו מהמזבח והביאו גזרי עצים מערימת העצים שליד הכבש, ממזרח לו. את העצים בדקו לפני כן בלשכת העצים', 'Go down and bring logs from the woodpile beside the kevesh, on its east side. They were checked first in Lishkat HaEtzim'), { where: ws, range: 7, hit: [2.6, 1.6, 2] });
+        // the logs come from Lishkat Dir HaEtzim, where they were checked for worms (sources.ts)
+        const ws = S(src.woodSpot.x, src.woodSpot.z, src.woodYaw);
+        const woodHint = src.woodFromDir
+          ? L('רדו מהמזבח ולכו ללשכת דיר העצים, בפינה הצפונית-מזרחית של עזרת הנשים. שם כהנים בעלי מום בודקים כל עץ שאין בו תולעת. קחו גזרי עצים מהעצים שכבר נבדקו', 'Go down from the Mizbeach to Lishkat Dir HaEtzim, in the north-east corner of Ezrat Nashim. There Kohanim with a blemish check every log for worms. Take some logs that were already checked')
+          : L('רדו מהמזבח והביאו גזרי עצים מערימת העצים שליד הכבש', 'Go down and bring logs from the woodpile beside the kevesh');
+        await c.press(src.woodStack, L('לקחת גזרי עצים', 'Take some logs'), woodHint, { where: ws, range: 7, hit: [2.6, 1.6, 2] });
         c.carry(src.logs(), { position: new Vector3(0, -0.55, -0.9) });
         await c.go(byFire, L('עלו בכבש אל המערכה הגדולה', 'Walk up the kevesh to the great ma\'arachah'), 4);
         await c.press(mizbeach, L('סידור עצים במערכה הגדולה', 'Put new wood on the great ma\'arachah'), L('הביטו באש ולחצו E כדי להוסיף עצים', 'Look at the fire and press E to add wood'), {
