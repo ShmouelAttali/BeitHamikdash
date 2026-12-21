@@ -1,4 +1,5 @@
 import { lang, onLangChange, setLang, t, type StringKey } from './i18n';
+import { icon } from './icons';
 import { isTouchDevice, TIERS, type QualityTier } from '../engine/quality';
 
 export interface HudCallbacks {
@@ -77,8 +78,8 @@ export class Hud {
     }
 
     const render = () => {
-      langBtn.textContent = t('langToggle');
-      qText.textContent = t('quality');
+      langBtn.innerHTML = `${icon('lang')}<span class="txt">${t('langToggle')}</span>`;
+      qText.innerHTML = `${icon('gem')}<span class="txt">${t('quality')}</span>`;
       qSel.innerHTML = '';
       for (const tier of TIERS) {
         const o = document.createElement('option');

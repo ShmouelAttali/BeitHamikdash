@@ -1,4 +1,5 @@
 import { Box3, Raycaster, Vector2, Vector3, type Camera, type Object3D } from 'three';
+import { icon, keycap } from './icons';
 import type { PlayerController } from '../engine/controls';
 import { areaAt, type AreaId } from '../world/areas';
 import type { Layout } from '../world/temple';
@@ -38,6 +39,10 @@ export class Explorer {
   private frame = 0;
 
   private card = div('info-card hidden');
+  /** The dark behind an open card; a tap on it closes the card. */
+  private veil = div('scroll-veil hidden');
+  /** The player could walk when the card opened (and walks again when it closes). */
+  private held = false;
   private hint = div('info-hint hidden');
   private areaEl = div('area-label');
   private mini = document.createElement('canvas');
@@ -57,11 +62,22 @@ export class Explorer {
     this.findParts(items);
     this.ray.far = MAX_DIST;
     this.mini.className = 'minimap';
-    document.body.append(this.card, this.hint, this.areaEl, this.mini, this.bigMap);
+    document.body.append(this.veil, this.card, this.hint, this.areaEl, this.mini, this.bigMap);
+    for (const ev of ['click', 'mousedown', 'touchstart', 'touchend'] as const) this.card.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    this.veil.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.close();
+    });
+    this.veil.addEventListener('touchend', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      this.close();
+    });
     this.drawPlan();
 
     // map button in the toolbar
     const btn = document.createElement('button');
+    btn.className = 'map-btn';
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       this.toggleMap(true);
@@ -99,7 +115,7 @@ export class Explorer {
     });
 
     const render = () => {
-      btn.textContent = `🗺 ${tr('map')}`;
+      btn.innerHTML = `${icon('map')}<span class="txt">${tr('map')}</span>`;
       if (this.openId) this.open(this.openId);
       if (this.area) this.areaEl.textContent = AREAS[this.area][lang()];
       this.renderMap();
@@ -169,26 +185,47 @@ export class Explorer {
     else this.close();
   }
 
+  /**
+   * The item's card: a scroll that unrolls in the middle of the screen. While it is open the
+   * player stands still; Esc (or a tap outside it, or its "close") rolls it away.
+   */
   open(id: string): void {
     const info = ITEMS[id];
     if (!info) return;
+    const again = this.openId !== null; // already open (the language changed): no new unrolling
     this.openId = id;
     const l = lang();
     this.card.innerHTML = `
-      <button class="close" aria-label="${tr('close')}">✕</button>
-      <h2>${info.name[l]}</h2>
-      <p>${info.text[l]}</p>
-      <div class="src">${tr('source')}: ${info.source}</div>`;
+      <div class="parch">
+        <h2>${info.name[l]}</h2>
+        <div class="orn"></div>
+        <p>${info.text[l]}</p>
+        <div class="src">${tr('source')}: ${info.source}</div>
+        <button class="close">${this.touch ? '' : keycap('Esc')} ${tr('close')}</button>
+      </div>
+      <div class="rod t"></div><div class="rod b"></div>`;
     this.card.querySelector('.close')!.addEventListener('click', (e) => {
       e.stopPropagation();
       this.close();
     });
+    this.card.classList.toggle('again', again);
     this.card.classList.remove('hidden');
+    this.veil.classList.remove('hidden');
+    document.body.classList.add('scroll-open');
+    if (!again) {
+      this.held = this.player.enabled;
+      this.player.enabled = false;
+    }
   }
 
   close(): void {
+    if (this.openId === null) return;
     this.openId = null;
     this.card.classList.add('hidden');
+    this.veil.classList.add('hidden');
+    document.body.classList.remove('scroll-open');
+    if (this.held) this.player.enabled = true;
+    this.held = false;
   }
 
   private toggleMap(show: boolean): void {

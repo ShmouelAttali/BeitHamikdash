@@ -1,4 +1,5 @@
 import type { Label } from '../engine/interact';
+import { icon } from '../ui/icons';
 import { lang, onLangChange } from '../ui/i18n';
 import './end-screen.css';
 
@@ -32,9 +33,10 @@ const U = {
   did: { he: 'צעדים שעשיתם', en: 'Steps you did' },
   skipped: { he: 'דילגתם או צפיתם', en: 'Skipped or watched' },
   list: { he: 'הצעדים והמקורות', en: 'The steps and their sources' },
-  again: { he: '🔁 שחקו שוב', en: '🔁 Play again' },
-  menu: { he: '📜 בחרו תרחיש אחר', en: '📜 Choose another scenario' },
-  stay: { he: '🚶 הישארו והסתובבו', en: '🚶 Stay and walk around' },
+  again: { he: 'שחקו שוב', en: 'Play again' },
+  menu: { he: 'בחרו תרחיש אחר', en: 'Choose another scenario' },
+  stay: { he: 'הישארו והסתובבו', en: 'Stay and walk around' },
+  bravo: { he: 'כל הכבוד!', en: 'Well done!' },
   staySub: { he: 'המשחק נשאר במקום שבו התרחיש הסתיים', en: 'The world stays as the scenario left it' },
   min: { he: 'דק׳', en: 'min' },
   sec: { he: 'שנ׳', en: 'sec' },
@@ -74,7 +76,7 @@ export function addEndScreen(o: { again: () => void; menu: () => void; stay: () 
     const did = info.steps.filter((s) => s.played).length;
     const all = info.steps.length;
     panel.innerHTML = `
-      <div class="es-ic">${esc(info.icon)}</div>
+      <div class="es-ribbon">${t(U.bravo)}</div>
       <h2>${esc(t(info.title))}</h2>
       <p class="es-done">${esc(t(info.done))}</p>
       ${info.doneSub ? `<p class="es-sub">${esc(t(info.doneSub))}</p>` : ''}
@@ -95,9 +97,9 @@ export function addEndScreen(o: { again: () => void; menu: () => void; stay: () 
           : ''
       }
       <div class="es-buttons">
-        <button class="go" data-a="again">${t(U.again)}</button>
-        <button data-a="menu">${t(U.menu)}</button>
-        <button data-a="stay">${t(U.stay)}<small>${t(U.staySub)}</small></button>
+        <button class="go" data-a="again">${icon('again')}<span>${t(U.again)}</span></button>
+        <button data-a="menu">${icon('scroll')}<span>${t(U.menu)}</span></button>
+        <button data-a="stay">${icon('walk')}<span>${t(U.stay)}<small>${t(U.staySub)}</small></span></button>
       </div>`;
     panel.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
       b.addEventListener('click', () => {

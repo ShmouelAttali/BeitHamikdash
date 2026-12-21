@@ -39,6 +39,7 @@ import { Intro } from './ui/intro';
 import { buildIntroCrowd } from './ui/intro-crowd';
 import { addPauseMenu, setFrozen } from './ui/pause-menu';
 import { lang } from './ui/i18n';
+import './ui/theme.css'; // the game's look, over all the other styles
 
 const container = document.getElementById('app')!;
 const probe = document.createElement('canvas').getContext('webgl2');
@@ -232,7 +233,7 @@ requestAnimationFrame(async () => {
     stage.scene.add(duchan);
     life.addMusic(duchan);
   }
-  if (life.music) addShirPanel(life.music);
+  if (life.music) addShirPanel(life.music, pause);
   player.physics.setBounds([[-250, -250, 250, 250]]);
   player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders];
   player.ground = (x, z) => {
