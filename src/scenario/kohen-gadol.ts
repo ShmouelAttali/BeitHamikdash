@@ -30,14 +30,14 @@ const tzitzMat = (): MeshStandardMaterial => {
 };
 
 /**
- * The Kohen Gadol, always the same man (one face, seed 777) in whichever garments. The white
+ * The Kohen Gadol, always the same man (the elder, one face) in whichever garments. The white
  * garments are the four of every Kohen (the model's own); the golden add the me'il of tekhelet
  * with pomegranates and bells on its hem, the ephod, the choshen with its twelve stones, the
  * shoham stones on the shoulders and the tzitz on the forehead (Shemot 28; Rambam Klei
  * HaMikdash 9). His own clothes: the same robe dyed brown.
  */
 export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: number, z: number, yawDeg: number, ground?: (x: number, z: number) => number): Person {
-  const p = addPerson(new Person('kohen', 777, false)); // the same man in every garment
+  const p = addPerson(new Person('kohen', 778, false, 'kohen-elder')); // the same man in every garment: the elder (778: standing, arms down)
   p.ground = ground ?? (() => y);
   p.place(x, y, z, yawDeg);
   life.scene.add(p.root);
@@ -138,7 +138,10 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   /** A point on him: `f` forward, `h` above his feet, `l` to his left (amot). */
   const at = (f: number, h: number, l: number) => new Vector3(x, y + h, z).addScaledVector(fwd, f).addScaledVector(side, l);
   const skinned = p.root.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
-  if (skinned) paintGoldGarments(p, skinned, x, y, z);
+  // the garments are laid out on a body whose hips stand 1.785 amot high; scale to his
+  const K = (w(hips).y - y) / 1.785;
+  const atK = (f: number, h: number, l: number) => at(f, h * K, l);
+  if (skinned) paintGoldGarments(p, skinned, x, y, z, K);
   /** The bone that moves the body nearest a point (so what hangs there moves with his legs). */
   const boneNear = (pt: Vector3): Object3D => {
     if (!skinned) return hips;
@@ -168,7 +171,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   const hemRows: [number, number, number, number][] = [];
   for (let i = 0; i < 72; i++) {
     const a = (i / 72) * Math.PI * 2;
-    hemRows.push([-0.045 + Math.cos(a) * 0.27, 0.27, Math.sin(a) * 0.47, i]);
+    hemRows.push([-0.015 + Math.cos(a) * 0.28, 0.2, Math.sin(a) * 0.41, i]); // just below the robe's edge
   }
   for (const [f, h, l, i] of hemRows) {
     const bell = i % 2 === 1;
@@ -187,12 +190,12 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
     shoham.add(setting, stone);
     shoham.children.forEach((o) => (o.rotation.x = -sd * 0.3)); // lying on the slope of the shoulder
     const sh = bone(sd > 0 ? 'LeftShoulder' : 'RightShoulder') ?? chest;
-    put(sh, shoham, at(-0.04, SHOULDER_TOP + 0.01, sd * 0.16));
+    put(sh, shoham, atK(-0.04, SHOULDER_TOP + 0.01, sd * 0.16));
   }
   // the choshen: a span square of gold settings, twelve stones in four rows of three, on his heart
   const chF = 0.25, chTop = 2.36, chBot = 2.02;
   const choshen = new Group();
-  const frame = new Mesh(new BoxGeometry(0.025, chTop - chBot, 0.3), goldMat);
+  const frame = new Mesh(new BoxGeometry(0.025, (chTop - chBot) * K, 0.3), goldMat);
   choshen.add(frame);
   const stones = [0xb3122e, 0x8fbf3a, 0x2e8b57, 0xd2552c, 0x1a3fa8, 0xe8e8f0, 0xd99a2b, 0x6b8e9e, 0x7a3a8c, 0x2fa3a0, 0x101010, 0x4a7a3a];
   stones.forEach((c, i) => {
@@ -201,7 +204,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
     choshen.add(st);
   });
   choshen.rotation.z = 0.2; // lying on the slope of his chest
-  put(chest, choshen, at(chF, (chTop + chBot) / 2, 0));
+  put(chest, choshen, atK(chF, (chTop + chBot) / 2, 0));
   // two chains of gold from its upper rings to the shoulder straps, and two cords of tekhelet from its
   // lower rings to the rings of the ephod above the cheshev (Shemot 28:22-28)
   const link = (from: Vector3, to: Vector3, r: number, mat: MeshStandardMaterial, on: Object3D) => {
@@ -215,8 +218,8 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   };
   const tekhelet = new MeshStandardMaterial({ color: 0x2c5aa8, roughness: 0.8 });
   for (const sd of [-1, 1]) {
-    link(at(chF, chTop - 0.01, sd * 0.13), at(0.04, SHOULDER_TOP, sd * 0.15), 0.008, goldMat, chest);
-    link(at(chF, chBot + 0.01, sd * 0.13), at(0.28, 1.97, sd * 0.13), 0.008, tekhelet, chest);
+    link(atK(chF, chTop - 0.01, sd * 0.13), atK(0.04, SHOULDER_TOP, sd * 0.15), 0.008, goldMat, chest);
+    link(atK(chF, chBot + 0.01, sd * 0.13), atK(0.28, 1.97, sd * 0.13), 0.008, tekhelet, chest);
   }
   // the tzitz: a golden plate on the forehead, "Kodesh LaShem"
   const hy = w(headB).y;
@@ -231,11 +234,11 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   const ptil = new MeshStandardMaterial({ color: 0x2c5aa8, roughness: 0.8, side: DoubleSide });
   const back = new Mesh(new CylinderGeometry(0.172, 0.172, 0.02, 24, 1, true, Math.PI / 2 + arc / 2, Math.PI * 2 - arc), ptil);
   put(headB, back, new Vector3(x, hy + 0.3, z));
-  const over = new Mesh(new TorusGeometry(0.205, 0.01, 4, 24, Math.PI), ptil);
+  const over = new Mesh(new TorusGeometry(0.19, 0.01, 4, 24, Math.PI), ptil);
   over.scale.z = 1.6;
-  put(headB, over, at(-0.06, hy - y + 0.3, 0));
+  put(headB, over, at(-0.03, hy - y + 0.3, 0));
   const tail = new Mesh(new BoxGeometry(0.012, 0.16, 0.03), ptil);
-  put(headB, tail, at(-0.25, hy - y + 0.22, 0));
+  put(headB, tail, at(-0.2, hy - y + 0.22, 0));
   return p;
 }
 
@@ -251,7 +254,7 @@ const TEKHELET = 'vec3(0.13, 0.3, 0.62)';
  * and the two shoulder straps, up his back, over the shoulders and down to the choshen.
  * Each vertex keeps where it sits on him standing (aRest: forward, up, left; amot above his feet).
  */
-function paintGoldGarments(p: Person, mesh: SkinnedMesh, x: number, y: number, z: number): void {
+function paintGoldGarments(p: Person, mesh: SkinnedMesh, x: number, y: number, z: number, K: number): void {
   const geo = mesh.geometry;
   if (!geo.getAttribute('aRest')) {
     const pos = geo.attributes.position;
@@ -285,15 +288,16 @@ function paintGoldGarments(p: Person, mesh: SkinnedMesh, x: number, y: number, z
       `#include <map_fragment>
       {
         vec3 c = diffuseColor.rgb;
-        float f = vRest.x + 0.05, h = vRest.y, l = vRest.z;
+        float f = vRest.x + 0.05, h = vRest.y / ${K.toFixed(4)}, l = vRest.z;
         // the me'il: below the neck, above the feet, not the sleeves
         float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
         // the skin and the beard stay (orange-brown, or dark and not purple); the robe's trim is dyed too
-        float skin = step(c.b, c.g) * step(c.g, c.r) * step(0.08, c.r - c.b) * step(0.22, (mx - mn) / max(mx, 1e-3));
+        float skin = step(c.b, c.g) * step(c.g, c.r) * step(0.08, c.r - c.b) * step(0.35, (mx - mn) / max(mx, 1e-3));
         float hair = step(mx, 0.25) * step(c.b, c.g);
-        float linen = 1.0 - max(skin, hair);
+        float beard = step(0.0, f) * step(abs(l), 0.15) * step(2.25, h); // his white beard, down over his chest
+        float linen = 1.0 - max(max(skin, hair), beard);
         // up to the neck: there only the cloth (not the beard or the skin)
-        float meil = step(0.25, h) * (1.0 - step(2.66, h)) * (h < 2.38 ? 1.0 : linen) * (1.0 - smoothstep(0.35, 0.6, vArm));
+        float meil = step(0.2, h) * (1.0 - step(2.66, h)) * (h < 2.38 ? 1.0 : linen) * (1.0 - smoothstep(0.55, 0.8, vArm));
         if (meil > 0.5) {
           float lum = dot(c, vec3(0.3, 0.55, 0.15));
           float shade = clamp(0.35 + lum * 0.8, 0.55, 1.08);
@@ -334,6 +338,6 @@ function paintGoldGarments(p: Person, mesh: SkinnedMesh, x: number, y: number, z
       }`,
     );
   };
-  mat.customProgramCacheKey = () => 'kg-gold-garments';
+  mat.customProgramCacheKey = () => `kg-gold-garments-${K.toFixed(4)}`;
   mesh.material = mat;
 }
