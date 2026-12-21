@@ -73,3 +73,7 @@ body.shir-on .interact-prompt { bottom: calc(12% + 150px); }
 .shir-sync .times { columns: 4; max-width: 520px; margin: 10px auto; text-align: start; font-family: monospace; }
 .shir-sync .out[hidden] { display: none; }
 .shir-sync textarea { width: min(720px, 92vw); height: 4.5em; font: 13px monospace; background: rgba(0,0,0,.4); color: inherit; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; }
+.shir-sync .seek { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 12px auto; max-width: 720px; }
+.shir-sync .seek[hidden] { display: none; }
+.shir-sync .seek input { flex: 1; accent-color: var(--gold, #e7b95a); }
+.shir-sync .seek .pos { font-family: monospace; min-width: 9em; }
