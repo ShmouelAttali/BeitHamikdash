@@ -40,7 +40,11 @@ export class Stage {
   readonly sun: DirectionalLight;
   private sky: Sky;
   private pmrem: PMREMGenerator;
-  private sunDir = new Vector3();
+  private readonly sunDir = new Vector3();
+  /** Unit vector toward the sun (the same object always; it changes as the sun moves). */
+  get sunDirection(): Vector3 {
+    return this.sunDir;
+  }
   private resolutionScale = 1;
   /** Colour of the sunlit ground as the environment map sees it (call setSun to rebuild). */
   groundBounce = new Color(0xffe0b0);

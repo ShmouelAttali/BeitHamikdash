@@ -32,6 +32,7 @@ import { buildVessels } from './world/vessels';
 import { buildWorkers } from './world/workers';
 import { buildLishkot } from './world/lishkot';
 import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
+import { shadeUlam } from './world/ulamShade';
 import { loadPhotos } from './world/photoTextures';
 import { loadDone, loadFailed, loadGate, loadProgress, loadStep } from './ui/loading';
 import { Intro } from './ui/intro';
@@ -205,6 +206,8 @@ requestAnimationFrame(async () => {
   // only the two biggest get a pin on the map, to keep it readable
   Object.assign(temple.points, { 'lishkat-hagazit': lishkot.points['lishkat-hagazit'], 'beit-hamoked': lishkot.points['beit-hamoked'], 'kevesh-katan': vessels.points['kevesh-katan'], 'beit-hanitzotz': lishkot.points['beit-hanitzotz'] });
   stage.scene.add(site.group, temple.group, vessels.group, lishkot.group, heichalIn.group);
+  // the inside of the Ulam: sunlight only through its opening, and dim (before merging, which keeps materials)
+  shadeUlam([temple.group, vessels.group], temple.layout, stage.sunDirection);
   // Join plain static architecture into a few meshes per area (fewer draw calls). ?nomerge to compare.
   if (!new URLSearchParams(location.search).has('nomerge')) {
     const groups = [site.group, temple.group, vessels.group, lishkot.group, heichalIn.group];
