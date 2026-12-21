@@ -105,11 +105,8 @@ export const SCENARIOS: Scenario[] = [
     role: 'kohen',
     steps: () => ['lm-wake', ...MORNING, 'lm-korbanot', ...BEIN, 'lm-sleep'],
     startAt: 'beit-hamoked',
-    // a weekday: today, unless today is Shabbat
-    day: () => {
-      const d = new Date().getDay();
-      return d === 6 ? 0 : d;
-    },
+    // the day chosen on its card (today, unless today is Shabbat)
+    day: () => weekdayPick(),
     sun: (id) => sunOf(id) ?? FREE_SUN,
     done: L('🌙 יום של עבודה במקדש הסתיים. לילה טוב!', '🌙 A day of service in the Mikdash is over. Good night!'),
     doneSub: L(
@@ -214,4 +211,15 @@ export function loadSaved(): Saved | null {
 export function save(v: Saved | null): void {
   if (v) localStorage.setItem(SAVE, JSON.stringify(v));
   else localStorage.removeItem(SAVE);
+}
+
+/** The weekday scenario's day (0 Sunday .. 5 Friday), chosen on its card; at first today, or Sunday on Shabbat. */
+export function weekdayPick(): number {
+  const v = Number(localStorage.getItem('weekday-day'));
+  if (localStorage.getItem('weekday-day') !== null && v >= 0 && v <= 5) return v;
+  const d = new Date().getDay();
+  return d === 6 ? 0 : d;
+}
+export function setWeekdayPick(d: number): void {
+  localStorage.setItem('weekday-day', String(Math.max(0, Math.min(5, d))));
 }

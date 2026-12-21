@@ -1,4 +1,5 @@
 import type { Label } from '../engine/interact';
+import { icon } from './icons';
 import { lang, onLangChange } from './i18n';
 
 /**
@@ -11,7 +12,7 @@ export const COPYRIGHT: Label = { he: `© 2026 ${AUTHOR} · כל הזכויות 
 export const MADE_BY: Label = { he: `נוצר על ידי ${AUTHOR}`, en: `Created by ${AUTHOR}` };
 
 const U = {
-  button: { he: 'ℹ אודות / קרדיטים', en: 'ℹ About / credits' },
+  button: { he: 'אודות / קרדיטים', en: 'About / credits' },
   title: { he: 'אודות', en: 'About' },
   close: { he: 'סגירה', en: 'Close' },
   credits: { he: 'תודות ורישיונות', en: 'Credits and licenses' },
@@ -90,7 +91,7 @@ export function addAbout(): { button: HTMLButtonElement; close: () => void } {
   document.body.append(panel);
 
   const render = () => {
-    button.textContent = t(U.button);
+    button.innerHTML = `${icon('info')}<span>${t(U.button)}</span>`;
     panel.innerHTML = `
       <h2>${esc(t(U.title))}</h2>
       <p class="ab-name">${esc(t(MADE_BY))}</p>

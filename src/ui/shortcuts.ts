@@ -1,4 +1,5 @@
 import type { Label } from '../engine/interact';
+import { icon } from './icons';
 import { isTouchDevice } from '../engine/quality';
 import { lang, onLangChange } from './i18n';
 
@@ -37,6 +38,7 @@ const OTHER: Row[] = [
   { keys: { he: 'Enter / רווח', en: 'Enter / Space' }, label: { he: 'מי שמדבר איתכם: להמשיך למשפט הבא', en: 'Someone talking to you: go on to the next line' } },
   { keys: '1 / 2 / 3', label: { he: 'לבחור תשובה כששואלים אתכם', en: 'Pick an answer when you are asked' } },
   { keys: 'N', label: { he: 'תרחיש: השלב הבא', en: 'Scenario: next step' } },
+  { keys: 'X', label: { he: 'לסיים את שירת הלויים', en: "End the Levi'im's song" } },
   { keys: 'T', label: { he: 'תרחיש: קחו אותי לשם', en: 'Scenario: take me there' } },
   { keys: { he: 'קליק ימני / Alt', en: 'Right click / Alt' }, label: { he: 'מעבר בין הסתכלות סביב לבין סמן עכבר ללחיצה על כפתורים. קליק ימני גם סוגר הסבר פתוח', en: 'Switch between looking around and a mouse cursor for clicking buttons. A right click also closes an open explanation' } },
   { keys: 'Caps Lock', label: { he: 'ריצה תמידית (כבו כדי ללכת)', en: 'Always run (turn off to walk)' } },
@@ -62,9 +64,9 @@ export function addShortcuts(): void {
   document.body.appendChild(panel);
   const render = () => {
     btn.title = t(T.title);
-    btn.innerHTML = `<span class="ico">⌨</span><span class="txt"> ${t(T.all)}</span>`;
+    btn.innerHTML = `${icon('keys')}<span class="txt">${t(T.all)}</span>`;
     const rows = [...BUTTONS.map((b) => ({ keys: b.key, label: b.label })), ...OTHER];
-    panel.innerHTML = `<h2>⌨ ${t(T.title)}</h2><table>${rows
+    panel.innerHTML = `<h2>${t(T.title)}</h2><table>${rows
       .map((r) => `<tr><td>${(typeof r.keys === 'string' ? r.keys : t(r.keys)).split(' / ').map((k) => `<kbd>${k}</kbd>`).join(' / ')}</td><td>${t(r.label)}</td></tr>`)
       .join('')}</table><div class="row"><button class="go">${t(T.close)}</button></div>`;
     panel.querySelector('button')!.addEventListener('click', () => (panel.hidden = true));
@@ -89,8 +91,6 @@ export function addShortcuts(): void {
 
   // key caps on the buttons (CSS draws data-key)
   const label = () => {
-    // the map button belongs to the Explorer; find it by its icon
-    for (const b of document.querySelectorAll('.toolbar button')) if (b.textContent?.startsWith('🗺')) b.classList.add('map-btn');
     for (const b of BUTTONS) document.querySelector(b.selector)?.setAttribute('data-key', b.key);
   };
   label();

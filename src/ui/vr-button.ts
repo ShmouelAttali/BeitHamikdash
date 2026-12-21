@@ -1,9 +1,10 @@
 import type { XRMode } from '../engine/xr';
+import { icon } from './icons';
 import { lang, onLangChange } from './i18n';
 import './vr.css';
 
 const U = {
-  enter: { he: '🥽 כניסה ל־VR', en: '🥽 Enter VR' },
+  enter: { he: 'כניסה ל־VR', en: 'Enter VR' },
   short: { he: 'VR', en: 'VR' },
   failed: { he: 'לא הצלחנו להיכנס ל־VR', en: "Couldn't start VR" },
 } as const;
@@ -39,8 +40,9 @@ export function addVrButtons(xr: XRMode, o: { beforeEnter: () => void }): void {
   place();
   setTimeout(place, 0);
   const render = () => {
-    float.textContent = '🥽';
-    float.title = float.ariaLabel = inBar.textContent = U.enter[lang()];
+    float.innerHTML = icon('vr');
+    float.title = float.ariaLabel = U.enter[lang()];
+    inBar.innerHTML = `${icon('vr')}<span class="txt">${U.enter[lang()]}</span>`;
   };
   onLangChange(render);
   render();

@@ -1,4 +1,5 @@
 import type { AudioEngine } from '../engine/audio/engine';
+import { icon, keycap } from './icons';
 import type { PlayerController } from '../engine/controls';
 import type { Interactable, Interactions } from '../engine/interact';
 import { isTouchDevice } from '../engine/quality';
@@ -17,7 +18,7 @@ export function addSoundButton(audio: AudioEngine): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.className = 'sound-btn';
   const render = () => {
-    btn.innerHTML = `<span class="ico">${audio.isMuted ? '🔇' : '🔊'}</span><span class="txt"> ${tr(audio.isMuted ? 'soundOff' : 'soundOn')}</span>`;
+    btn.innerHTML = `${icon(audio.isMuted ? 'mute' : 'sound')}<span class="txt">${tr(audio.isMuted ? 'soundOff' : 'soundOn')}</span>`;
     btn.setAttribute('aria-pressed', String(!audio.isMuted));
   };
   btn.addEventListener('click', (e) => {
@@ -54,7 +55,7 @@ export function addInteractPrompt(interactions: Interactions): HTMLElement {
       return;
     }
     const l = interactions.label(current);
-    el.innerHTML = touch ? `👆 ${l[lang()]}` : `<kbd>${tr('press')}</kbd> ${l[lang()]}`;
+    el.innerHTML = touch ? l[lang()] : `${keycap(tr('press'))} ${l[lang()]}`;
     el.hidden = false;
   };
   interactions.onChange = (it) => {
@@ -91,7 +92,7 @@ export function addRescueUi(player: PlayerController): void {
   const btn = document.createElement('button');
   btn.className = 'home-btn';
   const render = () => {
-    btn.innerHTML = `<span class="ico">🏠</span><span class="txt"> ${R.home[lang()]}</span>`;
+    btn.innerHTML = `${icon('home')}<span class="txt">${R.home[lang()]}</span>`;
   };
   btn.addEventListener('click', (e) => {
     e.stopPropagation();

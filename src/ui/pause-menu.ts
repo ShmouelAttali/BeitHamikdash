@@ -1,4 +1,5 @@
 import type { Label } from '../engine/interact';
+import { icon, keycap } from './icons';
 import { lang, onLangChange } from './i18n';
 import { addAbout } from './about';
 
@@ -19,13 +20,13 @@ export const setFrozen = (on: boolean): void => {
 };
 
 const U = {
-  title: { he: '⏸ הפסקה', en: '⏸ Paused' },
-  resume: { he: '▶ המשך', en: '▶ Continue' },
-  exit: { he: '🚪 יציאה למסך הראשי', en: '🚪 Exit to the main screen' },
+  title: { he: 'הפסקה', en: 'Paused' },
+  resume: { he: 'המשך', en: 'Continue' },
+  exit: { he: 'יציאה למסך הראשי', en: 'Exit to the main screen' },
   exitSub: { he: 'התרחיש נשמר, ואפשר להמשיך ממנו', en: 'The scenario is saved; you can continue it' },
   pause: { he: 'הפסקה', en: 'Pause' },
-  voiceOn: { he: '🗣 הקראה בקול: פועלת', en: '🗣 Reading aloud: on' },
-  voiceOff: { he: '🗣 הקראה בקול: כבויה', en: '🗣 Reading aloud: off' },
+  voiceOn: { he: 'הקראה בקול: פועלת', en: 'Reading aloud: on' },
+  voiceOff: { he: 'הקראה בקול: כבויה', en: 'Reading aloud: off' },
 } as const;
 const t = (l: Label) => l[lang()];
 
@@ -34,6 +35,10 @@ export interface PauseMenu {
   setMode: (m: Mode) => void;
   open: () => void;
   resume: () => void;
+  /** Put a button of another part of the game in the menu (above "About"). */
+  addItem: (el: HTMLElement) => void;
+  /** Called each time the menu opens (to bring such a button up to date). */
+  onOpen: (f: () => void) => void;
 }
 
 export function addPauseMenu(o: {
@@ -47,6 +52,7 @@ export function addPauseMenu(o: {
   voice?: { enabled: boolean; canSpeak: () => boolean };
 }): PauseMenu {
   let mode: Mode = 'main';
+  const openers: (() => void)[] = [];
   const panel = document.createElement('div');
   panel.className = 'pause-menu';
   panel.hidden = true;
@@ -68,7 +74,7 @@ export function addPauseMenu(o: {
   // phones (and anyone with a free mouse): a small ⏸ button while playing
   const pauseBtn = document.createElement('button');
   pauseBtn.className = 'pause-btn';
-  pauseBtn.textContent = '⏸';
+  pauseBtn.innerHTML = icon('pause');
   for (const ev of ['mousedown', 'touchend'] as const) pauseBtn.addEventListener(ev, (e) => e.stopPropagation());
   pauseBtn.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
   pauseBtn.addEventListener('click', (e) => {
@@ -80,12 +86,12 @@ export function addPauseMenu(o: {
   const toolbar = () => document.querySelector<HTMLElement>('.toolbar');
   const render = () => {
     head.textContent = t(U.title);
-    resumeBtn.innerHTML = `${t(U.resume)} <kbd>Esc</kbd>`;
-    exitBtn.innerHTML = `${t(U.exit)}<small>${t(U.exitSub)}</small>`;
+    resumeBtn.innerHTML = `${icon('play')}<span>${t(U.resume)}</span>${keycap('Esc')}`;
+    exitBtn.innerHTML = `${icon('door')}<span>${t(U.exit)}<small>${t(U.exitSub)}</small></span>`;
     pauseBtn.title = pauseBtn.ariaLabel = t(U.pause);
     const v = o.voice;
     voiceBtn.hidden = !v || !v.canSpeak();
-    if (v) voiceBtn.textContent = t(v.enabled ? U.voiceOn : U.voiceOff);
+    if (v) voiceBtn.innerHTML = `${icon('voice')}<span>${t(v.enabled ? U.voiceOn : U.voiceOff)}</span>`;
   };
   onLangChange(render);
   render();
@@ -104,7 +110,10 @@ export function addPauseMenu(o: {
     panel.hidden = m !== 'pause';
     if (m !== 'pause') about.close();
     if (m === 'pause' && was !== 'pause') panel.dataset.openedAt = String(performance.now());
-    if (m === 'pause') render();
+    if (m === 'pause') {
+      render();
+      openers.forEach((f) => f());
+    }
     if ((m === 'pause') !== (was === 'pause')) o.freeze(m === 'pause');
   };
   const open = () => {
@@ -127,5 +136,6 @@ export function addPauseMenu(o: {
   });
   // the toolbar may be filled after this runs (the map button comes with the world)
   setMode('main');
-  return { mode: () => mode, setMode, open, resume };
+  const addItem = (el: HTMLElement) => panel.insertBefore(el, about.button);
+  return { mode: () => mode, setMode, open, resume, addItem, onOpen: (f) => openers.push(f) };
 }
