@@ -352,6 +352,8 @@ export function templeCoursesTexture(size = 1024, rows = 8): PbrSet {
   const height = new Float32Array(size * size);
   const tone = new Float32Array(size * size); // per-stone shade
   const recess = new Uint8Array(size * size);
+  const joint = new Float32Array(size * size);
+  const kind = new Float32Array(size * size);
   const shadow = new Float32Array(size * size); // under the course above
   const rowH = size / rows;
   const bevel = Math.max(3, Math.round(rowH * 0.06));
@@ -364,7 +366,8 @@ export function templeCoursesTexture(size = 1024, rows = 8): PbrSet {
     while (x < startX + size) {
       const len = Math.round((2.5 + r() * 3) * rowH);
       const x1 = Math.min(x + len, startX + size);
-      const t = (r() - 0.5) * 0.08;
+      const t = (r() - 0.5) * 0.16;
+      const mix = r(); // which of the marbles this stone is
       for (let yy = y0; yy < y1; yy++) {
         for (let xx = x; xx < x1; xx++) {
           const i = yy * size + (xx % size);
@@ -373,7 +376,10 @@ export function templeCoursesTexture(size = 1024, rows = 8): PbrSet {
           const base = out ? 1 : 0.45;
           let h = base + grain[i] * 0.03;
           if (out && dy < bevel) h = 0.45 + (base - 0.45) * (dy / bevel) ** 0.6; // rounded arris
-          if (dx < 2) h -= 0.06; // the fine joint between stones
+          // the joint between stones: a narrow cut with softened edges
+          joint[i] = Math.max(0, 1 - dx / 3);
+          if (dx < 5) h -= 0.3 * (1 - dx / 5);
+          kind[i] = mix;
           height[i] = h;
           tone[i] = t;
           recess[i] = out ? 0 : 1;
@@ -391,9 +397,11 @@ export function templeCoursesTexture(size = 1024, rows = 8): PbrSet {
         // soft wavy veins running along the courses
         const v = Math.sin((x / size) * Math.PI * 8 + (y / size) * Math.PI * 3 + wave[i] * 9);
         const vein = Math.pow(1 - Math.abs(v), 12) * 0.3;
-        const k = (0.93 + grain[i] * 0.07 + (blotch[i] - 0.5) * 0.08 + tone[i]) * (1 - shadow[i] * 0.22);
+        const k = (0.93 + grain[i] * 0.07 + (blotch[i] - 0.5) * 0.08 + tone[i]) * (1 - shadow[i] * 0.22) * (1 - joint[i] * 0.4);
         // white marble out, kuchla (blue-grey) in
-        const c = recess[i] ? [206, 216, 224] : [250, 247, 240];
+        // (no two stones quite alike: some of the white ones are creamier, some of the blue paler)
+        const s = kind[i];
+        const c = recess[i] ? [206 + 26 * s, 214 + 18 * s, 222 + 8 * s] : [250 - 10 * s, 247 - 14 * s, 240 - 26 * s];
         img.data[i * 4] = Math.min(255, (c[0] * (1 - vein) + 140 * vein) * k);
         img.data[i * 4 + 1] = Math.min(255, (c[1] * (1 - vein) + 152 * vein) * k);
         img.data[i * 4 + 2] = Math.min(255, (c[2] * (1 - vein) + 170 * vein) * k);

@@ -9,6 +9,7 @@ import { weatherStone } from './stoneShader';
 import { ashlarTexture, herodianAshlarTexture, pavingTexture, terrainTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { photo, photoRepeated } from './photoTextures';
+import { DEEP_COPING, dressedStone, gateFrame, trim } from './mouldings';
 import type { GroundFn } from '../engine/controls';
 
 /** Har HaBayit is 500 × 500 amot (Mishnah Middot 2:1). */
@@ -116,6 +117,63 @@ export function buildSite(o: { low?: boolean } = {}): Site {
   for (const g of G.south) addGate(g.id, g.at, HALF - 0.3, '-z');
   for (const g of G.west) addGate(g.id, -HALF + 0.3, g.at, '+x');
   for (const g of G.east) addGate(g.id, HALF - 0.3, g.at, '-x');
+
+  // stone frames round the gates, on both faces of the wall. "All the gates there had lintels,
+  // except the Tadi gate, which had two stones leaning on one another" (Middot 2:3).
+  const dressed = dressedStone();
+  {
+    const F = (facing: '+x' | '-x' | '+z' | '-z', at: number, o = {}) =>
+      group.add(...gateFrame(facing, (facing[0] === '+' ? 1 : -1) * (HALF + thick), at, 0, GATE.width, GATE.height, dressed, o));
+    const I = (facing: '+x' | '-x' | '+z' | '-z', at: number, o = {}) =>
+      group.add(...gateFrame(facing, (facing[0] === '+' ? -1 : 1) * HALF, at, 0, GATE.width, GATE.height, dressed, o));
+    for (const g of G.south) { F('+z', g.at); I('-z', g.at); }
+    for (const g of G.west) { F('-x', g.at); I('+x', g.at); }
+    // (the wall over the Shushan gate is only 2 amot higher than its opening)
+    for (const g of G.east) { F('+x', g.at, { hood: false }); I('-x', g.at, { hood: false }); }
+    for (const g of G.north) {
+      F('-z', g.at, { posts: true });
+      I('+z', g.at, { posts: true });
+      // the two leaning stones, meeting over the middle of the gate
+      const run = GATE.width / 2 + 1.6;
+      const rise = 2.4;
+      const long = Math.hypot(run, rise);
+      const tilt = Math.atan2(rise, run);
+      const thickness = 1.3;
+      for (const face of [-HALF, -HALF - thick]) {
+        for (const s of [-1, 1]) {
+          const st = new Mesh(new BoxGeometry(long, thickness, 1.2), dressed);
+          st.rotation.z = -s * tilt;
+          st.position.set(g.at + s * (run / 2), GATE.height + rise / 2 + thickness / 2 - 0.15, face);
+          st.castShadow = st.receiveShadow = true;
+          group.add(st);
+        }
+      }
+    }
+  }
+  // a coping along the top of the wall, and flat pilasters on its outer face, like those of the
+  // Machpelah, built in the same days (ASSUMPTION)
+  {
+    const O = HALF + thick;
+    const y = WALL_TOP - 1.15;
+    const T = 12;
+    for (const [side, face, a0, a1] of [['-z', -O, -O, O], ['+z', O, -O, O], ['-x', -O, -O, O], ['+x', O, -O, C - le], ['+x', O, C + le, O]] as const) {
+      // (cut square where the wall drops above the Shushan gate)
+      group.add(trim(side, face, a0, a1, y, DEEP_COPING, dressed, T, { start: a0 === -O ? 1 : 0, end: a1 === O ? 1 : 0 }));
+    }
+    group.add(trim('+x', O, C - le, C + le, LOW_EAST.top - 0.3, [[0, 0], [0.35, 0.1], [0.35, 0.4], [-3, 0.4]], dressed, T));
+    const W = 3;
+    const OUT = 0.9;
+    const n = Math.round((2 * O - W) / 10);
+    for (let i = 0; i <= n; i++) {
+      const a = -O + W / 2 + ((2 * O - W) * i) / n;
+      const free = (gs: { at: number }[], clear = GATE.width / 2 + 2.5 + W / 2) => !gs.some((g) => Math.abs(a - g.at) < clear);
+      const put = (x0: number, x1: number, z0: number, z1: number) => b.box(x0, x1, 1, y, z0, z1, wallMat, her.size, false);
+      if (free(G.north)) put(a - W / 2, a + W / 2, -O - OUT, -O);
+      if (free(G.south)) put(a - W / 2, a + W / 2, O, O + OUT);
+      if (free(G.west)) put(-O - OUT, -O, a - W / 2, a + W / 2);
+      if (free(G.east, le + W / 2)) put(O, O + OUT, a - W / 2, a + W / 2);
+    }
+  }
 
   // Outside, the gates open high on the retaining walls, far above the valleys round about. Each
   // gets a landing in front of it and a long stair down along the wall to the ground, so the
