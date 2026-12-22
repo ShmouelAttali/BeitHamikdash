@@ -241,7 +241,10 @@ export class ScenarioRunner {
   next(): void {
     if (!this.state || this.state.finished) return;
     if (this.state.watching) this.nextClicked = true;
-    else this.fail();
+    else {
+      this.fail();
+      this.talk.close();
+    }
   }
 
   /** Put the player where the beacon is, facing what to use there. */
@@ -302,6 +305,14 @@ export class ScenarioRunner {
 
   private emit(): void {
     this.onChange?.(this.state);
+  }
+
+  /** Wait for a talk, but let "Skip" end the wait like any other. */
+  private async talked<T>(p: Promise<T>): Promise<T> {
+    let over = false;
+    void p.then(() => (over = true));
+    await this.ctx.until(() => over);
+    return p;
   }
 
   private fail(): void {
@@ -499,8 +510,8 @@ export class ScenarioRunner {
     onEnd: (f) => {
       this.cleanup.push(f);
     },
-    talk: (lines) => this.talk.lines(Array.isArray(lines) ? lines : [lines]),
-    ask: (line, answers) => this.talk.ask(line, answers),
+    talk: (lines) => this.talked(this.talk.lines(Array.isArray(lines) ? lines : [lines])),
+    ask: (line, answers) => this.talked(this.talk.ask(line, answers)),
     part: (step) => {
       if (!this.state) throw new Skip();
       this.state.part = step;
