@@ -4,7 +4,8 @@ import type { Label } from '../engine/interact';
 import { MIZBEACH as M } from '../world/measurements';
 import { bloodMark, liquid } from './blood';
 import { korbanotDay, type OwnerHook } from './korbanot-day';
-import { bundleModel, cupModel, jugModel, mizrakModel } from './models';
+import { birdOlahModel, bundleModel, chazehShokModel, cupModel, eimurimModel, jugModel, mizrakModel } from './models';
+import type { KohenGadolDay } from './kohen-gadol-day';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { TamidWorld } from './tamid';
 import { bowDown, leviimPlay } from '../world/crowds';
@@ -73,6 +74,10 @@ export interface MoreKit {
   placeLamb: (s: Spot, yaw?: number) => void;
   /** Which of the two Tamid rings the lamb goes to: the morning's (west) or the afternoon's (east). */
   setRingSide: (side: 'west' | 'east') => void;
+  /** The Kohen Gadol on a weekday and on Shabbat (kohen-gadol-day.ts). */
+  kg: KohenGadolDay;
+  /** Toward evening he offers only the other half of his chavitin. */
+  setKgEvening: (on: boolean) => void;
   tableParts: Object3D;
   blood: { neCorner: Vector3; swCorner: Vector3; neMarks: Mark[]; swMarks: Mark[]; pool: Mark };
   tendLamps: (c: Ctx, from: number, upTo: number) => Promise<void>;
@@ -361,17 +366,18 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     b.swMarks[0].show(350);
     c.drop();
     c.chime(0.2, 'blood');
-    await onFire(c, bundleModel(1), null, L('להקטיר את האימורים', 'Put the fats on the fire'));
+    await onFire(c, eimurimModel('sheep'), null, L('להקטיר את האימורים', 'Burn the eimurim'));
     c.say(eaten, 'done');
     await c.sleep(1500);
   };
 
   /** Carry something up the kevesh and put it on the fire. */
-  const onFire = async (c: Ctx, model: Object3D, take: { what: Label; at: Spot } | null, label: Label) => {
+  const onFire = async (c: Ctx, model: Object3D, take: { what: Label; at: Spot; table?: Object3D } | null, label: Label) => {
     if (take) {
-      k.tableParts.visible = true;
-      await c.press(k.tableParts, take.what, L('קחו אותם מבית המטבחיים', 'Pick them up from the slaughter area'), { where: take.at, range: 7, hit: [3, 3, 2] });
-      k.tableParts.visible = false;
+      const table = take.table ?? k.tableParts;
+      table.visible = true;
+      await c.press(table, take.what, L('קחו אותם מבית המטבחיים', 'Pick them up from the slaughter area'), { where: take.at, range: 7, hit: [3, 3, 2] });
+      table.visible = false;
     }
     c.carry(model, { position: new Vector3(0, -0.55, -1.0) });
     await c.go(P.byFire, L('עלו בכבש אל האש', 'Walk up the kevesh to the fire'), 4);
@@ -383,6 +389,12 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   const parts = () => bundleModel(3);
   const north = { at: P.ring, hint: L('לכו אל הטבעות, בצפון העזרה', 'Go to the rings, on the north side of the Azara') };
   const takeParts = { what: L('לקחת את החלקים', 'Pick up the parts'), at: P.partsTable };
+  // the eimurim taken out of a chatat or an asham, waiting in a vessel on the table where it was flayed
+  const eimurimTable = eimurimModel('sheep');
+  eimurimTable.position.copy(k.tableParts.position);
+  eimurimTable.visible = false;
+  k.tableParts.parent?.add(eimurimTable);
+  const takeEimurim = { what: L('לקחת את האימורים', 'Pick up the eimurim'), at: P.partsTable, table: eimurimTable };
 
   // ---------- Seder Bein HaArbayim ----------
   // The same steps as the morning, with the afternoon's order (Yoma 33a).
@@ -458,9 +470,17 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       'haktarah',
       L('הקטרה, נסכים ושיר', 'Onto the fire, the wine and the song'),
       L(
-        'כמו בבוקר: האיברים על האש, ניסוך היין בקרן הדרומית-מערבית, והלויים שרים את שיר של יום. אחר כך מוסיפים שני גזירי עצים למערכה.',
-        'As in the morning: the parts onto the fire, the wine at the south-west corner, and the Levi\'im sing the Shir shel Yom. Then two more logs are put on the fire.',
+        'כמו בבוקר: האיברים על האש, ניסוך היין בקרן הדרומית-מערבית, והלויים שרים את שיר של יום. אחר כך מוסיפים שני גזירי עצים למערכה. והכהן הגדול מקריב את מחצית החביתין השנייה שלו.',
+        'As in the morning: the parts onto the fire, the wine at the south-west corner, and the Levi\'im sing the Shir shel Yom. Then two more logs are put on the fire. And the Kohen Gadol offers the second half of his chavitin.',
       ),
+      async (c) => {
+        k.setKgEvening(true);
+        try {
+          await step('haktarah').serve!(c);
+        } finally {
+          k.setKgEvening(false);
+        }
+      },
     ),
   ];
   built.push(...bein);
@@ -512,6 +532,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
       source: L('במדבר כח, ט–י; רמב"ם תמידין ומוספין ד, ט', 'Bamidbar 28:9–10; Rambam Temidin uMusafin 4:9'),
       serve: async (c) => {
+        if (c.role() === 'kohen') k.kg.wander(c); // the Kohen Gadol about the Azara (kohen-gadol-day.ts)
         mishmarot(true);
         await k.bringLamb(c, false);
         await slaughter(c, north.at, L('שחטו את הכבש ליד הטבעות', 'Slaughter the lamb by the rings'));
@@ -558,6 +579,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
       source: L('ראש השנה לא א; רמב"ם תמידין ומוספין ו, ט', 'Rosh Hashanah 31a; Rambam Temidin uMusafin 6:9'),
       serve: async (c) => {
+        if (c.role() === 'kohen') k.kg.wander(c); // the Kohen Gadol about the Azara (kohen-gadol-day.ts)
         await c.go(P.duchan, L('לכו אל הדוכן של הלויים', 'Go to the Duchan of the Levi\'im'), 4);
         const s = c.spot(P.duchan.x - 3, P.duchan.y, P.duchan.z - 6, [10, 6, 6]);
         await c.press(s, L('להקשיב לשירה', 'Listen to the song'), L('הביטו בדוכן ולחצו E', 'Look at the Duchan and press E'), { where: P.duchan, range: 12 });
@@ -585,6 +607,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
       source: L('מנחות יא, ז; רמב"ם תמידין ומוספין ה, ד, י; מידות א, ו', 'Menachot 11:7; Rambam Temidin uMusafin 5:4, 10; Middot 1:6'),
       serve: async (c) => {
+        if (c.role() === 'kohen') k.kg.wander(c); // the Kohen Gadol about the Azara (kohen-gadol-day.ts)
         mishmarot(true);
         // 1. from the bakery to the marble table
         bakery.visible = true;
@@ -644,6 +667,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
       source: L('ויקרא כד, ז; מנחות יא, ז; רמב"ם תמידין ומוספין ב, ח', 'Vayikra 24:7; Menachot 11:7; Rambam Temidin uMusafin 2:8'),
       serve: async (c) => {
+        if (c.role() === 'kohen') k.kg.wander(c); // the Kohen Gadol about the Azara (kohen-gadol-day.ts)
         mishmarot(true);
         oldBread.visible = levonah.visible = true;
         await c.press(levonah, L('לקחת את הבזיכים', 'Take the bowls of levonah'), L('קחו את שני בזיכי הלבונה הישנים משולחן הזהב שבאולם', 'Take the two old bowls of levonah from the gold table in the Ulam'), { where: goldSpot, range: 7, hit: [1.4, 1, 1] });
@@ -710,7 +734,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         c.drop();
         c.say(L('🩸 הדם על ארבע הקרנות, ושאר הדם על היסוד הדרומי', '🩸 Blood on all four karnot, and the rest on the southern yesod'), 'done');
         await c.sleep(1200);
-        await onFire(c, bundleModel(1), takeParts, L('להקטיר את האימורים', 'Put the fats on the fire'));
+        await onFire(c, eimurimModel('sheep', false), takeEimurim, L('להקטיר את האימורים', 'Burn the eimurim'));
         c.say(L('🍖 את הבשר אוכלים הכהנים, בתוך העזרה', '🍖 The Kohanim eat the meat, inside the Azara'), 'done');
         await c.sleep(1200);
       },
@@ -729,7 +753,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       serve: async (c) => {
         await slaughter(c, north.at, L('האיל של האשם ממתין ליד הטבעות, בצפון', 'The ram of the asham waits by the rings, in the north'));
         await twoThatAreFour(c);
-        await onFire(c, bundleModel(1), takeParts, L('להקטיר את האימורים', 'Put the fats on the fire'));
+        await onFire(c, eimurimModel('sheep', false), takeEimurim, L('להקטיר את האימורים', 'Burn the eimurim'));
         c.say(L('🍖 את הבשר אוכלים הכהנים, בתוך העזרה', '🍖 The Kohanim eat the meat, inside the Azara'), 'done');
         await c.sleep(1200);
       },
@@ -746,12 +770,17 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         const east = S(cx + k.hs + 7, cz + 5, -90, y0);
         await slaughter(c, east, L('את השלמים שוחטים בכל מקום בעזרה. הבעלים מחכים ממזרח למזבח', 'Shelamim may be slaughtered anywhere in the Azara. The owner waits east of the Mizbeach'));
         await twoThatAreFour(c);
-        c.carry(bundleModel(2), { position: new Vector3(0, -0.5, -0.9) });
+        // the chest and thigh with the eimurim (Vayikra 7:30; Menachot 5:6)
+        const wave = chazehShokModel();
+        const fats = eimurimModel('sheep', false);
+        fats.position.set(0, 0.2, 0);
+        wave.add(fats);
+        c.carry(wave, { position: new Vector3(0, -0.5, -0.9) });
         const s = c.spot(P.neStand.x + 2, y0, P.neStand.z, [3, 3, 3]);
-        await c.press(s, L('תנופה', 'Wave them'), L('מניפים את החזה והשוק: מוליך ומביא, מעלה ומוריד. לחצו E', 'Wave the chest and thigh: forward and back, up and down. Press E'), { where: P.neStand, range: 8 });
+        await c.press(s, L('תנופה', 'Wave them'), L('מניפים את החזה והשוק עם האימורים: מוליך ומביא, מעלה ומוריד. לחצו E', 'Wave the chest and thigh with the eimurim: forward and back, up and down. Press E'), { where: P.neStand, range: 8 });
         c.chime(0.2, 'whoosh');
         c.drop();
-        await onFire(c, bundleModel(1), null, L('להקטיר את האימורים', 'Put the fats on the fire'));
+        await onFire(c, eimurimModel('sheep'), null, L('להקטיר את האימורים', 'Burn the eimurim'));
         c.say(L('🎉 החזה והשוק לכהן, ואת השאר אוכלים הבעלים בשמחה בירושלים', '🎉 The chest and thigh go to the Kohen, and the owners eat the rest joyfully in Yerushalayim'), 'done');
         await c.sleep(1500);
       },
@@ -788,7 +817,9 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await flyDrops(life, mizrak.getWorldPosition(new Vector3()), westPool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, spread: 0.3, ms: 600, stream: true });
         westPool.show(500);
         c.drop();
-        c.say(L('🔥 האימורים עולים על המזבח, והפר נשרף מחוץ לירושלים, בבית הדשן', '🔥 The fats go on the Mizbeach, and the bull is burnt outside Yerushalayim, at the place of the ashes'), 'done');
+        // its eimurim, like those of shelamim, but no alyah: it is a bull (Vayikra 4:8–10)
+        await onFire(c, eimurimModel('cattle'), null, L('להקטיר את אימורי הפר', 'Burn the bull\'s eimurim'));
+        c.say(L('🔥 האימורים עלו על המזבח, ושאר הפר, עם העור והפרש, נשרף מחוץ לירושלים, בבית הדשן', '🔥 The eimurim went up on the Mizbeach, and the rest of the bull, with its hide and dung, is burnt outside Yerushalayim, at the place of the ashes'), 'done');
         await c.sleep(1800);
       },
       result: () => westPool.show(1),
@@ -816,7 +847,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.press(s, L('להשליך את המוראה', 'Throw down the crop'), L('השליכו את המוראה לבית הדשן, ממזרח לכבש', 'Throw the crop down to the place of the ashes, east of the kevesh'), { where: se.stand, range: 40, look: new Vector3(ds.x, ds.y, ds.z) });
         c.chime(0.12, 'place');
         bird.visible = false;
-        await onFire(c, bundleModel(1), null, L('להעלות את העוף על האש', 'Put the bird on the fire'));
+        await onFire(c, birdOlahModel(), null, L('להעלות את העוף על האש', 'Put the bird on the fire'));
         c.say(L('🕊️ עולת העוף עלתה על המזבח', '🕊️ The bird olah went up on the Mizbeach'), 'done');
         await c.sleep(1200);
       },
@@ -870,7 +901,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.press(todahBread, L('להרים תרומה מהלחמים', 'Take the terumah from the loaves'), L('קחו לחם אחד מכל אחד מארבעת המינים. הביטו בלחמים ולחצו E', 'Take one loaf of each of the four kinds. Look at the loaves and press E'), { where: east, range: 7, hit: [3, 1.5, 1.5] });
         c.chime(0.2, 'take');
         todahBread.visible = false;
-        await onFire(c, bundleModel(1), null, L('להקטיר את האימורים', 'Put the fats on the fire'));
+        await onFire(c, eimurimModel('sheep'), null, L('להקטיר את האימורים', 'Burn the eimurim'));
         c.say(L('🙏 ארבעה לחמים לכהן, ואת השאר אוכלים הבעלים עם הבשר, עד חצות הלילה', '🙏 Four loaves for the Kohen, and the owner eats the rest with the meat, until midnight'), 'done');
         await c.sleep(1500);
       },
@@ -1085,6 +1116,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
 
   // ---------- the people who bring korbanot (korbanot-day.ts) ----------
   const day = korbanotDay({
+    kgWander: (c: Ctx) => k.kg.wander(c),
     life,
     w: k.w,
     ground: k.ground ?? k.w.ground,

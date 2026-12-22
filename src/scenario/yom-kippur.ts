@@ -11,10 +11,11 @@ import { hasModel, model, walkCycle } from '../world/models';
 import { addPerson, Person, type Dress } from '../world/people';
 import { MIZBEACH as M } from '../world/measurements';
 import { charcoal } from './ash';
+import { kohenGadolFigure, type KgGarb } from './kohen-gadol';
 import { handModel } from './hands';
 import { seferTorah } from './sefer-torah';
 import { bloodMark, liquid } from './blood';
-import { bundleModel, mizrakModel } from './models';
+import { bundleModel, eimurimModel, mizrakModel } from './models';
 import type { MoreKit } from './more-steps';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { Line } from './talk';
@@ -482,139 +483,10 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   };
 
   // ---------- you, seen from outside ----------
-  type Garb = 'gold' | 'white' | 'chol';
-  /**
-   * A stand-in for you, the Kohen Gadol, for the short scenes shot from outside. The white
-   * garments are the four of every Kohen (the model's own); the golden add the me'il of tekhelet
-   * with pomegranates and bells on its hem, the ephod, the choshen with its twelve stones, the
-   * shoham stones on the shoulders and the tzitz on the forehead (Shemot 28; Rambam Klei
-   * HaMikdash 9). Ordinary clothes: a Yisrael's.
-   */
-  const kohenGadol = (garb: Garb, x: number, y: number, z: number, yawDeg: number): Person => {
-    const p = addPerson(new Person(garb === 'chol' ? 'yisrael' : 'kohen', 777, false));
-    p.ground = () => y;
-    p.place(x, y, z, yawDeg);
-    life.scene.add(p.root);
-    if (garb === 'white') {
-      // on Yom Kippur all four are of white linen, the avnet too (Yoma 3:6; Rambam Klei HaMikdash 8:2):
-      // the model's coloured avnet turns white
-      p.root.traverse((o) => {
-        const mesh = o as Mesh;
-        if (!mesh.isMesh) return;
-        const mat = (mesh.material as MeshStandardMaterial).clone();
-        mat.onBeforeCompile = (sh) => {
-          sh.fragmentShader = sh.fragmentShader.replace(
-            '#include <map_fragment>',
-            `#include <map_fragment>
-            {
-              vec3 c = diffuseColor.rgb;
-              float mx = max(c.r, max(c.g, c.b));
-              float mn = min(c.r, min(c.g, c.b));
-              float sat = (mx - mn) / max(mx, 1e-3);
-              // blue, purple and deep red threads (skin is never bluer than green, nor that red)
-              float dyed = max(smoothstep(0.5, 0.65, sat) * (1.0 - smoothstep(0.3, 0.4, c.g / max(c.r, 1e-3))), step(c.g, c.b) * smoothstep(0.1, 0.2, sat));
-              float lum = dot(c, vec3(0.3, 0.55, 0.15));
-              diffuseColor.rgb = mix(c, vec3(0.86, 0.85, 0.8) * clamp(0.55 + lum, 0.6, 1.0), dyed);
-            }`,
-          );
-        };
-        mat.customProgramCacheKey = () => 'linen-avnet';
-        mesh.material = mat;
-      });
-    }
-    if (garb !== 'gold') return p;
-    p.root.updateMatrixWorld(true);
-    const bone = (n: string) => p.root.getObjectByName(n);
-    const spine = bone('Spine') ?? p.root;
-    const chest = bone('Spine02') ?? spine;
-    const headB = bone('Head') ?? chest;
-    const w = (o: Object3D) => o.getWorldPosition(new Vector3());
-    const fwd = new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), p.root.rotation.y);
-    const side = new Vector3(0, 1, 0).cross(fwd).normalize(); // to his left
-    const put = (on: Object3D, mesh: Object3D, at: Vector3) => {
-      mesh.position.copy(at);
-      mesh.rotation.y = p.root.rotation.y;
-      mesh.traverse((o) => (o.userData.collision = 'none'));
-      life.scene.add(mesh);
-      on.attach(mesh);
-    };
-    const cy = w(chest).y;
-    const top = cy + 0.36; // the shoulders
-    const hem = y + 0.18;
-    // the me'il: all of tekhelet, to the feet; worn over the white ketonet, so the linen below the
-    // shoulders turns blue (the mitznefet on the head stays white)
-    const uTop = { value: top };
-    p.root.traverse((o) => {
-      const mesh = o as Mesh;
-      if (!mesh.isMesh) return;
-      const mat = (mesh.material as MeshStandardMaterial).clone();
-      mat.onBeforeCompile = (sh) => {
-        sh.uniforms.uTop = uTop;
-        sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying float vWorldY;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y;');
-        sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uTop;')
-          .replace(
-            '#include <map_fragment>',
-            `#include <map_fragment>
-            {
-              vec3 c = diffuseColor.rgb;
-              float mn = min(c.r, min(c.g, c.b));
-              float mx = max(c.r, max(c.g, c.b));
-              float sat = (mx - mn) / max(mx, 1e-3);
-              float white = smoothstep(0.1, 0.22, mn) * (1.0 - smoothstep(0.16, 0.3, sat)) * (1.0 - smoothstep(uTop - 0.05, uTop + 0.05, vWorldY));
-              float lum = dot(c, vec3(0.3, 0.55, 0.15));
-              diffuseColor.rgb = mix(c, vec3(0.06, 0.13, 0.38) * clamp(lum * 1.2, 0.45, 1.0), white);
-            }`,
-          );
-      };
-      mat.customProgramCacheKey = () => 'meil';
-      mesh.material = mat;
-    });
-    // its hem: pomegranates of tekhelet, argaman and tola'at shani, with golden bells between
-    const hemRing = new Group();
-    const colors = [0x1f3f8a, 0x6a2a6e, 0xa3192b];
-    for (let i = 0; i < 36; i++) {
-      const a = (i / 36) * Math.PI * 2;
-      const bell = i % 2 === 1;
-      const m = new Mesh(new SphereGeometry(bell ? 0.035 : 0.04, 8, 6), bell ? goldMat : new MeshStandardMaterial({ color: colors[(i / 2) % 3 | 0], roughness: 0.7 }));
-      m.position.set(Math.cos(a) * 0.5, -0.04, Math.sin(a) * 0.5);
-      hemRing.add(m);
-    }
-    put(p.root, hemRing, new Vector3(x, hem, z));
-    // the ephod: woven of gold, tekhelet, argaman, shani and linen; its belt and shoulder straps
-    const ephodMat = new MeshStandardMaterial({ color: 0xc69a3c, metalness: 0.6, roughness: 0.45 });
-    const belt = new Mesh(new CylinderGeometry(0.36, 0.37, 0.16, 28, 1, true), ephodMat);
-    belt.material.side = DoubleSide;
-    put(p.root, belt, new Vector3(x, cy - 0.34, z));
-    const apron = new Mesh(new BoxGeometry(0.05, 0.75, 0.62), ephodMat);
-    put(p.root, apron, new Vector3(x, cy - 0.7, z).addScaledVector(fwd, -0.36));
-    for (const sd of [-1, 1]) {
-      const strap = new Mesh(new BoxGeometry(0.6, 0.05, 0.09), ephodMat);
-      put(chest, strap, new Vector3(x, top - 0.02, z).addScaledVector(side, sd * 0.17));
-      // the two shoham stones on the shoulders, with the names of the tribes
-      const shoham = new Mesh(new SphereGeometry(0.06, 12, 8), new MeshStandardMaterial({ color: 0x1f7a5a, roughness: 0.2, metalness: 0.2 }));
-      shoham.scale.y = 0.6;
-      put(chest, shoham, new Vector3(x, top + 0.02, z).addScaledVector(side, sd * 0.17));
-    }
-    // the choshen: a span square of gold settings, twelve stones in four rows of three
-    const choshen = new Group();
-    const frame = new Mesh(new BoxGeometry(0.03, 0.3, 0.27), goldMat);
-    choshen.add(frame);
-    const stones = [0xb3122e, 0x8fbf3a, 0x2e8b57, 0xd2552c, 0x1a3fa8, 0xe8e8f0, 0xd99a2b, 0x6b8e9e, 0x7a3a8c, 0x2fa3a0, 0x101010, 0x4a7a3a];
-    stones.forEach((c, i) => {
-      const st = new Mesh(new BoxGeometry(0.025, 0.055, 0.06), new MeshStandardMaterial({ color: c, roughness: 0.15, metalness: 0.1 }));
-      st.position.set(0.02, 0.105 - (i / 3 | 0) * 0.07, -0.075 + (i % 3) * 0.075);
-      choshen.add(st);
-    });
-    put(chest, choshen, new Vector3(x, cy - 0.06, z).addScaledVector(fwd, 0.25));
-    // the tzitz: a golden plate on the forehead, "Kodesh LaShem"
-    const hy = w(headB).y;
-    const tzitz = new Mesh(new BoxGeometry(0.02, 0.06, 0.3), goldMat);
-    put(headB, tzitz, new Vector3(x, hy + 0.14, z).addScaledVector(fwd, 0.17));
-    return p;
-  };
+  type Garb = KgGarb;
+  /** A stand-in for you, the Kohen Gadol, for the short scenes shot from outside (see kohen-gadol.ts). */
+  const kohenGadol = (garb: Garb, x: number, y: number, z: number, yawDeg: number): Person => kohenGadolFigure(life, garb, x, y, z, yawDeg);
+
   /** A slow turn around `at`, `r` amot out and `h` up, from angle a0 to a1 (radians) over `s` seconds. */
   const orbit = (at: Vector3, r: number, h: number, a0: number, a1: number, s: number): Shot => (t, cam) => {
     const k = Math.min(1, t / s);
@@ -1428,7 +1300,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         c.onEnd(() => carriers.forEach((p) => p.remove()));
         await c.press(k.tableParts, L('להוציא את האימורים', 'Take out the eimurim'), L('לכו אל בית המטבחיים בצפון, הוציאו את האימורים של הפר והשעיר ותנו אותם בכלי', 'Go to the slaughter area in the north, take out the eimurim of the par and the goat and put them in a vessel'), { where: P.partsTable, range: 7, hit: [3, 3, 2] });
         k.tableParts.visible = false;
-        c.carry(bundleModel(2), { position: new Vector3(0, -0.55, -0.95) });
+        c.carry(eimurimModel('cattle'), { position: new Vector3(0, -0.55, -0.95) }); // the par's and the goat's: no alyah
         for (const p of carriers) {
           p.holdUp();
           const b = bundleModel(2);
@@ -1563,7 +1435,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         }
         c.drop();
         await onFire(c, bundleModel(3), { what: L('לקחת את איברי שני האילים', 'Pick up the parts of the two rams'), at: P.partsTable }, L('להקטיר את האיל שלכם ואת איל העם', 'Put your ram and the people\'s ram on the fire'));
-        const vessel = bundleModel(2);
+        const vessel = eimurimModel('cattle');
         const sp = c.spot(P.keveshParts.x, P.keveshParts.y, P.keveshParts.z, [4, 2, 4]);
         await c.press(sp, L('לקחת את הכלי עם האימורים', 'Take the vessel with the eimurim'), L('קחו את אימורי הפר והשעיר מהכבש', 'Take the eimurim of the par and the goat from the kevesh'), { where: P.keveshParts, range: 7 });
         await onFire(c, vessel, null, L('להקטיר את אימורי הפר והשעיר', 'Burn the eimurim of the par and the goat'));

@@ -13,6 +13,7 @@ import {
   SphereGeometry,
   TorusGeometry,
   Vector2,
+  Vector3,
 } from 'three';
 import { modelBox } from '../world/models';
 
@@ -94,6 +95,108 @@ function part(name: PartName): Group {
   fat.position.y = y * 0.85;
   g.add(meat, fat);
   return g;
+}
+
+/** Which animal the eimurim come from: only a sheep (keves or ayil) has the alyah. */
+export type Beast = 'sheep' | 'goat' | 'cattle';
+const SUET = new MeshStandardMaterial({ color: 0xf0e4cc, roughness: 0.62 });
+const KIDNEY = new MeshStandardMaterial({ color: 0x6b2420, roughness: 0.4 });
+const LIVER = new MeshStandardMaterial({ color: 0x4d1716, roughness: 0.35 });
+
+/**
+ * The eimurim (Vayikra 3:3–4, 9–10, 14–15; 4:8–9): the fat that covers the innards and all the fat on
+ * them, the two kidneys with the fat on them, and the yoteret of the liver; from a sheep also the whole
+ * alyah, cut off near the spine. The same list for shelamim, chatat, asham, bechor, ma'aser and pesach;
+ * the rest of the animal is what differs. In a silver vessel unless `vessel` is false. A bull's are
+ * bigger.
+ */
+export function eimurimModel(beast: Beast = 'sheep', vessel = true): Group {
+  const g = new Group();
+  const k = beast === 'cattle' ? 1.5 : 1;
+  if (vessel) {
+    const silver = new MeshPhysicalMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.25 });
+    const bowl = new Mesh(new LatheGeometry([[0, 0], [0.2, 0], [0.32, 0.05], [0.36, 0.12], [0.34, 0.12], [0.3, 0.06], [0, 0.02]].map(([r, h]) => new Vector2(r * k, h)), 28), silver);
+    bowl.material.side = DoubleSide;
+    g.add(bowl);
+  }
+  const on = new Group();
+  on.position.y = vessel ? 0.04 : 0;
+  on.scale.setScalar(k);
+  g.add(on);
+  // the fat over the innards: a soft folded sheet
+  const sheet = new Mesh(new SphereGeometry(0.5, 16, 10), SUET);
+  sheet.scale.set(0.42, 0.07, 0.3);
+  sheet.position.set(-0.04, 0.04, 0);
+  on.add(sheet);
+  for (const [x, z, r] of [[-0.14, 0.06, 0.07], [0.0, -0.08, 0.06], [-0.2, -0.06, 0.05], [0.06, 0.1, 0.05]] as const) {
+    const lump = new Mesh(new SphereGeometry(r, 10, 8), SUET);
+    lump.scale.y = 0.55;
+    lump.position.set(x, 0.07, z);
+    on.add(lump);
+  }
+  // the two kidneys, each in its fat
+  for (const sd of [-1, 1]) {
+    const kidney = new Mesh(new SphereGeometry(0.05, 12, 8), KIDNEY);
+    kidney.scale.set(1.5, 0.8, 0.95);
+    kidney.position.set(0.16, 0.11, sd * 0.08);
+    kidney.rotation.y = sd * 0.4;
+    const cap = new Mesh(new SphereGeometry(0.05, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), SUET);
+    cap.scale.set(1.0, 0.7, 0.8);
+    cap.position.copy(kidney.position).add(new Vector3(-0.04, 0.01, 0));
+    cap.rotation.y = kidney.rotation.y;
+    on.add(kidney, cap);
+  }
+  // the yoteret, the lobe of the liver
+  const lobe = new Mesh(new SphereGeometry(0.07, 12, 8), LIVER);
+  lobe.scale.set(1.3, 0.35, 0.85);
+  lobe.position.set(-0.1, 0.12, -0.13);
+  lobe.rotation.y = 0.5;
+  on.add(lobe);
+  // the alyah: a sheep's broad fat tail
+  if (beast === 'sheep') {
+    const tail = part('tail');
+    tail.scale.setScalar(0.62);
+    tail.position.set(0.02, 0.06, 0.13);
+    tail.rotation.y = 0.3;
+    on.add(tail);
+  }
+  return shade(g);
+}
+
+/** The chest and the right thigh of shelamim, the Kohen's share after the tenufah (Vayikra 7:30–34). */
+export function chazehShokModel(): Group {
+  const g = new Group();
+  const chest = part('chest');
+  chest.position.x = -0.28;
+  const leg = part('leg');
+  leg.position.set(0.3, 0, 0.05);
+  g.add(chest, leg);
+  return shade(g);
+}
+
+/**
+ * A bird of an olah, ready for the fire: plucked (the crop and feathers went to Beit HaDeshen) and its
+ * head off, laid beside it (Zevachim 6:5; Vayikra 1:15–17).
+ */
+export function birdOlahModel(): Group {
+  const g = new Group();
+  const skin = new MeshStandardMaterial({ color: 0xe2b49a, roughness: 0.55 });
+  const body = new Mesh(new SphereGeometry(0.1, 14, 10), skin);
+  body.scale.set(1.4, 0.8, 0.95);
+  body.position.y = 0.08;
+  const head = new Mesh(new SphereGeometry(0.035, 10, 8), skin);
+  head.position.set(0.22, 0.04, 0.04);
+  const beak = new Mesh(new ConeGeometry(0.012, 0.03, 6), new MeshStandardMaterial({ color: 0x3a302a }));
+  beak.rotation.z = -Math.PI / 2;
+  beak.position.set(0.255, 0.04, 0.04);
+  g.add(body, head, beak);
+  for (const sd of [-1, 1]) {
+    const wing = new Mesh(new SphereGeometry(0.06, 10, 6), skin);
+    wing.scale.set(1.5, 0.35, 0.7);
+    wing.position.set(-0.02, 0.1, sd * 0.08);
+    g.add(wing);
+  }
+  return shade(g);
 }
 
 /** The silver mizrak, the bowl the blood was carried in. */

@@ -146,6 +146,8 @@ const OWNERS: Owner[] = [
 
 export interface KorbanotKit {
   life: Experience;
+  /** The Kohen Gadol walks about the Azara while the korbanot are offered (kohen-gadol-day.ts). */
+  kgWander: (c: Ctx) => void;
   w: TamidWorld;
   ground: (x: number, z: number) => number;
   /** A step by id (the korban steps of more-steps.ts). */
@@ -337,6 +339,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     source: L('ויקרא א, ב; מנחות ט, ח', 'Vayikra 1:2; Menachot 9:8'),
     serve: async (c) => {
       placeAll();
+      k.kgWander(c);
       c.onEnd(() => {
         clear();
         k.setOwner(null);
