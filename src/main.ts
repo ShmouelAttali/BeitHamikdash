@@ -30,6 +30,7 @@ import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
 import { buildVessels } from './world/vessels';
 import { buildWorkers } from './world/workers';
+import { buildAzaraWork } from './world/azaraWork';
 import { buildLishkot } from './world/lishkot';
 import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { shadeUlam } from './world/ulamShade';
@@ -268,10 +269,15 @@ const build = async () => {
     });
     // the trumpet mini-game: at each blast the people bow
     window.addEventListener('mikdash:bow', () => crowds.bowFor(4.5));
-    player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders, ...crowds.colliders];
   }
   // people at work in the lishkot (see world/workers.ts)
-  const workers = new URLSearchParams(location.search).has('nopeople') ? null : buildWorkers([lishkot.group, temple.group], (x, z) => player.ground(x, z));
+  // and in the open Azara (world/azaraWork.ts)
+  const azaraWork = crowds ? buildAzaraWork(temple.layout, (x, z) => player.ground(x, z), stage.tier === 'low') : null;
+  if (azaraWork) {
+    stage.scene.add(azaraWork.group);
+    player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders, ...crowds!.colliders, ...azaraWork.colliders];
+  }
+  const workers = azaraWork ? buildWorkers([lishkot.group, temple.group, azaraWork.group], (x, z) => player.ground(x, z)) : null;
   if (workers) stage.scene.add(workers.group);
   Object.assign(window, { crowds, peopleKit });
   // Things to do: tools, activities, the way into the Kodesh HaKodashim.

@@ -47,6 +47,7 @@ src/
     measurements.ts  כל המידות באמות, עם מקור לכל ערך
     temple.ts, site.ts, lishkot.ts, vessels.ts, heichalInterior.ts, furniture.ts (tables, legs, columns), plaza.ts (paving), houses.ts, jerusalem.ts ...
     people.ts, crowds.ts, workers.ts   אנשים, המונים, עובדים בלשכות
+    azaraWork.ts                        הכהנים העובדים בעזרה והחפצים שלהם
   engine/          פיזיקה, תנועה, צלילים, אינטראקציה (E), כלים שלוקחים ביד
     audio/         צלילי פעולות, מוזיקה, שיר של יום
   scenario/        ארבעת התרחישים (ראו סעיף 4)

@@ -152,11 +152,9 @@ export class TrumpetGame {
     this.step = (this.step + 1) as Step;
     this.msg = L.great;
     if (this.step === 3) {
-      this.render();
-      setTimeout(() => {
-        this.stop();
-        this.onDone?.();
-      }, 900);
+      // done: straight away, so the trumpet leaves your hand as the last blast ends
+      this.stop();
+      this.onDone?.();
     }
   }
 

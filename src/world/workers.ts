@@ -1,17 +1,19 @@
-import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
-import { Crowd, Person, addPerson, seat, type Dress, type Place } from './people';
+import { Group, Object3D, Vector3 } from 'three';
+import { workThing } from './azaraWork';
+import { Crowd, Person, addPerson, bowers, seat, type Dress, type Labour, type Place } from './people';
 
 /**
  * The people at work in the lishkot: pounding the ketoret in Beit Avtinas, kneading and baking,
  * washing the innards, salting hides, drawing water, sorting the wood, the Sanhedrin in their
- * seats, and a Kohen going down to immerse in Beit HaTevilah and coming back up.
+ * seats, and a Kohen going down to immerse in Beit HaTevilah and coming back up. And the Kohanim
+ * at their chores in the open Azara (azaraWork.ts), who also bow down when the people do.
  *
  * Each place is an `anchor:worker` in the lishkot (and temple) groups, with userData.worker
  * { kind, yaw, dress } (see lishkot.ts). The Sanhedrin sit on the seats listed in
  * item:lishkat-hagazit's userData.seats. Only those near the player move or are drawn.
  */
 
-type Motion = { bone: string; base: number; swing: number; lag?: number }[];
+type Motion = Labour[];
 
 /** How each kind of work moves (radians about each bone's X: arms forward, the back bending). */
 const WORK: Record<string, { motion: Motion; period: number }> = {
@@ -64,6 +66,23 @@ const WORK: Record<string, { motion: Motion; period: number }> = {
     { bone: 'Spine', base: 0.3, swing: 0.5 }, { bone: 'RightArm', base: 0.6, swing: 0.7 }, { bone: 'LeftArm', base: 0.6, swing: 0.7 },
     { bone: 'RightForeArm', base: 0.4, swing: 0.2 }, { bone: 'LeftForeArm', base: 0.4, swing: 0.2 },
   ] },
+  // sweeping: both hands on the broom, the back turning from side to side
+  sweep: { period: 1.9, motion: [
+    { bone: 'Spine02', base: 0.12, swing: 0, twist: 0.3 }, { bone: 'Spine', base: 0.12, swing: 0, twist: 0.25 },
+    { bone: 'RightArm', base: 0.6, swing: 0.1, inward: 0.62 }, { bone: 'LeftArm', base: 0.8, swing: 0.1, inward: -0.72 },
+    { bone: 'RightForeArm', base: 0.75, swing: 0 }, { bone: 'LeftForeArm', base: 0.55, swing: 0 },
+  ] },
+  // wiping a table: leaning on one hand, the cloth in the other going round
+  wipe: { period: 1.5, motion: [
+    { bone: 'Spine02', base: 0.2, swing: 0.05, twist: 0.12 }, { bone: 'Spine', base: 0.3, swing: 0.08, twist: 0.12 },
+    { bone: 'RightArm', base: 0.75, swing: 0.35, inward: 0.15 }, { bone: 'RightForeArm', base: 0.45, swing: -0.2 },
+    { bone: 'LeftArm', base: 0.5, swing: 0.05 }, { bone: 'LeftForeArm', base: 0.5, swing: 0 },
+  ] },
+  // a silver bowl held in front of him in one hand, rubbed with the other
+  polish: { period: 1.1, motion: [
+    { bone: 'Spine', base: 0.12, swing: 0.03 }, { bone: 'LeftArm', base: 0.5, swing: 0, inward: -0.5 }, { bone: 'LeftForeArm', base: 1.05, swing: 0 },
+    { bone: 'RightArm', base: 0.5, swing: 0.14, inward: 0.5 }, { bone: 'RightForeArm', base: 1.05, swing: 0.2, lag: 0.25 },
+  ] },
   // a Levi tuning a kinor before it goes up to the Duchan
   tune: { period: 2.4, motion: [
     { bone: 'Spine', base: 0.1, swing: 0 }, { bone: 'RightArm', base: 0.7, swing: 0.1 }, { bone: 'LeftArm', base: 0.75, swing: 0 },
@@ -75,6 +94,15 @@ interface Busy {
   person: Person;
   at: Vector3;
   tick?: (dt: number) => void;
+  /** On his way back for more: what he carries isn't shown. */
+  handsEmpty?: boolean;
+}
+
+/** Carrying things from where he stands to `to`, over and over; `face`: which way he turns at each end. */
+interface Carry {
+  what: 'jug' | 'logs';
+  to: [number, number];
+  face: [number, number];
 }
 
 export interface Workers {
@@ -89,10 +117,9 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
   const anchors: Object3D[] = [];
   for (const r of roots) r.traverse((o) => o.name === 'anchor:worker' && anchors.push(o));
   let seed = 300;
-  const wood = new MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.8 });
 
   for (const a of anchors) {
-    const w = a.userData.worker as { kind: string; yaw: number; dress: Dress; path?: [number, number][]; dipAt?: number };
+    const w = a.userData.worker as { kind: string; yaw: number; dress: Dress; path?: [number, number][]; dipAt?: number; bows?: boolean; carry?: Carry };
     const p = new Person(w.dress, seed++, true);
     if (!p.available) continue;
     const at = a.getWorldPosition(new Vector3());
@@ -100,6 +127,7 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
     group.add(p.root);
     addPerson(p);
     const b: Busy = { person: p, at };
+    if (w.bows) bowers.add(p.readyToBow());
     if (w.kind === 'tevilah' && w.path) b.tick = immersing(p, w.path, w.dipAt ?? 0, ground);
     else {
       const spec = WORK[w.kind];
@@ -107,10 +135,25 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
     }
     if (w.kind === 'pound') {
       // the pestle, held upright in his hands
-      const pestle = new Mesh(new CylinderGeometry(0.09, 0.14, 1.5, 10), wood);
-      pestle.castShadow = true;
-      p.held = pestle;
-      group.add(pestle);
+      group.add((p.held = workThing('pestle')));
+    }
+    if (w.kind === 'wipe') group.add((p.held = workThing('cloth')));
+    if (w.kind === 'polish') group.add((p.heldBoth = workThing('bowl')));
+    if (w.kind === 'sweep') {
+      const broom = (p.held = workThing('broom'));
+      p.heldByBoth = true;
+      group.add(broom);
+      // leaning forward from his hands to the floor in front of him, swinging with his back
+      let t = 0;
+      b.tick = (dt) => {
+        if (p.isProne) return;
+        t += dt;
+        broom.rotation.set(0, p.root.rotation.y + Math.sin(t * 3.3) * 0.35, 0.42);
+      };
+    }
+    if (w.carry) {
+      group.add((p.heldBoth = workThing(w.carry.what)));
+      b.tick = carrying(b, w.carry, ground);
     }
     if (w.kind === 'crank') {
       const wheel = roots.map((r) => r.getObjectByName('golah-wheel')).find(Boolean);
@@ -151,6 +194,7 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
         const near = b.person.root.position.distanceToSquared(eye) < 90 * 90;
         b.person.root.visible = near;
         if (b.person.held) b.person.held.visible = near;
+        if (b.person.heldBoth) b.person.heldBoth.visible = near && !b.handsEmpty;
         if (near) b.tick?.(dt);
       }
     },
@@ -193,5 +237,39 @@ function immersing(p: Person, path: [number, number][], dipAt: number, ground: (
       edge -= dt;
       if (edge <= 0) next();
     }
+  };
+}
+
+/** A Kohen takes up a load, walks over with it, sets it down and goes back for the next. */
+function carrying(b: Busy, c: Carry, ground: (x: number, z: number) => number): (dt: number) => void {
+  const p = b.person;
+  p.ground = ground;
+  p.speed = 2.4;
+  const ends = [[b.at.x, b.at.z], c.to] as const;
+  let end = 0; // the end he is at, or walking to
+  let walking = false;
+  let wait = 1.5;
+  let stooped = false;
+  b.handsEmpty = true;
+  const scoop = WORK.scoop;
+  return (dt) => {
+    if (walking || p.isProne) return;
+    if (!stooped) {
+      // bending down to take it up, or to set it down
+      stooped = true;
+      p.face(c.face[end]);
+      p.work(scoop.motion, scoop.period);
+      wait = scoop.period;
+    }
+    wait -= dt;
+    if (wait < scoop.period / 2) b.handsEmpty = end === 1;
+    if (wait > 0) return;
+    p.work(null);
+    p.holdBoth(end === 0, c.what === 'logs' ? 0.3 : 0);
+    walking = true;
+    end = 1 - end;
+    void p.walkTo(ends[end][0], ends[end][1]).then(() => {
+      walking = stooped = false;
+    });
   };
 }
