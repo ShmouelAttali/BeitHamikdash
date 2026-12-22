@@ -35,13 +35,16 @@ export class Builder {
     this.group.name = name;
   }
 
+  private static grow(): number {
+    return Builder.GROW * (1 + (Builder.count++ % 16));
+  }
+
   /** A box given by its min/max corners. `tile` = texture size in amot. */
-  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, mat: Material, tile: number, collide = true): Mesh {
+  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, mat: Material, tile: number, collide = true, g = Builder.grow()): Mesh {
     // Boxes often meet at corners with faces on the same plane (a wall running past the end of
     // another), and two coplanar faces flicker against each other. Each box is drawn a hair
     // larger than its true size, by one of sixteen slightly different amounts (up to 0.048), so no two
     // neighbours' faces lie exactly on the same plane. Colliders keep the true size.
-    const g = Builder.GROW * (1 + (Builder.count++ % 16));
     const c: [number, number, number] = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
     const m = new Mesh(worldBox(x1 - x0 + 2 * g, y1 - y0 + 2 * g, z1 - z0 + 2 * g, tile, this.localUV ? undefined : c), mat);
     m.position.set(...c);
@@ -59,10 +62,13 @@ export class Builder {
     const alongX = x1 - x0 >= z1 - z0;
     const a0 = alongX ? x0 : z0;
     const a1 = alongX ? x1 : z1;
+    // One amount for all the pieces: they carry one picture, so faces on the same plane look the
+    // same, and there is no little step between them to catch the light.
+    const grow = Builder.grow();
     const seg = (s0: number, s1: number, b: number, t: number) => {
       if (s1 - s0 < 1e-3 || t - b < 1e-3) return;
-      if (alongX) this.box(s0, s1, b, t, z0, z1, mat, tile);
-      else this.box(x0, x1, b, t, s0, s1, mat, tile);
+      if (alongX) this.box(s0, s1, b, t, z0, z1, mat, tile, true, grow);
+      else this.box(x0, x1, b, t, s0, s1, mat, tile, true, grow);
     };
     const sorted = [...openings].sort((p, q) => p.at - q.at);
     let cursor = a0;
@@ -86,6 +92,7 @@ export class Builder {
     const alongX = dir === '+x' || dir === '-x';
     const len = alongX ? x1 - x0 : z1 - z0;
     const depth = len / count;
+    const grow = Builder.grow(); // (one for all, as in wall)
     for (let i = 0; i < count; i++) {
       const top = fromY + (i + 1) * rise;
       // tread i, as a solid block from the base of the flight up to its top
@@ -94,8 +101,8 @@ export class Builder {
       else if (dir === '-x') s0 = x1 - (i + 1) * depth;
       else if (dir === '+z') s0 = z0 + i * depth;
       else s0 = z1 - (i + 1) * depth;
-      if (alongX) this.box(s0, s0 + depth, fromY, top, z0, z1, mat, tile, false);
-      else this.box(x0, x1, fromY, top, s0, s0 + depth, mat, tile, false);
+      if (alongX) this.box(s0, s0 + depth, fromY, top, z0, z1, mat, tile, false, grow);
+      else this.box(x0, x1, fromY, top, s0, s0 + depth, mat, tile, false, grow);
     }
     this.zone(x0, x1, z0, z1, (x, z) => {
       let t: number;

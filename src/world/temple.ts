@@ -5,6 +5,7 @@ import { ashlarTexture, clonePbr, kiyorTexture, marbleTexture, pavingTexture, te
 import { ExtrudeGeometry, Shape } from 'three';
 import { weatherStone } from './stoneShader';
 import { photo } from './photoTextures';
+import { BAND, COPING, CORNICE, DEEP_COPING, dressedStone, gateFrame, trim, trimRing, type Profile } from './mouldings';
 
 export interface Temple {
   group: Group;
@@ -127,6 +128,7 @@ export function buildTemple(): Temple {
   });
   const HTILE = 16; // 8 courses of 2 amot
   weatherStone(hstone, { courses: 8, patches: 0.25, streaks: 0.06 });
+  const dressed = dressedStone();
   const bronze = new MeshStandardMaterial({ color: 0xb98a52, metalness: 1, roughness: 0.38 });
   const soregMat = new MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.8 });
   // the gates were changed to gold, except Nikanor's, whose bronze shone like gold (Middot 2:3)
@@ -189,6 +191,16 @@ export function buildTemple(): Temple {
   const stepsRun = 12 * L.stepDepth;
   b.steps(ENE + t, ENE + t + stepsRun, C - gate.width / 2 - 2, C + gate.width / 2 + 2, 0, 12, L.stepRise, '-x', floor, FLOOR_TILE);
   addGate(gateDoors('gate-en-east', ENE + 0.3, L.ezratNashim + 0.06, C, gate.width, gate.height, '-x', goldDoor, true));
+
+  // stone frames round the gates, inside and out (every gate had a lintel, Middot 2:3)
+  const frames = (alongX: boolean, faceLow: number, faceHigh: number, at: number, y: number) => {
+    b.group.add(...gateFrame(alongX ? '-z' : '-x', faceLow, at, y, gate.width, gate.height, dressed));
+    b.group.add(...gateFrame(alongX ? '+z' : '+x', faceHigh, at, y, gate.width, gate.height, dressed));
+  };
+  frames(true, ZN - t, ZN, enX, L.ezratNashim);
+  frames(true, ZS, ZS + t, enX, L.ezratNashim);
+  frames(false, ENE, ENE + t, C, L.ezratNashim);
+  frames(false, AE, AE + t, C, L.ezratYisrael); // Nikanor
 
   // four unroofed corner chambers, 40 × 40 (Middot 2:5)
   const ch = EN.cornerChamber;
@@ -321,6 +333,7 @@ export function buildTemple(): Temple {
       // landing and stair
       b.box(gx - gate.width / 2, gx + gate.width / 2, 0, azFloor, outZ0, outZ1, stone, STONE_TILE);
       b.zone(gx - gate.width / 2, gx + gate.width / 2, outZ0, outZ1, azFloor);
+      frames(true, z0, z0 + t, gx, azFloor);
       const d = stairDir[id];
       const sx0 = d > 0 ? gx + gate.width / 2 : gx - gate.width / 2 - stairCount * stairRun;
       const sx1 = sx0 + stairCount * stairRun;
@@ -424,6 +437,48 @@ export function buildTemple(): Temple {
 
   // the 15 semicircular steps from Ezrat Nashim up to Sha'ar Nikanor (Middot 2:5)
   b.semicircleSteps(ENW, C, L.ezratNashim, 15, L.stepRise, L.stepDepth, gate.width / 2 + 1, marble);
+
+  // the walls of the courts: a coping along their tops, inside and out, and flat pilasters on
+  // their outer faces, as on the great walls built in those days (the Machpelah's still stand).
+  // ASSUMPTION: the coping, the pilasters and their spacing.
+  {
+    const T = 12;
+    b.group.add(
+      ...trimRing(AW - t, AE + t, ZN - t, ZS + t, azTop - 1.15, DEEP_COPING, dressed, T),
+      ...trimRing(AW, AE, ZN, ZS, azTop - 1.15, COPING, dressed, T, true),
+      // Ezrat Nashim: its west side is the Azara's wall, where the coping runs on as a band and
+      // stops at the frame of Nikanor's gate
+      ...trimRing(ENW - t, ENE + t, ZN - t, ZS + t, enTop - 1.15, DEEP_COPING, dressed, T).filter((_, i) => i !== 2),
+      ...trimRing(ENW, ENE, ZN, ZS, enTop - 1.15, COPING, dressed, T, true).filter((_, i) => i !== 2),
+      trim('+x', ENW, ZN, C - gate.width / 2 - 1.6, enTop - 1.15, COPING, dressed, T, { start: -1 }),
+      trim('+x', ENW, C + gate.width / 2 + 1.6, ZS, enTop - 1.15, COPING, dressed, T, { end: -1 }),
+    );
+    const foot = 14; // the pilasters begin on a band, high on the wall
+    b.group.add(
+      trim('-z', ZN - t, AW - t, ENW, foot - 0.7, BAND, dressed, T, { start: 1 }),
+      trim('+z', ZS + t, AW - t, ENW, foot - 0.7, BAND, dressed, T, { start: 1 }),
+      trim('-x', AW - t, ZN - t, ZS + t, foot - 0.7, BAND, dressed, T, { start: 1, end: 1 }),
+    );
+    const W = 2.6;
+    const OUT = 0.8;
+    const row = (from: number, to: number, y0: number, y1: number, skip: [number, number][], put: (a0: number, a1: number, y0: number, y1: number) => void) => {
+      const n = Math.round((to - from - W) / 9);
+      for (let i = 0; i <= n; i++) {
+        const a = from + W / 2 + ((to - from - W) * i) / n;
+        if (!skip.some(([s0, s1]) => a + W / 2 > s0 && a - W / 2 < s1)) put(a - W / 2, a + W / 2, y0, y1);
+      }
+    };
+    const near = (x: number): [number, number] => [x - gate.width / 2 - 2.5, x + gate.width / 2 + 2.5];
+    const north = (a0: number, a1: number, y0: number, y1: number) => b.box(a0, a1, y0, y1, ZN - t - OUT, ZN - t, stone, STONE_TILE, false);
+    const south = (a0: number, a1: number, y0: number, y1: number) => b.box(a0, a1, y0, y1, ZS + t, ZS + t + OUT, stone, STONE_TILE, false);
+    row(AW - t, ENW, foot, azTop - 1.1, [...sides[0].gates.map((g) => near(g.x)), [mokedX[0] - 1, mokedX[1] + 1], [gazitX[0] - 1, gazitX[1] + 1]], north);
+    row(AW - t, ENW, foot, azTop - 1.1, sides[1].gates.map((g) => near(g.x)), south);
+    row(ZN - t, ZS + t, foot, azTop - 1.1, [], (a0, a1, y0, y1) => b.box(AW - t - OUT, AW - t, y0, y1, a0, a1, stone, STONE_TILE, false));
+    const low = L.ezratNashim + 2;
+    row(ENW + 4, ENE + t, low, enTop - 1.1, [near(enX)], north);
+    row(ENW + 4, ENE + t, low, enTop - 1.1, [near(enX)], south);
+    row(ZN - t, ZS + t, low, enTop - 1.1, [near(C)], (a0, a1, y0, y1) => b.box(ENE + t, ENE + t + OUT, y0, y1, a0, a1, stone, STONE_TILE, false));
+  }
 
   // ============ The Heichal building ============
   const fw = H.frontWidth / 2;
@@ -535,13 +590,34 @@ export function buildTemple(): Temple {
   // the ledges (rovdin) up the Ulam's front: an amah plain, then a 3-amah ledge, to the top (Rambam 4:9)
   {
     const { plain, ledge } = H.rovdin;
-    const proud = 0.35;
+    // each ledge is one course of great white stones, cut back below and widening to a shelf on top
+    const shape: Profile = [[0, 0], [0.2, 0], [0.32, 0.12], [0.32, 2.3], [0.38, 2.38], [0.42, 2.55], [0.62, 2.72], [0.62, ledge], [0, ledge]];
+    let course = 0;
     const gw = H.ulamGate.width / 2;
     for (let y = fl + plain; y + ledge <= top; y += plain + ledge) {
-      const segs: [number, number][] = y < fl + H.ulamGate.height + 10 ? [[C - fw, C - gw - 6], [C + gw + 6, C + fw]] : [[C - fw, C + fw]];
-      for (const [z0, z1] of segs) b.box(xUlamFront, xUlamFront + proud, y, y + ledge, z0, z1, hstone, HTILE, false);
+      // up to the stone posts beside the opening, then clear of the oak lintels above it
+      const gap = gw + (y + ledge <= fl + H.ulamGate.height ? 4 : 6);
+      const segs: [number, number][] = y < fl + H.ulamGate.height + 10 ? [[C - fw, C - gap], [C + gap, C + fw]] : [[C - fw, C + fw]];
+      // (the texture's white courses are its odd eighths; a different one each time)
+      const v = (2 * course++ + 1) / 8;
+      for (const [z0, z1] of segs) {
+        b.group.add(trim('+x', xUlamFront, z0, z1, y, shape, hstone, 20, { start: z0 === C - fw ? 1 : 0, end: z1 === C + fw ? 1 : 0, v: [v + 0.004, v + 0.121] }));
+      }
     }
   }
+  // the stone posts on either side of the opening, under the oak lintels (ASSUMPTION: their shape)
+  b.group.add(...gateFrame('+x', xUlamFront, C, fl, H.ulamGate.width, H.ulamGate.height, marble, { size: 2.6, posts: true }));
+  // the great cornice, under the parapet, all round
+  b.group.add(
+    trim('+x', xUlamFront, C - fw, C + fw, top - 2, CORNICE, marble, MARBLE_TILE, { start: 1, end: 1 }),
+    trim('-z', C - fw, ulamBack, xUlamFront, top - 2, CORNICE, marble, MARBLE_TILE, { start: 1, end: 1 }),
+    trim('+z', C + fw, ulamBack, xUlamFront, top - 2, CORNICE, marble, MARBLE_TILE, { start: 1, end: 1 }),
+    trim('-x', ulamBack, C - fw, C - bw, top - 2, CORNICE, marble, MARBLE_TILE, { start: 1, end: -1 }),
+    trim('-x', ulamBack, C + bw, C + fw, top - 2, CORNICE, marble, MARBLE_TILE, { start: -1, end: 1 }),
+    trim('-z', C - bw, west, ulamBack, top - 2, CORNICE, marble, MARBLE_TILE, { start: 1, end: -1 }),
+    trim('+z', C + bw, west, ulamBack, top - 2, CORNICE, marble, MARBLE_TILE, { start: 1, end: -1 }),
+    trim('-x', west, C - bw, C + bw, top - 2, CORNICE, marble, MARBLE_TILE, { start: 1, end: 1 }),
+  );
   // five oak lintels above the Ulam opening, with a course of stones between each (Rambam 4:8)
   {
     const oak = new MeshStandardMaterial({ color: 0x7b5a3a, roughness: 0.75 });

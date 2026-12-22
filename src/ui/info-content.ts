@@ -163,10 +163,10 @@ export const ITEMS: Record<string, InfoEntry> = {
   'gate-tadi': {
     name: { he: 'שער טדי (שער הצפון)', en: 'Tadi Gate (the North Gate)' },
     text: {
-      he: 'השער הצפוני של הר הבית. לא השתמשו בו בכל יום. כהן שנטמא בלילה יצא דרכו, במסיבה שמתחת לבית המוקד. הנחה שלנו: המדרגות לאורך החומה מחוץ לשער. המשנה מונה את השערים אבל לא אומרת איך עלו אליהם.',
-      en: 'The northern gate of Har HaBayit. It was not used every day. A kohen who became impure at night went out through it, by the tunnel under Beit HaMoked. Our assumption: the stair along the wall outside the gate. The Mishnah lists the gates but does not say how one climbed up to them.',
+      he: 'השער הצפוני של הר הבית. לא השתמשו בו בכל יום. כהן שנטמא בלילה יצא דרכו, במסיבה שמתחת לבית המוקד. לכל השערים היה משקוף ישר, חוץ מהשער הזה: מעליו היו שתי אבנים נשענות זו על זו. הנחה שלנו: המדרגות לאורך החומה מחוץ לשער. המשנה מונה את השערים אבל לא אומרת איך עלו אליהם.',
+      en: 'The northern gate of Har HaBayit. It was not used every day. A kohen who became impure at night went out through it, by the tunnel under Beit HaMoked. All the gates had a straight lintel except this one: above it two stones leaned on one another. Our assumption: the stair along the wall outside the gate. The Mishnah lists the gates but does not say how one climbed up to them.',
     },
-    source: 'רמב"ם בית הבחירה ה, ב; מידות א, ג; א, ט (המדרגות שמחוץ לשער: הנחה)',
+    source: 'רמב"ם בית הבחירה ה, ב; מידות א, ג; א, ט; ב, ג (המדרגות שמחוץ לשער: הנחה)',
   },
   'gate-chulda-west': {
     name: { he: 'שערי חולדה (דרום)', en: 'The Chulda Gates (South)' },
