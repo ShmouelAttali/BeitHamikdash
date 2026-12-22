@@ -37,6 +37,7 @@ const OTHER: Row[] = [
   { keys: { he: 'רווח / E', en: 'Space / E' }, label: { he: 'לתקוע בחצוצרה (במשחק החצוצרות)', en: 'Blow the trumpet (in the trumpet game)' } },
   { keys: { he: 'Enter / רווח', en: 'Enter / Space' }, label: { he: 'מי שמדבר איתכם: להמשיך למשפט הבא', en: 'Someone talking to you: go on to the next line' } },
   { keys: '1 / 2 / 3', label: { he: 'לבחור תשובה כששואלים אתכם', en: 'Pick an answer when you are asked' } },
+  { keys: 'H', label: { he: 'תרחיש: לשאול את מי שמלווה אתכם (אלעזר הכהן)', en: 'Scenario: ask the one who walks with you (Elazar the Kohen)' } },
   { keys: 'N', label: { he: 'תרחיש: השלב הבא', en: 'Scenario: next step' } },
   { keys: 'X', label: { he: 'לסיים את שירת הלויים', en: "End the Levi'im's song" } },
   { keys: 'T', label: { he: 'תרחיש: קחו אותי לשם', en: 'Scenario: take me there' } },

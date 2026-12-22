@@ -1090,7 +1090,7 @@ export class Person {
   place(x: number, y: number, z: number, yawDeg: number): this {
     this.root.position.set(x, y, z);
     this.face(yawDeg);
-    this.target = null;
+    this.target = this.glideTo = null;
     this.resolve?.();
     this.resolve = null;
     return this;
@@ -1111,6 +1111,18 @@ export class Person {
     this.resolve?.();
     this.target = new Vector3(x, 0, z);
     return new Promise((r) => (this.resolve = r));
+  }
+
+  private glideTo: Vector3 | null = null;
+  /** Move to (x, y, z) in this frame, walking: for someone led step by step (who also turns him, with `face`). */
+  glide(at: Vector3): void {
+    (this.glideTo ??= new Vector3()).copy(at);
+  }
+
+  /** Hold the arms some way on top of what he does (pointing at a place, beckoning), or let go (null). */
+  gesture(turns: [string, number, number?, number?][] | null): void {
+    if (turns) this.arm = { up: this.arm?.up ?? 0, t: 1, turns };
+    else if (this.arm) this.arm.t = 0;
   }
 
   /** Raise (or lower) the right hand, e.g. a finger held out at the payis. */
@@ -1255,7 +1267,12 @@ export class Person {
     if (!this.available) return;
     this.pickDetail();
     let speed = 0;
-    if (this.target && !this.prone) {
+    if (this.glideTo && !this.prone) {
+      const p = this.root.position;
+      speed = Math.hypot(this.glideTo.x - p.x, this.glideTo.z - p.z) / Math.max(dt, 1e-3);
+      p.copy(this.glideTo);
+      this.glideTo = null;
+    } else if (this.target && !this.prone) {
       const p = this.root.position;
       _v.set(this.target.x - p.x, 0, this.target.z - p.z);
       const d = _v.length();

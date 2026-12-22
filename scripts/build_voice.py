@@ -46,7 +46,7 @@ EDGE_VOICE = {'he': 'he-IL-AvriNeural', 'en': 'en-US-AndrewNeural'}
 EDGE_RATE = {'he': '-8%', 'en': '-5%'}
 
 STR = r"'((?:\\.|[^'\\])*)'|\"((?:\\.|[^\"\\])*)\""
-PAIR = re.compile(r'\bL\(\s*(?:' + STR + r')\s*,\s*(?:' + STR + r')\s*\)', re.S)
+PAIR = re.compile(r'\bL\(\s*(?:' + STR + r')\s*,\s*(?:' + STR + r')\s*,?\s*\)', re.S)
 SOURCE = re.compile(r'\s*\((?:[^()]*?\b[א-ת]{1,3}[׳"]?,\s*[א-ת]{1,3}[׳"]?|[^()]*\d+:\d+)[^()]*\)')
 EMOJI = re.compile('[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F\u200d]')
 
@@ -75,13 +75,23 @@ def unescape(s: str) -> str:
 
 
 # Only what the game reads aloud gets a recording: the people's lines (talk.ts), the guide's
-# "go there" hints (guide-kohen.ts skips any that say what to press) and the step's quote (quotes.ts).
+# hints (said without what to press), the steps' "about" (his answer to "why?") and the step's quote (quotes.ts).
 # Titles, cards, notes (c.say), action labels, sources and the menu are shown, never read.
 UI_FILES = {'scenarios.ts', 'menu.ts', 'ui.ts', 'end-screen.ts', 'index.ts', 'roles.ts'}
-SHOWN_PROPS = {'title', 'source', 'label', 'name', 'who', 'what', 'length', 'done', 'about', 'watchText'}
+SHOWN_PROPS = {'title', 'source', 'label', 'name', 'who', 'what', 'length', 'done', 'watchText'}
 SHOWN_CALLS = {'again', 'say', 'changeGarments', 'veil', 'payis'}
 TALK_CALLS = {'talk', 'ask', 'you', 'elder', 'people', 'head', 'leviim', 'kohen', 'lines'}
+# the guide says a hint without its "press E" (withoutPress in guide-kohen.ts does the same)
+PRESS_HE = re.compile(r'[,.:]?\s*ו?לחצו E(?![A-Za-z])')
+PRESS_EN = re.compile(r'[,.:]?\s*(?:\band )?\b[Pp]ress E(?![A-Za-z])')
 PRESS_WORDS = re.compile(r'\bE\b|לחצו|לחיצה')
+
+
+def without_press(t: str, lang: str) -> str:
+    if lang == 'he':
+        return re.sub(r'^כדי ', '', PRESS_HE.sub('', t).strip())
+    t = re.sub(r'^to ', '', PRESS_EN.sub('', t).strip())
+    return t[:1].upper() + t[1:]
 
 
 def enclosing_call(src: str, at: int):
@@ -140,8 +150,14 @@ def is_read(f: str, src: str, m: re.Match, he: str) -> bool:
     prop = re.search(r'(\w+)\s*:\s*$', pre)
     if prop and prop.group(1) in SHOWN_PROPS:
         return False
+    if prop and prop.group(1) == 'about':
+        # what happens in a step: the guide says it when asked why. He isn't at the korbanot people bring (k-*)
+        ids = re.findall(r"\bid: '([^']+)'", src[:m.start()])
+        return not (ids and ids[-1].startswith('k-'))
     call = enclosing_call(src, m.start())
     name, arg = call if call else ('', -1)
+    if name in {'again', 'as'} and arg == 3:
+        return True  # the step's "about"
     if name in SHOWN_CALLS or (name == 'as' and arg >= 2) or (name == 'hand' and arg == 1):
         return False
     if EMOJI.match(he):
@@ -163,14 +179,14 @@ def is_read(f: str, src: str, m: re.Match, he: str) -> bool:
         return False
     if name in TALK_CALLS or (prop and prop.group(1) in {'text', 'say', 'hello', 'bye', 'words', 'wordsSay'}):
         return True
-    # a hint: read by the guide only if it doesn't say what to press
-    return not PRESS_WORDS.search(he)
+    # a hint: the guide reads it without what to press
+    return not PRESS_WORDS.search(without_press(he, 'he'))
 
 
 def lines() -> dict:
     out = {'he': set(), 'en': set()}
     for f in sorted(glob.glob(str(ROOT / 'src' / 'scenario' / '*.ts'))):
-        src = Path(f).read_text()
+        src = Path(f).read_text(encoding='utf-8')
         if f.endswith('quotes.ts'):
             for m in re.finditer(r'say: ("(?:\\.|[^"\\])*"), en: ("(?:\\.|[^"\\])*")', src):
                 out['he'].add(json.loads(m.group(1)))
@@ -181,6 +197,8 @@ def lines() -> dict:
             en = unescape(m.group(3) if m.group(3) is not None else m.group(4))
             if '${' in he or not re.search('[א-ת]', he) or not is_read(f, src, m, he):
                 continue
+            if PRESS_HE.search(he):
+                he, en = without_press(he, 'he'), without_press(en, 'en')
             out['he'].add(he)
             out['en'].add(en)
     return {l: {norm(t) for t in v if norm(t)} for l, v in out.items()}
