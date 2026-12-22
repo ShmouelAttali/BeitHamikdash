@@ -1,4 +1,4 @@
-// Make Blender's menorah small enough to download: node scripts/pack-menorah.mjs in.glb out.glb
+// Make the vessels from Blender (menorah.py, tools.py) small enough to download: node scripts/pack-metal.mjs in.glb out.glb [largest colour texture]
 // (needs: npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp)
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -10,7 +10,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const doc = await io.read(process.argv[2]);
 await doc.transform(
   weld(),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 80, slots: /^(?!normal)/ }),
+  textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 80, resize: process.argv[4] ? [Number(process.argv[4]), Number(process.argv[4])] : undefined, slots: /^(?!normal)/ }),
   textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 90, slots: /^normal/ }),
   meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
 );
