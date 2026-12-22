@@ -254,28 +254,16 @@ export class LeviimMusic {
   }
 
   /**
-   * Get the songs ready in the background, so they start at once: today's
-   * recording is downloaded and decoded; the other days' files are only
-   * downloaded into the browser cache (a decoded song takes tens of MB).
-   * Call after the simulator has started.
+   * Get the day's recording (if it has one) ready in the background, so the song starts at once.
+   * Only that day's: each is 1.5-2 MB. Another day's is downloaded when it is played.
    */
   async preload(): Promise<void> {
-    const today = this.day;
-    const rec = RECORDINGS[today];
-    if (rec) {
-      try {
-        await this.loadRecording(rec);
-      } catch {
-        /* it will be tried again when the song is played */
-      }
-    }
-    for (const [d, r] of Object.entries(RECORDINGS)) {
-      if (!r || Number(d) === today) continue;
-      try {
-        await (await fetch(`${import.meta.env.BASE_URL}shir/${r.file}`)).blob();
-      } catch {
-        /* never mind */
-      }
+    const rec = this.recording();
+    if (!rec || !this.useRecording) return;
+    try {
+      await this.loadRecording(rec);
+    } catch {
+      /* it will be tried again when the song is played */
     }
   }
 
