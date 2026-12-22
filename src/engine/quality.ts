@@ -45,6 +45,9 @@ export class AdaptiveResolution {
   private samples: number[] = [];
   private scale = 1;
   private cooldown = 0;
+  /** The highest scale to try: lowered once a step up turned out too slow, so it doesn't go up and down forever. */
+  private ceiling = 1;
+  private raised = false;
 
   constructor(private onScale: (scale: number) => void) {}
 
@@ -58,8 +61,15 @@ export class AdaptiveResolution {
     const avg = this.samples.reduce((a, b) => a + b, 0) / this.samples.length;
     this.samples = [];
     let next = this.scale;
-    if (avg > 1 / 40 && this.scale > 0.5) next = Math.max(0.5, this.scale - 0.15);
-    else if (avg < 1 / 58 && this.scale < 1) next = Math.min(1, this.scale + 0.1);
+    if (avg > 1 / 40 && this.scale > 0.5) {
+      // too slow right after a step up: go back to where it ran well, and stay there
+      if (this.raised) this.ceiling = Math.max(0.5, this.scale - 0.1);
+      next = this.raised ? this.ceiling : Math.max(0.5, this.scale - 0.15);
+      this.raised = false;
+    } else if (avg < 1 / 58 && this.scale < this.ceiling) {
+      next = Math.min(this.ceiling, this.scale + 0.1);
+      this.raised = true;
+    } else this.raised = false; // this scale holds up
     if (next !== this.scale) {
       this.scale = next;
       this.cooldown = 2;
@@ -69,6 +79,9 @@ export class AdaptiveResolution {
 
   reset(): void {
     this.scale = 1;
+    this.ceiling = 1;
+    this.raised = false;
+    this.cooldown = 0;
     this.samples = [];
   }
 }
