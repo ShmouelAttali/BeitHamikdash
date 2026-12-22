@@ -29,6 +29,10 @@ const ENV_SKY_TURBIDITY = 10;
 const ENV_SKY_RAYLEIGH = 0.5;
 /** Half-width of the shadow box around the player, in amot (tall walls at a low sun need it wide). */
 const SHADOW_SPAN = 160;
+/** The shadows are redrawn once in this many frames (what stands still looks the same either way). */
+const SHADOW_EVERY = 2;
+/** A move of the shadow box larger than this (in amot) in one go redraws the shadows at once. */
+const SHADOW_JUMP = 4;
 /** Face size of the environment map. */
 const ENV_SIZE = 256;
 
@@ -83,6 +87,7 @@ export class Stage {
     this.sun.shadow.normalBias = 0.04;
     // PCFShadowMap samples a disk of this many texels: soft edges (PCFSoftShadowMap is gone in r187)
     this.sun.shadow.radius = 3;
+    this.sun.shadow.autoUpdate = false; // refreshShadows decides when
     this.scene.add(this.sun, this.sun.target);
 
     this.pmrem = new PMREMGenerator(this.renderer);
@@ -202,6 +207,29 @@ export class Stage {
     this.sun.position.set(cx + this.sunDir.x * 500, this.sunDir.y * 500, cz + this.sunDir.z * 500);
   }
 
+  /** One in how many frames redraws the shadows (1 = every frame). */
+  shadowEvery = SHADOW_EVERY;
+  private shadowAge = 0;
+  private readonly shadowCentre = new Vector3(Infinity, 0, 0);
+
+  /**
+   * Redrawing the shadow map means drawing the whole Temple once more, so it isn't done every
+   * frame. Between redraws three keeps the map together with the matrix it was drawn with, so
+   * the shadows stay in place while the player walks. With no sunlight nothing is redrawn.
+   */
+  private refreshShadows(): void {
+    const { shadow, target, intensity } = this.sun;
+    this.shadowAge++;
+    if (shadow.map) {
+      if (intensity <= 0) return;
+      const jumped = target.position.distanceToSquared(this.shadowCentre) > SHADOW_JUMP ** 2;
+      if (this.shadowAge < this.shadowEvery && !jumped) return;
+    }
+    this.shadowAge = 0;
+    this.shadowCentre.copy(target.position);
+    shadow.needsUpdate = true;
+  }
+
   /** In VR: the camera inside the player's rig that the headset drives (src/engine/xr.ts). */
   xrCamera: PerspectiveCamera | null = null;
   /** In VR: called around each render (true before, false after), to adjust for the rig's scale. */
@@ -218,6 +246,7 @@ export class Stage {
   }
 
   render(): void {
+    this.refreshShadows();
     if (this.xrCamera && this.renderer.xr.isPresenting) {
       this.xrRender?.(true);
       this.renderer.render(this.scene, this.xrCamera);
