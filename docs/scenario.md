@@ -44,7 +44,12 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 
 - `talk.ts`: the speech bubble. `ctx.talk(line)` says a line (read aloud, goes on by itself or at a click / Enter), `ctx.ask(line, answers)` asks and waits for a button (or 1, 2, 3; Esc picks the last). While it asks, the mouse is let go (`.talk.ask` in free-cursor.ts).
 - `korbanot-day.ts`: eleven people wait in Ezrat Yisrael, one for each kind of korban of one person (olah, chatat, asham, shelamim, todah, bechor, ma'aser, olat ha'of, oleh veyored, minchah, and a nazir with his three). Talk to one and his korban steps (`k-*` in more-steps.ts) are played inside `lm-korbanot` (`ctx.part(step)`; the card shows the korban, Skip skips only it). He walks his animal to where it is slaughtered, leans his hands on its head and says the vidui or words of praise (Rambam, Ma'aseh HaKorbanot 3:14–15); no semichah for birds, a minchah, a bechor or ma'aser (Menachot 9:7). Then he thanks you and goes home. Who is done is kept in `localStorage['day-korbanot']` until the next `lm-wake`. The memuneh sends you on to Bein HaArbayim.
-- `guide-kohen.ts`: an older Kohen waits beside the next spot while it is more than 12 amot away and waves you over; close up he is gone.
+- `guide-kohen.ts`: Elazar, an older Kohen, goes with you and helps (on erev Pesach, Yehudah the head of the chaburah).
+  - He walks ahead to the next place, waits (and beckons) when you fall behind, and stands beside it. He moves with the player's own physics, so he goes round corners and up steps. Where there is no straight way he stays with you and points. He never stands where someone else does.
+  - Ask him: look at him and press E, or H, or the button on the step card. "Where" (he points and leads), "what now" (the hint), "why" (the step's `about`, with its source).
+  - By himself: he says each new "go there" hint, calls you back if you go away from an open way, comes to help after 25 seconds by the thing, and has a good word after every other step. He says who he is at the start and takes his leave at the end, before the end screen.
+  - He doesn't say "press E": the bubble shows it, and the recording is of the hint without it (`withoutPress`, and `without_press` in build_voice.py; keep the two the same).
+  - Not with you: in the Heichal, at the korbanot people bring, at Birkat Kohanim.
 - A step's script can't run on into the next step: every wait of a step that was skipped throws `Skip` (`runCtx` per step).
 
 ## Where things come from
