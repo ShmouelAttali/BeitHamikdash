@@ -600,7 +600,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     const kohen = person('kohen', at.x + 1.2, at.z + 2.4, -90, 300 + n);
     kohen.faceTowards(at.x, at.z);
     kohen.holdUp();
-    const kiton = kuzModel();
+    const kiton = kuzModel(false);
     kiton.scale.setScalar(1.3);
     life.scene.add(kiton);
     kohen.held = kiton;

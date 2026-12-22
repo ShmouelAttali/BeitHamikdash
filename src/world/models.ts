@@ -44,6 +44,11 @@ export const MODELS = {
   'yisrael-old-lod': { height: 2.9, yaw: Math.PI / 2 },
   'yisrael-boy-lod': { height: 2.75, yaw: Math.PI / 2 },
   menorah: { height: 3, yaw: 0, asBuilt: true }, // made in Blender in amot, already in its place (scripts/menorah.py)
+  // the vessels the player holds, the same way (scripts/tools.py)
+  kuz: { height: 0.47, yaw: 0, asBuilt: true },
+  kaf: { height: 0.13, yaw: 0, asBuilt: true },
+  mizrak: { height: 0.21, yaw: 0, asBuilt: true },
+  chatzotzrah: { height: 0.26, yaw: 0, asBuilt: true },
   kohen: { height: 3.05, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
   par: { height: 2.9, yaw: Math.PI / 2 }, // a young bull, ~1.3 m at the shoulder (rigged, faces +Z in the file): the Kohen Gadol's par on Yom Kippur
   seir: { height: 2, yaw: Math.PI / 2 }, // a he-goat, ~0.8 m at the shoulder (rigged, faces +Z): the goats of Yom Kippur
