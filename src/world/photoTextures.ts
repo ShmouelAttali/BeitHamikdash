@@ -1,4 +1,5 @@
 import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from 'three';
+import { retry } from '../engine/retry';
 import type { PbrSet } from './textures';
 
 /**
@@ -22,15 +23,16 @@ export type Photo = PbrSet & { size: number };
 
 const cache = new Map<PhotoName, Photo>();
 
-/** Load every photo texture. Resolves even if some fail (the procedural ones are used instead). */
-export async function loadPhotos(onProgress?: (done: number, total: number) => void): Promise<void> {
+/** Load every photo texture. Resolves even if some fail (the procedural ones are used instead), with how many did. */
+export async function loadPhotos(onProgress?: (done: number, total: number) => void): Promise<number> {
   const loader = new TextureLoader();
   const base = `${import.meta.env.BASE_URL}textures/`;
   const names = Object.keys(PHOTOS) as PhotoName[];
   const total = names.length * 3;
   let done = 0;
+  let failed = 0;
   const load = (file: string, srgb: boolean) =>
-    loader.loadAsync(base + file).then((t: Texture) => {
+    retry(() => loader.loadAsync(base + file)).then((t: Texture) => {
       t.wrapS = t.wrapT = RepeatWrapping;
       if (srgb) t.colorSpace = SRGBColorSpace;
       t.anisotropy = 8;
@@ -47,10 +49,12 @@ export async function loadPhotos(onProgress?: (done: number, total: number) => v
         ]);
         cache.set(n, { map, normalMap, roughnessMap, size: PHOTOS[n].size });
       } catch (e) {
+        failed++;
         console.warn(`texture ${n} failed to load`, e);
       }
     }),
   );
+  return failed;
 }
 
 /** A loaded photo texture, or undefined (then use the procedural fallback). */
