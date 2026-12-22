@@ -34,7 +34,7 @@ import { buildLishkot } from './world/lishkot';
 import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { shadeUlam } from './world/ulamShade';
 import { loadPhotos } from './world/photoTextures';
-import { loadDone, loadFailed, loadGate, loadProgress, loadStep } from './ui/loading';
+import { loadBroke, loadDone, loadFailed, loadGate, loadProgress, loadStep } from './ui/loading';
 import { Intro } from './ui/intro';
 import { buildIntroCrowd } from './ui/intro-crowd';
 import { addPauseMenu, setFrozen } from './ui/pause-menu';
@@ -178,15 +178,22 @@ document.addEventListener('visibilitychange', () => {
   else if (pause.mode() === 'play' || intro?.active) life.audio.setPaused(false);
 });
 
+/** The game does without a few missing files (it has simple stand-ins), but not without more than this. */
+const MISSING_OK = 3;
 // Build the world on the next frame so the title screen paints first.
-requestAnimationFrame(async () => {
+const build = async () => {
   // The loading screen shows each step; the heavy building steps wait a frame so the bar can move.
   loadProgress('textures', 0);
-  await Promise.all([
-    loadPhotos((done, total) => loadProgress('textures', done / total)).then(() => loadProgress('textures', 1)),
-    loadModels((f) => loadProgress('models', f)).then(() => loadProgress('models', 1)),
+  const arrived = (step: 'textures' | 'models') => (missing: number) => {
+    loadProgress(step, 1);
+    return missing;
+  };
+  const [photosMissing, modelsMissing] = await Promise.all([
+    loadPhotos((done, total) => loadProgress('textures', done / total)).then(arrived('textures')),
+    loadModels((f) => loadProgress('models', f)).then(arrived('models')),
     intro?.load(),
   ]);
+  if (photosMissing + modelsMissing > MISSING_OK) return loadBroke(true);
   await loadStep('temple');
   const site = buildSite({ low: stage.tier === 'low' });
   const temple = buildTemple();
@@ -387,6 +394,12 @@ requestAnimationFrame(async () => {
       frames = 0;
       acc = 0;
     }
+  });
+};
+requestAnimationFrame(() => {
+  build().catch((e) => {
+    console.error(e);
+    loadBroke(false);
   });
 });
 

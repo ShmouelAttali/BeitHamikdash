@@ -28,7 +28,64 @@
       #loading .fill { height: 100%; width: 0; background: linear-gradient(90deg, #b8862e, #f3d27a); border-radius: inherit; transition: width .25s ease; }
       #loading .status { font-size: clamp(15px, 2.4vw, 19px); opacity: .85; min-height: 1.4em; }
       #loading .pct { font-variant-numeric: tabular-nums; opacity: .7; font-size: 14px; }
+      #loading .problem { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 460px; font-size: clamp(16px, 2.6vw, 20px); line-height: 1.5; text-wrap: balance; }
+      #loading .retry {
+        padding: 13px 36px; border: none; border-radius: 999px; cursor: pointer; font-family: inherit; font-weight: 700; font-size: clamp(17px, 2.6vw, 21px); line-height: 1;
+        background: linear-gradient(180deg, #f3d27a, #c9922f); color: #2a1c0c; box-shadow: 0 6px 24px rgba(0,0,0,.45);
+      }
     </style>
+    <script>
+      // When loading goes wrong: say so, with a "try again" button. It is here and not in the game's code,
+      // because that code may be the very thing that didn't arrive. (src/ui/loading.ts uses it too.)
+      (function () {
+        var T = {
+          failed: ['הטעינה לא הצליחה. בדקו את החיבור לאינטרנט ונסו שוב.', 'Loading failed. Check your internet connection and try again.'],
+          broken: ['משהו השתבש בטעינה. נסו שוב.', 'Something went wrong while loading. Please try again.'],
+          slow: ['הטעינה נמשכת יותר מהרגיל. אפשר לחכות עוד קצת, או לנסות שוב.', 'Loading is taking longer than usual. You can wait a little more, or try again.'],
+        };
+        var final = false;
+        /** kind: a key of T, or null to take a "slow" notice away. text: a message to show instead, with no button. */
+        window.loadProblem = function (kind, text) {
+          var root = document.getElementById('loading');
+          if (!root) {
+            if (document.readyState === 'loading') addEventListener('DOMContentLoaded', function () { window.loadProblem(kind, text); });
+            return;
+          }
+          if (final) return;
+          var old = root.querySelector('.problem');
+          if (old) old.remove();
+          if (!kind && !text) return;
+          var en = localStorage.getItem('lang') === 'en';
+          var box = document.createElement('div');
+          box.className = 'problem';
+          box.setAttribute('role', 'alert');
+          var p = document.createElement('div');
+          p.textContent = text || T[kind][en ? 1 : 0];
+          box.appendChild(p);
+          if (!text) {
+            var b = document.createElement('button');
+            b.className = 'retry';
+            b.type = 'button';
+            b.textContent = en ? '↻ Try again' : '↻ נסו שוב';
+            b.onclick = function () { location.reload(); };
+            box.appendChild(b);
+          }
+          if (kind !== 'slow') {
+            final = true;
+            root.querySelectorAll('.bar, .status, .pct, .enter').forEach(function (e) { e.remove(); });
+          }
+          root.appendChild(box);
+        };
+        // Until the game's code runs (it sets loadStarted): its file didn't arrive, it broke, or it is very slow.
+        addEventListener('error', function (e) {
+          if (window.loadStarted) return;
+          var t = e.target;
+          if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) window.loadProblem('failed');
+          else if (e.filename && e.filename.indexOf(location.origin) === 0) window.loadProblem('broken');
+        }, true);
+        setTimeout(function () { if (!window.loadStarted) window.loadProblem('slow'); }, 25000);
+      })();
+    </script>
   </head>
   <body>
     <div id="loading" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">

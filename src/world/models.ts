@@ -1,6 +1,7 @@
 import { AnimationClip as Clip, AnimationMixer, Box3, Group, LoopRepeat, Matrix4, Mesh, MeshStandardMaterial, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack, type AnimationClip, type AnimationAction, type Bone, type KeyframeTrack, type Object3D } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { retry } from '../engine/retry';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 /**
@@ -53,8 +54,12 @@ export type ModelName = keyof typeof MODELS;
 /** Each loaded model: turned to face +X, centred, standing on y=0, at its file's own scale. */
 const loaded = new Map<ModelName, { obj: Object3D; size: Vector3; clips: AnimationClip[]; skinned: boolean }>();
 
-/** Load every model that exists. Missing or broken files are skipped (callers fall back to code-built ones). */
-export async function loadModels(onProgress?: (fraction: number) => void): Promise<void> {
+/**
+ * Load every model that exists. Missing or broken files are skipped (callers fall back to code-built ones).
+ * Resolves with how many files are there but didn't arrive.
+ */
+export async function loadModels(onProgress?: (fraction: number) => void): Promise<number> {
+  let failed = 0;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const base = `${import.meta.env.BASE_URL}models/`;
   const names = Object.keys(MODELS) as ModelName[];
@@ -80,19 +85,24 @@ export async function loadModels(onProgress?: (fraction: number) => void): Promi
   await Promise.all([
     ...names.map(async (name) => {
       try {
-        const res = await fetch(base + name + '.glb', { method: 'HEAD' });
+        const res = await retry(async () => {
+          const r = await fetch(base + name + '.glb', { method: 'HEAD' });
+          if (r.status >= 500) throw new Error(`${name}: ${r.status}`);
+          return r;
+        });
         if (!res.ok || !(res.headers.get('content-type') ?? '').match(/gltf|octet|binary/)) return;
         bytes.get(name)!.size = Number(res.headers.get('content-length')) || 1;
         report();
-        const gltf = await loader.loadAsync(base + name + '.glb', (e) => {
+        const gltf = await retry(() => loader.loadAsync(base + name + '.glb', (e) => {
           const b = bytes.get(name)!;
           if (e.total && b.size <= 1) b.size = e.total;
           b.got = Math.min(e.loaded, b.size);
           report();
-        });
+        }));
         const spec: { yaw: number; tint?: number } = MODELS[name];
         loaded.set(name, { ...normalise(gltf.scene, spec.yaw, spec.tint, gltf.animations.length > 0), clips: gltf.animations, skinned: hasSkin(gltf.scene) });
       } catch (e) {
+        failed++;
         console.warn(`model ${name} not loaded`, e);
       } finally {
         finish(name);
@@ -100,6 +110,7 @@ export async function loadModels(onProgress?: (fraction: number) => void): Promi
     }),
     loadPeopleClips(base),
   ]);
+  return failed;
 }
 
 /**
@@ -116,7 +127,7 @@ interface Motions {
 let motions: Motions | null = null;
 async function loadPeopleClips(base: string): Promise<void> {
   try {
-    const res = await fetch(base + 'people-motions.json');
+    const res = await retry(() => fetch(base + 'people-motions.json'));
     if (res.ok) motions = (await res.json()) as Motions;
   } catch (e) {
     console.warn('people motions not loaded', e);

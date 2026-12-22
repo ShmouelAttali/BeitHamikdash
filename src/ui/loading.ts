@@ -15,6 +15,31 @@ const STEPS = {
 } as const;
 export type LoadStep = keyof typeof STEPS;
 
+declare global {
+  interface Window {
+    /** In index.html, so it works even when this code doesn't arrive: a message on the loading screen, with "try again". */
+    loadProblem?: (kind: 'failed' | 'broken' | 'slow' | null, text?: string) => void;
+    /** The game's code has arrived and runs. */
+    loadStarted?: boolean;
+  }
+}
+
+/** With no news from the downloads for this long, offer to try again (they go on meanwhile). */
+const STALL_MS = 25000;
+let stall = 0;
+let slow = false;
+/** Something arrived (or, with `last`, the downloads are over). */
+function moving(last = false): void {
+  clearTimeout(stall);
+  if (slow) window.loadProblem?.(null);
+  slow = false;
+  if (last) return;
+  stall = window.setTimeout(() => {
+    slow = true;
+    window.loadProblem?.('slow');
+  }, STALL_MS);
+}
+
 const TOTAL = Object.values(STEPS).reduce((a, s) => a + s.w, 0);
 const frac: Record<LoadStep, number> = { textures: 0, models: 0, temple: 0, vessels: 0, people: 0, ready: 0 };
 
@@ -36,6 +61,11 @@ function paint(label?: LoadStep): void {
 
 /** Report how far a step has come (0..1) and show its name. */
 export function loadProgress(step: LoadStep, f: number): void {
+  if (!window.loadStarted) {
+    window.loadStarted = true;
+    slow = true; // index.html may have shown its own "slow" notice
+  }
+  if (step === 'textures' || step === 'models') moving();
   frac[step] = Math.min(1, Math.max(0, f));
   // textures and models download together: name the one still furthest behind
   if (step === 'textures' || step === 'models') step = frac.textures < 1 && frac.textures <= frac.models ? 'textures' : 'models';
@@ -44,6 +74,7 @@ export function loadProgress(step: LoadStep, f: number): void {
 
 /** Show that a step has started (the bar holds until it is done). */
 export function loadStep(step: LoadStep): Promise<void> {
+  moving(true); // from here on it builds, and downloads nothing
   paint(step);
   return nextPaint();
 }
@@ -100,10 +131,14 @@ export function loadDone(): void {
   }, 250);
 }
 
-/** Show a message on the loading screen instead of the bar (e.g. no WebGL2). */
+/** Show a message on the loading screen instead of the bar, where trying again won't help (e.g. no WebGL2). */
 export function loadFailed(message: string): void {
-  if (!root) return;
-  root.querySelector('.bar')?.remove();
-  pct?.remove();
-  if (status) status.textContent = message;
+  window.loadStarted = true;
+  window.loadProblem?.(null, message);
+}
+
+/** Loading can't go on: say so, with a "try again" button. `net`: files didn't arrive (else the game itself broke). */
+export function loadBroke(net: boolean): void {
+  moving(true);
+  window.loadProblem?.(net ? 'failed' : 'broken');
 }
