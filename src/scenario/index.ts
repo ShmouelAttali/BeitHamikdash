@@ -179,6 +179,8 @@ export function setupScenarios(
     stats = (k > 0 && loadStats(id)) || { id, played: [], seconds: 0 };
     saveStats();
     if (sc.day && life.music) life.music.day = sc.day();
+    // the Levi'im sing the day's song at the haktarah: download it now, long before it is needed
+    if (steps.slice(k).some((s) => s === 'haktarah' || s === 'ba-haktarah')) window.setTimeout(() => void life.music?.preload(), 1500);
     // where it starts: its own place at the beginning (before the first step looks round), or where the step played is done
     const at = k === 0 && sc.startAt ? world.points[sc.startAt] : null;
     if (at) player.setPose(at.x, at.z, at.yaw);

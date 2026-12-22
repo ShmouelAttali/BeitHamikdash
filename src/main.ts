@@ -340,8 +340,6 @@ requestAnimationFrame(async () => {
   if (intro && life.audio.ctx.state !== 'running') await loadGate(() => life.audio.unlock());
   loadDone();
   intro?.begin();
-  // The Levi'im's recorded songs download in the background, so they start at once.
-  window.setTimeout(() => void life.music?.preload(), 1500);
 
   const timer = new Timer();
   let frames = 0;
