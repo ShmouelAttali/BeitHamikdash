@@ -1,5 +1,6 @@
 import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from 'three';
 import { retry } from '../engine/retry';
+import { PHOTO_REPEAT_Y } from './stoneShader';
 import type { PbrSet } from './textures';
 
 /**
@@ -11,7 +12,7 @@ import type { PbrSet } from './textures';
 export const PHOTOS = {
   marble_01: { size: (1500 / 480) * 2 }, // limestone slabs, Azara paving
   rock_tile_floor: { size: (1960 / 480) * 1.5 }, // Har HaBayit and Ezrat Nashim paving
-  large_sandstone_blocks: { size: (3000 / 480) * 2 }, // walls
+  sandstone_courses: { size: (3000 / 480) * 2 }, // walls
   dry_ground_rocks: { size: (4000 / 480) * 6 }, // hills (large, so distant tiling doesn't show)
   castle_wall_varriation: { size: (2000 / 480) * 1.5 }, // whole stones, whitewashed: Mizbeach
   rough_wood: { size: 500 / 480 }, // firewood
@@ -34,6 +35,7 @@ export async function loadPhotos(onProgress?: (done: number, total: number) => v
   const load = (file: string, srgb: boolean) =>
     retry(() => loader.loadAsync(base + file)).then((t: Texture) => {
       t.wrapS = t.wrapT = RepeatWrapping;
+      if (file.startsWith('sandstone_courses')) t.repeat.y = PHOTO_REPEAT_Y; // wider than it is high
       if (srgb) t.colorSpace = SRGBColorSpace;
       t.anisotropy = 8;
       onProgress?.(++done, total);

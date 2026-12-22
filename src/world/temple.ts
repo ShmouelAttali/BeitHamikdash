@@ -3,6 +3,7 @@ import { Builder } from './builder';
 import { AZARA, BIG_LISHKOT, CHEIL, DUCHAN, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, LISHKOT, PLACEMENT } from './measurements';
 import { ashlarTexture, clonePbr, kiyorTexture, marbleTexture, pavingTexture, templeCoursesTexture, type PbrSet } from './textures';
 import { ExtrudeGeometry, Shape } from 'three';
+import { weatherStone } from './stoneShader';
 import { photo } from './photoTextures';
 
 export interface Temple {
@@ -97,49 +98,35 @@ export function gateDoors(
   return g;
 }
 
-/** Texture coordinates from world position rather than each box's own centre, so courses line up. */
-function worldUV(m: Mesh, tile: number): void {
-  const g = m.geometry;
-  const pos = g.getAttribute('position');
-  const nor = g.getAttribute('normal');
-  const uv = g.getAttribute('uv');
-  const c = m.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) + c.x;
-    const y = pos.getY(i) + c.y;
-    const z = pos.getZ(i) + c.z;
-    if (Math.abs(nor.getX(i)) > 0.5) uv.setXY(i, z / tile, y / tile);
-    else if (Math.abs(nor.getY(i)) > 0.5) uv.setXY(i, x / tile, z / tile);
-    else uv.setXY(i, x / tile, y / tile);
-  }
-  uv.needsUpdate = true;
-}
-
 export function buildTemple(): Temple {
   const b = new Builder('temple');
 
   // --- materials (texture tile sizes in amot) ---
   // photo textures when loaded, procedural ones otherwise
-  const wallPhoto = photo('large_sandstone_blocks');
+  const wallPhoto = photo('sandstone_courses');
   const stone = wallPhoto ? pbrMat(wallPhoto) : pbrMat(ashlarTexture());
   const STONE_TILE = wallPhoto?.size ?? 24;
+  weatherStone(stone, { courses: wallPhoto ? 'photo' : 6, streaks: 0.18 });
   const floorPhoto = photo('marble_01');
   const floor = floorPhoto ? pbrMat(floorPhoto, { roughness: 1 }) : pbrMat(pavingTexture());
   const FLOOR_TILE = floorPhoto?.size ?? 14;
+  weatherStone(floor, { patches: 0.3 });
   const enPhoto = photo('rock_tile_floor');
   const enFloor = enPhoto ? pbrMat(enPhoto) : floor;
   const EN_TILE = enPhoto?.size ?? FLOOR_TILE;
+  if (enPhoto) weatherStone(enFloor, { patches: 0.3 });
   const m = clonePbr(marbleTexture());
   const marble = new MeshPhysicalMaterial({
-    map: m.map, roughnessMap: m.roughnessMap, normalMap: m.normalMap, clearcoat: 0.35, clearcoatRoughness: 0.35,
+    color: 0xfff5e6, map: m.map, roughnessMap: m.roughnessMap, normalMap: m.normalMap, clearcoat: 0.35, clearcoatRoughness: 0.35,
   });
   const MARBLE_TILE = 30;
   // the Heichal's own walls: white and blue-grey marble, a course out and a course in (Bava Batra 4a)
   const hc = clonePbr(templeCoursesTexture());
   const hstone = new MeshPhysicalMaterial({
-    map: hc.map, roughnessMap: hc.roughnessMap, normalMap: hc.normalMap, clearcoat: 0.2, clearcoatRoughness: 0.45,
+    color: 0xfff5e6, map: hc.map, roughnessMap: hc.roughnessMap, normalMap: hc.normalMap, clearcoat: 0.2, clearcoatRoughness: 0.45,
   });
   const HTILE = 16; // 8 courses of 2 amot
+  weatherStone(hstone, { courses: 8, patches: 0.25, streaks: 0.06 });
   const bronze = new MeshStandardMaterial({ color: 0xb98a52, metalness: 1, roughness: 0.38 });
   const soregMat = new MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.8 });
   // the gates were changed to gold, except Nikanor's, whose bronze shone like gold (Middot 2:3)
@@ -531,7 +518,7 @@ export function buildTemple(): Temple {
   // Ulam's front has its ledges (rovdin) instead.
   {
     const k = kiyorTexture();
-    for (const tex of [k.map, k.roughnessMap, k.normalMap]) tex.offset.y = 0.25; // a band's local v runs -0.25..0.25
+    // the bands sit on whole amot, so each shows exactly one of the texture's two bands
     const kiyorMat = new MeshPhysicalMaterial({ map: k.map, roughnessMap: k.roughnessMap, normalMap: k.normalMap, clearcoat: 0.3, clearcoatRoughness: 0.4 });
     const p = 0.45; // how far it stands out from the wall
     for (const y of [fl + 40, fl + 85]) {
@@ -675,11 +662,6 @@ export function buildTemple(): Temple {
     ENW, ENE, soreg: { x0: sx0, x1: sx1, z0: sz0, z1: sz1 },
     wallT: t, gazitX, mokedX,
   };
-
-  // the Heichal's courses line up from box to box, so the waves run unbroken round the building
-  b.group.traverse((o) => {
-    if ((o as Mesh).isMesh && (o as Mesh).material === hstone) worldUV(o as Mesh, HTILE);
-  });
 
   return {
     layout,

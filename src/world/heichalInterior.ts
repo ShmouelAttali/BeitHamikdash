@@ -16,7 +16,7 @@ import type { Layout } from './temple';
  * indirect light down with a black ambient-occlusion map, which three.js applies to indirect
  * light only. Direct light, such as the Menorah's flames, still lights the room in full.
  */
-const INDOOR = 0.8; // how much of the sky/bounce light is taken away indoors
+const INDOOR = 0.62; // how much of the sky/bounce light is taken away indoors
 
 let blackAo: DataTexture | null = null;
 function aoTexture(): DataTexture {
@@ -130,7 +130,7 @@ function goldPanelTextures(): { map: CanvasTexture; bump: CanvasTexture } {
 }
 
 export function buildHeichalInterior(L: Layout): Builder {
-  const b = new Builder('heichal-interior');
+  const b = new Builder('heichal-interior', true);
   const fl = L.heichalFloor;
   const ceil = fl + H.hallHeight;
   const zN = L.C - L.innerHalf;

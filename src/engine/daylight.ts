@@ -3,6 +3,9 @@ import type { Stage } from './stage';
 
 /** Seconds between rebuilds of the reflections while the sun moves. */
 const ENV_EVERY = 0.25;
+/** At night: the exposure, and the strength of the light from the sky. */
+const NIGHT_EXPOSURE = 1.6;
+const NIGHT_ENV = 0.3;
 
 /**
  * Time of day: moves the sun (and with it the sky, the light, the fog and the
@@ -85,16 +88,20 @@ export class Daylight {
     const day = MathUtils.smoothstep(skyE, -3, 14); // 0 at night, 1 by mid-morning
     const lit = MathUtils.smoothstep(e, -1, 9); // the sun's own light
     const warm = 1 - MathUtils.smoothstep(e, 2, 30); // low sun is orange
-    s.sun.intensity = b.sun * lit;
+    // the exposure is still high at dawn, so the low sun is weaker or it would burn the walls white
+    s.sun.intensity = b.sun * lit * MathUtils.lerp(0.5, 1, MathUtils.smoothstep(e, 3, 24));
     s.sun.color.copy(b.sunColor).lerp(new Color(0xff9a52), warm * 0.8);
-    s.renderer.toneMappingExposure = b.exposure * (1 + 2.2 * (1 - day));
+    s.renderer.toneMappingExposure = MathUtils.lerp(NIGHT_EXPOSURE, b.exposure, day);
     if (this.hemi) {
       this.hemi.intensity = b.hemi * day + 1.1 * (1 - day); // moonlight and torches
       this.hemi.color.copy(new Color(0x8a9ccc)).lerp(b.hemiSky, day);
       this.hemi.groundColor.copy(new Color(0x5a4a38)).lerp(b.hemiGround, day);
     }
     s.aimSun(skyE, this.az, e > 0.5); // the sky and the shadows, every frame
-    s.scene.environmentIntensity = b.env * (0.6 + 0.4 * day);
+    // Around sunrise and sunset the sky's glow by the sun lit every wall facing it plain white;
+    // with less of it, the sun's own golden light is what shows.
+    const glow = MathUtils.smoothstep(e, -6, 1) * (1 - MathUtils.smoothstep(e, 10, 26));
+    s.scene.environmentIntensity = MathUtils.lerp(NIGHT_ENV, b.env, day) * (1 - 0.55 * glow);
     (s.scene.fog as Fog).color.copy(new Color(0x232a40)).lerp(b.fog, day).lerp(new Color(0xd89a70), warm * day * 0.35);
     if (env) {
       this.sinceEnv = 0;

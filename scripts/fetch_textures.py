@@ -17,12 +17,15 @@ OUT = 'public/textures'
 TEXTURES = {
     'marble_01': ('2k', None),               # limestone slabs: Azara paving
     'rock_tile_floor': ('1k', 'warmstone'),    # Har HaBayit / Ezrat Nashim paving
-    'large_sandstone_blocks': ('2k', 'limestone'),  # court walls, retaining walls
+    'large_sandstone_blocks': ('2k', 'limestone'),  # court walls (cropped, see CROP)
     'dry_ground_rocks': ('1k', None),        # hillsides
     'castle_wall_varriation': ('1k', 'whitewash'),  # whole stones, whitewashed: Mizbeach and kevesh
     'rough_wood': ('1k', None),              # wood of the ma'arachah
     'japanese_cedar_planks': ('1k', None),   # cedar beams and doors
 }
+# Only the four plain courses between the photo's cornices, saved under another name. The
+# places of the joints between the stones are written in src/world/stoneShader.ts.
+CROP = {'large_sandstone_blocks': ('sandstone_courses', (0, 410, 2048, 1665))}
 MAPS = {'diff': 'Diffuse', 'nor': 'nor_gl', 'rough': 'Rough'}
 
 
@@ -58,8 +61,11 @@ def main() -> None:
                 img = adjust(img, mode)
             if short == 'rough':
                 img = img.convert('L')
+            out, box = CROP.get(name, (name, None))
+            if box:
+                img = img.crop(box)
             q = {'diff': 82, 'nor': 88, 'rough': 75}[short]
-            path = f'{OUT}/{name}_{short}.webp'
+            path = f'{OUT}/{out}_{short}.webp'
             img.save(path, 'WEBP', quality=q, method=6)
             print(path, file=sys.stderr)
 

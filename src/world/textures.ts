@@ -258,11 +258,10 @@ export function marbleTexture(size = 1024): PbrSet {
   };
 }
 
-/** Same images, own repeat settings (for world-unit UVs use repeat 1). */
+/** Same images, with settings of their own (the repeat stays as it was). */
 export function clonePbr(set: PbrSet): PbrSet {
   const c = (t: Texture) => {
     const n = t.clone();
-    n.repeat.set(1, 1);
     n.needsUpdate = true;
     return n;
   };

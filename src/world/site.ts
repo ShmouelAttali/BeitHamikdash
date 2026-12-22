@@ -5,6 +5,7 @@ import { gateDoors } from './temple';
 import { plantOlives } from './trees';
 import { buildJerusalem, outsideCity } from './jerusalem';
 import { terrainHeight } from './terrain';
+import { weatherStone } from './stoneShader';
 import { ashlarTexture, herodianAshlarTexture, pavingTexture, terrainTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { photo, photoRepeated } from './photoTextures';
@@ -71,18 +72,18 @@ export function buildSite(o: { low?: boolean } = {}): Site {
     for (const t of [p0.map, p0.roughnessMap, p0.normalMap]) t.repeat.set(MOUNT_SIZE / tile, MOUNT_SIZE / tile);
     pave = { ...p0, size: tile };
   }
-  const floor = new Mesh(
-    new PlaneGeometry(MOUNT_SIZE, MOUNT_SIZE).rotateX(-Math.PI / 2),
-    new MeshStandardMaterial({ map: pave.map, roughnessMap: pave.roughnessMap, normalMap: pave.normalMap }),
-  );
+  const paveMat = new MeshStandardMaterial({ map: pave.map, roughnessMap: pave.roughnessMap, normalMap: pave.normalMap, color: 0xfff6ea });
+  weatherStone(paveMat, { patches: 0.3 });
+  const floor = new Mesh(new PlaneGeometry(MOUNT_SIZE, MOUNT_SIZE).rotateX(-Math.PI / 2), paveMat);
   floor.receiveShadow = true;
   group.add(floor);
 
   // --- Retaining walls (Herodian ashlar), rising above the paving, with five gates ---
-  const ash = photo('large_sandstone_blocks') ?? { ...ashlarTexture(), size: 24 };
+  const ash = photo('sandstone_courses') ?? { ...ashlarTexture(), size: 24 };
   // the outer walls: big blocks with drafted margins, as still seen in the Kotel (12 amot = 6 courses)
   const her = { ...herodianAshlarTexture(), size: 12 };
   const wallMat = new MeshStandardMaterial({ map: her.map, roughnessMap: her.roughnessMap, normalMap: her.normalMap });
+  weatherStone(wallMat, { courses: 6, patches: 0.5, streaks: 0.22 });
   const b = new Builder('har-habayit');
   group.add(b.group);
   const thick = 6;
@@ -164,8 +165,9 @@ export function buildSite(o: { low?: boolean } = {}): Site {
 
   // --- The colonnade: two rows of columns along all four walls, under one roof ---
   {
-    const colMat = new MeshStandardMaterial({ color: 0xe9e1d2, roughness: 0.6 });
+    const colMat = new MeshStandardMaterial({ color: 0xe6d9c0, roughness: 0.6 });
     const roofMat = new MeshStandardMaterial({ map: ash.map, normalMap: ash.normalMap, color: 0xf0e8da });
+    weatherStone(roofMat, { courses: photo('sandstone_courses') ? 'photo' : 6 });
     const pts: [number, number][] = [];
     const clear = (along: number, gs: { at: number }[], extra = 0) => gs.some((g) => Math.abs(along - g.at) < GATE.width / 2 + 3 + extra);
     const depth = STAV.rows[STAV.rows.length - 1];
