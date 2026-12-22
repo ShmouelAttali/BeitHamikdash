@@ -6,6 +6,7 @@ import type { Surface } from './physics/tags';
 export const EYE_HEIGHT = 3.1; // medium eye level, ~1.5 m
 const WALK_SPEED = 4; // amot per second (~2 m/s)
 const RUN_SPEED = 18; // Shift: fast, so crossing Har HaBayit isn't a wait
+const XR_RUN_SPEED = 9; // in VR, fast motion you don't make yourself is hard on the stomach
 const PLAYER_RADIUS = 0.6;
 const PLAYER_HEIGHT = 3.5; // head clears the eye level
 const LOOK_SPEED_MOUSE = 0.0022;
@@ -117,7 +118,11 @@ export class PlayerController {
     dom.addEventListener('touchcancel', (e) => this.touchEnd(e));
   }
 
+  /** Never capture the mouse (a headset's own browser: its pointer must stay free for the 🥽 button). */
+  noPointerLock = false;
+
   lockPointer(): void {
+    if (this.noPointerLock) return;
     // the browser may refuse for a moment after Esc; "click to look around" shows then
     void Promise.resolve(this.dom.requestPointerLock?.()).catch(() => {});
   }
@@ -138,6 +143,7 @@ export class PlayerController {
     this.fallStartY = null;
     this.stuckTime = 0;
     this.vel.set(0, 0);
+    this.poseJump = true;
   }
 
   /** Go back to the starting point. */
@@ -385,25 +391,38 @@ export class PlayerController {
         wantZ = (-cos * fwd - sin * side) * speed;
       }
     }
-    // Ease into and out of walking and turning, instead of starting and stopping at once.
-    const accel = 1 - Math.exp(-dt * (wantX || wantZ ? ACCEL : DECEL));
-    this.vel.x += (wantX - this.vel.x) * accel;
-    this.vel.y += (wantZ - this.vel.y) * accel;
-    if (Math.hypot(this.vel.x, this.vel.y) < 0.02 && !wantX && !wantZ) this.vel.set(0, 0);
     const ta = 1 - Math.exp(-dt * 8);
     this.turn.x += (turnX - this.turn.x) * ta;
     this.turn.y += (turnY - this.turn.y) * ta;
     if (this.turn.x || this.turn.y) this.look(this.turn.x * dt, this.turn.y * dt);
+    const bob = this.advance(dt, wantX, wantZ, 0, 0);
 
-    const mx = this.vel.x * dt;
-    const mz = this.vel.y * dt;
+    this.camera.position.set(this.position.x, this.eyeY + bob, this.position.z);
+    this.euler.set(this.pitch, this.yaw, 0);
+    this.camera.quaternion.setFromEuler(this.euler);
+  }
+
+  /**
+   * Walk with velocity (wantX, wantZ) eased in and out, plus (extraX, extraZ) moved at once
+   * (the player's real steps in the room, in VR); then footsteps, safety and the eye height.
+   * Returns the head bob offset.
+   */
+  private advance(dt: number, wantX: number, wantZ: number, extraX: number, extraZ: number): number {
+    // Ease into and out of walking, instead of starting and stopping at once.
+    const accel = 1 - Math.exp(-dt * (wantX || wantZ ? ACCEL : DECEL));
+    this.vel.x += (wantX - this.vel.x) * accel;
+    this.vel.y += (wantZ - this.vel.y) * accel;
+    if (Math.hypot(this.vel.x, this.vel.y) < 0.02 && !wantX && !wantZ) this.vel.set(0, 0);
+
+    const mx = this.vel.x * dt + extraX;
+    const mz = this.vel.y * dt + extraZ;
     this.physics.update();
     const bx = this.position.x;
     const bz = this.position.z;
     this.physics.move(this.character, mx, mz, dt, this.options);
     const moved = Math.hypot(this.position.x - bx, this.position.z - bz);
     // Sliding along a wall shouldn't keep the full speed pointed into the wall.
-    if (dt > 0 && moved < Math.hypot(mx, mz) * 0.95) {
+    if (dt > 0 && !extraX && !extraZ && moved < Math.hypot(mx, mz) * 0.95) {
       this.vel.set((this.position.x - bx) / dt, (this.position.z - bz) / dt).lerp(this.vel, 0.5);
     }
     this.keepSafe(dt, moved, Math.hypot(wantX, wantZ) * dt);
@@ -428,12 +447,57 @@ export class PlayerController {
     this.eyeY += (targetEye - this.eyeY) * (1 - Math.exp(-dt * 9));
     if (Math.abs(targetEye - this.eyeY) > 3) this.eyeY = targetEye;
     // A soft, round bob (no sharp bounce at each step), fading in and out with speed.
-    const bob = (1 - Math.cos(this.bobPhase * 2)) * 0.5 * this.bobAmount * this.bobWeight;
-
-    this.camera.position.set(this.position.x, this.eyeY + bob, this.position.z);
-    this.euler.set(this.pitch, this.yaw, 0);
-    this.camera.quaternion.setFromEuler(this.euler);
+    return (1 - Math.cos(this.bobPhase * 2)) * 0.5 * this.bobAmount * this.bobWeight;
   }
+
+  /**
+   * One frame in VR. The headset turns the head, so only walking happens here: the left stick
+   * (`fwd`, `side`, relative to where the head faces, `yaw`) and the player's real steps in the
+   * room (`roomX`, `roomZ`, amot), both through the same walls, steps and ledges.
+   * The camera is left to the VR rig (src/engine/xr.ts), which reads `position` and `eyeHeight`.
+   */
+  updateXR(dt: number, inp: { fwd: number; side: number; run: boolean; yaw: number; roomX: number; roomZ: number }): void {
+    dt = Math.min(dt, 0.1);
+    if (this.auto) {
+      this.stepAuto(dt);
+      this.eyeY += (this.position.y + EYE_HEIGHT - this.eyeY) * (1 - Math.exp(-dt * 9));
+      return;
+    }
+    this.yaw = inp.yaw;
+    this.pitch = 0;
+    let wantX = 0;
+    let wantZ = 0;
+    let roomX = 0;
+    let roomZ = 0;
+    if (this.enabled) {
+      const len = Math.hypot(inp.fwd, inp.side);
+      // the stick is analog: a small push walks slowly
+      const speed = inp.run ? XR_RUN_SPEED : WALK_SPEED * Math.min(1, len);
+      this.running = inp.run;
+      if (len > 0.01) {
+        const fwd = inp.fwd / len;
+        const side = inp.side / len;
+        const sin = Math.sin(this.yaw);
+        const cos = Math.cos(this.yaw);
+        wantX = (-sin * fwd + cos * side) * speed;
+        wantZ = (-cos * fwd - sin * side) * speed;
+      }
+      // a big jump is the headset re-centring, not a step: don't walk it
+      if (Math.hypot(inp.roomX, inp.roomZ) < 1.5) {
+        roomX = inp.roomX;
+        roomZ = inp.roomZ;
+      }
+    }
+    this.advance(dt, wantX, wantZ, roomX, roomZ);
+  }
+
+  /** Where the eyes are now (feet plus eye level, smoothed on stairs). */
+  get eyeHeight(): number {
+    return this.eyeY;
+  }
+
+  /** Set by setPose (a jump to another place): VR turns the view to the new facing once. */
+  poseJump = false;
 
   forward(out = new Vector3()): Vector3 {
     return out.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));

@@ -10,9 +10,12 @@ import type { Experience } from '../engine/experience';
  * - The kuz of oil for the Menorah: filled in Lishkat Beit HaShemaniyah, where the oil was kept
  *   (Middot 2:5). After tending the first five lamps the Kohen leaves it on the step before the
  *   Menorah (Tamid 3:9), and takes it from there for the last two (Tamid 6:1).
- * - The wood for the ma'arachah: ASSUMPTION, a stack beside the kevesh, brought in from Lishkat
- *   HaEtzim, where Kohanim with a blemish checked every log for worms (Middot 2:5). The gates are
- *   still shut when the fire is arranged, so it must be inside the Azara already.
+ * - The wood for the ma'arachah: from Lishkat Dir HaEtzim, the north-east corner chamber of Ezrat
+ *   Nashim, where Kohanim with a blemish checked every log for worms (Middot 2:5): a stack of
+ *   checked logs waits inside its door. No source says where the wood was kept for the morning
+ *   fire (Tamid 2:3 only says "they began bringing up the logs"); the user chose this over a
+ *   stack in the Azara (2026-12-21). Falls back to a stack beside the kevesh if the chamber
+ *   isn't there.
  */
 export interface Sources {
   /** The kuz waits in Beit HaShemaniyah (a new morning). */
@@ -25,6 +28,10 @@ export interface Sources {
   /** The stack of wood for the ma'arachah, and where to stand to take from it. */
   woodStack: Object3D;
   woodSpot: { x: number; z: number };
+  /** Which way to face at woodSpot (map yaw, 0 = north). */
+  woodYaw: number;
+  /** True when the wood is fetched from Lishkat Dir HaEtzim (else the fallback stack by the kevesh). */
+  woodFromDir: boolean;
   /** An armful of logs, to carry. */
   logs(): Group;
 }
@@ -114,8 +121,13 @@ export function setupSources(life: Experience, o: { find: (n: string) => Object3
       woodStack.add(l);
     }
   }
-  const wy = floorAt(o.woodAt.x, o.woodAt.z, 0);
-  woodStack.position.set(o.woodAt.x, wy, o.woodAt.z);
+  // the checked logs wait just inside the door of Lishkat Dir HaEtzim (its door is in the south
+  // wall, toward the middle of Ezrat Nashim), south of the big pile the Kohanim are sorting
+  const dir = box(o.find('item:lishkat-dir-haeitzim'));
+  const woodFromDir = !!dir && !dir.isEmpty();
+  const wood = woodFromDir ? { x: dir!.getCenter(new Vector3()).x - 3, z: dir!.max.z + 5 } : o.woodAt;
+  const wy = floorAt(wood.x, wood.z, woodFromDir ? dir!.min.y : 0);
+  woodStack.position.set(wood.x, wy, wood.z);
   woodStack.traverse((x) => (x.userData.collision = 'none'));
   o.props.add(woodStack);
 
@@ -125,7 +137,9 @@ export function setupSources(life: Experience, o: { find: (n: string) => Object3
     kuzIsAtOil: () => !!kuz && !!oilHome && kuz.home === oilHome,
     oilSpot,
     woodStack,
-    woodSpot: { x: o.woodAt.x - 2.2, z: o.woodAt.z },
+    woodSpot: woodFromDir ? { x: wood.x, z: wood.z + 2.4 } : { x: wood.x - 2.2, z: wood.z },
+    woodYaw: woodFromDir ? 0 : -90,
+    woodFromDir,
     logs: () => {
       const g = new Group();
       for (let i = 0; i < 3; i++) {

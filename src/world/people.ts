@@ -23,6 +23,8 @@ import {
   type AnimationClip,
   type Material,
 } from 'three';
+import { PersonHands } from './personHands';
+import type { HandPose } from '../scenario/hands';
 import { hasModel, model, modelClips, peopleClip, walkCycle, type ModelName } from './models';
 
 /**
@@ -56,12 +58,13 @@ const SASH = [0x5a4632, 0x3f352b, 0x6b5a45, 0x4a4038, 0x70553a];
  * The generated people (models.ts): Kohanim old, middle-aged and young, and a man and a woman
  * of Yisrael. Crowds use each one's light copy (`-lod`). If none loaded, the one old Kohen.
  */
-export type Look = 'kohen-elder' | 'kohen-mid' | 'kohen-young' | 'yisrael-man' | 'yisrael-woman' | 'kohen';
+export type Look = 'kohen-elder' | 'kohen-mid' | 'kohen-young' | 'yisrael-man' | 'yisrael-young' | 'yisrael-old' | 'yisrael-boy' | 'yisrael-woman' | 'kohen';
 const LOOKS: Record<Dress, Look[]> = {
   kohen: ['kohen-elder', 'kohen-mid', 'kohen-young'],
   // ASSUMPTION: the Levi'im on the Duchan in light garments like the Kohanim's (recoloured, no avnet)
   levi: ['kohen-mid', 'kohen-young'],
-  yisrael: ['yisrael-man'],
+  // men of all ages, the boys fewer (listed twice = twice as likely)
+  yisrael: ['yisrael-man', 'yisrael-young', 'yisrael-old', 'yisrael-man', 'yisrael-young', 'yisrael-old', 'yisrael-boy'],
 };
 /** The looks a dress can have, among the models that loaded. */
 export function looksFor(dress: Dress | 'woman'): Look[] {
@@ -112,6 +115,9 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
           float white = smoothstep(0.18, 0.32, mn) * (1.0 - smoothstep(0.1, 0.22, sat));
           // the avnet's colours: strongly saturated, or bluer than skin ever is
           float dyed = max(smoothstep(0.62, 0.75, sat) * step(c.g, c.r * 0.2), step(c.r * 1.05, c.b) * smoothstep(0.25, 0.4, sat));
+          // a texel with no alpha is never recoloured (an old man's white beard and hair)
+          white *= step(0.5, diffuseColor.a);
+          diffuseColor.a = 1.0;
           vec3 robe = vCloth * clamp(lum * 1.35, 0.0, 1.2);
           diffuseColor.rgb = mix(c, robe, white);
           diffuseColor.rgb = mix(diffuseColor.rgb, vSash * (0.6 + lum), dyed * (1.0 - white));
@@ -827,7 +833,7 @@ export function setPeopleGaze(f: () => Vector3): void {
 const SEMICHAH: [string, number, number?, number?][] = [['Spine', 0.45], ['Spine01', 0.35], ['Spine02', 0.25], ['RightArm', 1.5, 0, 0.56], ['LeftArm', 1.5, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.6], ['LeftHand', -0.6]];
 
 /** Birkat Kohanim: both arms up beside the head, the hands above it (Sotah 7:6). */
-const BLESS: [string, number, number?, number?][] = [['RightArm', 2.5, 0.5, 0], ['LeftArm', 2.5, -0.5, 0], ['RightForeArm', 0.3], ['LeftForeArm', 0.3]];
+const BLESS: [string, number, number?, number?][] = [['RightArm', 2.5, 0.5, 0], ['LeftArm', 2.5, -0.5, 0], ['RightForeArm', 0.3], ['LeftForeArm', 0.3], ['RightHand', 0, 0, -0.9], ['LeftHand', 0, 0.9, 0.9]];
 
 /** A rigged person who can walk to a place, turn, and lift a hand. */
 export class Person {
@@ -898,6 +904,10 @@ export class Person {
   /** For people made light: both models, and whether the full one is on now. */
   private detail: { light: ModelName; full: ModelName; near: boolean } | null = null;
   private bodies = new Map<ModelName, Object3D>();
+  /** Hands with fingers, on the full models only (see personHands). */
+  private handsOf = new Map<ModelName, PersonHands>();
+  private fingers: PersonHands | null = null;
+  private handPose: HandPose = 'relaxed';
 
   /** Put on the body made from model `name` (built once, then kept), carrying the motion over. */
   private wear(name: ModelName): void {
@@ -920,7 +930,13 @@ export class Person {
       });
       m.scale.multiplyScalar(this.size);
       this.bodies.set(name, m);
+      if (own && !name.endsWith('-lod')) {
+        const h = new PersonHands(own);
+        if (h.ok) this.handsOf.set(name, h);
+      }
     }
+    this.fingers = this.handsOf.get(name) ?? null;
+    this.fingers?.setPose(this.handPose);
     if (was) this.root.remove(was);
     this.root.add(m);
     this.modelName = name;
@@ -1071,6 +1087,7 @@ export class Person {
 
   /** Lean forward with both hands held out and down: semichah, the hands on the animal's head (Menachot 9:8). */
   semichah(on = true, turns: [string, number, number?, number?][] = SEMICHAH): void {
+    this.hands(on ? 'open' : 'relaxed');
     if (on) this.play('Idle_Loop', 0.3); // from arms down at the sides, not folded
     this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns };
   }
@@ -1089,8 +1106,15 @@ export class Person {
 
   /** Both hands raised above the head for Birkat Kohanim (Sotah 7:6), or down again. */
   bless(on = true, turns: [string, number, number?, number?][] = BLESS): void {
+    this.hands(on ? 'bless' : 'relaxed');
     if (on) this.play('Idle_Loop', 0.3); // from arms down at the sides, not folded
     this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns };
+  }
+
+  /** How his fingers are held: relaxed, open and flat, or spread for the blessing. */
+  hands(pose: HandPose): void {
+    this.handPose = pose;
+    this.fingers?.setPose(pose);
   }
 
   /** Both arms forward and bent, the hands a little apart at the chest (to hold or hand on a Sefer Torah). */
@@ -1177,6 +1201,7 @@ export class Person {
         this.armBase.set(b, { pre, post: b.quaternion.clone() });
       }
     }
+    this.fingers?.update();
     this.lookAtEyes(dt);
     if (this.heldBoth) {
       this.handsMid(this.heldBoth.position);

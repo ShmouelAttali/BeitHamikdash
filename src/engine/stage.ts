@@ -15,6 +15,7 @@ import {
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
 } from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { settingsFor, type QualitySettings, type QualityTier } from './quality';
@@ -28,6 +29,12 @@ const ENV_SKY_TURBIDITY = 10;
 const ENV_SKY_RAYLEIGH = 0.5;
 /** Half-width of the shadow box around the player, in amot (tall walls at a low sun need it wide). */
 const SHADOW_SPAN = 160;
+/** The shadows are redrawn once in this many frames (what stands still looks the same either way). */
+const SHADOW_EVERY = 2;
+/** A move of the shadow box larger than this (in amot) in one go redraws the shadows at once. */
+const SHADOW_JUMP = 4;
+/** Face size of the environment map. */
+const ENV_SIZE = 256;
 
 /**
  * Renderer, camera, sky, sun and image-based lighting.
@@ -40,7 +47,11 @@ export class Stage {
   readonly sun: DirectionalLight;
   private sky: Sky;
   private pmrem: PMREMGenerator;
-  private sunDir = new Vector3();
+  private readonly sunDir = new Vector3();
+  /** Unit vector toward the sun (the same object always; it changes as the sun moves). */
+  get sunDirection(): Vector3 {
+    return this.sunDir;
+  }
   private resolutionScale = 1;
   /** Colour of the sunlit ground as the environment map sees it (call setSun to rebuild). */
   groundBounce = new Color(0xffe0b0);
@@ -76,54 +87,79 @@ export class Stage {
     this.sun.shadow.normalBias = 0.04;
     // PCFShadowMap samples a disk of this many texels: soft edges (PCFSoftShadowMap is gone in r187)
     this.sun.shadow.radius = 3;
+    this.sun.shadow.autoUpdate = false; // refreshShadows decides when
     this.scene.add(this.sun, this.sun.target);
 
     this.pmrem = new PMREMGenerator(this.renderer);
     this.setSun(38, 110); // morning sun, from the east-south-east
+    this.scene.environmentIntensity = ENV;
     this.applyQuality(tier);
 
     addEventListener('resize', () => this.resize());
     this.resize();
   }
 
-  /** elevation and azimuth in degrees (azimuth 0 = north, 90 = east). */
+  /** elevation and azimuth in degrees (azimuth 0 = north, 90 = east). Moves the sun and rebuilds the reflections. */
   setSun(elevation: number, azimuth: number, disc = true): void {
+    this.aimSun(elevation, azimuth, disc);
+    this.updateEnvironment();
+  }
+
+  /**
+   * Only moves the sun: its direction (and with it every shadow), and the sun in the drawn sky.
+   * Cheap enough for every frame; the reflections follow on the next updateEnvironment.
+   */
+  aimSun(elevation: number, azimuth: number, disc = true): void {
     this.sky.material.uniforms.showSunDisc.value = disc ? 1 : 0;
     const phi = MathUtils.degToRad(90 - elevation);
     const theta = MathUtils.degToRad(azimuth);
     // azimuth measured clockwise from north (-Z) toward east (+X)
     this.sunDir.set(Math.sin(phi) * Math.sin(theta), Math.cos(phi), -Math.sin(phi) * Math.cos(theta));
     this.sky.material.uniforms.sunPosition.value.copy(this.sunDir);
-    this.updateEnvironment();
   }
 
-  private updateEnvironment(): void {
-    // Reflections on gold/marble come from the sky itself.
-    const envScene = new Scene();
-    const skyCopy = new Sky();
-    skyCopy.scale.setScalar(1000);
+  /** What the environment map is made from: a hazier copy of the sky over warm ground (built once, reused). */
+  private envScene: Scene | null = null;
+  private envSky: Sky | null = null;
+  private envGround: Mesh<CircleGeometry, MeshBasicMaterial> | null = null;
+  private envTarget: WebGLRenderTarget | null = null;
+
+  /**
+   * Rebuild the reflections (and the soft light from the sky and ground) for the current sky.
+   * The size stays the same always: the map's size is part of every material's shader, so a
+   * new size would recompile them all (a long freeze).
+   */
+  updateEnvironment(): void {
+    if (!this.envScene) {
+      // Reflections on gold/marble come from the sky itself.
+      this.envScene = new Scene();
+      this.envSky = new Sky();
+      this.envSky.scale.setScalar(1000);
+      this.envScene.add(this.envSky);
+      // Sunlit limestone all around: reflections and shade pick up warm light bounced off the
+      // courtyards instead of only blue sky.
+      this.envGround = new Mesh(new CircleGeometry(900, 32), new MeshBasicMaterial({ color: this.groundBounce, fog: false }));
+      this.envGround.rotation.x = -Math.PI / 2;
+      this.envGround.position.y = -4;
+      this.envScene.add(this.envGround);
+    }
+    const su = this.envSky!.material.uniforms;
     for (const k of Object.keys(this.sky.material.uniforms)) {
       const src = this.sky.material.uniforms[k].value;
-      skyCopy.material.uniforms[k].value = src?.clone ? src.clone() : src;
+      if (src?.copy) su[k].value.copy(src);
+      else su[k].value = src;
     }
     // Reflections see a hazier, paler sky than the one drawn: the saturated blue made shiny
     // tools (and the blood in them) look blue-purple when held up. Real reflections of a sunny
     // sky are mostly bright haze near the horizon and around the sun.
-    skyCopy.material.uniforms.turbidity.value = ENV_SKY_TURBIDITY;
-    skyCopy.material.uniforms.rayleigh.value = ENV_SKY_RAYLEIGH;
-    envScene.add(skyCopy);
-    // Sunlit limestone all around: reflections and shade pick up warm light bounced off the
-    // courtyards instead of only blue sky.
-    const ground = new Mesh(new CircleGeometry(900, 32), new MeshBasicMaterial({ color: this.groundBounce, fog: false }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -4;
-    envScene.add(ground);
-    const rt = this.pmrem.fromScene(envScene, 0, 0.1, 2000);
-    this.scene.environment?.dispose();
+    su.turbidity.value = ENV_SKY_TURBIDITY;
+    su.rayleigh.value = ENV_SKY_RAYLEIGH;
+    this.envGround!.material.color.copy(this.groundBounce);
+    const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 2000, { size: ENV_SIZE });
+    // the whole old target (its framebuffer too), not just its texture
+    this.envTarget?.dispose();
+    this.envTarget = rt;
     this.scene.environment = rt.texture;
-    ground.geometry.dispose();
-    ground.material.dispose();
-    this.scene.environmentIntensity = ENV;
   }
 
   applyQuality(tier: QualityTier): void {
@@ -171,7 +207,36 @@ export class Stage {
     this.sun.position.set(cx + this.sunDir.x * 500, this.sunDir.y * 500, cz + this.sunDir.z * 500);
   }
 
+  /** One in how many frames redraws the shadows (1 = every frame). */
+  shadowEvery = SHADOW_EVERY;
+  private shadowAge = 0;
+  private readonly shadowCentre = new Vector3(Infinity, 0, 0);
+
+  /**
+   * Redrawing the shadow map means drawing the whole Temple once more, so it isn't done every
+   * frame. Between redraws three keeps the map together with the matrix it was drawn with, so
+   * the shadows stay in place while the player walks. With no sunlight nothing is redrawn.
+   */
+  private refreshShadows(): void {
+    const { shadow, target, intensity } = this.sun;
+    this.shadowAge++;
+    if (shadow.map) {
+      if (intensity <= 0) return;
+      const jumped = target.position.distanceToSquared(this.shadowCentre) > SHADOW_JUMP ** 2;
+      if (this.shadowAge < this.shadowEvery && !jumped) return;
+    }
+    this.shadowAge = 0;
+    this.shadowCentre.copy(target.position);
+    shadow.needsUpdate = true;
+  }
+
+  /** In VR: the camera inside the player's rig that the headset drives (src/engine/xr.ts). */
+  xrCamera: PerspectiveCamera | null = null;
+  /** In VR: called around each render (true before, false after), to adjust for the rig's scale. */
+  xrRender: ((before: boolean) => void) | null = null;
+
   resize(): void {
+    if (this.renderer.xr.isPresenting) return; // the headset sets the size
     const w = innerWidth;
     const h = innerHeight;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.quality.maxPixelRatio) * this.resolutionScale);
@@ -181,6 +246,13 @@ export class Stage {
   }
 
   render(): void {
+    this.refreshShadows();
+    if (this.xrCamera && this.renderer.xr.isPresenting) {
+      this.xrRender?.(true);
+      this.renderer.render(this.scene, this.xrCamera);
+      this.xrRender?.(false);
+      return;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }

@@ -1,4 +1,5 @@
 import { Vector3, type Camera } from 'three';
+import { icon, keycap } from '../ui/icons';
 import type { Label } from '../engine/interact';
 import { isTouchDevice } from '../engine/quality';
 import { lang, onLangChange } from '../ui/i18n';
@@ -11,9 +12,9 @@ const U = {
   close: { he: 'סגירה', en: 'Close' },
   step: { he: 'שלב', en: 'Step' },
   of: { he: 'מתוך', en: 'of' },
-  there: { he: '📍 קחו אותי לשם', en: '📍 Take me there' },
-  skip: { he: '⏭ דלגו', en: '⏭ Skip' },
-  next: { he: 'הבא ◂', en: 'Next ▸' },
+  there: { he: 'קחו אותי לשם', en: 'Take me there' },
+  skip: { he: 'דלגו', en: 'Skip' },
+  next: { he: 'הבא', en: 'Next' },
   more: { he: 'מה קורה כאן?', en: 'What happens here?' },
   amot: { he: 'אמות', en: 'amot' },
   here: { he: 'הגעתם!', en: "You're here!" },
@@ -27,8 +28,10 @@ const U = {
 
 const t = (l: Label) => l[lang()];
 const keys = (s: string) =>
-  isTouchDevice() ? s.replace(/לחצו E/g, 'לחצו על הכפתור').replace(/press E/gi, 'tap the button') : s;
-const key = (k: string) => (isTouchDevice() ? '' : ` <kbd>${k}</kbd>`);
+  isTouchDevice()
+    ? s.replace(/לחצו E/g, 'לחצו על הכפתור').replace(/press E/gi, 'tap the button')
+    : s.replace(/(לחצו|[Pp]ress) ([A-Z])\b/g, (_, w: string, k: string) => `${w} ${keycap(k)}`);
+const key = (k: string) => (isTouchDevice() ? '' : keycap(k));
 
 export interface ScenarioUi {
   /** Every frame: the arrow that points to where to go. */
@@ -104,8 +107,8 @@ export function addScenarioUi(
         <button data-a="about" class="link">${showAbout ? '▾' : '▸'} ${t(U.more)}</button>
         ${showAbout ? `<p class="about">${t(st.about)}<br><small>📜 ${t(st.source)}</small></p>` : ''}
         <div class="row">
-          ${runner.where() ? `<button data-a="there">${t(U.there)}${key('T')}</button>` : ''}
-          ${s.watching ? `<button data-a="next" class="go">${t(U.next)}${key('N')}</button>` : `<button data-a="next">${t(U.skip)}${key('N')}</button>`}
+          ${runner.where() ? `<button data-a="there">${icon('pin')}<span>${t(U.there)}</span>${key('T')}</button>` : ''}
+          ${s.watching ? `<button data-a="next" class="go">${icon('next')}<span>${t(U.next)}</span>${key('N')}</button>` : `<button data-a="next">${icon('skip')}<span>${t(U.skip)}</span>${key('N')}</button>`}
         </div>
         ${r.id === 'kohen' || r.id === 'kohenGadol' ? `<div class="garments">👘 ${t(s.step.garments ?? r.garments)}</div>` : ''}`;
     }
@@ -154,7 +157,7 @@ export function addScenarioUi(
       if (h !== lastHint) {
         lastHint = h;
         const el = card.querySelector('.hint .txt');
-        if (el) el.textContent = h;
+        if (el) el.innerHTML = h; // our own words, with key caps
       }
       const arrow = card.querySelector<HTMLElement>('.hint .arrow');
       const dist = card.querySelector<HTMLElement>('.hint .dist');

@@ -1,6 +1,9 @@
 import { END_CYMBAL, type LeviimMusic, type ShirEvent } from '../engine/audio/music';
 import { lang, onLangChange } from './i18n';
+import { icon, keycap } from './icons';
+import { isTouchDevice } from '../engine/quality';
 import './shir.css';
+import { addShirSync } from './shir-sync';
 
 type L = { he: string; en: string };
 
@@ -13,43 +16,31 @@ const DAYS: L[] = [
   { he: 'יום שישי', en: 'Friday' },
   { he: 'שבת', en: 'Shabbat' },
 ];
-const SHORT: L[] = [
-  { he: 'א׳', en: 'Sun' }, { he: 'ב׳', en: 'Mon' }, { he: 'ג׳', en: 'Tue' }, { he: 'ד׳', en: 'Wed' },
-  { he: 'ה׳', en: 'Thu' }, { he: 'ו׳', en: 'Fri' }, { he: 'ש׳', en: 'Shab' },
-];
 const PSALM_HE: Record<number, string> = { 24: 'כ״ד', 48: 'מ״ח', 82: 'פ״ב', 94: 'צ״ד', 81: 'פ״א', 93: 'צ״ג', 92: 'צ״ב' };
 
 const T = {
   title: (d: number, p: number): L => ({
-    he: `🎶 השיר של ${DAYS[d].he} · תהילים ${PSALM_HE[p] ?? p}`,
-    en: `🎶 The song for ${DAYS[d].en} · Tehillim ${p}`,
+    he: `השיר של ${DAYS[d].he} · תהילים ${PSALM_HE[p] ?? p}`,
+    en: `The song for ${DAYS[d].en} · Tehillim ${p}`,
   }),
-  today: { he: 'היום', en: 'today' },
   trumpetsOpen: { he: '🎺 שני כהנים תוקעים: תקיעה, תרועה, תקיעה', en: '🎺 Two Kohanim blow: tekiah, teruah, tekiah' },
   cymbal: { he: '🥁 בן ארזא מקיש בצלצל, והלויים פותחים בשיר', en: '🥁 Ben Arza strikes the cymbal, and the Levi\'im begin to sing' },
   cymbalEnd: { he: '🥁 בן ארזא מקיש בצלצל: השיר הסתיים', en: '🥁 Ben Arza strikes the cymbal: the song is over' },
   pause: { he: '🎺 הגיעו לפרק: תוקעים בחצוצרות', en: '🎺 A pause in the song: the trumpets blow' },
   bow: { he: '🙇 וכל העם משתחווים', en: '🙇 And all the people bow down' },
   part: (s: number, n: number, v: number): L => ({ he: `חלק ${s + 1} מתוך ${n} · פסוק ${v + 1}`, en: `Part ${s + 1} of ${n} · verse ${v + 1}` }),
-  stop: { he: 'הפסקה', en: 'Stop' },
+  stop: { he: 'סיום השיר', en: 'End the song' },
   instruments: (chalil: boolean): L => ({
     he: `לויים שרים · ילדי הלויים · כינורות · נבלים · צלצל · חצוצרות${chalil ? ' · חלילים' : ''}`,
     en: `Levi'im singing · Levite boys · kinnorot · nevalim · cymbal · trumpets${chalil ? ' · chalilim' : ''}`,
   }),
-  hallel: { he: '🎶 הלויים קוראים את ההלל · תהילים קיג–קיח', en: '🎶 The Levi\'im read the Hallel · Tehillim 113–118' } as L,
+  hallel: { he: 'הלויים קוראים את ההלל · תהילים קיג–קיח', en: 'The Levi\'im read the Hallel · Tehillim 113–118' } as L,
   hallelMood: { he: 'שמחת החג', en: 'the joy of the festival' } as L,
   tune: (name: L, mood: L): L => ({ he: `מנגינה: ${name.he}, ${mood.he}`, en: `Tune: ${name.en}, ${mood.en}` }),
   loading: { he: '⏳ טוענים את ההקלטה…', en: '⏳ Loading the recording…' },
-  recording: { he: '🎧 הקלטה', en: '🎧 Recording' },
-  composed: { he: '🎼 מנגינה', en: '🎼 Tune' },
-  recTip: { he: 'לעבור בין ההקלטה לבין המנגינה שחוברה מהפרק', en: 'Switch between the recording and the tune made from the psalm' },
+  recording: { he: 'שירת הלויים: הקלטה', en: "The Levi'im's song: recording" },
+  composed: { he: 'שירת הלויים: מנגינה שחוברה', en: "The Levi'im's song: composed tune" },
   approx: { he: 'הפסוקים מסומנים בערך', en: 'verse timing is approximate' },
-  sync: {
-    he: '🎯 מצב סנכרון: הקישו רווח (או געו כאן) בתחילת כל פסוק',
-    en: '🎯 Sync mode: press Space (or tap here) at the start of each verse',
-  },
-  syncNext: (v: number): L => ({ he: `הבא: פסוק ${v + 1}`, en: `next: verse ${v + 1}` }),
-  syncDone: { he: 'הזמנים מוכנים, העתיקו ושלחו:', en: 'Times ready, copy and send:' },
   note: {
     he: 'איש אינו יודע איך נשמעה שירת הלויים. המנגינה הזאת חוברה מתוך מילות הפרק וטעמיו.',
     en: 'No one knows how the Levi\'im sounded. This tune was made from the psalm\'s own words and te\'amim.',
@@ -57,43 +48,60 @@ const T = {
 };
 
 /**
- * The words of the Shir shel Yom while the Levi'im sing: the verse being sung
- * with the word lit up, the trumpets and bows as they come, and a choice of
- * the seven days' songs.
+ * The words of the Shir shel Yom while the Levi'im sing, on a strip of parchment at the
+ * bottom: the verse being sung (its word lit up), the one before and the one after. Nothing
+ * on it is clicked: the song is watched, not managed. X ends it; the pause menu has
+ * "End the song" (for phones) and the choice of recording or composed tune. The day is the
+ * scenario's (the weekday card picks it).
  */
-export function addShirPanel(music: LeviimMusic): HTMLElement {
+export function addShirPanel(music: LeviimMusic, pause?: { addItem: (el: HTMLElement) => void; onOpen: (f: () => void) => void }): HTMLElement {
   const el = document.createElement('div');
   el.className = 'shir';
   el.hidden = true;
   el.innerHTML = `
-    <div class="head"><b class="title"></b><button class="x" type="button"></button></div>
-    <div class="days"></div>
     <div class="status"></div>
+    <div class="ribbon"></div>
+    <div class="prev" dir="rtl" lang="he"></div>
     <div class="verse he" dir="rtl" lang="he"></div>
+    <div class="next" dir="rtl" lang="he"></div>
     <div class="verse en" dir="ltr" lang="en"></div>
-    <div class="bar"><i></i></div>
-    <div class="foot"><span class="inst"></span><button class="rec" type="button"></button></div>
-    <div class="sync" hidden><div class="msg"></div><textarea readonly hidden></textarea></div>
-    <div class="foot tune"></div>`;
+    <div class="foot"><span class="pos"></span><span class="bar"><i></i></span><span class="key"></span></div>
+    <div class="tune"></div>`;
   document.body.appendChild(el);
   const $ = <E extends HTMLElement>(s: string) => el.querySelector(s) as E;
-  const title = $('.title');
-  const days = $('.days');
+  const title = $('.ribbon');
   const status = $('.status');
+  const prev = $('.prev');
   const he = $('.verse.he');
+  const next = $('.next');
   const en = $('.verse.en');
+  const pos = $('.pos');
   const bar = $<HTMLElement>('.bar i');
-  const inst = $('.inst');
+  const keyHint = $('.key');
   const tune = $('.tune');
-  const recBtn = $<HTMLButtonElement>('.rec');
-  const syncBox = $('.sync');
-  const syncMsg = $('.sync .msg');
-  const syncOut = $<HTMLTextAreaElement>('.sync textarea');
-  const close = $<HTMLButtonElement>('.x');
-  for (const e of [el]) {
-    // the panel is for reading and tapping; keep clicks away from the 3D view
-    for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) e.addEventListener(ev, (x) => x.stopPropagation());
-  }
+
+  // in the pause menu: end the song, and recording or tune
+  const stopBtn = document.createElement('button');
+  stopBtn.className = 'pm-song-stop';
+  stopBtn.addEventListener('click', () => music.stop());
+  const recBtn = document.createElement('button');
+  recBtn.className = 'pm-song-rec';
+  recBtn.addEventListener('click', () => {
+    music.useRecording = !music.useRecording;
+    if (music.isPlaying || music.isLoading) music.day = music.day; // restart the other way
+    render();
+  });
+  pause?.addItem(stopBtn);
+  pause?.addItem(recBtn);
+  pause?.onOpen(() => render());
+
+  // X ends the song
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyX' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (music.isPlaying || music.isLoading) music.stop();
+  });
 
   let verse = -1;
   let word = -1;
@@ -101,64 +109,15 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
   let statusMsg: L | null = null;
   let statusUntil = 0;
 
-  const dayBtns = SHORT.map((_, d) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.addEventListener('click', () => {
-      music.day = d;
-      render();
-    });
-    days.appendChild(b);
-    return b;
-  });
-  close.addEventListener('click', () => music.stop());
-
-  recBtn.addEventListener('click', () => {
-    music.useRecording = !music.useRecording;
-    if (music.isPlaying || music.isLoading) music.day = music.day; // restart the other way
-    render();
-  });
-
-  // ?shirsync=N: tap along with a recording to get its verse times
-  const q = new URLSearchParams(location.search);
-  const syncing = q.has('shirsync');
-  if (syncing) {
-    music.day = Math.max(0, Math.min(6, Number(q.get('shirsync')) || 0));
-    music.everywhere = true;
-    music.start(); // begins once sound is unlocked by the start click
-  }
-  let taps: number[] = [];
-  const tap = () => {
-    if (!syncing || !music.isPlaying) return;
-    const n = music.psalm().verses.length;
-    if (taps.length >= n) return;
-    taps.push(Math.round(music.elapsed * 10) / 10);
-    renderSync();
-  };
-  const renderSync = () => {
-    if (!syncing) return;
-    const l = lang();
-    const n = music.psalm().verses.length;
-    syncBox.hidden = false;
-    syncMsg.textContent = `${T.sync[l]} · ${taps.length < n ? T.syncNext(taps.length)[l] : T.syncDone[l]}`;
-    syncOut.hidden = taps.length === 0;
-    syncOut.value = `day ${music.day}, psalm ${music.psalm().psalm}, verses: [${taps.join(', ')}]`;
-  };
-  if (syncing) {
-    addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && music.isPlaying) {
-        e.preventDefault();
-        e.stopPropagation();
-        tap();
-      }
-    }, true);
-    he.addEventListener('click', tap);
-    syncMsg.addEventListener('click', tap);
-  }
+  const syncing = new URLSearchParams(location.search).has('shirsync'); // see shir-sync.ts
+  if (syncing) addShirSync(music);
 
   const renderVerse = () => {
     const ps = music.psalm();
     const v = ps.verses[verse];
+    const line = (i: number) => ps.verses[i]?.he.join(' ') ?? '';
+    prev.textContent = verse > 0 ? line(verse - 1) : '';
+    next.textContent = verse >= 0 ? line(verse + 1) : line(0);
     if (!v) {
       he.innerHTML = en.textContent = '';
       return;
@@ -171,9 +130,8 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
   const renderStatus = () => {
     const l = lang();
     const sc = music.current;
-    if (statusMsg && performance.now() < statusUntil) status.textContent = statusMsg[l];
-    else if (sc && section >= 0 && verse >= 0) status.textContent = T.part(section, sc.sections.length, verse)[l];
-    else status.textContent = '';
+    status.textContent = statusMsg && performance.now() < statusUntil ? statusMsg[l] : '';
+    pos.textContent = sc && section >= 0 && verse >= 0 ? T.part(section, sc.sections.length, verse)[l] : '';
   };
 
   function render() {
@@ -181,29 +139,20 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
     const d = music.day;
     const ps = music.psalm(d);
     title.textContent = music.hallel ? T.hallel[l] : T.title(d, ps.psalm)[l];
-    days.style.display = music.hallel ? 'none' : '';
-    const today = new Date().getDay();
-    dayBtns.forEach((b, i) => {
-      b.textContent = SHORT[i][l];
-      b.classList.toggle('on', i === d);
-      b.classList.toggle('today', i === today);
-      b.title = DAYS[i][l] + (i === today ? ` (${T.today[l]})` : '');
-    });
-    close.textContent = `✕ ${T.stop[l]}`;
+    keyHint.innerHTML = isTouchDevice() ? '' : `${keycap('X')} ${T.stop[l]}`;
+    const playing = music.isPlaying || music.isLoading;
+    stopBtn.hidden = !playing;
+    stopBtn.innerHTML = `${icon('stop')}<span>${T.stop[l]}</span>`;
     const rec = music.hallel ? undefined : music.recording(d);
     recBtn.hidden = !rec;
-    recBtn.textContent = music.useRecording ? T.recording[l] : T.composed[l];
-    recBtn.classList.toggle('on', music.useRecording);
-    recBtn.title = T.recTip[l];
+    recBtn.innerHTML = `${icon('music')}<span>${(music.useRecording ? T.recording : T.composed)[l]}</span>`;
     const usingRec = !!rec && music.useRecording;
-    inst.textContent = T.instruments(music.hallel || music.withChalil)[l];
     const st = music.style(d);
     tune.textContent = music.hallel
       ? `${T.tune(st.name, T.hallelMood)[l]}. ${T.note[l]}`
       : usingRec && rec
       ? `${rec.credit[l]}${rec.synced ? '' : ` · ${T.approx[l]}`}`
-      : `${T.tune(st.name, st.mood)[l]}. ${T.note[l]}`;
-    inst.hidden = usingRec;
+      : `${T.instruments(music.withChalil)[l]} · ${T.tune(st.name, st.mood)[l]}. ${T.note[l]}`;
     en.hidden = l === 'he';
     renderVerse();
     renderStatus();
@@ -215,28 +164,25 @@ export function addShirPanel(music: LeviimMusic): HTMLElement {
     renderStatus();
   };
 
+  const show = (on: boolean) => {
+    el.hidden = !on;
+    document.body.classList.toggle('shir-on', on);
+    render();
+  };
   music.on((c: ShirEvent) => {
     switch (c.type) {
       case 'loading':
         verse = word = section = -1;
-        el.hidden = false;
-        document.body.classList.add('shir-on');
-        render();
+        show(true);
         flash(T.loading, 60000);
         break;
       case 'start':
         verse = word = section = -1;
         statusMsg = null;
-        taps = [];
-        el.hidden = false;
-        document.body.classList.add('shir-on');
-        render();
-        renderSync();
+        show(true);
         break;
       case 'stop':
-        if (syncing && taps.length) break; // keep the times on screen
-        el.hidden = true;
-        document.body.classList.remove('shir-on');
+        show(false);
         break;
       case 'trumpets':
         flash(c.section < 0 ? T.trumpetsOpen : T.pause, 7000);

@@ -45,6 +45,13 @@ const L = (he: string, en: string): Label => ({ he, en });
 /** Hands raised only to the tzitz (Sotah 7:6): the upper arms out and up a little, the forearms up to the forehead. */
 const KG_BLESS: [string, number, number?, number?][] = [['RightArm', 1.6, 0.35, 0], ['LeftArm', 1.6, -0.35, 0], ['RightForeArm', 0.9], ['LeftForeArm', 0.9]];
 
+/** Wait for a walk (or any promise) through the step, so that "Skip" ends the wait like any other. */
+const during = async (c: Ctx, p: Promise<unknown>): Promise<void> => {
+  let there = false;
+  void p.then(() => (there = true));
+  await c.until(() => there);
+};
+
 export function kohenGadolDay(life: Experience, ground: (x: number, z: number) => number, helpers: Helpers, at: KgDayPlaces) {
   let kg: Person | null = null;
   let segan: Person | null = null;
@@ -68,12 +75,12 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
     segan.place(sx, ground(sx, sz), sz, yaw);
     return segan;
   };
-  const walkBoth = async (x: number, z: number) => {
+  const walkBoth = async (c: Ctx, x: number, z: number) => {
     const k = kg!;
     const s = segan;
     const dx = s ? s.root.position.x - k.root.position.x : 0;
     const dz = s ? s.root.position.z - k.root.position.z : 0;
-    await Promise.all([k.walkTo(x, z), s ? s.walkTo(x + dx, z + dz) : Promise.resolve()]);
+    await during(c, Promise.all([k.walkTo(x, z), s ? s.walkTo(x + dx, z + dz) : Promise.resolve()]));
   };
   const hideAll = () => {
     wandering++;
@@ -120,14 +127,14 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       }
       c.onEnd(() => escorts.splice(0).forEach((e) => e.remove()));
       const move = (x: number, z: number) =>
-        Promise.all([k.walkTo(x, z), ...escorts.map((e, i) => e.walkTo(x + offs[i][0] + (i === 2 ? 0.9 : 0), z + offs[i][1]))]);
+        during(c, Promise.all([k.walkTo(x, z), ...escorts.map((e, i) => e.walkTo(x + offs[i][0] + (i === 2 ? 0.9 : 0), z + offs[i][1]))]));
       await move(at.ulamTop.x, at.ulamTop.z + 1.5);
       await move(at.insideGate.x, at.insideGate.z + 1.5);
       c.say(L('🙇 הכהן הגדול נכנס להשתחוות בהיכל. שלושה אוחזים בו: אחד בימינו, אחד בשמאלו ואחד באבנים הטובות', '🙇 The Kohen Gadol goes in to bow in the Heichal. Three hold him: one by his right hand, one by his left, and one by the precious stones'), 'note');
       await c.sleep(3500);
       await move(at.ulamTop.x, at.ulamTop.z + 1.5);
       escorts.splice(0).forEach((e) => e.remove());
-      await k.walkTo(standAt.x, standAt.z);
+      await during(c, k.walkTo(standAt.x, standAt.z));
       k.face(0);
       return k;
     },
@@ -162,14 +169,14 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
     /** Up to the middle of the kevesh, where the segan takes his right hand and raises him (Tamid 7:3). */
     async goUp(c: Ctx) {
       if (!kg) this.waitAtKevesh();
-      await walkBoth(at.keveshMid.x, at.keveshMid.z);
+      await walkBoth(c, at.keveshMid.x, at.keveshMid.z);
       c.say(L('🤝 בחצי הכבש הסגן אוחז בימינו ומעלהו', '🤝 Halfway up the kevesh the segan takes his right hand and raises him'), 'note');
       kg!.face(90);
     },
     /** He takes the parts, leans his hands on them and throws them onto the fire. */
     async offerParts(c: Ctx, parts: Group) {
       const k = kg!;
-      await walkBoth(at.byFire.x, at.byFire.z);
+      await walkBoth(c, at.byFire.x, at.byFire.z);
       k.faceTowards(at.fire.x, at.fire.z);
       k.semichah(true);
       await c.sleep(900);
@@ -186,14 +193,14 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       if (!kg || !kg.root.visible) this.waitAtKevesh();
       const k = kg!;
       if (k.root.position.distanceTo(at.byFire) > 2) {
-        if (k.root.position.distanceTo(at.keveshMid) > 2) await walkBoth(at.keveshMid.x, at.keveshMid.z);
-        await walkBoth(at.byFire.x, at.byFire.z);
+        if (k.root.position.distanceTo(at.keveshMid) > 2) await walkBoth(c, at.keveshMid.x, at.keveshMid.z);
+        await walkBoth(c, at.byFire.x, at.byFire.z);
       }
       // the Kohen who brought the chavitin from Lishkat Osei Chavitin waits with them at the kevesh
       const ch = chavitin ?? this.waitAtKevesh();
       const { bearer, plate } = ch;
       plate.visible = true;
-      await bearer.walkTo(k.root.position.x - 1.2, k.root.position.z + 0.6);
+      await during(c, bearer.walkTo(k.root.position.x - 1.2, k.root.position.z + 0.6));
       bearer.faceTowards(k.root.position.x, k.root.position.z);
       await c.sleep(600);
       // into the Kohen Gadol's hands, and onto the fire
@@ -220,24 +227,24 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
     async pourWine(c: Ctx) {
       const k = kg!;
       const s = segan!;
-      await Promise.all([k.walkTo(at.wineSpot.x, at.wineSpot.z), s.walkTo(at.sefel.x + 0.9, at.sefel.z - 0.4)]);
+      await during(c, Promise.all([k.walkTo(at.wineSpot.x, at.wineSpot.z), s.walkTo(at.sefel.x + 0.9, at.sefel.z - 0.4)]));
       k.faceTowards(at.sefel.x, at.sefel.z);
       s.raiseHand(true);
       k.holdBoth(true, 0.6);
       await c.sleep(700);
       const from = k.handsMid(new Vector3()).add(new Vector3(0, 0.1, 0));
       c.chime(0.25, 'pour');
-      await liquid(life, from, at.sefel.clone().add(new Vector3(0, 0.1, 0)), { color: 0x5a0a1e, ms: 500, arc: 0.25, width: 0.04, hold: 1200, drops: 6, splash: 6 });
+      await during(c, liquid(life, from, at.sefel.clone().add(new Vector3(0, 0.1, 0)), { color: 0x5a0a1e, ms: 500, arc: 0.25, width: 0.04, hold: 1200, drops: 6, splash: 6 }));
       k.holdBoth(false);
       s.raiseHand(false);
       c.say(L('🍷 הכהן הגדול ניסך את היין, והסגן עמד על הקרן עם הסודרין', '🍷 The Kohen Gadol poured the wine, and the segan stood at the corner with the cloths'), 'note');
       await c.sleep(1500);
     },
     /** Down again, to stand by the kevesh while the Levi'im sing. */
-    async comeDown() {
+    async comeDown(c: Ctx) {
       if (!kg) return;
-      await walkBoth(at.keveshMid.x, at.keveshMid.z);
-      await walkBoth(at.keveshFoot.x + 2, at.keveshFoot.z + 2);
+      await walkBoth(c, at.keveshMid.x, at.keveshMid.z);
+      await walkBoth(c, at.keveshFoot.x + 2, at.keveshFoot.z + 2);
     },
 
     /** Between the services he walks in the Azara and goes to his chamber, again and again, until stopped. */

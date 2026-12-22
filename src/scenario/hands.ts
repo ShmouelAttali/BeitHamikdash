@@ -15,7 +15,8 @@ const skin = new MeshPhysicalMaterial({ color: 0xd8a184, roughness: 0.55, sheen:
 const nail = new MeshStandardMaterial({ color: 0xf0c8b8, roughness: 0.3 });
 const linen = new MeshStandardMaterial({ color: 0xf4f0e6, roughness: 0.95 });
 
-export type HandPose = 'point' | 'bless' | 'open';
+/** 'relaxed': fingers a little curled, as a hand hangs at rest (the people's hands). */
+export type HandPose = 'point' | 'bless' | 'open' | 'relaxed';
 
 
 /** A tapering segment along -Z from its base: radius r0 at the base, r1 at the tip. */
@@ -80,9 +81,9 @@ export function handModel(side: 1 | -1, pose: HandPose, sleeveLen = 0.5): Group 
   const lens = [0.16, 0.175, 0.165, 0.13];
   const r = [0.0205, 0.021, 0.02, 0.0175];
   const curls =
-    pose === 'point' ? [0, 1.25, 1.3, 1.3] : pose === 'bless' ? [0.03, 0.03, 0.03, 0.03] : [0.1, 0.1, 0.12, 0.14];
+    pose === 'point' ? [0, 1.25, 1.3, 1.3] : pose === 'bless' ? [0.03, 0.03, 0.03, 0.03] : pose === 'relaxed' ? [0.4, 0.48, 0.55, 0.62] : [0.1, 0.1, 0.12, 0.14];
   // Birkat Kohanim: index and middle together, a wide gap, ring and little together
-  const splays = pose === 'bless' ? [0.13, 0.13, -0.15, -0.15] : pose === 'open' ? [0.12, 0.03, -0.05, -0.13] : [0.02, 0, -0.02, -0.04];
+  const splays = pose === 'bless' ? [0.13, 0.13, -0.15, -0.15] : pose === 'open' ? [0.12, 0.03, -0.05, -0.13] : pose === 'relaxed' ? [0.04, 0.01, -0.02, -0.06] : [0.02, 0, -0.02, -0.04];
   for (let i = 0; i < 4; i++) {
     const f = finger(lens[i], r[i], curls[i], splays[i] * side);
     // the pairs pressed together (no gap inside a pair)

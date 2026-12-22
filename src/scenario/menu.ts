@@ -1,13 +1,30 @@
 import type { Label } from '../engine/interact';
 import { lang, onLangChange } from '../ui/i18n';
-import { SCENARIOS, loadSaved, ready, type Scenario } from './scenarios';
+import { icon } from '../ui/icons';
+import { SCENARIOS, loadSaved, ready, weekdayPick, setWeekdayPick, type Scenario } from './scenarios';
+import weekdayArt from '../assets/scenarios/weekday.jpg';
+import shabbatArt from '../assets/scenarios/shabbat.jpg';
+import ykArt from '../assets/scenarios/yom-kippur.jpg';
+import pesachArt from '../assets/scenarios/pesach.jpg';
+
+/** Each card's picture, rendered from the game itself. */
+const ART: Record<string, string> = { weekday: weekdayArt, shabbat: shabbatArt, 'yom-kippur': ykArt, pesach: pesachArt };
+/** Sunday to Friday, for the weekday card's choice of day (its Shir shel Yom). */
+const DAYS = [
+  { he: 'א', en: 'Sun' }, { he: 'ב', en: 'Mon' }, { he: 'ג', en: 'Tue' }, { he: 'ד', en: 'Wed' }, { he: 'ה', en: 'Thu' }, { he: 'ו', en: 'Fri' },
+];
+const DAY_NAMES = [
+  { he: 'יום ראשון', en: 'Sunday' }, { he: 'יום שני', en: 'Monday' }, { he: 'יום שלישי', en: 'Tuesday' },
+  { he: 'יום רביעי', en: 'Wednesday' }, { he: 'יום חמישי', en: 'Thursday' }, { he: 'יום שישי', en: 'Friday' },
+];
 
 const U = {
   choose: { he: 'בחרו תרחיש', en: 'Choose a scenario' },
-  start: { he: '▶ התחילו', en: '▶ Start' },
+  start: { he: 'התחילו', en: 'Start' },
   again: { he: 'מההתחלה', en: 'From the start' },
-  resume: { he: '▶ המשיכו מאיפה שעצרתם', en: '▶ Continue where you left off' },
-  back: { he: '▶ חזרה לתרחיש', en: '▶ Back to the scenario' },
+  resume: { he: 'המשיכו מאיפה שעצרתם', en: 'Continue where you left off' },
+  back: { he: 'חזרה לתרחיש', en: 'Back to the scenario' },
+  day: { he: 'איזה יום?', en: 'Which day?' },
   soon: { he: 'בקרוב', en: 'Coming soon' },
   playing: { he: 'משחקים עכשיו', en: 'Playing now' },
 } as const;
@@ -41,16 +58,27 @@ export function addScenarioMenu(
     const saved = loadSaved();
     const mine = saved?.id === s.id ? saved : null;
     const at = mine ? o.stepTitle(mine.step) : null;
-    let actions = `<span class="soon">🔒 ${t(U.soon)}</span>`;
-    if (ok && now) actions = `<button data-a="back" class="go">${t(U.back)}</button><button data-a="new" data-id="${s.id}">${t(U.again)}</button>`;
-    else if (ok && mine) actions = `<button data-a="resume" data-id="${s.id}" class="go" title="${at ? t(at) : ''}">${t(U.resume)}</button><button data-a="new" data-id="${s.id}">${t(U.again)}</button>`;
-    else if (ok) actions = `<button data-a="new" data-id="${s.id}" class="go">${t(U.start)}</button>`;
+    const play = icon('play');
+    let actions = `<span class="soon">${icon('lock')} ${t(U.soon)}</span>`;
+    if (ok && now) actions = `<button data-a="back" class="go">${play}${t(U.back)}</button><button data-a="new" data-id="${s.id}">${t(U.again)}</button>`;
+    else if (ok && mine) actions = `<button data-a="resume" data-id="${s.id}" class="go" title="${at ? t(at) : ''}">${play}${t(U.resume)}</button><button data-a="new" data-id="${s.id}">${t(U.again)}</button>`;
+    else if (ok) actions = `<button data-a="new" data-id="${s.id}" class="go">${play}${t(U.start)}</button>`;
+    // the weekday: which day of the week it is, for the Levi'im's song; chosen here, kept all the run
+    const pick = weekdayPick();
+    const days =
+      s.id === 'weekday' && !now && !mine
+        ? `<div class="days" role="radiogroup" aria-label="${t(U.day)}"><span>${t(U.day)}</span>${DAYS.map(
+            (d, i) => `<button data-a="day" data-day="${i}" class="${i === pick ? 'on' : ''}" role="radio" aria-checked="${i === pick}" title="${t(DAY_NAMES[i])}">${t(d)}</button>`,
+          ).join('')}</div>`
+        : '';
+    const art = ART[s.id];
     return `<div class="sc-card${ok ? '' : ' locked'}${now ? ' now' : ''}">
-      <div class="ic">${s.icon}</div>
+      ${art ? `<div class="art" style="background-image:url('${art}')"></div>` : `<div class="ic">${s.icon}</div>`}
       <h3>${t(s.title)}</h3>
       <div class="who">${t(s.who)} · ${t(s.length)}${now ? ` · <b>${t(U.playing)}</b>` : ''}</div>
       <p>${t(s.blurb)}</p>
       ${mine && at && !now ? `<div class="at">📍 ${t(at)}</div>` : ''}
+      ${days}
       <div class="row">${actions}</div>
     </div>`;
   };
@@ -61,7 +89,10 @@ export function addScenarioMenu(
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         const { a, id } = b.dataset;
-        if (a === 'back') o.back();
+        if (a === 'day') {
+          setWeekdayPick(Number(b.dataset.day));
+          render();
+        } else if (a === 'back') o.back();
         else if (a === 'resume' && id) o.play(id, true);
         else if (a === 'new' && id) o.play(id, false);
       }),

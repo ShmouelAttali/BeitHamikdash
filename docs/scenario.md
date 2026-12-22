@@ -97,9 +97,12 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 ## People
 
 The player does every avodah; other people fill the Mikdash around them. They are five
-generated people (Meshy, rigged): `kohen-elder`, `kohen-mid`, `kohen-young`, `yisrael-man` and
-`yisrael-woman` in `public/models/`, each with a ~2,700-triangle `-lod` copy for crowds
-(`scripts/lod.mjs`). The Kohanim's avnet colours come from a Meshy retexture on the same UVs,
+generated people (Meshy, rigged): `kohen-elder`, `kohen-mid`, `kohen-young`, `yisrael-man`,
+`yisrael-young`, `yisrael-old`, `yisrael-boy` (barefoot, Berachot 9:5) and `yisrael-woman` in
+`public/models/`, each with a ~4,000-triangle `-lod` copy for crowds (`scripts/lod.mjs`, then
+textures resized to 512). The crowd recolour finds the robe by its being bright and grey, so a
+new person's linen must be near-neutral in its texture (warm off-white is left uncoloured).
+Near people get hands with fingers (`personHands.ts`). The Kohanim's avnet colours come from a Meshy retexture on the same UVs,
 put on the rigged file by `scripts/swap-textures.mjs`. The old single Kohen (`kohen.glb`) is the
 player's body and the fallback.
 

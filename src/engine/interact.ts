@@ -1,4 +1,4 @@
-import { Raycaster, Vector2, type Camera, type Object3D } from 'three';
+import { Raycaster, Vector2, type Camera, type Object3D, type Ray } from 'three';
 
 /** The centre of the screen, then a few points around it, so small things are easy to aim at. */
 const AIM: [number, number][] = [[0, 0], [0, -0.06], [0.05, 0], [-0.05, 0], [0, 0.06]];
@@ -36,6 +36,14 @@ export class Interactions {
   /** Called after something is used. */
   onUse?: (it: Interactable) => void;
 
+  /**
+   * Aim with something other than the centre of the screen (the VR controller's pointer):
+   * fill in the ray and return true, or return false to aim at nothing.
+   */
+  aim: ((ray: Ray) => boolean) | null = null;
+  /** How far away the thing being aimed at is (amot), or Infinity. */
+  hitDistance = Infinity;
+
   /** When nothing usable is in view: something to do anyway (e.g. blow the trumpet you hold). */
   fallback?: () => Interactable | null;
 
@@ -65,16 +73,21 @@ export class Interactions {
   update(camera: Camera): void {
     camera.updateMatrixWorld(); // the player may have just moved it
     let found: Interactable | null = null;
-    for (const [x, y] of AIM) {
-      found = this.pick(camera, x, y);
-      if (found) break;
+    this.hitDistance = Infinity;
+    if (this.aim) {
+      if (this.aim(this.ray.ray)) found = this.pickRay();
+    } else {
+      for (const [x, y] of AIM) {
+        this.center.set(x, y);
+        this.ray.setFromCamera(this.center, camera);
+        found = this.pickRay();
+        if (found) break;
+      }
     }
     this.set(found ?? this.fallback?.() ?? null);
   }
 
-  private pick(camera: Camera, x: number, y: number): Interactable | null {
-    this.center.set(x, y);
-    this.ray.setFromCamera(this.center, camera);
+  private pickRay(): Interactable | null {
     this.ray.far = 12;
     const hits = this.ray.intersectObjects(this.targets, true);
     for (const h of hits) {
@@ -89,6 +102,7 @@ export class Interactions {
         const block = this.ray.intersectObjects(this.occluders, true).find((b) => b.object.visible && !isInside(b.object, it!.object) && b.distance < h.distance - 0.05);
         if (block) return null;
       }
+      this.hitDistance = h.distance;
       return it;
     }
     return null;
