@@ -1,8 +1,9 @@
 import {
-  BoxGeometry, BufferAttribute, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry,
+  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Object3D, SphereGeometry,
   SkinnedMesh, SRGBColorSpace, TorusGeometry, Vector3,
 } from 'three';
 import type { Experience } from '../engine/experience';
+import { model } from '../world/models';
 import { addPerson, Person } from '../world/people';
 
 /** The Kohen Gadol's garments: the eight golden, the four white (Yom Kippur), or his own clothes. */
@@ -126,6 +127,8 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
     return p;
   }
   if (garb !== 'gold') return p;
+  if (wearGarments(p)) return p;
+  // the garments' file didn't load: simple ones, painted on him and hung from him
   const fwd = new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), p.root.rotation.y);
   const side = new Vector3(0, 1, 0).cross(fwd).normalize(); // to his left
   const put = (on: Object3D, mesh: Object3D, at: Vector3) => {
@@ -240,6 +243,111 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   const tail = new Mesh(new BoxGeometry(0.012, 0.16, 0.03), ptil);
   put(headB, tail, at(-0.2, hy - y + 0.22, 0));
   return p;
+}
+
+/**
+ * The golden garments from Blender (scripts/bigdei_kehuna.py): the me'il with its bells, the ephod, the
+ * choshen and the tzitz, cut to this man as he stands, each point with the bones it moves with. They are
+ * put on his own skeleton, so they walk and bow with him. Called while he still stands as he was made.
+ */
+function wearGarments(p: Person): boolean {
+  const made = model('bigdei-zahav');
+  const body = p.root.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
+  if (!made || !body) return false;
+  p.root.updateMatrixWorld(true);
+  body.skeleton.update();
+  made.updateMatrixWorld(true);
+  // where each bone takes a point of the body's own space, as seen from his feet
+  const toHim = p.root.matrixWorld.clone().invert().multiply(body.matrixWorld).multiply(body.bindMatrixInverse);
+  const bones = body.skeleton.bones.map((_, i) => toHim.clone().multiply(new Matrix4().fromArray(body.skeleton.boneMatrices!, i * 16)).multiply(body.bindMatrix).elements);
+  const pt = new Vector3();
+  const n = new Vector3();
+  const m = new Matrix4();
+  const pieces: Mesh[] = [];
+  made.traverse((o) => (o as Mesh).isMesh && pieces.push(o as Mesh));
+  for (const piece of pieces) {
+    const from = piece.geometry.attributes;
+    const joints = from._joints;
+    const weights = from._weights;
+    if (!joints || !weights) return false;
+    const count = from.position.count;
+    const pos = new Float32Array(count * 3);
+    const nor = new Float32Array(count * 3);
+    const si = new Uint16Array(count * 4);
+    const sw = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const e = m.elements.fill(0);
+      let sum = 0;
+      for (let k = 0; k < 4; k++) sum += weights.getComponent(i, k);
+      for (let k = 0; k < 4; k++) {
+        const b = Math.round(joints.getComponent(i, k) * 255);
+        const w = weights.getComponent(i, k) / sum;
+        si[i * 4 + k] = b;
+        sw[i * 4 + k] = w;
+        if (w > 0) for (let q = 0; q < 16; q++) e[q] += bones[b][q] * w;
+      }
+      m.invert(); // back from how he stands to the body's own space
+      pt.fromBufferAttribute(from.position, i).applyMatrix4(piece.matrixWorld).applyMatrix4(m).toArray(pos, i * 3);
+      n.fromBufferAttribute(from.normal, i).transformDirection(piece.matrixWorld).transformDirection(m).toArray(nor, i * 3);
+    }
+    const geo = new BufferGeometry();
+    geo.setIndex(piece.geometry.index);
+    geo.setAttribute('position', new BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new BufferAttribute(nor, 3));
+    geo.setAttribute('uv', from.uv);
+    geo.setAttribute('color', from.color);
+    geo.setAttribute('skinIndex', new BufferAttribute(si, 4));
+    geo.setAttribute('skinWeight', new BufferAttribute(sw, 4));
+    const worn = new SkinnedMesh(geo, piece.material);
+    worn.name = 'bigdei-zahav';
+    worn.position.copy(body.position);
+    worn.quaternion.copy(body.quaternion);
+    worn.scale.copy(body.scale);
+    worn.castShadow = worn.receiveShadow = true;
+    worn.frustumCulled = false;
+    worn.userData.collision = 'none';
+    body.parent!.add(worn);
+    worn.updateMatrixWorld(true);
+    worn.bind(body.skeleton, body.bindMatrix);
+  }
+  hideUnderMeil(p, body);
+  return true;
+}
+
+/**
+ * Leaves out the skirt of the ketonet where the me'il hides it: when he takes a step the two stretch
+ * differently, and the white came through. Down his sides, where the me'il is open, it stays.
+ */
+function hideUnderMeil(p: Person, body: SkinnedMesh): void {
+  const geo = body.geometry;
+  if (!geo.index) return;
+  const toHim = p.root.matrixWorld.clone().invert().multiply(body.matrixWorld);
+  const count = geo.attributes.position.count;
+  const hidden = new Uint8Array(count);
+  const arms = new Set(body.skeleton.bones.flatMap((b, i) => (/Arm|Hand/.test(b.name) ? [i] : [])));
+  const { skinIndex, skinWeight } = geo.attributes;
+  const v = new Vector3();
+  for (let i = 0; i < count; i++) {
+    body.getVertexPosition(i, v).applyMatrix4(toHim);
+    if (v.y < 0.15 || v.y > 1.68) continue;
+    let arm = 0;
+    for (let k = 0; k < 4; k++) if (arms.has(skinIndex.getComponent(i, k))) arm += skinWeight.getComponent(i, k);
+    if (arm > 0.1) continue;
+    const x = v.x + 0.03;
+    const foot = v.y < 0.4 && (x / 0.2) ** 2 + ((Math.abs(v.z) - 0.17) / 0.12) ** 2 < 1;
+    const fromSide = Math.abs(Math.atan2(x, Math.abs(v.z))); // 0 = straight to his side
+    if (!foot && fromSide > 0.4) hidden[i] = 1;
+  }
+  const index = geo.index;
+  const left: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    if (!hidden[a] && !hidden[b] && !hidden[c]) left.push(a, b, c);
+  }
+  const cut = new BufferGeometry(); // the other people keep the whole one
+  for (const [name, at] of Object.entries(geo.attributes)) cut.setAttribute(name, at);
+  cut.setIndex(left);
+  body.geometry = cut;
 }
 
 /** The top of his shoulders, above his feet (the kohen model). */

@@ -120,17 +120,27 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
     async bow(c: Ctx, standAt: { x: number; z: number }): Promise<Person> {
       const start = { x: at.ulamTop.x + 9, z: at.ulamTop.z + 1.5 };
       const k = show(start, 180);
-      const offs = [[0, -0.9], [0, 0.9], [-0.9, 0]]; // right hand (north of one facing west), left, behind by the stones
+      const BEHIND = 0.8;
+      const offs = [[0, -0.9], [0, 0.9], [BEHIND, 0]]; // right hand (north of one facing west), left, and behind him by the stones on his shoulders
       for (const [i, [dx, dz]] of offs.entries()) {
-        const e = helpers.kohen(start.x + dx + (i === 2 ? 0.9 : 0), start.z + dz, 180, 340 + i);
+        const e = helpers.kohen(start.x + dx, start.z + dz, 180, 340 + i);
         escorts.push(e);
       }
       c.onEnd(() => escorts.splice(0).forEach((e) => e.remove()));
       const move = (x: number, z: number) =>
-        during(c, Promise.all([k.walkTo(x, z), ...escorts.map((e, i) => e.walkTo(x + offs[i][0] + (i === 2 ? 0.9 : 0), z + offs[i][1]))]));
+        during(c, Promise.all([k.walkTo(x, z), ...escorts.map((e, i) => e.walkTo(x + offs[i][0], z + offs[i][1]))]));
       await move(at.ulamTop.x, at.ulamTop.z + 1.5);
       await move(at.insideGate.x, at.insideGate.z + 1.5);
       c.say(L('🙇 הכהן הגדול נכנס להשתחוות בהיכל. שלושה אוחזים בו: אחד בימינו, אחד בשמאלו ואחד באבנים הטובות', '🙇 The Kohen Gadol goes in to bow in the Heichal. Three hold him: one by his right hand, one by his left, and one by the precious stones'), 'note');
+      // the third goes round to the other side, to be behind him again on the way out
+      const third = escorts[2];
+      const { x: gx, z: gz } = { x: at.insideGate.x, z: at.insideGate.z + 1.5 };
+      offs[2] = [-BEHIND, 0];
+      void (async () => {
+        await third.walkTo(gx + BEHIND, gz + 1.8);
+        await third.walkTo(gx - BEHIND, gz + 1.8);
+        await third.walkTo(gx - BEHIND, gz);
+      })();
       await c.sleep(3500);
       await move(at.ulamTop.x, at.ulamTop.z + 1.5);
       escorts.splice(0).forEach((e) => e.remove());
