@@ -52,7 +52,7 @@ src/
   scenario/        ארבעת התרחישים (ראו סעיף 4)
   ui/              תפריטים, כרטיסי מידע, מפה, תפריט השהיה, פתיחה, אודות
 public/
-  models/          מודלים (glb) מ-Meshy
+  models/          מודלים (glb) מ-Meshy; המנורה נבנתה ב-Blender (scripts/menorah.py)
   voice/he, en/    קובצי ההקראה המוקלטים מראש (mp3)
   shir/, music/, sounds/, textures/
 scripts/           כלים שמייצרים נכסים (הקראה, ציטוטים, תהלים, Meshy, טקסטורות)
