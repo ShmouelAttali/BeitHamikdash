@@ -529,85 +529,92 @@ export function buildVessels(L: Layout): Vessels {
     const z = L.C + L.innerHalf - 2.5;
     const H = V.menorahHeight;
     const t = H / 18; // one tefach
-    const R = 0.055; // shaft and branch radius
-    // three legs, and the perach above them
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
-      const leg = shadowed(new Mesh(new CylinderGeometry(0.035, 0.06, 2.4 * t, 10), GOLD));
-      leg.position.set(Math.cos(a) * 0.22, 1.2 * t, Math.sin(a) * 0.22);
-      leg.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
-      g.add(leg);
-      const foot = shadowed(new Mesh(new SphereGeometry(0.07, 12, 8), GOLD));
-      foot.scale.y = 0.5;
-      foot.position.set(Math.cos(a) * 0.4, 0.035, Math.sin(a) * 0.4);
-      g.add(foot);
-    }
-    // the decorations, as shapes along an axis (y up, 0 at the bottom of the piece)
-    const gaviaGeo = new LatheGeometry([[0.015, 0], [0.03, 0.02], [0.075, 0.12], [0.085, 0.14], [0.05, 0.14]].map(([r, h]) => new Vector2(r, h)), 20);
-    gaviaGeo.rotateX(Math.PI); // mouth down
-    gaviaGeo.translate(0, 0.14, 0);
-    const kaftorGeo = new SphereGeometry(0.085, 18, 12);
-    kaftorGeo.scale(1, 1.3, 1);
-    const perachGeo = new LatheGeometry([[0.03, 0], [0.05, 0.03], [0.1, 0.09], [0.12, 0.1], [0.11, 0.085]].map(([r, h]) => new Vector2(r, h)), 20);
-    const put = (geo: BufferGeometry, p: Vector3, dir: Vector3) => {
-      const m = shadowed(new Mesh(geo, GOLD));
-      m.position.copy(p);
-      m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir.clone().normalize());
-      g.add(m);
-    };
-    const up = new Vector3(0, 1, 0);
-    // the shaft
-    const shaft = shadowed(new Mesh(new CylinderGeometry(R, R * 1.15, H - 2 * t, 16), GOLD));
-    shaft.position.y = 2 * t + (H - 2 * t) / 2;
-    g.add(shaft);
-    put(perachGeo, new Vector3(0, 2.3 * t, 0), up); // the perach above the legs
-    put(gaviaGeo, new Vector3(0, 5 * t, 0), up); // tefach 6: gavia, kaftor, perach
-    put(kaftorGeo, new Vector3(0, 5.5 * t, 0), up);
-    put(perachGeo, new Vector3(0, 5.8 * t, 0), up);
-    // the top 3 tefachim: three gevi'im, a kaftor and a perach
-    for (let k = 0; k < 3; k++) put(gaviaGeo, new Vector3(0, (15 + k * 0.7) * t, 0), up);
-    put(kaftorGeo, new Vector3(0, 17.2 * t, 0), up);
-    put(perachGeo, new Vector3(0, 17.55 * t, 0), up);
-    // three kaftorim with a pair of branches from each: the lowest feeds the outermost pair
-    const spread = 0.36;
-    const branchFrom = [12.5, 10.5, 8.5]; // tefachim, for the 1st, 2nd and 3rd pair out
-    branchFrom.forEach((h, k) => {
-      const y0 = h * t;
-      put(kaftorGeo, new Vector3(0, y0, 0), up);
-      for (const side of [-1, 1]) {
-        const from = new Vector3(0, y0, 0);
-        const to = new Vector3(0, H, side * spread * (k + 1));
-        const dir = to.clone().sub(from);
-        const len = dir.length();
-        const br = shadowed(new Mesh(new CylinderGeometry(R * 0.8, R * 0.8, len, 12), GOLD));
-        br.position.copy(from).addScaledVector(dir, 0.5);
-        br.quaternion.setFromUnitVectors(up, dir.clone().normalize());
-        g.add(br);
-        // along the top of each branch: three gevi'im, a kaftor and a perach
-        const at = (f: number) => from.clone().addScaledVector(dir, f);
-        for (let j = 0; j < 3; j++) put(gaviaGeo, at(0.6 + j * 0.08), dir);
-        put(kaftorGeo, at(0.86), dir);
-        put(perachGeo, at(0.93), dir);
+    const spread = 0.36; // between the lamps
+    // made in Blender to the same measures (scripts/menorah.py), or the simple one below if it didn't load
+    const made = model('menorah');
+    if (made) g.add(made);
+    else {
+      const R = 0.055; // shaft and branch radius
+      // three legs, and the perach above them
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
+        const leg = shadowed(new Mesh(new CylinderGeometry(0.035, 0.06, 2.4 * t, 10), GOLD));
+        leg.position.set(Math.cos(a) * 0.22, 1.2 * t, Math.sin(a) * 0.22);
+        leg.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
+        g.add(leg);
+        const foot = shadowed(new Mesh(new SphereGeometry(0.07, 12, 8), GOLD));
+        foot.scale.y = 0.5;
+        foot.position.set(Math.cos(a) * 0.4, 0.035, Math.sin(a) * 0.4);
+        g.add(foot);
       }
-    });
-    // seven lamps on one line, fixed to the branches. The six outer ones face the middle lamp,
-    // the middle one faces west (the spout shows which way a lamp faces).
-    const lampGeo = new LatheGeometry([[0, 0], [0.09, 0.02], [0.12, 0.08], [0.1, 0.12], [0.02, 0.1]].map(([r, h]) => new Vector2(r, h)), 24);
-    const spoutGeo = new CylinderGeometry(0.025, 0.04, 0.16, 10);
-    spoutGeo.rotateZ(Math.PI / 2);
+      // the decorations, as shapes along an axis (y up, 0 at the bottom of the piece)
+      const gaviaGeo = new LatheGeometry([[0.015, 0], [0.03, 0.02], [0.075, 0.12], [0.085, 0.14], [0.05, 0.14]].map(([r, h]) => new Vector2(r, h)), 20);
+      gaviaGeo.rotateX(Math.PI); // mouth down
+      gaviaGeo.translate(0, 0.14, 0);
+      const kaftorGeo = new SphereGeometry(0.085, 18, 12);
+      kaftorGeo.scale(1, 1.3, 1);
+      const perachGeo = new LatheGeometry([[0.03, 0], [0.05, 0.03], [0.1, 0.09], [0.12, 0.1], [0.11, 0.085]].map(([r, h]) => new Vector2(r, h)), 20);
+      const put = (geo: BufferGeometry, p: Vector3, dir: Vector3) => {
+        const m = shadowed(new Mesh(geo, GOLD));
+        m.position.copy(p);
+        m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir.clone().normalize());
+        g.add(m);
+      };
+      const up = new Vector3(0, 1, 0);
+      // the shaft
+      const shaft = shadowed(new Mesh(new CylinderGeometry(R, R * 1.15, H - 2 * t, 16), GOLD));
+      shaft.position.y = 2 * t + (H - 2 * t) / 2;
+      g.add(shaft);
+      put(perachGeo, new Vector3(0, 2.3 * t, 0), up); // the perach above the legs
+      put(gaviaGeo, new Vector3(0, 5 * t, 0), up); // tefach 6: gavia, kaftor, perach
+      put(kaftorGeo, new Vector3(0, 5.5 * t, 0), up);
+      put(perachGeo, new Vector3(0, 5.8 * t, 0), up);
+      // the top 3 tefachim: three gevi'im, a kaftor and a perach
+      for (let k = 0; k < 3; k++) put(gaviaGeo, new Vector3(0, (15 + k * 0.7) * t, 0), up);
+      put(kaftorGeo, new Vector3(0, 17.2 * t, 0), up);
+      put(perachGeo, new Vector3(0, 17.55 * t, 0), up);
+      // three kaftorim with a pair of branches from each: the lowest feeds the outermost pair
+      const branchFrom = [12.5, 10.5, 8.5]; // tefachim, for the 1st, 2nd and 3rd pair out
+      branchFrom.forEach((h, k) => {
+        const y0 = h * t;
+        put(kaftorGeo, new Vector3(0, y0, 0), up);
+        for (const side of [-1, 1]) {
+          const from = new Vector3(0, y0, 0);
+          const to = new Vector3(0, H, side * spread * (k + 1));
+          const dir = to.clone().sub(from);
+          const len = dir.length();
+          const br = shadowed(new Mesh(new CylinderGeometry(R * 0.8, R * 0.8, len, 12), GOLD));
+          br.position.copy(from).addScaledVector(dir, 0.5);
+          br.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+          g.add(br);
+          // along the top of each branch: three gevi'im, a kaftor and a perach
+          const at = (f: number) => from.clone().addScaledVector(dir, f);
+          for (let j = 0; j < 3; j++) put(gaviaGeo, at(0.6 + j * 0.08), dir);
+          put(kaftorGeo, at(0.86), dir);
+          put(perachGeo, at(0.93), dir);
+        }
+      });
+      // seven lamps on one line, fixed to the branches. The six outer ones face the middle lamp,
+      // the middle one faces west (the spout shows which way a lamp faces).
+      const lampGeo = new LatheGeometry([[0, 0], [0.09, 0.02], [0.12, 0.08], [0.1, 0.12], [0.02, 0.1]].map(([r, h]) => new Vector2(r, h)), 24);
+      const spoutGeo = new CylinderGeometry(0.025, 0.04, 0.16, 10);
+      spoutGeo.rotateZ(Math.PI / 2);
+      for (let i = -3; i <= 3; i++) {
+        const lamp = new Group();
+        lamp.add(shadowed(new Mesh(lampGeo, GOLD)));
+        const spout = shadowed(new Mesh(spoutGeo, GOLD));
+        spout.position.set(-0.15, 0.09, 0);
+        lamp.add(spout);
+        // local -x is the spout: turn it toward the middle lamp, or west for the middle one
+        lamp.rotation.y = i === 0 ? 0 : i < 0 ? Math.PI / 2 : -Math.PI / 2;
+        lamp.position.set(0, H, i * spread);
+        g.add(lamp);
+      }
+    }
+    // a flame at the tip of each wick
     for (let i = -3; i <= 3; i++) {
-      const lamp = new Group();
-      lamp.add(shadowed(new Mesh(lampGeo, GOLD)));
-      const spout = shadowed(new Mesh(spoutGeo, GOLD));
-      spout.position.set(-0.15, 0.09, 0);
-      lamp.add(spout);
-      // local -x is the spout: turn it toward the middle lamp, or west for the middle one
-      lamp.rotation.y = i === 0 ? 0 : i < 0 ? Math.PI / 2 : -Math.PI / 2;
-      lamp.position.set(0, H, i * spread);
-      g.add(lamp);
-      const fx = i === 0 ? -0.22 : 0;
-      const fz = i === 0 ? 0 : -Math.sign(i) * 0.22;
-      g.add(anchor(`menorah-flame-${i + 3}`, fx, H + 0.2, i * spread + fz));
+      const out = made ? 0.214 : 0.22;
+      g.add(anchor(`menorah-flame-${i + 3}`, i === 0 ? -out : 0, H + (made ? 0.08 : 0.2), i * spread - Math.sign(i) * out));
     }
     g.position.set(x, fl, z);
     // light comes from the flame effects attached to anchor:menorah-flame-*

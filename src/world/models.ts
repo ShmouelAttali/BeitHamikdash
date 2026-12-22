@@ -43,11 +43,12 @@ export const MODELS = {
   'yisrael-young-lod': { height: 3.0, yaw: Math.PI / 2 },
   'yisrael-old-lod': { height: 2.9, yaw: Math.PI / 2 },
   'yisrael-boy-lod': { height: 2.75, yaw: Math.PI / 2 },
+  menorah: { height: 3, yaw: 0, asBuilt: true }, // made in Blender in amot, already in its place (scripts/menorah.py)
   kohen: { height: 3.05, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
   par: { height: 2.9, yaw: Math.PI / 2 }, // a young bull, ~1.3 m at the shoulder (rigged, faces +Z in the file): the Kohen Gadol's par on Yom Kippur
   seir: { height: 2, yaw: Math.PI / 2 }, // a he-goat, ~0.8 m at the shoulder (rigged, faces +Z): the goats of Yom Kippur
   'kohen-lod': { height: 3.05, yaw: Math.PI / 2 }, // the same Kohen at 1,800 triangles, for crowds (scripts/lod.mjs)
-} as const satisfies Record<string, { height: number; yaw: number; tint?: number }>;
+} as const satisfies Record<string, { height: number; yaw: number; tint?: number; asBuilt?: boolean }>;
 
 export type ModelName = keyof typeof MODELS;
 
@@ -99,8 +100,8 @@ export async function loadModels(onProgress?: (fraction: number) => void): Promi
           b.got = Math.min(e.loaded, b.size);
           report();
         }));
-        const spec: { yaw: number; tint?: number } = MODELS[name];
-        loaded.set(name, { ...normalise(gltf.scene, spec.yaw, spec.tint, gltf.animations.length > 0), clips: gltf.animations, skinned: hasSkin(gltf.scene) });
+        const spec: { yaw: number; tint?: number; asBuilt?: boolean } = MODELS[name];
+        loaded.set(name, { ...normalise(gltf.scene, spec.yaw, spec.tint, gltf.animations.length > 0, spec.asBuilt), clips: gltf.animations, skinned: hasSkin(gltf.scene) });
       } catch (e) {
         failed++;
         console.warn(`model ${name} not loaded`, e);
@@ -212,14 +213,14 @@ function hasSkin(o: Object3D): boolean {
   return s;
 }
 
-function normalise(scene: Object3D, yaw: number, tint?: number, animated = false): { obj: Object3D; size: Vector3 } {
+function normalise(scene: Object3D, yaw: number, tint?: number, animated = false, asBuilt = false): { obj: Object3D; size: Vector3 } {
   const turned = new Group();
   turned.add(scene);
   turned.rotation.y = yaw;
   turned.updateMatrixWorld(true);
   const box = new Box3().setFromObject(turned);
   const c = box.getCenter(new Vector3());
-  turned.position.set(-c.x, -box.min.y, -c.z);
+  if (!asBuilt) turned.position.set(-c.x, -box.min.y, -c.z);
   scene.traverse((o) => {
     // the file's node names mean nothing here, and unnamed meshes can be merged with
     // their neighbours (see engine/merge-static); animated models keep them (bone names)
@@ -255,6 +256,7 @@ export function hasModel(name: ModelName): boolean {
 /** A new copy (geometry and materials shared) at its catalogue height, or null if it isn't available. */
 export function model(name: ModelName): Group | null {
   const m = loaded.get(name);
+  if (m && 'asBuilt' in MODELS[name]) return copy(name, 1, 1, 1);
   return m ? copy(name, ...(Array(3).fill(MODELS[name].height / m.size.y) as [number, number, number])) : null;
 }
 
