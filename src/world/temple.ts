@@ -6,6 +6,7 @@ import { ExtrudeGeometry, Shape } from 'three';
 import { weatherStone } from './stoneShader';
 import { photo } from './photoTextures';
 import { BAND, COPING, CORNICE, DEEP_COPING, dressedStone, gateFrame, trim, trimRing, type Profile } from './mouldings';
+import { warmMetal } from './furniture';
 
 export interface Temple {
   group: Group;
@@ -132,8 +133,8 @@ export function buildTemple(): Temple {
   const bronze = new MeshStandardMaterial({ color: 0xb98a52, metalness: 1, roughness: 0.38 });
   const soregMat = new MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.8 });
   // the gates were changed to gold, except Nikanor's, whose bronze shone like gold (Middot 2:3)
-  const goldDoor = new MeshStandardMaterial({ color: 0xe8bf5a, metalness: 1, roughness: 0.32, envMapIntensity: 1.6 });
-  const nikanorBronze = new MeshStandardMaterial({ color: 0xd09a55, metalness: 1, roughness: 0.3, envMapIntensity: 1.6 });
+  const goldDoor = warmMetal(new MeshStandardMaterial({ color: 0xe8bf5a, metalness: 1, roughness: 0.32, envMapIntensity: 1.6 }));
+  const nikanorBronze = warmMetal(new MeshStandardMaterial({ color: 0xd09a55, metalness: 1, roughness: 0.3, envMapIntensity: 1.6 }));
 
   // --- key coordinates ---
   const t = AZARA.wallThickness;
