@@ -12,6 +12,7 @@ import { photo } from './photoTextures';
 import { model, modelBox } from './models';
 import { buildParochot } from './parochet';
 import { buildGoldVine } from './vine';
+import { at, beads, block, hammered, hook, joined, leg, rosette, side, sweepRect, table, turned, warmMetal } from './furniture';
 
 /**
  * The Mizbeach, Kiyor, slaughter area and the vessels inside the Heichal.
@@ -26,7 +27,9 @@ export interface Vessels {
   points: Record<string, { x: number; z: number; yaw: number }>;
 }
 
-const gold = () => new MeshPhysicalMaterial({ color: 0xf2c15a, metalness: 1, roughness: 0.16, clearcoat: 0.3, envMapIntensity: 3 });
+const gold = () => warmMetal(new MeshPhysicalMaterial({
+  color: 0xf2c15a, metalness: 1, roughness: 0.2, clearcoat: 0.3, envMapIntensity: 2.4, normalMap: hammered(), normalScale: new Vector2(0.35, 0.35),
+}));
 const shadowed = <T extends Mesh>(m: T): T => {
   m.castShadow = m.receiveShadow = true;
   return m;
@@ -268,14 +271,12 @@ export function buildVessels(L: Layout): Vessels {
     {
       const tx = cx - M.kevesh.width / 2 - 2 * M.smallKevesh.width - 2; // past the small kevashim
       const silver = new MeshStandardMaterial({ color: 0xd9dde2, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
-      const table = (z: number, top: Material, legs: Material) => {
-        b.box(tx - 1, tx + 1, y0 + 1.2, y0 + 1.35, z - 0.75, z + 0.75, top, 2);
-        for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-          b.box(tx + dx * 0.85 - 0.08, tx + dx * 0.85 + 0.08, y0, y0 + 1.2, z + dz * 0.6 - 0.08, z + dz * 0.6 + 0.08, legs, 2, false);
-        }
-      };
-      table(zSouth + 12, marble, marble);
-      table(zSouth + 17, silver, silver);
+      for (const [z, mat] of [[zSouth + 12, marble], [zSouth + 17, silver]] as const) {
+        const m = joined(table(2, 1.5, 1.35, 0.1), mat);
+        m.position.set(tx, y0, z);
+        b.group.add(m);
+        b.colliders.push(boxCollider(tx - 1, tx + 1, y0, y0 + 1.35, z - 0.75, z + 0.75));
+      }
     }
     // The two silver trumpets have a stand of their own at the north end of the Duchan, away from
     // the Mizbeach and beside the Levi'im, whose song they joined (Tamid 7:3).
@@ -284,9 +285,14 @@ export function buildVessels(L: Layout): Vessels {
       const silver = new MeshStandardMaterial({ color: 0xd9dde2, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
       const sx = L.xYisrael - 3.5;
       const sz = L.ZN + 14;
-      b.box(sx - 0.9, sx + 0.9, y0 + 1.2, y0 + 1.35, sz - 0.6, sz + 0.6, silver, 2);
-      b.box(sx - 0.15, sx + 0.15, y0, y0 + 1.2, sz - 0.15, sz + 0.15, silver, 2, false);
-      b.box(sx - 0.6, sx + 0.6, y0, y0 + 0.1, sz - 0.45, sz + 0.45, silver, 2, false);
+      const stand = joined([
+        sweepRect(0.84, 0.54, [[-0.08, 1.2], [0, 1.22], [0.04, 1.26], [0.06, 1.3], [0.05, 1.35]]),
+        sweepRect(0.5, 0.35, [[0.1, 0], [0.1, 0.05], [0.04, 0.08], [0, 0.12]]),
+        turned([[0.24, 0.1], [0.2, 0.16], [0.1, 0.24], [0.08, 0.5], [0.12, 0.6], [0.14, 0.64], [0.12, 0.68], [0.08, 0.78], [0.1, 1.05], [0.22, 1.2]], 20),
+      ], silver);
+      stand.position.set(sx, y0, sz);
+      b.group.add(stand);
+      b.colliders.push(boxCollider(sx - 0.9, sx + 0.9, y0, y0 + 1.35, sz - 0.6, sz + 0.6));
       g.add(anchor('tool-chatzotzrah', sx, y0 + 1.35, sz));
     }
     // no wall colliders: the stepped ground zones (1, then 5, then 3 amot up) already stop
@@ -440,6 +446,13 @@ export function buildVessels(L: Layout): Vessels {
       for (let c = 0; c < 6; c++) {
         const ring = new Mesh(ringGeo, bronze);
         ring.position.set(cx - 12 + c * 4.8, y0 + 0.06, ringsZ0 - 3 - r * 6);
+        // the plate and staple that hold it in the floor
+        const hold = joined([
+          sweepRect(0.16, 0.12, [[0, 0], [0, 0.03], [-0.02, 0.04]]),
+          new TorusGeometry(0.09, 0.03, 6, 12, Math.PI).rotateY(Math.PI / 2).translate(0, 0.03, 0),
+        ], bronze);
+        hold.position.set(ring.position.x + 0.35, y0 + 0.03, ring.position.z);
+        g.add(hold);
         // the two Tamid rings are named (so they stay their own mesh): the scenario closes them over the neck
         if (r === 0 && (c === 1 || c === 4)) ring.name = `tabaat-tamid-${c === 1 ? 'west' : 'east'}`;
         g.add(ring);
@@ -448,14 +461,39 @@ export function buildVessels(L: Layout): Vessels {
     const tablesZ = ringsZ0 - SLAUGHTER.rings - SLAUGHTER.tablesDepth / 2;
     for (let i = 0; i < SLAUGHTER.tables; i++) {
       const tx = cx - 14 + i * 4;
-      b.box(tx - 1, tx + 1, y0, y0 + 1.4, tablesZ - 1, tablesZ + 1, marble, 4);
+      // ASSUMPTION: a slab with a moulded edge on one carved foot, like the stone tables found in Jerusalem
+      const t = joined([
+        sweepRect(0.94, 0.94, [[-0.06, 1.12], [0, 1.15], [0.02, 1.2], [0.06, 1.24], [0.06, 1.36], [0.03, 1.4]], true, 4),
+        sweepRect(0.62, 0.62, [[0.1, 0], [0.1, 0.14], [0.02, 0.2], [-0.02, 0.28], [-0.1, 0.45], [-0.14, 0.65], [-0.1, 0.85], [0.02, 0.98], [0.12, 1.04], [0.12, 1.12]], true, 4),
+      ], marble);
+      t.position.set(tx, y0, tablesZ);
+      b.group.add(t);
+      b.colliders.push(boxCollider(tx - 1, tx + 1, y0, y0 + 1.4, tablesZ - 1, tablesZ + 1));
     }
-    // Beit HaMitbachayim: the pillars with their cedar beams and hooks, between the tables and the north wall
+    // Beit HaMitbachayim: short pillars with squared cedar on them, and iron hooks fixed in the
+    // cedar, three rows to each (Middot 3:5), between the tables and the north wall.
+    // ASSUMPTION: the rows one above another, on both faces.
+    const iron = new MeshStandardMaterial({ color: 0x3a342f, metalness: 0.7, roughness: 0.5 });
     const pillarsZ = ringsZ0 - SLAUGHTER.rings - SLAUGHTER.tablesDepth - SLAUGHTER.mitbachayim / 2;
     for (let i = 0; i < SLAUGHTER.pillars; i++) {
       const px = cx - 14 + i * 4;
-      b.box(px - 0.35, px + 0.35, y0, y0 + 4, pillarsZ - 0.35, pillarsZ + 0.35, marble, 4);
-      b.box(px - 1.2, px + 1.2, y0 + 4, y0 + 4.4, pillarsZ - 0.2, pillarsZ + 0.2, cedar, 2, false);
+      const p = joined([
+        sweepRect(0.35, 0.35, [[0.14, 0], [0.14, 0.3], [0.05, 0.4], [0.05, 0.48], [0, 0.54], [-0.03, 3.6], [0.04, 3.66], [0.04, 3.74], [0.12, 3.86], [0.12, 4]], true, 4),
+      ], marble);
+      p.position.set(px, y0, pillarsZ);
+      const wood = joined([sweepRect(1.16, 0.26, [[0, 4], [0.04, 4.04], [0.04, 5.06], [0, 5.1]])], cedar);
+      wood.position.copy(p.position);
+      const hooks: BufferGeometry[] = [];
+      for (const [row, hy] of [4.9, 4.6, 4.3].entries()) {
+        for (let k = 0; k < 4; k++) {
+          const hx = -0.9 + k * 0.6 + (row % 2) * 0.1 - 0.05;
+          hooks.push(at(hook(0.26), hx, hy, 0.29), at(side(hook(0.26), 2), hx, hy, -0.29));
+        }
+      }
+      const irons = joined(hooks, iron);
+      irons.position.copy(p.position);
+      b.group.add(p, wood, irons);
+      b.colliders.push(boxCollider(px - 0.45, px + 0.45, y0, y0 + 4, pillarsZ - 0.45, pillarsZ + 0.45));
     }
     add(g);
   }
@@ -637,17 +675,35 @@ export function buildVessels(L: Layout): Vessels {
     const { length, width, height } = V.shulchan;
     const x = hallMidX;
     const z = L.C - L.innerHalf + 2.5;
-    const parts: [number, number, number, number, number, number][] = [
-      [-length / 2, length / 2, height - 0.1, height, -width / 2, width / 2], // top
-      [-length / 2, length / 2, height, height + 0.12, -width / 2, -width / 2 + 0.05], // zer (rim)
-      [-length / 2, length / 2, height, height + 0.12, width / 2 - 0.05, width / 2],
-    ];
-    for (const s of [-1, 1]) {
-      for (const t of [-1, 1]) {
-        parts.push([s * (length / 2 - 0.1) - 0.05, s * (length / 2 - 0.1) + 0.05, 0, height - 0.1, t * (width / 2 - 0.1) - 0.05, t * (width / 2 - 0.1) + 0.05]);
+    // "A border a tefach round about, and a gold crown for its border", a gold crown round the
+    // table itself, and four gold rings by the border, at the legs, for the poles (Shemot 25:23-28).
+    // ASSUMPTION: the border runs between the legs, under the top (Menachot 96b has both views);
+    // the crowns' shape, as an edge of beads; and no poles, for here the Shulchan stayed in place.
+    {
+      const [hx, hz] = [length / 2, width / 2];
+      const [lx, lz] = [hx - 0.13, hz - 0.13];
+      const railTop = height - 0.3;
+      const tefach = 1 / 6;
+      const parts: BufferGeometry[] = [
+        // the top, its edge hollowed under the crown
+        sweepRect(hx - 0.07, hz - 0.07, [[-0.05, height - 0.13], [0, height - 0.12], [0.015, height - 0.09], [0.055, height - 0.075], [0.07, height - 0.055], [0.07, height - 0.02], [0.055, height]]),
+        ...beads(hx - 0.004, hz - 0.004, height - 0.037, 0.02, 0.05),
+        // the border, with its own crown
+        sweepRect(lx, lz, [[0.02, railTop - tefach], [0.02, railTop - 0.02], [0.05, railTop], [0.03, railTop + 0.02], [-0.03, railTop + 0.02], [-0.03, railTop - tefach], [0.02, railTop - tefach]], false),
+        ...beads(lx + 0.045, lz + 0.045, railTop, 0.016, 0.05),
+      ];
+      for (const s of [-1, 1]) {
+        for (const t of [-1, 1]) {
+          for (const g of leg(height - 0.12, 0.062)) parts.push(at(g, s * lx, 0, t * lz));
+          // a ring on each leg, standing out from the long side
+          parts.push(new TorusGeometry(0.065, 0.016, 8, 24).rotateY(Math.PI / 2).translate(s * lx, railTop - tefach / 2, t * (lz + 0.13)));
+          parts.push(new SphereGeometry(0.03, 10, 8).translate(s * lx, railTop - tefach / 2, t * (lz + 0.075)));
+        }
+        // small rosettes along the border
+        for (let k = -3; k <= 3; k++) for (const r of rosette(0.055, 0.25)) parts.push(at(side(r, s > 0 ? 0 : 2), k * 0.22, railTop - tefach / 2, s * (lz + 0.022)));
       }
+      g.add(joined(parts, GOLD));
     }
-    for (const [a, c, d, e, f, h] of parts) g.add(boxMesh(a, c, d, e, f, h, GOLD));
     // two stacks of six loaves; the long side runs across the table's width. The first loaf lies
     // on the table; three gold half-tubes (kanim) under each loaf above it, two under the top
     // one, 14 to a stack; their ends rest in two forked gold posts (senifin) for each stack
@@ -655,7 +711,7 @@ export function buildVessels(L: Layout): Vessels {
     const bread = new MeshStandardMaterial({ color: 0xc98a4b, roughness: 0.85 });
     const { length: ll, width: lw, height: lh } = V.loaf;
     const gap = 0.1;
-    const kaneGeo = new CylinderGeometry(0.035, 0.035, ll + 0.5, 10, 1, false, Math.PI / 2, Math.PI);
+    const kaneGeo = new CylinderGeometry(0.035, 0.035, ll + 0.72, 10, 1, false, Math.PI / 2, Math.PI);
     kaneGeo.rotateX(Math.PI / 2);
     for (const s of [-1, 1]) {
       for (let i = 0; i < 6; i++) {
@@ -678,19 +734,33 @@ export function buildVessels(L: Layout): Vessels {
       const postTop = height + 6 * (lh + gap) + 0.1;
       for (const e of [-1, 1]) {
         const pz = e * (ll / 2 + 0.3);
-        g.add(boxMesh(s * 0.5 - 0.04, s * 0.5 + 0.04, 0, postTop, pz - 0.04, pz + 0.04, GOLD));
+        const post: BufferGeometry[] = [turned([
+          [0, 0], [0.13, 0], [0.14, 0.03], [0.12, 0.07], [0.06, 0.1], [0.045, 0.16], [0.06, 0.2], [0.04, 0.25], [0.036, height - 0.2], [0.055, height - 0.15], [0.036, height - 0.1],
+          [0.032, postTop - 0.1], [0.05, postTop - 0.06], [0.05, postTop - 0.03], [0.03, postTop], [0.04, postTop + 0.05], [0, postTop + 0.11],
+        ], 14)];
         for (let i = 1; i < 6; i++) {
           // a fork at each level, reaching under the kanim
           const yb = height + i * (lh + gap) - gap / 2;
-          g.add(boxMesh(s * 0.5 - 0.33, s * 0.5 + 0.33, yb - 0.06, yb - 0.03, pz - 0.03, pz + 0.03, GOLD));
+          post.push(block(-0.33, 0.33, yb - 0.065, yb - 0.04, -0.022, 0.022));
+          // little cradles that hold the ends of the kanim
+          const n = i === 5 ? 2 : 3;
+          for (let k = 0; k < n; k++) {
+            const kx = n === 3 ? (k - 1) * 0.28 : (k - 0.5) * 0.4;
+            post.push(new TorusGeometry(0.045, 0.012, 6, 12, Math.PI).rotateZ(Math.PI).translate(kx, yb, 0));
+          }
         }
+        const p = joined(post, GOLD);
+        p.position.set(s * 0.5, 0, pz);
+        g.add(p);
       }
       // a bazich (dish) of levonah beside each stack (3:14)
-      const bowl = shadowed(new Mesh(new SphereGeometry(0.13, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), GOLD));
-      bowl.rotation.x = Math.PI;
-      bowl.position.set(s * 0.96, height + 0.13, 0);
-      bowl.scale.set(0.4, 0.6, 1.2);
-      g.add(bowl);
+      const bowl = joined([
+        turned([[0, 0], [0.07, 0], [0.075, 0.015], [0.04, 0.03], [0.05, 0.045], [0.11, 0.08], [0.14, 0.13], [0.15, 0.135], [0.145, 0.142], [0.13, 0.13], [0.1, 0.085], [0, 0.07]], 24).scale(0.45, 1, 1.2),
+      ], GOLD);
+      bowl.position.set(s * 0.985, height, 0);
+      const levonah = shadowed(new Mesh(new SphereGeometry(0.115, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.45, 0.35, 1.2), new MeshStandardMaterial({ color: 0xefe6cf, roughness: 0.9 })));
+      levonah.position.set(s * 0.985, height + 0.11, 0);
+      g.add(bowl, levonah);
     }
     g.position.set(x, fl, z);
     b.colliders.push(boxCollider(x - length / 2, x + length / 2, fl, fl + height + 2, z - ll / 2, z + ll / 2));
@@ -784,12 +854,9 @@ export function buildVessels(L: Layout): Vessels {
     for (const [dz, mat] of [[-8, marble], [8, GOLD]] as const) {
       const z = L.C + dz;
       const { length, width, height } = V.shulchan;
-      g.add(boxMesh(x - width / 2, x + width / 2, fl + height - 0.12, fl + height, z - length / 2, z + length / 2, mat));
-      for (const [ax, az] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const lx = x + ax * (width / 2 - 0.1);
-        const lz = z + az * (length / 2 - 0.1);
-        g.add(boxMesh(lx - 0.06, lx + 0.06, fl, fl + height - 0.12, lz - 0.06, lz + 0.06, mat));
-      }
+      const t = joined(table(width, length, height), mat);
+      t.position.set(x, fl, z);
+      g.add(t);
       b.colliders.push(boxCollider(x - width / 2, x + width / 2, fl, fl + height, z - length / 2, z + length / 2));
     }
     add(g);
@@ -801,10 +868,50 @@ export function buildVessels(L: Layout): Vessels {
     const { size, height } = V.mizbeachHaZahav;
     const x = hallMidX + 6;
     const z = L.C;
-    g.add(boxMesh(-size / 2, size / 2, 0, height, -size / 2, size / 2, GOLD));
-    g.add(boxMesh(-size / 2 - 0.04, size / 2 + 0.04, height - 0.15, height - 0.05, -size / 2 - 0.04, size / 2 + 0.04, GOLD));
-    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      g.add(boxMesh(dx * 0.4 - 0.08, dx * 0.4 + 0.08, height, height + 0.18, dz * 0.4 - 0.08, dz * 0.4 + 0.08, GOLD));
+    // Its top and walls overlaid with gold, a gold crown round about, horns at the four corners,
+    // and under the crown two gold rings on each of two sides, for the poles (Shemot 30:1-5).
+    // ASSUMPTION: the base, the panels and their rosettes, and the shape of the horns and the crown.
+    {
+      const k = size / 2;
+      const parts: BufferGeometry[] = [
+        sweepRect(k, k, [
+          [0, 0], [0, 0.12], [-0.015, 0.15], [-0.04, 0.17], [-0.045, 0.21], [-0.06, 0.24], // the base
+          [-0.06, height - 0.34], [-0.045, height - 0.3], [-0.045, height - 0.26], [-0.02, height - 0.23], [-0.01, height - 0.19], // the body
+          [0.02, height - 0.16], [0.04, height - 0.12], [0.04, height - 0.05], [0.02, height - 0.02], [0, height], // the crown
+        ]),
+        ...beads(k + 0.042, k + 0.042, height - 0.085, 0.022, 0.056),
+        ...beads(k - 0.044, k - 0.044, 0.225, 0.013, 0.036),
+      ];
+      const face = k - 0.06;
+      for (let i = 0; i < 4; i++) {
+        const [p0, p1, w] = [0.34, height - 0.44, face - 0.09];
+        // a raised frame, a rosette in it and leaves above and below
+        for (const [x0, x1, ya, yb] of [[-w, w, p0, p0 + 0.035], [-w, w, p1 - 0.035, p1], [-w, -w + 0.035, p0, p1], [w - 0.035, w, p0, p1]]) {
+          parts.push(side(block(x0, x1, ya, yb, face - 0.01, face + 0.022), i));
+        }
+        const mid = (p0 + p1) / 2;
+        for (const r of rosette(0.22, 0.13)) parts.push(side(at(r, 0, mid, face), i));
+        for (const s of [-1, 1]) {
+          for (let q = -2; q <= 2; q++) {
+            const leaf = new SphereGeometry(1, 10, 8).scale(0.032, 0.12, 0.018).translate(0, 0.12, 0).rotateZ(q * 0.42);
+            if (s < 0) leaf.rotateZ(Math.PI);
+            parts.push(side(at(leaf, 0, mid + s * 0.29, face), i));
+          }
+        }
+      }
+      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        // the horns: square below, drawn in and flaring again to the top
+        parts.push(at(sweepRect(0.08, 0.08, [[0, 0], [0.004, 0.02], [-0.018, 0.05], [-0.022, 0.09], [-0.008, 0.14], [0.004, 0.165], [-0.004, 0.18]]), dx * 0.4, height, dz * 0.4));
+        // the rings, on the north and south sides under the crown
+        const [rx, rz] = [dx * (face - 0.05), dz * (face + 0.07)];
+        parts.push(new TorusGeometry(0.055, 0.014, 8, 24).rotateY(Math.PI / 2).translate(rx, height - 0.4, rz));
+        parts.push(new SphereGeometry(0.026, 10, 8).translate(rx, height - 0.4, dz * (face + 0.012)));
+      }
+      g.add(joined(parts, GOLD));
+      // the ash and coals of the ketoret on its top
+      const ash = shadowed(new Mesh(new SphereGeometry(0.24, 20, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.16, 1), new MeshStandardMaterial({ color: 0x7d7468, roughness: 1 })));
+      ash.position.y = height;
+      g.add(ash);
     }
     g.add(anchor('ketoret-smoke', 0, height + 0.1, 0));
     g.position.set(x, fl, z);
@@ -814,10 +921,9 @@ export function buildVessels(L: Layout): Vessels {
     const t = new Group();
     t.name = 'kaf-table';
     const tz = 2;
-    t.add(boxMesh(-0.45, 0.45, 1.15, 1.25, tz - 0.35, tz + 0.35, GOLD));
-    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      t.add(boxMesh(dx * 0.38 - 0.04, dx * 0.38 + 0.04, 0, 1.15, tz + dz * 0.28 - 0.04, tz + dz * 0.28 + 0.04, GOLD));
-    }
+    const top = joined(table(0.9, 0.7, 1.25, 0.045), GOLD);
+    top.position.z = tz;
+    t.add(top);
     t.add(anchor('tool-kaf', 0, 1.25, tz));
     t.position.set(x, fl, z);
     b.colliders.push(boxCollider(x - 0.45, x + 0.45, fl, fl + 1.25, z + tz - 0.35, z + tz + 0.35));

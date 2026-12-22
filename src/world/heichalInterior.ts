@@ -37,6 +37,11 @@ export function indoor(m: Material): Material {
   let c = indoorCache.get(key);
   if (!c) {
     c = m.clone();
+    if (m.userData.stone) {
+      // (cloning leaves a material's own shader behind)
+      c.onBeforeCompile = m.onBeforeCompile;
+      c.customProgramCacheKey = m.customProgramCacheKey;
+    }
     const s = c as MeshStandardMaterial;
     if ('aoMap' in s) {
       s.aoMap = aoTexture();

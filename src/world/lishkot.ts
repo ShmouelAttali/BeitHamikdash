@@ -1,7 +1,9 @@
 import {
-  Box3, BoxGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
+  Box3, BoxGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, type BufferGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
   Object3D, SphereGeometry, TorusGeometry, Vector2, Vector3, type Material,
 } from 'three';
+import { column } from './furniture';
+import { dressedStone } from './mouldings';
 import { lambModel } from './animals';
 import { model, modelBox } from './models';
 import { Builder } from './builder';
@@ -52,7 +54,7 @@ export function buildLishkot(L: Layout): Lishkot {
   const hide = new MeshStandardMaterial({ color: 0x8c5b3a, roughness: 0.9, side: DoubleSide });
   const fl = L.azaraFloor;
 
-  const mesh = (geo: BoxGeometry | CylinderGeometry | SphereGeometry | LatheGeometry | TorusGeometry, mat: Material, x: number, y: number, z: number) => {
+  const mesh = (geo: BufferGeometry, mat: Material, x: number, y: number, z: number) => {
     const m = new Mesh(geo, mat);
     m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = true;
@@ -321,9 +323,10 @@ export function buildLishkot(L: Layout): Lishkot {
     // its place on the map: in the Azara, against the north wall, in front of Sha'ar HaNitzotz
     points['beit-hanitzotz'] = { x: gx, z: L.ZN + 14, yaw: 0 };
     const d = 7;
-    const colGeo = new CylinderGeometry(0.45, 0.5, 20, 16);
+    const colStone = dressedStone();
+    const colGeo = column(0.5, 20);
     for (const dx of [-8, -3.5, 3.5, 8]) {
-      const c = mesh(colGeo, white, gx + dx, fl + 10, L.ZN + d - 0.6);
+      const c = mesh(colGeo, colStone, gx + dx, fl, L.ZN + d - 0.6);
       g.add(c);
       b.colliders.push(new Box3(new Vector3(gx + dx - 0.5, fl, L.ZN + d - 1.1), new Vector3(gx + dx + 0.5, fl + 20, L.ZN + d - 0.1)));
     }
