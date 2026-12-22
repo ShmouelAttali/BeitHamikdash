@@ -207,9 +207,15 @@ export class Stage {
     });
   }
 
+  private resizeDue = false;
+
+  /**
+   * Takes effect at the start of the next render. Changing the canvas size wipes the canvas, so
+   * doing it after a frame was drawn would show that frame as a dark flash.
+   */
   setResolutionScale(scale: number): void {
     this.resolutionScale = scale;
-    this.resize();
+    this.resizeDue = true;
   }
 
   /** Keep the shadow camera centred on the player so nearby shadows stay sharp. */
@@ -278,6 +284,10 @@ export class Stage {
   }
 
   render(): void {
+    if (this.resizeDue && !this.renderer.xr.isPresenting) {
+      this.resizeDue = false;
+      this.resize();
+    }
     this.refreshShadows();
     if (this.xrCamera && this.renderer.xr.isPresenting) {
       this.xrRender?.(true);
