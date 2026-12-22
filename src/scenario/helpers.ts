@@ -1,5 +1,5 @@
 import { AdditiveBlending, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, SphereGeometry, type Object3D } from 'three';
-import { addPerson, Person } from '../world/people';
+import { addPerson, Person, type Look } from '../world/people';
 import type { Experience } from '../engine/experience';
 
 /**
@@ -11,9 +11,9 @@ export class Helpers {
   private lights = new Set<Group>();
   constructor(private life: Experience, private ground: (x: number, z: number) => number) {}
 
-  /** A Kohen standing at (x, z), facing `yaw` degrees (0 east, 90 north). */
-  kohen(x: number, z: number, yaw: number, seed = 1, lod = false): Person {
-    const p = addPerson(new Person('kohen', seed, lod));
+  /** A Kohen standing at (x, z), facing `yaw` degrees (0 east, 90 north); `look`: which of the Kohanim (else by the seed). */
+  kohen(x: number, z: number, yaw: number, seed = 1, lod = false, look?: Look): Person {
+    const p = addPerson(new Person('kohen', seed, lod, look));
     p.ground = this.ground;
     const y = this.ground(x, z);
     p.place(x, Number.isNaN(y) ? 0 : y, z, yaw);

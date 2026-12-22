@@ -45,6 +45,9 @@ const L = (he: string, en: string): Label => ({ he, en });
 /** Hands raised only to the tzitz (Sotah 7:6): the upper arms out and up a little, the forearms up to the forehead. */
 const KG_BLESS: [string, number, number?, number?][] = [['RightArm', 1.6, 0.35, 0], ['LeftArm', 1.6, -0.35, 0], ['RightForeArm', 0.9], ['LeftForeArm', 0.9]];
 
+/** He and the three pass this far south of the middle of the Ulam steps (the brothers leave the way open: tamid.ts). */
+const LANE = 2.3;
+
 /** Wait for a walk (or any promise) through the step, so that "Skip" ends the wait like any other. */
 const during = async (c: Ctx, p: Promise<unknown>): Promise<void> => {
   let there = false;
@@ -70,7 +73,7 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
     const r = ((yaw - 90) * Math.PI) / 180;
     const sx = p.x + Math.cos(r) * 1.1;
     const sz = p.z - Math.sin(r) * 1.1;
-    if (!segan) segan = helpers.kohen(sx, sz, yaw, 333);
+    if (!segan) segan = helpers.kohen(sx, sz, yaw, 333, false, 'kohen-mid'); // (not the Kohen Gadol's own face)
     segan.root.visible = true;
     segan.place(sx, ground(sx, sz), sz, yaw);
     return segan;
@@ -84,7 +87,11 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
   };
   const hideAll = () => {
     wandering++;
-    if (kg) kg.root.visible = false;
+    if (kg) {
+      // skipped while he lay on his face: up again for the next time
+      kg.standUp();
+      kg.root.visible = false;
+    }
     if (segan) segan.root.visible = false;
     if (chavitin) chavitin.bearer.root.visible = chavitin.plate.visible = false;
     escorts.splice(0).forEach((e) => e.remove());
@@ -119,30 +126,38 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
      */
     async bow(c: Ctx, standAt: { x: number; z: number }): Promise<Person> {
       const start = { x: at.ulamTop.x + 9, z: at.ulamTop.z + 1.5 };
-      const k = show(start, 180);
-      const BEHIND = 0.8;
-      const offs = [[0, -0.9], [0, 0.9], [BEHIND, 0]]; // right hand (north of one facing west), left, and behind him by the stones on his shoulders
-      for (const [i, [dx, dz]] of offs.entries()) {
-        const e = helpers.kohen(start.x + dx, start.z + dz, 180, 340 + i);
-        escorts.push(e);
-      }
+      const k = show(start, 180).readyToBow();
+      const SIDE = 0.95;
+      const BEHIND = 1.25; // clear of him: an arm's length behind his back
+      // by his right hand (north of one facing west), by his left, and behind him by the stones on his
+      // shoulders; going out he faces east, and the third is to the west of him
+      const offs = (behind: 1 | -1) => [[0, -SIDE], [0, SIDE], [BEHIND * behind, 0]];
+      // other men than he, with other faces
+      const looks = ['kohen-mid', 'kohen-young', 'kohen-mid'] as const;
+      for (const [i, [dx, dz]] of offs(1).entries()) escorts.push(helpers.kohen(start.x + dx, start.z + dz, 180, 340 + i, false, looks[i]));
       c.onEnd(() => escorts.splice(0).forEach((e) => e.remove()));
-      const move = (x: number, z: number) =>
-        during(c, Promise.all([k.walkTo(x, z), ...escorts.map((e, i) => e.walkTo(x + offs[i][0], z + offs[i][1]))]));
-      await move(at.ulamTop.x, at.ulamTop.z + 1.5);
-      await move(at.insideGate.x, at.insideGate.z + 1.5);
+      const move = (x: number, z: number, behind: 1 | -1) =>
+        during(c, Promise.all([k.walkTo(x, z), ...escorts.map((e, i) => e.walkTo(x + offs(behind)[i][0], z + offs(behind)[i][1]))]));
+      const inX = at.insideGate.x;
+      const inZ = at.insideGate.z + 1.5; // the middle of the hall
+      await move(at.ulamTop.x, at.ulamTop.z + LANE, 1);
+      await move(inX, inZ, 1);
       c.say(L('🙇 הכהן הגדול נכנס להשתחוות בהיכל. שלושה אוחזים בו: אחד בימינו, אחד בשמאלו ואחד באבנים הטובות', '🙇 The Kohen Gadol goes in to bow in the Heichal. Three hold him: one by his right hand, one by his left, and one by the precious stones'), 'note');
-      // the third goes round to the other side, to be behind him again on the way out
-      const third = escorts[2];
-      const { x: gx, z: gz } = { x: at.insideGate.x, z: at.insideGate.z + 1.5 };
-      offs[2] = [-BEHIND, 0];
-      void (async () => {
-        await third.walkTo(gx + BEHIND, gz + 1.8);
-        await third.walkTo(gx - BEHIND, gz + 1.8);
-        await third.walkTo(gx - BEHIND, gz);
-      })();
+      // they let go and step back, and he bows down to the ground, hands and feet spread out
+      // (Tamid 7:1; Rambam, Tefillah 5:13), toward the Kodesh HaKodashim
+      const [right, left, back] = escorts;
+      await during(c, Promise.all([right.walkTo(inX + 1.2, inZ - 2.1), left.walkTo(inX + 1.2, inZ + 2.1), back.walkTo(inX + 3.6, inZ)]));
+      escorts.forEach((e) => e.face(180));
+      await during(c, k.prostrate(true, 180, 0.6));
       await c.sleep(3500);
-      await move(at.ulamTop.x, at.ulamTop.z + 1.5);
+      await during(c, k.prostrate(false, 180, 0.6));
+      // they take hold of him again for the way out, the third going round to his back
+      await during(c, Promise.all([
+        right.walkTo(inX, inZ - SIDE),
+        left.walkTo(inX, inZ + SIDE),
+        back.walkTo(inX + 2.4, inZ + 3.2).then(() => back.walkTo(inX - BEHIND, inZ + 2.6)).then(() => back.walkTo(inX - BEHIND, inZ)),
+      ]));
+      await move(at.ulamTop.x, at.ulamTop.z + LANE, -1);
       escorts.splice(0).forEach((e) => e.remove());
       await during(c, k.walkTo(standAt.x, standAt.z));
       k.face(0);
@@ -162,7 +177,7 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       if (!chavitin) {
         const plate = chavitinPlate();
         life.scene.add(plate);
-        const bearer = helpers.kohen(bx, bz, 90, 350);
+        const bearer = helpers.kohen(bx, bz, 90, 350, false, 'kohen-young');
         const ch = { bearer, plate, holder: bearer };
         chavitin = ch;
         // the plate stays in the hands of whoever holds it

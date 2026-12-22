@@ -8,7 +8,7 @@ import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
 import { bowDown, festivalCrowd } from '../world/crowds';
 import { lambModel } from '../world/animals';
 import { hasModel, model, walkCycle } from '../world/models';
-import { addPerson, Person, type Dress } from '../world/people';
+import { addPerson, Person, type Dress, type Look } from '../world/people';
 import { MIZBEACH as M } from '../world/measurements';
 import { charcoal } from './ash';
 import { kohenGadolFigure, type KgGarb } from './kohen-gadol';
@@ -206,8 +206,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const OWN = L('הבגדים שלכם', 'Your own clothes');
 
   // ---------- people ----------
-  const person = (dress: Dress, x: number, z: number, yaw: number, seed: number, lod = false): Person => {
-    const p = addPerson(new Person(dress, seed, lod));
+  const person = (dress: Dress, x: number, z: number, yaw: number, seed: number, lod = false, look?: Look): Person => {
+    const p = addPerson(new Person(dress, seed, lod, look));
     p.ground = ground;
     p.place(x, floorAt(x, z), z, yaw);
     life.scene.add(p.root);
@@ -318,7 +318,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       // just outside each pole, on the people's side, facing the sheet
       const at = sadin.localToWorld(new Vector3(sd * 3.35, 0, 0.45));
       const back = sadin.localToWorld(new Vector3(sd * 3.35, 0, -1));
-      const p = addPerson(new Person('kohen', 610 + i, false));
+      const p = addPerson(new Person('kohen', 610 + i, false, i ? 'kohen-mid' : 'kohen-young'));
       p.ground = () => y;
       p.place(at.x, y, at.z, 0);
       p.faceTowards(back.x, back.z);
@@ -597,7 +597,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     const first = from === 'chol';
     const at = first ? S(mikveh.x, mikveh.z, 0) : roof;
     // the Kohen with the kiton is waiting there already
-    const kohen = person('kohen', at.x + 1.2, at.z + 2.4, -90, 300 + n);
+    const kohen = person('kohen', at.x + 1.2, at.z + 2.4, -90, 300 + n, false, 'kohen-young');
     kohen.faceTowards(at.x, at.z);
     kohen.holdUp();
     const kiton = kuzModel(false);
@@ -911,8 +911,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         // the goats face west, before him; the segan on his right (north), the rosh beit av on his left (south)
         seirA.place(kalpiAt.x - 2.2, kalpiAt.z - 1.6, 180);
         seirB.place(kalpiAt.x - 2.2, kalpiAt.z + 1.6, 180);
-        const segan = person('kohen', kalpiSpot.x - 0.8, kalpiSpot.z - 1.9, 180, 450);
-        const rosh = person('kohen', kalpiSpot.x - 0.8, kalpiSpot.z + 1.9, 180, 451);
+        const segan = person('kohen', kalpiSpot.x - 0.8, kalpiSpot.z - 1.9, 180, 450, false, 'kohen-mid');
+        const rosh = person('kohen', kalpiSpot.x - 0.8, kalpiSpot.z + 1.9, 180, 451, false, 'kohen-young');
         c.onEnd(() => {
           segan.remove();
           rosh.remove();

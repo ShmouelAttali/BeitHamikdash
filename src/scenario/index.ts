@@ -54,16 +54,20 @@ export function setupScenarios(
 
   let current: { id: string; steps: string[] } | null = null;
   // an older Kohen who walks with you and tells you where to go (not at the korbanot: the people there do;
-  // not in the Heichal, west of the Ulam's west face)
+  // not in the Heichal: its body, 70 wide, west of the Ulam's west face)
   const guideKohen = new GuideKohen(
     life,
     runner,
-    world.ground,
     // (on erev Pesach the chaburah stands with you at the start and the end: pesach.ts)
-    (id) => id === 'lm-korbanot' || id === 'p-bechirah' || id === 'p-yetziah',
-    (x) => x < world.layout.hallEast + 6,
+    // (at Birkat Kohanim the Kohen Gadol and the three with him pass where he would stand)
+    (id) => id === 'lm-korbanot' || id === 'birkat' || id === 'p-bechirah' || id === 'p-yetziah',
+    (x, z) => x < world.layout.hallEast + 6 && Math.abs(z - world.layout.C) < 36,
     () => voice.speaking,
+    (text) => o.say(text[lang()], 'note'),
   );
+  addEventListener('keydown', (e) => {
+    if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && runner.active && player.enabled) guideKohen.ask();
+  });
 
   const stepTitle = (id: string) => runner.steps[runner.indexOf(id)]?.title ?? null;
   const menu = addScenarioMenu(o.menuEl, {
@@ -90,6 +94,7 @@ export function setupScenarios(
     quote: (id) => QUOTES[id] ?? null,
     readAloud,
     voice,
+    guide: { name: () => guideKohen.name, ask: () => guideKohen.ask() },
   });
 
   // What the end screen tells: the steps done (not skipped) and the time played, kept with the
@@ -112,9 +117,12 @@ export function setupScenarios(
       return null;
     }
   };
+  /** The guide's good word for the step just done: the next step's line is read after it. */
+  let praise: Promise<void> | null = null;
   const prevStepDone = runner.onStepDone;
   runner.onStepDone = (step, role) => {
     prevStepDone?.(step, role);
+    praise = guideKohen.praise();
     if (stats && !stats.played.includes(step.id)) stats.played.push(step.id);
     saveStats();
   };
@@ -184,6 +192,7 @@ export function setupScenarios(
     // where it starts: its own place at the beginning (before the first step looks round), or where the step played is done
     const at = k === 0 && sc.startAt ? world.points[sc.startAt] : null;
     if (at) player.setPose(at.x, at.z, at.yaw);
+    guideKohen.newRun(k === 0);
     void runner.start(sc.role, 0, {
       only,
       prior,
@@ -224,15 +233,25 @@ export function setupScenarios(
         // a moment to see the last of it, then the end screen
         const run = current.id;
         clearTimeout(endTimer);
-        endTimer = window.setTimeout(() => {
+        const over = () => {
           if (current?.id === run && runner.state?.finished) showEnd();
-        }, 2000);
+        };
+        const bye = guideKohen.farewell();
+        endTimer = window.setTimeout(() => (bye ? void bye.then(over) : over()), 2000);
       }
       lastStep = '';
     } else if ((s.part ?? s.step).id !== lastStep) {
       lastStep = (s.part ?? s.step).id;
       save({ id: current.id, steps: current.steps, step: s.step.id });
-      readAloud(lastStep);
+      const id = lastStep;
+      const after = praise;
+      praise = null;
+      if (after)
+        void after.then(() => {
+          // (unless someone else has begun to talk meanwhile)
+          if (lastStep === id && !runner.talk.open) readAloud(id);
+        });
+      else readAloud(id);
     }
     menu.render();
   };

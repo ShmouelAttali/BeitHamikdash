@@ -22,12 +22,14 @@ const U = {
   menu: { he: 'בחרו תרחיש', en: 'Choose a scenario' },
   say: { he: 'הקראה', en: 'Read aloud' },
   voiceOn: { he: 'הקראה בקול: פועלת', en: 'Reading aloud: on' },
+  ask: { he: 'שאלו את', en: 'Ask' },
   voiceOff: { he: 'הקראה בקול: כבויה', en: 'Reading aloud: off' },
   watching: { he: '👀 צופים', en: '👀 Watching' },
 } as const;
 
 const t = (l: Label) => l[lang()];
-const keys = (s: string) =>
+/** "Press E" as this device says it: a key cap, or "tap the button". */
+export const keys = (s: string) =>
   isTouchDevice()
     ? s.replace(/לחצו E/g, 'לחצו על הכפתור').replace(/press E/gi, 'tap the button')
     : s.replace(/(לחצו|[Pp]ress) ([A-Z])\b/g, (_, w: string, k: string) => `${w} ${keycap(k)}`);
@@ -52,6 +54,8 @@ export function addScenarioUi(
     quote: (stepId: string) => Quote | null;
     readAloud: (stepId: string) => void;
     voice: Voice;
+    /** The one who walks with you (guide-kohen.ts): his name while he can be asked, and asking him. */
+    guide: { name: () => Label | null; ask: () => void };
   },
 ): ScenarioUi {
   const card = document.createElement('div');
@@ -109,6 +113,7 @@ export function addScenarioUi(
         <div class="row">
           ${runner.where() ? `<button data-a="there">${icon('pin')}<span>${t(U.there)}</span>${key('T')}</button>` : ''}
           ${s.watching ? `<button data-a="next" class="go">${icon('next')}<span>${t(U.next)}</span>${key('N')}</button>` : `<button data-a="next">${icon('skip')}<span>${t(U.skip)}</span>${key('N')}</button>`}
+          <button data-a="guide" class="guide-ask" hidden></button>
         </div>
         ${r.id === 'kohen' || r.id === 'kohenGadol' ? `<div class="garments">👘 ${t(s.step.garments ?? r.garments)}</div>` : ''}`;
     }
@@ -132,12 +137,26 @@ export function addScenarioUi(
         } else if (a === 'say') o.readAloud((s.part ?? s.step).id);
         else if (a === 'next') runner.next();
         else if (a === 'there') runner.goThere();
+        else if (a === 'guide') o.guide.ask();
         else if (a === 'about') {
           showAbout = !showAbout;
           render();
         }
       }),
     );
+  };
+
+  /** The "Ask Elazar" button shows only while he is with you. */
+  const showGuide = () => {
+    const b = card.querySelector<HTMLButtonElement>('.guide-ask');
+    if (!b) return;
+    const n = o.guide.name();
+    if (b.hidden !== !n) b.hidden = !n;
+    const label = n ? `${t(U.ask)} ${t(n)}` : '';
+    if (n && b.dataset.label !== label) {
+      b.dataset.label = label;
+      b.innerHTML = `💬 <span>${label}</span>${key('H')}`;
+    }
   };
 
   runner.onChange = render;
@@ -152,6 +171,7 @@ export function addScenarioUi(
     update: (camera) => {
       const s = runner.state;
       if (!s || s.finished || card.hidden) return;
+      showGuide();
       // a hint that changes by itself (the ketoret follows the tools in hand)
       const h = hintText(s);
       if (h !== lastHint) {

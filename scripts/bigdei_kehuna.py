@@ -11,14 +11,15 @@ By the Rambam, Klei HaMikdash 9:
  - me'il: all tekhelet, no sleeves, two wings joined only at the neck (9:3); on the hem 72 golden bells
    with their clappers, 36 to a wing, between pomegranates of tekhelet, argaman and shani that have not
    opened their mouths (9:4);
- - ephod: behind him, as wide as his back, from the arms to the feet; its cheshev tied on his heart under
-   the choshen; two shoulder pieces, each with a square shoham in gold, 25 letters on each (9:9);
- - choshen: a zeret by a zeret (half an amah), four rows of square stones set in gold, the names in order
+ - ephod: from the cheshev down, round his back and sides, open in front (as Rashi draws it, Shemot 28:6;
+   the user chose it over the Rambam's, which hangs behind him only); the cheshev tied under the choshen;
+   two shoulder pieces, each with a square shoham in gold, 25 letters on each (9:9);
+ - choshen: a zeret by a zeret (of his own size), four rows of square stones set in gold, the names in order
    of birth, the Avot above Reuven and "Shivtei Kah" under Binyamin (9:6-7); golden ropes from its upper
    rings to the shoulders, cords of tekhelet from the lower ones, under his arms (9:8-11);
- - tzitz: two fingers wide, from ear to ear, "Kodesh" below and "LaShem" above, letters standing out, a
+ - tzitz: two fingers wide, from ear to ear, on one line (as the Rambam allows), letters standing out, a
    cord of tekhelet tied at the nape (9:1-2).
-The stones' colours: Bamidbar Rabbah 2:7. ASSUMPTIONS: the pattern of the weave, the shape of the settings,
+ASSUMPTIONS: the stones' colours, the pattern of the weave, the shape of the settings,
 the first stone at his left (so that the rows read from the right), the knot of the cheshev.
 """
 import bpy, sys, os, json
@@ -116,7 +117,7 @@ def cloth(th, t, off):
 # ---------- pieces ----------
 parts = []  # (verts, faces, uv, material, tint, rigid weights or None)
 WHITE = (1, 1, 1)
-TEKHELET = (.03, .125, .36)  # linear, like the other dyes below
+TEKHELET = (.13, .3, .62)  # linear, like the other dyes below
 def add(P, F, U, m, tint=None, rigid=None, face='volume'):
     """`face`: which way is out: 'volume' for a closed piece, 'axis' away from his middle, or away from a point."""
     P, F = np.asarray(P, float).reshape(-1, 3), np.asarray(F)
@@ -202,7 +203,7 @@ def weights_at(P):
     J = np.argsort(-W, 1)[:, :4]; W = np.take_along_axis(W, J, 1)
     return J, W / W.sum(1, keepdims=True)
 
-WOOL, BROCADE, GOLD, STONES, TZITZ = range(5)
+WOOL, CHECK, GOLD, STONES, TZITZ, STRIPES, CLOTH = range(7)
 MEIL, OVER = .014, .037
 deg = pi / 180
 # the me'il: a front wing and a back wing; their edges part round the arms and stay apart down the sides
@@ -234,38 +235,40 @@ for w0, w1 in ((-pi / 2, pi / 2), (pi / 2, 3 * pi / 2)):
         else:
             turned(pom, 7, 7, WOOL, at + [0, -.0165, 0], FLIP @ np.diag([1, 1, -1]), DYES[i // 2 % 3], rig)
 
-# the ephod: behind him, as wide as his back
-def eph(t): return np.interp(t, [.3, 1.0, 1.7, 2.0, 2.12], [66, 68, 72, 72, 66]) * deg
-et = np.r_[np.linspace(.32, 1.66, 26), np.linspace(1.7, 2.12, 12)]
-panel(lambda t: pi - eph(t), lambda t: pi + eph(t), et, 52, OVER, BROCADE, .2)
+# the ephod: from the cheshev down, round his back and his sides, open in front
+OPEN = 24 * deg
+E0, E1 = .40, BELT - .03
+eph = lambda t: np.full_like(np.asarray(t, float), pi - OPEN)
+panel(lambda t: pi - eph(t), lambda t: pi + eph(t), np.linspace(E0, E1, 28), 84, OVER, CHECK, .28)
 # gold braid round its edges
 def braid(th, t, off, r=.0085): tube(cloth(th, t, off), r, GOLD, 5)
-for s in (-1, 1): braid(pi + s * eph(np.linspace(.32, 2.12, 48)), np.linspace(.32, 2.12, 48), OVER + .002)
-for t in (.32, 2.12): braid(pi + np.linspace(-1, 1, 60) * eph(t), t, OVER + .002)
+for s in (-1, 1): braid(pi + s * eph(0), np.linspace(E0, E1, 40), OVER + .002)
+braid(pi + np.linspace(-1, 1, 84) * eph(0), E0, OVER + .002)
 # the cheshev, tied on his heart; its two ends hang
 bt = np.linspace(BELT - .062, BELT + .062, 6); a = np.linspace(0, tau, 97)
-B = cloth(a[None], bt[:, None], OVER + .016 + .006 * np.cos(np.linspace(-1.4, 1.4, 6))[:, None])
+B = cloth(a[None], bt[:, None], np.linspace(OVER + .014, .026, 6)[:, None] + .005 * np.cos(np.linspace(-1.4, 1.4, 6))[:, None])  # close to him above, over the ephod below
 B = np.vstack([cloth(a, bt[0], .01)[None], B, cloth(a, bt[-1], .01)[None]])
-sheet(B, BROCADE, .2)
-for t in (bt[0], bt[-1]): tube(cloth(a, t, OVER + .021), .0075, GOLD, 6)
+sheet(B, STRIPES, .124)
+for t, o in ((bt[0], OVER + .018), (bt[-1], .028)): tube(cloth(a, t, o), .0065, GOLD, 6)
 for s, bottom in ((-1, 1.13), (1, 1.2)):
     q = np.linspace(0, 1, 16); et2 = BELT - .02 + (bottom - BELT + .02) * q
     mid = s * (.05 + .1 * q)
     P = np.stack([cloth(mid + k * (.09 + .03 * q), et2, OVER + .038 + .012 * np.cos(k * 4 + q * 5) * q) for k in np.linspace(-1, 1, 7)], 1)
-    sheet(P[::-1], BROCADE, .2)
+    sheet(P[::-1], STRIPES, .124)
     tube(P[-1], .007, GOLD, 6)
     for k in range(7):  # its fringe
         x = P[-1, k]; tube([x, x + [.002, -.025, 0], x + [.001, -.05, 0]], .0035, GOLD, 4)
 kn = cloth(0., BELT, OVER + .035)
-turned(lathe([(.001, -.03), (.03, -.026), (.05, 0), (.03, .026), (.001, .03)]), 14, 9, BROCADE, kn, np.array([[0, 1., 0], [1, 0, 0], [0, 0, 1]]))
+turned(lathe([(.001, -.03), (.03, -.026), (.05, 0), (.03, .026), (.001, .03)]), 14, 9, STRIPES, kn, np.array([[0, 1., 0], [1, 0, 0], [0, 0, 1]]))
 
 # ---------- the choshen, lying on his chest: rows from the top; the first stone at his left ----------
-CH, BOT = .5, BELT + .076
+CH, BOT = .4, BELT + .076  # he is drawn 3 amot tall, less than a man stands, so his zeret is less than half an amah too
+Q = CH / .5
 chest = bvh(np.vstack([p[0] for p in parts[:2]]), np.vstack([parts[0][1], parts[1][1] + len(parts[0][0])]))
 BEND = .55  # it bends a little round him: this much back for the square of the distance from the middle
 def front(y, z):
     p = ray(chest, (1.2, y, z), (-1, 0, 0)); return p[0] + BEND * z * z if p is not None else -9
-ys, zs = np.linspace(BOT, BOT + CH, 14), np.linspace(-.24, .24, 9)
+ys, zs = np.linspace(BOT, BOT + CH, 14), np.linspace(-.19, .19, 9)
 need = np.array([max(front(y, z) for z in zs) for y in ys]) - .006
 x0 = max(need[0], float(cloth(0., BELT + .05, OVER)[0]) + .004)
 lean = max(0, min((x0 - n) / (y - BOT) for n, y in zip(need[3:], ys[3:])))
@@ -289,22 +292,22 @@ def box(u, v, w, h, o0, o1, m, bevel=0., nu=2, uv=None, scale=.2):
             add(q, [[0, 1, 2, 3]], c, m, None, CHW, ch(u, v, (o0 + o1) / 2 - .001))
     P = np.array([rows[-1][:nu], rows[-1][:nu - 1:-1]]); us = np.linspace(-1, 1, nu)
     sheet(P, m, scale, None, CHW, face=ch(u, v, o0), uv=np.array([[uv(x, y) if uv else (x * w / 2 / scale, y * h / 2 / scale) for x in us] for y in (-1, 1)]))
-box(0, CH / 2, CH, CH, 0, .02, BROCADE, .004, nu=13)
+box(0, CH / 2, CH, CH, 0, .02, CLOTH, .004, nu=13)
 def edge_tube(w, h, r, o, m, u=0., v=CH / 2, twist=0, sides=6):
     c = np.vstack([np.stack([np.linspace(-1, 1, 14), -np.ones(14)], 1), np.stack([np.ones(12), np.linspace(-1, 1, 12)], 1), np.stack([np.linspace(1, -1, 14), np.ones(14)], 1), np.stack([-np.ones(12), np.linspace(1, -1, 12)], 1)])
     tube(ch(u + c[:, 0] * w / 2, v + c[:, 1] * h / 2, o), r, m, sides, rigid=CHW, twist=twist)
 edge_tube(CH - .006, CH - .006, .009, .014, GOLD)
 # one atlas for the letters: 4 by 4 squares, the twelve stones and then the two shoham stones
 def cell(i): return lambda x, y: ((i % 4 + .5 + x * .49) / 4, 1 - (i // 4 + .5 - y * .49) / 4)
-SET, ST = .104, .084
+SET, ST = .106 * Q, .088 * Q
 for i in range(12):
-    r, c = divmod(i, 3); u, v = (1 - c) * .152, CH - .066 - r * .1227
+    r, c = divmod(i, 3); u, v = (1 - c) * .152 * Q, CH - .066 * Q - r * .1227 * Q
     box(u, v, SET, SET, .018, .028, GOLD, .003)
-    for a, b, w, h in ((0, 1, SET, .010), (0, -1, SET, .010), (1, 0, .010, SET), (-1, 0, .010, SET)):
-        box(u + a * (SET - .010) / 2, v + b * (SET - .010) / 2, w, h, .024, .037, GOLD, .003)
+    for a, b, w, h in ((0, 1, SET, .008), (0, -1, SET, .008), (1, 0, .008, SET), (-1, 0, .008, SET)):
+        box(u + a * (SET - .008) / 2, v + b * (SET - .008) / 2, w, h, .024, .037, GOLD, .003)
     for a in (-1, 1):
         for b in (-1, 1):  # a small ball on each corner
-            turned(lathe([(.001, -.007), (.007, -.004), (.007, .003), (.001, .007)]), 7, 5, GOLD, ch(u + a * (SET / 2 - .004), v + b * (SET / 2 - .004), .037), rigid=CHW)
+            turned(lathe([(.001, -.007), (.0055, -.004), (.0055, .003), (.001, .006)]), 7, 5, GOLD, ch(u + a * (SET / 2 - .004), v + b * (SET / 2 - .004), .037), rigid=CHW)
     box(u, v, ST, ST, .026, .0405, STONES, .006, uv=cell(i))
 # its rings
 def cring(u, v): return ch(u, v, .02)
@@ -313,26 +316,28 @@ for p in top + bot: torus(p, [1, 0, .5], .014, .004, GOLD, CHW)
 
 # ---------- the shoulder pieces, from the ephod up his back and over his shoulders ----------
 allm = bvh(np.vstack([p[0] for p in parts[:3]]), np.vstack([parts[0][1], parts[1][1] + len(parts[0][0]), parts[2][1] + len(parts[0][0]) + len(parts[1][0])]))
-def over(z, a, off):
+def over(z, a, off=0):
     """On the garments, in the upright slice at z: a = 0 straight back, 90 up, 180 forward (degrees)."""
     c, d = np.array([CX, 2.1, z]), np.array([-np.cos(a * deg), np.sin(a * deg), 0])
     p = ray(allm, c + d * 1.2, -d)
     return np.full(3, np.nan) if p is None or (p - c) @ d < .1 else p + d * off
-ZS, W = .24, .048
-A = np.linspace(-1, 108, 40)
+W = .042
+A = np.linspace(-47, 114, 52)
+ZS = np.interp(A, [-47, 60], [.155, .235])  # apart a little toward the shoulders
 grid_ = []
 for k in np.linspace(-1, 1, 7):
-    line = np.array([over(ZS + k * W, a, 0) for a in A])
+    line = np.array([over(z + k * W, a) for z, a in zip(ZS, A)])
     d = np.stack([-np.cos(A * deg), np.sin(A * deg), np.zeros(len(A))], 1); rad = ((line - [CX, 2.1, 0]) * d).sum(1)
     ok = np.isfinite(rad); rad = np.interp(A, A[ok], rad[ok])  # over the parting of the wings
-    rad = np.maximum(np.convolve(np.pad(rad, 3, 'edge'), np.ones(7) / 7, 'valid'), rad) + .010
-    line = np.array([CX, 2.1, ZS + k * W]) + d * rad[:, None]; line[:, 2] = ZS + k * W
+    rad = np.maximum(np.convolve(np.pad(rad, 3, 'edge'), np.ones(7) / 7, 'valid'), rad) + .017
+    line = np.array([CX, 2.1, 0]) + d * rad[:, None]; line[:, 2] = ZS + k * W
     grid_.append(line)
 SP = np.stack(grid_, 1)
 for s in (-1, 1):
     P = SP * [1, 1, s]
     if s < 0: P = P[:, ::-1]
-    sheet(P, BROCADE, .2)
+    L_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, 3], axis=0), axis=1))]
+    sheet(P, STRIPES, 1, uv=np.stack([np.tile(np.linspace(0, .5, 7), (len(A), 1)), L_[:, None] / .124 + np.linspace(-.35, .35, 7) * s], -1))
     for e in (0, -1): tube(P[:, e], .0075, GOLD, 6)
     for e in (0, -1): tube(P[e], .0075, GOLD, 6)
     # the shoham on the top of the shoulder: right (z > 0) begins with Reuven, left with Shimon
@@ -360,37 +365,38 @@ for s in (-1, 1):
     # the cord of tekhelet, from the lower ring round under his arm to the ring above the cheshev
     low_ = bot[0 if s > 0 else 1]
     a1, a0 = -s * 1.0, -s * (pi - .62)
-    path = np.vstack([low_[None], cloth(np.linspace(a1, a0, 20), np.linspace(low_[1] + .0, 1.93, 20), np.interp(np.linspace(0, 1, 20), [0, .3, .5, 1], [.02, .03, OVER + .012, OVER + .012]))])
+    path = np.vstack([low_[None], cloth(np.linspace(a1, a0, 20), np.linspace(low_[1], 1.9, 20), np.linspace(.022, .034, 20))])
     tube(dense(path, 44), .006, WOOL, 6)
-    back = cloth(a0, 1.93, OVER + .012); torus(back, [0, 1, .3], .014, .004, GOLD)
+    back = cloth(a0, 1.9, .034); torus(back, [0, 1, .3], .014, .004, GOLD)
 
 # ---------- the tzitz ----------
 HRIG = (np.array([[bone('Head'), 0, 0, 0]], float), np.array([[1, 0, 0, 0]], float))
 skull = bvh(BP, BF[(head[BF].min(1) > .5)])
-FINGERS = 2 / 24
-ty0 = 2.8125
+FINGERS, ty0 = 2 / 24 * .84, 2.806  # two of his own fingers
 def scalp(a, y):
     d = np.array([np.cos(a), 0, -np.sin(a)]); c = np.array([-.03, y, 0]); p = ray(skull, c + d * .6, -d)
     return float((p - c) @ d)
-def headline(an, ys, off):
-    r = np.array([max(scalp(a, y) for y in ys) for a in an]); r = np.maximum(np.convolve(np.pad(r, 3, 'edge'), np.ones(7) / 7, 'valid'), r - .004) + off
-    return r
-an = np.linspace(-88, 88, 49) * deg
-r0 = headline(an, np.linspace(ty0, ty0 + FINGERS, 5), .006)
-def band(o, y): return np.stack([-.03 + (r0 + o) * np.cos(an), np.full(len(an), y), -(r0 + o) * np.sin(an)], 1)
-L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(band(0, 0), axis=0), axis=1))]; TZL = L[-1]
-ys = np.array([ty0, ty0, ty0 + .004, ty0 + FINGERS - .004, ty0 + FINGERS, ty0 + FINGERS]); os_ = [-.004, .002, .005, .005, .002, -.004]
-U = np.stack(np.meshgrid(L / TZL, (ys - ty0) / FINGERS), -1)
-sheet(np.stack([band(o, y) for o, y in zip(os_, ys)]), TZITZ, 1, rigid=HRIG, uv=U)
+an = np.linspace(-86, 86, 61) * deg
+def even(r, n=9): return np.convolve(np.pad(r, n // 2, 'edge'), np.hanning(n + 2)[1:-1] / np.hanning(n + 2).sum(), 'valid')
+def line_at(y): return even(np.maximum(even(np.array([scalp(a, y) for a in an])), np.array([scalp(a, y) for a in an])))
+lowr, highr = line_at(ty0 + .004), line_at(ty0 + FINGERS - .004)
+lowr = even(np.maximum(lowr, highr - .012)); highr = np.maximum(highr, lowr - .004)  # against his forehead, and over the edge of the mitznefet at the sides
+def round_(r): f = np.polyval(np.polyfit(an ** 2, r, 2), an ** 2); return f + (r - f).max() * .7  # one clean curve, a plate without dents
+lowr, highr = round_(lowr), round_(highr)
+rows = [(0, -.003), (0, .0025), (.05, .0045), (.1, .0045), (.13, .003), (.5, .003), (.87, .003), (.9, .0045), (.95, .0045), (1, .0025), (1, -.003)]  # flat, with a fine raised rim
+def band(k, o):
+    rr = lowr + (highr - lowr) * k + .004 + o; return np.stack([-.03 + rr * np.cos(an), np.full(len(an), ty0 + k * FINGERS), -rr * np.sin(an)], 1)
+L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(band(.5, 0), axis=0), axis=1))]; TZL = L[-1]
+sheet(np.stack([band(k, o) for k, o in rows]), TZITZ, 1, rigid=HRIG, uv=np.stack(np.meshgrid(L / TZL, [k for k, _ in rows]), -1))
 # the cord: through the holes at its ends, down behind the ears to the nape
 rest = np.linspace(86, 274, 40) * deg
 drop = np.sin((rest - rest[0]) / (rest[-1] - rest[0]) * pi) ** .8 * .1
-rr = np.array([scalp(a, ty0 + .035 - d_) for a, d_ in zip(rest, drop)]); rr = np.maximum(np.convolve(np.pad(rr, 3, 'edge'), np.ones(7) / 7, 'valid'), rr) + .008
-cord = np.stack([-.03 + rr * np.cos(rest), ty0 + .035 - drop, -rr * np.sin(rest)], 1)
-tube(cord, .0075, WOOL, 7, rigid=HRIG)
+rr = np.array([scalp(a, ty0 + FINGERS / 2 - d_) for a, d_ in zip(rest, drop)]); rr = np.maximum(np.convolve(np.pad(rr, 3, 'edge'), np.ones(7) / 7, 'valid'), rr) + .008
+cord = np.stack([-.03 + rr * np.cos(rest), ty0 + FINGERS / 2 - drop, -rr * np.sin(rest)], 1)
+tube(cord, .006, WOOL, 7, rigid=HRIG)
 nape = cord[len(cord) // 2]
 turned(lathe([(.001, -.016), (.014, -.01), (.016, 0), (.014, .01), (.001, .016)]), 8, 7, WOOL, nape + [-.006, 0, 0], rigid=HRIG)
-for s in (-1, 1): tube(dense([nape, nape + [-.02, -.04, s * .02], nape + [-.018, -.1, s * .028], nape + [-.022, -.16, s * .03]], 14), .0065, WOOL, 6, rigid=HRIG)
+for s in (-1, 1): tube(dense([nape, nape + [-.02, -.04, s * .02], nape + [-.018, -.1, s * .028], nape + [-.022, -.16, s * .03]], 14), .005, WOOL, 6, rigid=HRIG)
 
 # ---------- textures ----------
 def save(name, a, srgb):
@@ -415,23 +421,22 @@ wool = rgb(34, 80, 160) * (.68 + .4 * wv + nz * .5)[..., None]
 white = np.ones(3) * (.68 + .4 * wv + nz * .5)[..., None]
 orm = lambda r, m: np.dstack([np.ones_like(r), r, m])
 tex = {'wool': (white, orm(.86 + 0 * x, 0 * x), normal(wv, 1.1))}
-# the choshev weave: a lattice of gold with a flower of gold in every field, the fields by turns of the five
-u, v = x * 4, y * 4; p, q = u + v, u - v
-fp, fq = np.abs((p % 1) - .5), np.abs((q % 1) - .5); near = .5 - np.maximum(fp, fq)
-k = (np.floor(p) + 2 * np.floor(q)) % 4
-DY = [rgb(30, 78, 165), rgb(132, 20, 48), rgb(198, 34, 22), rgb(226, 220, 204)]
+# the choshev weave, plain and quiet: squares of gold and the three dyes with a line of gold between,
+# bands of the same for the cheshev and the shoulder pieces, and cloth of gold for the choshen
+srgb = lambda *c: np.array([12.92 * v if v < .0031308 else 1.055 * v ** (1 / 2.4) - .055 for v in c])
+G_, DY = srgb(.86, .6, .17), [srgb(.86, .6, .17), srgb(.16, .34, .68), srgb(.72, .15, .08), srgb(.42, .11, .32)]
+wv2, _ = weave(56); thread = (.88 + .16 * wv2)[..., None]
+u, v = x * 4, (1 - y) * 4; k = (np.floor(u) + 2 * np.floor(v)) % 4
 col = np.zeros((N, N, 3))
 for i, c in enumerate(DY): col[k == i] = c
-cp, cq = (p % 1) - .5, (q % 1) - .5; rr = np.hypot(cp, cq); an_ = np.arctan2(cq, cp)
-flower = np.clip((.21 * (.62 + .38 * np.abs(np.cos(an_ * 4))) - rr) / .02, 0, 1); hole = np.clip((.055 - rr) / .015, 0, 1)
-lattice = np.clip((.062 - near) / .012, 0, 1); line2 = np.clip((.012 - np.abs(near - .105)) / .006, 0, 1)
-wv2, pp = weave(64)
-thread = ((np.floor(x * 128) + 3 * np.floor(y * 64)) % 7 == 0) * .55  # one gold thread with every six
-gold = np.clip(np.maximum.reduce([lattice, line2, flower * (1 - hole), thread]), 0, 1)
-G_ = rgb(236, 184, 84)
-shade = (.62 + .45 * wv2 + (noise(1) - .5) * .5)[..., None]
-hh = wv2 * .5 + .7 * np.maximum(lattice, flower * (1 - hole))
-tex['brocade'] = ((col * (1 - gold[..., None]) + G_ * gold[..., None]) * shade, orm(.84 - .48 * gold, .92 * gold), normal(hh, 1.4))
+line = np.maximum(np.abs(u % 1 - .5), np.abs(v % 1 - .5)) > .45
+gold = np.maximum(line, k == 0).astype(float); col[line] = G_
+tex['check'] = (col * thread, orm(.8 - .3 * gold, .4 * gold), normal(wv2 * .5 + .5 * line, .8))
+s_ = ((1 - y) * 4) % 1; col = np.zeros((N, N, 3))
+for i, (a, b) in enumerate(((0, .4), (.4, .6), (.6, .8), (.8, 1.01))): col[(s_ >= a) & (s_ < b)] = DY[i]
+gold = (s_ < .4).astype(float)
+tex['stripes'] = (col * thread, orm(.8 - .3 * gold, .4 * gold), normal(wv2 * .5, .8))
+tex['cloth'] = (G_ * thread, orm(.48 + 0 * x, .55 + 0 * x), normal(wv2 * .6, 1.))
 
 # the letters: drawn from a font of the computer as shapes, and filled in here
 FONT = bpy.data.fonts.load(next(p for p in ('C:/Windows/Fonts/davidbd.ttf', 'C:/Windows/Fonts/timesbd.ttf') if os.path.exists(p)))
@@ -452,19 +457,8 @@ def letters(lines, w, h):
         bpy.data.objects.remove(ob)
     return A.reshape(h, k, w, k).mean((1, 3))
 C = 256
-def small(n): 
-    q = np.kron(rng.random((n, n)), np.ones((C // n, C // n)))
-    for a in (0, 1):
-        for _ in range(3): q = sum(np.roll(q, i, a) for i in range(-C // n // 2, C // n // 2 + 1)) / (2 * (C // n // 2) + 1)
-    return (q - q.min()) / (q.max() - q.min())
-yy, xx = np.mgrid[0:C, 0:C] / C
-def plain(c, d=.35): return rgb(*c) * (1 - d / 2 + d * small(8))[..., None]
-def mix(cols):
-    n = small(8) * len(cols) * .999; return np.array([rgb(*c) for c in cols])[n.astype(int)]
-thirds = np.array([rgb(236, 232, 224), rgb(24, 22, 24), rgb(168, 22, 26)])[np.clip((yy + .06 * np.sin(xx * 9) + .04 * small(8)) * 3, 0, 2.99).astype(int)]
-LOOK = [plain((176, 14, 24)), plain((34, 128, 52)), thirds, plain((92, 168, 222)), plain((14, 26, 74)), plain((236, 236, 238), .1),  # odem, pitdah, bareket, nofech, sapir, yahalom
-        plain((26, 74, 186)), mix([(30, 30, 32), (120, 120, 120), (214, 212, 206), (70, 70, 72)]), plain((206, 92, 96), .2), plain((158, 160, 62)), plain((14, 13, 16)),  # leshem, shevo, achlamah, tarshish, shoham
-        mix([(168, 24, 28), (36, 120, 56), (70, 140, 204), (222, 214, 196), (28, 44, 120), (196, 150, 50), (110, 40, 90)]), plain((14, 13, 16)), plain((14, 13, 16)), plain((0, 0, 0)), plain((0, 0, 0))]  # yashfeh; the two on the shoulders
+def plain(c): return np.ones((C, C, 3)) * np.array([c >> 16, c >> 8 & 255, c & 255]) / 255
+LOOK = [plain(c) for c in (0xb3122e, 0x8fbf3a, 0x2e8b57, 0xd2552c, 0x1a3fa8, 0xe8e8f0, 0xd99a2b, 0x6b8e9e, 0x7a3a8c, 0x2fa3a0, 0x101010, 0x4a7a3a, 0x101010, 0x101010, 0, 0)]  # the two last: the shoham stones on the shoulders
 NAMES = ['ראובן', 'שמעון', 'לוי', 'יהודה', 'דן', 'נפתלי', 'גד', 'אשר', 'יששכר', 'זבולן', 'יוסף', 'בנימין']
 TEXT = [[(n, .5, .5, .25)] for n in NAMES]
 TEXT[0] = [('אברהם יצחק', .5, .2, .13), ('ויעקב', .5, .4, .13), ('ראובן', .5, .7, .23)]
@@ -474,17 +468,15 @@ TEXT += [col6(['ראובן', 'לוי', 'יששכר', 'נפתלי', 'גד', 'יה
 sc_, sh_ = np.zeros((4 * C, 4 * C, 3)), np.zeros((4 * C, 4 * C))
 for i in range(16):
     r_, c_ = divmod(i, 4); t_ = letters(TEXT[i], C, C) if TEXT[i] else np.zeros((C, C))
-    L_ = LOOK[i]; bright = L_.mean() > .55 or i in (2, 7, 11)
-    ink = rgb(52, 34, 14) if bright and i not in (2, 7, 11) else rgb(250, 226, 160)
-    if i in (2, 7, 11): L_ = (L_ * .75 + .05) * (1 - .78 * np.clip(sum(np.roll(np.roll(t_, a, 0), b, 1) for a in range(-9, 10, 2) for b in range(-9, 10, 2)) / 9, 0, 1))[..., None]
+    L_ = LOOK[i]; ink = rgb(44, 30, 14) if L_.mean() > .5 else rgb(250, 232, 180)
     sc_[r_ * C:(r_ + 1) * C, c_ * C:(c_ + 1) * C] = L_ * (1 - .85 * t_[..., None]) + ink * .85 * t_[..., None]
     sh_[r_ * C:(r_ + 1) * C, c_ * C:(c_ + 1) * C] = -t_
 tex['stones'] = (sc_, orm(.12 + .35 * -sh_, 0 * sh_), normal(sh_, 1.2))
-TW, THH = 1024, 128; a_ = TW / THH
-t_ = letters([('לה׳', a_ / 2, .27, .37), ('קדש', a_ / 2, .73, .37)], TW, THH)
+THH = 128; a_ = TZL / FINGERS; TW = round(THH * a_)
+t_ = letters([('קדש לה׳', a_ / 2, .5, .52)], TW, THH)
 soft = (t_ + np.roll(t_, 1, 0) + np.roll(t_, -1, 0) + np.roll(t_, 1, 1) + np.roll(t_, -1, 1)) / 5
 halo = np.clip(sum(np.roll(np.roll(t_, a, 0), b, 1) for a in range(-3, 4) for b in range(-3, 4)) / 20, 0, 1) - t_
-tex['tzitz'] = (rgb(242, 193, 90) * (1 - .62 * np.clip(halo, 0, 1) + .04 * t_)[..., None], orm(.2 + .25 * np.clip(halo, 0, 1), 1 + 0 * t_), normal(soft, 2.2))
+tex['tzitz'] = (rgb(242, 193, 90) * (1 - .8 * np.clip(halo, 0, 1) + .04 * t_)[..., None], orm(.2 + .25 * np.clip(halo, 0, 1), 1 + 0 * t_), normal(soft, 2.2))
 
 # ---------- together: the bones, the shade, one file ----------
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -502,7 +494,7 @@ def material(name, base=None, r=.3):
     nt.links.new(sep.outputs[1], b.inputs['Roughness']); nt.links.new(sep.outputs[2], b.inputs['Metallic'])
     nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(t(n), nm.inputs['Color']); nt.links.new(nm.outputs[0], b.inputs['Normal'])
     return m
-mats = [material('wool'), material('brocade'), material('gold', (.89, .56, .13), .27), material('stones'), material('tzitz')]
+mats = [material('wool'), material('check'), material('gold', (.89, .56, .13), .27), material('stones'), material('tzitz'), material('stripes'), material('cloth')]
 V = np.vstack([p[0] for p in parts]); off = np.cumsum([0] + [len(p[0]) for p in parts])
 F = np.vstack([p[1] + o for p, o in zip(parts, off)]); UV = np.vstack([p[2] for p in parts])[F.ravel()]
 MI = np.concatenate([[p[3]] * len(p[1]) for p in parts]); TINT = np.vstack([np.tile(p[4], (len(p[0]), 1)) for p in parts])
@@ -526,7 +518,7 @@ bpy.context.view_layer.objects.active = ob
 bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
 me = ob.data; c = np.empty(len(V) * 4, np.float32); me.color_attributes['Col'].data.foreach_get('color', c); c = c.reshape(-1, 4)
 ao = np.clip(c[:, 0], 0, 1); print('AO', ao.mean(), [round(float(ao[o:o + len(p[0])].mean()), 2) for p, o in list(zip(parts, off))[:6]])
-c[:, :3] = TINT * (.3 + .7 * ao ** .8)[:, None]; c[:, 3] = 1; me.color_attributes['Col'].data.foreach_set('color', c.ravel())
+c[:, :3] = TINT * (.5 + .5 * ao ** .8)[:, None]; c[:, 3] = 1; me.color_attributes['Col'].data.foreach_set('color', c.ravel())
 for name, a in (('_JOINTS', J / 255), ('_WEIGHTS', W4)):
     q = me.attributes.new(name, 'FLOAT_COLOR', 'POINT'); q.data.foreach_set('color', a.astype(np.float32).ravel())
 bpy.data.objects.remove(him)

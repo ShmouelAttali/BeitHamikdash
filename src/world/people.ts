@@ -517,33 +517,47 @@ const BOW_KEYS: { t: number; tip: number; turns: Record<string, [number, number,
 ];
 export const BOW_SECONDS = BOW_KEYS[BOW_KEYS.length - 1].t;
 
+/**
+ * How a body tips and settles on the way down, per frame of the baked motion (`ang` forward, `lift`
+ * up and `back`, in the model's own size), so a rigged Person can do the same motion (see prostrate).
+ */
+interface BowTrack {
+  frames: { ang: number; lift: number; back: number }[];
+}
+const bowTracks = new Map<Look, BowTrack>();
+
+const ease = (k: number) => k * k * (3 - 2 * k);
+/** The bone turns and the tip of the body `t` seconds into the prostration. */
+function bowKeyAt(t: number): { ang: number; turns: Record<string, [number, number, number]> } {
+  let i = 0;
+  while (i < BOW_KEYS.length - 2 && t > BOW_KEYS[i + 1].t) i++;
+  const a = BOW_KEYS[i];
+  const b = BOW_KEYS[i + 1];
+  const k = ease(Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))));
+  const turns: Record<string, [number, number, number]> = {};
+  for (const name of BOW_BONES) {
+    const x = a.turns[name] ?? [0, 0, 0];
+    const y = b.turns[name] ?? [0, 0, 0];
+    turns[name] = [x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k];
+  }
+  return { ang: a.tip + (b.tip - a.tip) * k, turns };
+}
+const BOW_BONES = [...new Set(BOW_KEYS.flatMap((k) => Object.keys(k.turns)))];
+
 function bakeProstration(look: Look): BufferGeometry | null {
   const r = rig(look);
   if (!r || !r.bones.Hips) return null;
   const n = Math.round(BOW_SECONDS * VAT_FPS) + 1;
   const frames: { pos: Float32Array; nor: Float32Array }[] = [];
-  const ease = (k: number) => k * k * (3 - 2 * k);
-  const turns: Record<string, [number, number, number]> = {};
+  const track: BowTrack = { frames: [] };
   const tip = new Matrix4();
-  let minY0 = 0;
   for (let f = 0; f < n; f++) {
     const t = (f / (n - 1)) * BOW_SECONDS;
-    let i = 0;
-    while (i < BOW_KEYS.length - 2 && t > BOW_KEYS[i + 1].t) i++;
-    const a = BOW_KEYS[i];
-    const b = BOW_KEYS[i + 1];
-    const k = ease(Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))));
-    for (const key of Object.keys(turns)) delete turns[key];
-    for (const name of new Set([...Object.keys(a.turns), ...Object.keys(b.turns)])) {
-      const x = a.turns[name] ?? [0, 0, 0];
-      const y = b.turns[name] ?? [0, 0, 0];
-      turns[name] = [x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k];
-    }
+    const { ang, turns } = bowKeyAt(t);
     standPose(r);
     for (const [name, [x, y, z]] of Object.entries(turns)) turn(r.bones[name], x, y, z);
     const fr = skin(r);
     // tip the whole body forward (it faces +X: about -Z), down onto the ground in front
-    const ang = a.tip + (b.tip - a.tip) * k;
     tip.makeRotationZ(-ang);
     const v = new Vector3();
     for (let j = 0; j < fr.pos.length; j += 3) {
@@ -560,17 +574,17 @@ function bakeProstration(look: Look): BufferGeometry | null {
       x0 = Math.min(x0, fr.pos[j]);
       x1 = Math.max(x1, fr.pos[j]);
     }
-    if (f === 0) minY0 = lo;
     const back = (ang / (Math.PI / 2)) * ((x0 + x1) / 2);
     for (let j = 0; j < fr.pos.length; j += 3) {
       fr.pos[j] -= back;
       fr.pos[j + 1] -= lo;
     }
     frames.push(fr);
+    track.frames.push({ ang, lift: -lo, back });
   }
   standPose(r);
+  bowTracks.set(look, track);
   // the frames already stand on y = 0
-  void minY0;
   return vatGeometry(r, look, 'bow', frames, [{ row: 0, frames: n, talk: false }], null, 0, true);
 }
 
@@ -835,9 +849,23 @@ const SEMICHAH: [string, number, number?, number?][] = [['Spine', 0.45], ['Spine
 /** Birkat Kohanim: both arms up beside the head, the hands above it (Sotah 7:6). */
 const BLESS: [string, number, number?, number?][] = [['RightArm', 2.5, 0.5, 0], ['LeftArm', 2.5, -0.5, 0], ['RightForeArm', 0.3], ['LeftForeArm', 0.3], ['RightHand', 0, 0, -0.9], ['LeftHand', 0, 0.9, 0.9]];
 
+/** One bone's part in a repeated motion (see Person.work): `twist` turns it from side to side, `inward` holds it turned in. */
+export interface Labour {
+  bone: string;
+  base: number;
+  swing: number;
+  lag?: number;
+  twist?: number;
+  inward?: number;
+}
+
 /** A rigged person who can walk to a place, turn, and lift a hand. */
 export class Person {
   readonly root = new Group();
+  /** His body inside the root: tipped forward and laid down when he prostrates himself. */
+  private frame = new Group();
+  /** Hishtachava'ah: where he is in the motion (seconds), and whether he is going down. */
+  private prone: { t: number; down: boolean; yaw: number; rate: number; done: (() => void) | null } | null = null;
   private walk: { set(speed: number): void; stop(): void } | null = null;
   private moving = false;
   private legs: [Bone, Quaternion][] = [];
@@ -849,9 +877,11 @@ export class Person {
   private arm: { up: number; t: number; turns: [string, number, number?, number?][] } | null = null;
   private armBase = new Map<Bone, { pre: Quaternion; post: Quaternion }>();
   /** A repeated motion of the arms and back (see work). */
-  private labour: { motion: { bone: string; base: number; swing: number; lag?: number }[]; period: number; t: number } | null = null;
+  private labour: { motion: Labour[]; period: number; t: number } | null = null;
   /** Something held upright in the right hand (a torch), kept at the hand each frame; lives in the scene. */
   held: Object3D | null = null;
+  /** `held` is held in both hands (a broom): kept between them, turned by whoever gave it to him. */
+  heldByBoth = false;
   /**
    * Something held in both hands in front of him (a Sefer Torah), kept between the hands each
    * frame and turned with him; lives in the scene. Its own +Z faces him.
@@ -877,6 +907,7 @@ export class Person {
    */
   constructor(dress: Dress = 'kohen', seed = 1, lod = false, look?: Look) {
     this.root.name = `person:${dress}`;
+    this.root.add(this.frame);
     const rnd = seeded(seed * 7919 + 13);
     const choice = looksFor(dress);
     const okLook = look && [...choice, ...looksFor('woman')].includes(look);
@@ -911,7 +942,7 @@ export class Person {
 
   /** Put on the body made from model `name` (built once, then kept), carrying the motion over. */
   private wear(name: ModelName): void {
-    const was = this.root.children.find((o) => this.bodies.get(this.modelName) === o);
+    const was = this.frame.children.find((o) => this.bodies.get(this.modelName) === o);
     const idleNow = this.idle ? { clip: this.idle.getClip().name, time: this.idle.time } : null;
     const walkTime = this.walking?.time ?? 0;
     let m = this.bodies.get(name);
@@ -937,8 +968,8 @@ export class Person {
     }
     this.fingers = this.handsOf.get(name) ?? null;
     this.fingers?.setPose(this.handPose);
-    if (was) this.root.remove(was);
-    this.root.add(m);
+    if (was) this.frame.remove(was);
+    this.frame.add(m);
     this.modelName = name;
     this.bones = {};
     m.traverse((o) => {
@@ -954,6 +985,7 @@ export class Person {
     if (head) {
       const r = this.root.rotation.y;
       this.root.rotation.y = 0;
+      this.frame.rotation.z = 0; // (set again by the next frame, if he is lying down)
       this.root.updateMatrixWorld(true);
       head.getWorldQuaternion(_hq);
       this.headFwd = new Vector3(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(_q)).applyQuaternion(_hq.invert()).normalize();
@@ -1023,7 +1055,7 @@ export class Person {
     // within a neck's turn of where his body faces
     const ahead = Math.atan2(-_d.z, _d.x) - yaw;
     const turn = Math.atan2(Math.sin(ahead), Math.cos(ahead));
-    const want = !this.moving && !this.held && dist < 9 && dist > 0.8 && Math.abs(turn) < 1.6 ? 1 : 0;
+    const want = !this.moving && !this.held && !this.prone && dist < 9 && dist > 0.8 && Math.abs(turn) < 1.6 ? 1 : 0;
     this.gaze += (want - this.gaze) * Math.min(1, dt * 3);
     if (this.gaze < 0.01) return;
     const t = Math.max(-1.1, Math.min(1.1, turn));
@@ -1047,16 +1079,18 @@ export class Person {
     people.delete(this);
     this.resolve?.();
     this.resolve = null;
+    this.prone?.done?.();
+    this.prone = null;
   }
 
   get available(): boolean {
-    return this.root.children.length > 0;
+    return this.frame.children.length > 0;
   }
 
   place(x: number, y: number, z: number, yawDeg: number): this {
     this.root.position.set(x, y, z);
     this.face(yawDeg);
-    this.target = null;
+    this.target = this.glideTo = null;
     this.resolve?.();
     this.resolve = null;
     return this;
@@ -1079,6 +1113,18 @@ export class Person {
     return new Promise((r) => (this.resolve = r));
   }
 
+  private glideTo: Vector3 | null = null;
+  /** Move to (x, y, z) in this frame, walking: for someone led step by step (who also turns him, with `face`). */
+  glide(at: Vector3): void {
+    (this.glideTo ??= new Vector3()).copy(at);
+  }
+
+  /** Hold the arms some way on top of what he does (pointing at a place, beckoning), or let go (null). */
+  gesture(turns: [string, number, number?, number?][] | null): void {
+    if (turns) this.arm = { up: this.arm?.up ?? 0, t: 1, turns };
+    else if (this.arm) this.arm.t = 0;
+  }
+
   /** Raise (or lower) the right hand, e.g. a finger held out at the payis. */
   raiseHand(up = true): void {
     this.arm ??= { up: 0, t: 0, turns: [['RightArm', 1.8]] };
@@ -1097,7 +1143,7 @@ export class Person {
    * Each bone is turned to `base` and swings `swing` more and back once every `period` seconds
    * (radians about the bone's X: arms forward, the spine bending forward). `null` stops.
    */
-  work(motion: { bone: string; base: number; swing: number; lag?: number }[] | null, period = 1.6): void {
+  work(motion: Labour[] | null, period = 1.6): void {
     this.labour = motion ? { motion, period, t: Math.random() * period } : null;
     if (!motion) this.arm = null;
     // the work's arm swings were tuned from arms down at the sides, not folded
@@ -1109,6 +1155,84 @@ export class Person {
     this.hands(on ? 'bless' : 'relaxed');
     if (on) this.play('Idle_Loop', 0.3); // from arms down at the sides, not folded
     this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns };
+  }
+
+  /**
+   * Hishtachava'ah: down on his knees, onto his face with hands and feet spread out (Rambam,
+   * Tefillah 5:13), facing `yawDeg` (west, the Kodesh HaKodashim); or up again, back the way he
+   * faced. Resolves when he lies there, or stands. `rate`: 1 = as the crowds do it.
+   */
+  prostrate(down = true, yawDeg = 180, rate = 1): Promise<void> {
+    if (!posed('bow', this.look) || !bowTracks.has(this.look)) return Promise.resolve();
+    const was = this.prone;
+    was?.done?.();
+    if (!down && !was) return Promise.resolve();
+    return new Promise((done) => {
+      this.prone = { t: was?.t ?? 0, down, yaw: was?.yaw ?? this.root.rotation.y, rate, done };
+      if (!was) {
+        this.play('Idle_Loop', 0.3); // from arms down at the sides, not folded
+        this.armBase.clear();
+      }
+      if (down) {
+        this.hands('open');
+        // the shorter way round
+        const to = (yawDeg * Math.PI) / 180;
+        const from = this.root.rotation.y;
+        this.bowYaw = from + Math.atan2(Math.sin(to - from), Math.cos(to - from));
+      }
+    });
+  }
+  private bowYaw = 0;
+  /** Prepare the motion ahead of time, so he doesn't stop the game for a moment when he first bows. */
+  readyToBow(): this {
+    posed('bow', this.look);
+    return this;
+  }
+  /** Up at once, wherever he was in it (the step was skipped). */
+  standUp(): void {
+    const p = this.prone;
+    if (!p) return;
+    this.prone = null;
+    this.frame.rotation.z = 0;
+    this.frame.position.set(0, 0, 0);
+    this.root.rotation.y = p.yaw;
+    this.hands('relaxed');
+    p.done?.();
+  }
+  /** He is bowing down, lying on his face or getting up. */
+  get isProne(): boolean {
+    return !!this.prone;
+  }
+
+  /** One frame of the prostration, on top of the standing pose. */
+  private bowDown(dt: number): void {
+    const p = this.prone!;
+    const track = bowTracks.get(this.look)!.frames;
+    p.t = Math.max(0, Math.min(BOW_SECONDS, p.t + (p.down ? dt : -dt * 1.2) * p.rate));
+    const { ang, turns } = bowKeyAt(p.t);
+    // he turns to the west as he starts to kneel
+    const turned = ease(Math.min(1, p.t / 0.45));
+    this.root.rotation.y = p.yaw + (this.bowYaw - p.yaw) * turned;
+    this.addTurns(Object.entries(turns).map(([n, t]) => [n, ...t]), 1);
+    const f = (p.t / BOW_SECONDS) * (track.length - 1);
+    const a = track[Math.floor(f)];
+    const b = track[Math.min(track.length - 1, Math.floor(f) + 1)];
+    const k = f - Math.floor(f);
+    this.frame.rotation.z = -ang;
+ 
+     this.frame.position.set(-(a.back + (b.back - a.back) * k) * this.size, (a.lift + (b.lift - a.lift) * k) * this.size, 0);
+    if (p.t === (p.down ? BOW_SECONDS : 0)) {
+      const done = p.done;
+      p.done = null;
+      if (!p.down) {
+        this.prone = null;
+        this.frame.rotation.z = 0;
+        this.frame.position.set(0, 0, 0);
+        this.root.rotation.y = p.yaw;
+        this.hands('relaxed');
+      }
+      done?.();
+    }
   }
 
   /** How his fingers are held: relaxed, open and flat, or spread for the blessing. */
@@ -1143,7 +1267,12 @@ export class Person {
     if (!this.available) return;
     this.pickDetail();
     let speed = 0;
-    if (this.target) {
+    if (this.glideTo && !this.prone) {
+      const p = this.root.position;
+      speed = Math.hypot(this.glideTo.x - p.x, this.glideTo.z - p.z) / Math.max(dt, 1e-3);
+      p.copy(this.glideTo);
+      this.glideTo = null;
+    } else if (this.target && !this.prone) {
       const p = this.root.position;
       _v.set(this.target.x - p.x, 0, this.target.z - p.z);
       const d = _v.length();
@@ -1176,30 +1305,48 @@ export class Person {
     }
   }
 
+  /** Turn bones on top of the clip's pose, by `up` (0..1) of each turn. */
+  private addTurns(turns: [string, number, number?, number?][], up: number): void {
+    for (const [n, x, y = 0, z = 0] of turns) {
+      const b = this.bones[n];
+      if (!b) continue;
+      // The clip doesn't always write the arm again each frame (a paused, unchanged pose), so
+      // undo last frame's turn when the bone still holds it; otherwise turns pile up and the
+      // arm spins round. Then turn from the clip's own pose.
+      const k = this.armBase.get(b);
+      if (k && b.quaternion.equals(k.post)) b.quaternion.copy(k.pre);
+      const pre = b.quaternion.clone();
+      b.quaternion.multiply(new Quaternion().setFromEuler(new Euler(x * up, y * up, z * up)));
+      this.armBase.set(b, { pre, post: b.quaternion.clone() });
+    }
+  }
+
   /** After the walk clip has run this frame: the raised arm goes on top of it. */
   afterAnimation(dt: number): void {
     if (!this.moving && !this.mixer) for (const [b, q] of this.legs) b.quaternion.copy(q);
+    if (this.prone) {
+      // whatever he was doing waits; what he held lies on the ground beside him
+      this.bowDown(dt);
+      this.fingers?.update();
+      const r = this.root;
+      for (const [o, side] of [[this.held, -1.15], [this.heldBoth, 1.15]] as const) {
+        if (!o) continue;
+        const y = r.rotation.y;
+        o.position.set(r.position.x - Math.sin(y) * side, r.position.y + 0.12, r.position.z - Math.cos(y) * side);
+        if (o === this.held) o.rotation.set(0, y, Math.PI / 2);
+      }
+      return;
+    }
     const w = this.labour;
     if (w) {
       w.t += dt;
       const k = (lag = 0) => 0.5 - 0.5 * Math.cos(((w.t / w.period - lag) % 1) * Math.PI * 2);
-      this.arm = { up: 1, t: 1, turns: w.motion.map((m) => [m.bone, m.base + m.swing * k(m.lag)] as [string, number]) };
+      this.arm = { up: 1, t: 1, turns: w.motion.map((m) => [m.bone, m.base + m.swing * k(m.lag), (m.twist ?? 0) * (k(m.lag) * 2 - 1), m.inward ?? 0] as [string, number, number, number]) };
     }
     const a = this.arm;
     if (a) {
       a.up += (a.t - a.up) * Math.min(1, dt * 6);
-      for (const [n, x, y = 0, z = 0] of a.turns) {
-        const b = this.bones[n];
-        if (!b) continue;
-        // The clip doesn't always write the arm again each frame (a paused, unchanged pose), so
-        // undo last frame's turn when the bone still holds it; otherwise turns pile up and the
-        // arm spins round. Then turn from the clip's own pose.
-        const k = this.armBase.get(b);
-        if (k && b.quaternion.equals(k.post)) b.quaternion.copy(k.pre);
-        const pre = b.quaternion.clone();
-        b.quaternion.multiply(new Quaternion().setFromEuler(new Euler(x * a.up, y * a.up, z * a.up)));
-        this.armBase.set(b, { pre, post: b.quaternion.clone() });
-      }
+      this.addTurns(a.turns, a.up);
     }
     this.fingers?.update();
     this.lookAtEyes(dt);
@@ -1209,7 +1356,8 @@ export class Person {
       this.heldBoth.rotation.set(0, this.root.rotation.y - Math.PI / 2, 0);
     }
     const hand = this.held && this.bones.RightHand;
-    if (hand) {
+    if (this.held && this.heldByBoth) this.handsMid(this.held.position);
+    else if (hand) {
       this.root.updateMatrixWorld(true);
       hand.getWorldPosition(this.held!.position);
       // the fist closes a hand's width past the wrist, a little way up the stick
@@ -1221,6 +1369,8 @@ export class Person {
   }
 }
 
+/** Those among them who bow down when the people in the courts bow (the Kohanim at work in the Azara). */
+export const bowers = new Set<Person>();
 /** Everyone who moves; call `updatePeople` once a frame after `updateModelAnimations`. */
 export const people = new Set<Person>();
 export function addPerson(p: Person): Person {
