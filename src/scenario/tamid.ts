@@ -377,8 +377,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       const b = e ? new Box3().setFromObject(e).getCenter(new Vector3()) : new Vector3(Lo.xYisrael - 94, y0, Lo.ZN + 6);
       return new Vector3(b.x + 2, y0, b.z + 3);
     })(),
-    // out of his chamber along the north side (clear of the Ulam), past the rings, to the Duchan and back
-    walk: [new Vector3(Lo.xUlamFront + 6, y0, Lo.ZN + 8), new Vector3(cx + 4, y0, Lo.ZN + 10), new Vector3(Lo.xYisrael - 6, y0, Lo.C - 8)],
+    // out of his chamber along the north side (clear of the Ulam), round the marble tables and past the rings, to the Duchan and back
+    walk: [new Vector3(Lo.xUlamFront + 6, y0, Lo.ZN + 8), new Vector3(cx + 4, y0, Lo.ZN + 10), new Vector3(Lo.xYisrael - 8, y0, Lo.ZN + 10), new Vector3(Lo.xYisrael - 6, y0, Lo.C - 8)],
   });
   /** The afternoon: he offers only the second half of his chavitin (more-steps.ts sets it). */
   let kgEvening = false;
@@ -1106,10 +1106,12 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         // south of your brother Kohanim (Tamid 7:2), all facing the people
         const brothers: Person[] = [];
         const stand = (dx: number, dz: number, seed: number) => {
-          const k = helpers.kohen(ulamTop.x + dx, ulamTop.z + dz, 0, seed, true);
+          // not the Kohen Gadol's face, on the men who stand beside him
+          const k = helpers.kohen(ulamTop.x + dx, ulamTop.z + dz, 0, seed, true, kgHere(c) && Math.abs(dz) < 7 ? (seed % 2 ? 'kohen-mid' : 'kohen-young') : undefined);
           brothers.push(k);
         };
-        [2.2, 4.4, 6.6, 8.8].forEach((dz, i) => stand(0, dz, 60 + i));
+        // (a way left open beside you, for the Kohen Gadol and the three who hold him)
+        [4.6, 6.6, 8.6, 10.6].forEach((dz, i) => stand(0, dz, 60 + i));
         for (let i = 1; i <= 9; i++) stand(0, -2.2 * i, 70 + i);
         for (let i = 0; i < 8; i++) stand(1.5, -3.3 - 2.2 * i, 80 + i);
         c.onEnd(() => brothers.forEach((k) => k.remove()));
@@ -1369,6 +1371,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       target: () => (life.tools.held === tool ? null : tool.model),
     });
     await c.until(() => blowCount > start);
+    c.sub({ hint: L('החצוצרה חזרה למקומה. הלויים מתחילים לשיר', 'The trumpet is back in its place. The Levi\'im begin to sing') });
     c.say(L('🎺 תקעתם! עכשיו עומדים ליד בן ארזא, והלויים מתחילים לשיר', '🎺 You blew! Now you stand by Ben Arza, and the Levi\'im begin to sing'), 'done');
     await c.sleep(1500);
   }

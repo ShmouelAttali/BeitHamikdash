@@ -177,6 +177,8 @@ const keep = () => localStorage.setItem(DONE, JSON.stringify([...done]));
 export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => void; update: () => void; newDay: () => void } {
   const Lo = k.w.layout;
   const xY = Lo.xYisrael;
+  /** The way along Ezrat Yisrael, between the Levi'im on the Duchan and the Ma'amad behind them. */
+  const aisle = xY + 4.2;
   const group = new Group();
   group.name = 'korbanot-day';
   k.life.scene.add(group);
@@ -230,12 +232,13 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
 
   const placeAll = () => {
     clear();
-    // in Ezrat Yisrael, on both sides of the Duchan, looking west to the Mizbeach
+    // in Ezrat Yisrael, looking west to the Mizbeach, to both sides of the Levi'im on the Duchan
+    // (who stand from 16 amot north of the middle to 20 south of it: world/crowds.ts), not among them
     const x = xY + 3.5;
     const waiting = OWNERS.filter((o) => !done.has(o.id));
     waiting.forEach((o, i) => {
       const side = i % 2 === 0 ? 1 : -1;
-      const z = Lo.C + side * (13 + Math.floor(i / 2) * 5);
+      const z = Lo.C + side * ((side > 0 ? 25 : 21) + Math.floor(i / 2) * 4.4);
       const { p, hit } = person('yisrael', x, z, 180, o.seed);
       const thing = thingFor(o.animal);
       if (thing) group.add(thing);
@@ -326,7 +329,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       window.setTimeout(() => p.remove(), 1500);
       return;
     }
-    void walk(p, [[xY - 4, p.root.position.z], [xY + 3.5, p.root.position.z], [xY + 3.5, Lo.C], [Lo.AE + 6, Lo.C]], 4).then(() => p.remove());
+    void walk(p, [[xY - 4, p.root.position.z], [aisle, p.root.position.z], [aisle, Lo.C], [Lo.AE + 6, Lo.C]], 4).then(() => p.remove());
   };
 
   const hub: StepDef = {
@@ -357,7 +360,12 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       c.onEnd(() => {
         for (const [o, it] of its.splice(0)) k.life.interactions.unregister(o, it);
       });
-      const wait = k.spots.ezratYisrael;
+      /** Where to go: beside the nearest of those waiting. */
+      const nearest = (): Spot => {
+        const e = k.life.eye;
+        const h = here.reduce((a, b) => (Math.hypot(a.home.x - e.x, a.home.z - e.z) <= Math.hypot(b.home.x - e.x, b.home.z - e.z) ? a : b));
+        return { x: h.home.x + 1.8, z: h.home.z, y: NaN };
+      };
       for (;;) {
         register();
         chosen = null;
@@ -365,7 +373,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
           hint: here.length
             ? L('אנשים מחכים עם הקרבנות שלהם בעזרת ישראל. הביטו במישהו ולחצו E כדי לדבר איתו. כשתסיימו, דברו עם הממונה (הכהן הזקן ליד השביל משער ניקנור)', 'People are waiting with their korbanot in Ezrat Yisrael. Look at one and press E to talk to him. When you are done, talk to the memuneh (the elder Kohen by the path from the Nikanor Gate)')
             : L('כל הקרבנות של היום הוקרבו! לכו אל הממונה', 'All of today\'s korbanot are offered! Go to the memuneh'),
-          where: here.length ? wait : { x: xY + 4.5, z: Lo.C - 3, y: NaN },
+          where: here.length ? nearest() : { x: xY + 4.5, z: Lo.C - 3, y: NaN },
           target: undefined,
         });
         await c.until(() => !!chosen);
@@ -398,7 +406,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
             // he goes ahead to the Lishkat HaNezirim, to shave
             h.thing?.removeFromParent();
             h.thing = null;
-            void walk(h.p, [[xY - 4, h.p.root.position.z], [xY + 3.5, h.p.root.position.z], [xY + 3.5, Lo.C], [Lo.AE + 8, Lo.C], [pot.x - 2.5, pot.z]], 6).then(() => h.p.faceTowards(pot.x, pot.z));
+            void walk(h.p, [[xY - 4, h.p.root.position.z], [aisle, h.p.root.position.z], [aisle, Lo.C], [Lo.AE + 8, Lo.C], [pot.x - 2.5, pot.z]], 6).then(() => h.p.faceTowards(pot.x, pot.z));
           }
           c.part(s);
           k.setOwner(hookFor(h, id));

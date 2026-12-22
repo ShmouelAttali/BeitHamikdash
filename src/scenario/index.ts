@@ -60,7 +60,8 @@ export function setupScenarios(
     runner,
     world.ground,
     // (on erev Pesach the chaburah stands with you at the start and the end: pesach.ts)
-    (id) => id === 'lm-korbanot' || id === 'p-bechirah' || id === 'p-yetziah',
+    // (at Birkat Kohanim the Kohen Gadol and the three with him pass where he would stand)
+    (id) => id === 'lm-korbanot' || id === 'birkat' || id === 'p-bechirah' || id === 'p-yetziah',
     (x) => x < world.layout.hallEast + 6,
     () => voice.speaking,
   );

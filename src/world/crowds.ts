@@ -1,5 +1,5 @@
 import { Box3, Group, Vector3 } from 'three';
-import { addPerson, Crowd, Person, seat, seeded, setCrowdShadows, type Place, type Pose } from './people';
+import { addPerson, bowers, Crowd, Person, seat, seeded, setCrowdShadows, type Place, type Pose } from './people';
 import type { Layout } from './temple';
 import { DUCHAN, LEVELS } from './measurements';
 import { buildInstruments, whoPlays } from './instruments';
@@ -13,7 +13,7 @@ import { lambModel } from './animals';
  *   - the Levi'im on the Duchan, at least twelve (Arachin 2:3), facing the people
  *   - only the Ma'amad in Ezrat Yisrael, behind the Duchan, on a weekday (Ta'anit 4:2)
  *   - people in Ezrat Nashim, some waiting with korbanot by the steps to the Nikanor Gate
- *   - Kohanim waiting their turn along the walls of Ezrat Kohanim
+ *   - Kohanim at their chores along the walls of Ezrat Kohanim (not here: azaraWork.ts, workers.ts)
  *   - the Kohanim of the beit av in the Beit HaMoked: the elders sitting on the stone benches,
  *     the young ones asleep on the floor (Tamid 1:1)
  *
@@ -207,15 +207,6 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     });
   };
 
-  // --- Kohanim along the north and south walls of Ezrat Kohanim, east of the Mizbeach ---
-  const ek: Place[] = [];
-  for (let i = 0; i < 6; i++) {
-    const x = L.xYisrael - 2.5 - (i % 3) * 2.6;
-    ek.push(at(x, L.ZS - 3 - (i >= 3 ? 2.5 : 0), 90 + (rnd() - 0.5) * 50, 'kohen'));
-    ek.push(at(x - 1, L.ZN + 3 + (i >= 3 ? 2.5 : 0), -90 + (rnd() - 0.5) * 50, 'kohen'));
-  }
-  const kohanim = new Crowd('ezrat-kohanim', ek, ['bow'], 4);
-
   // --- the Beit HaMoked (Tamid 1:1; Rambam 5:9 and 8:5): the elders of the beit av on the stone
   // ledges, some asleep and some sitting up; the young Kohanim asleep on the floor, each on his own
   // garments; a few who came up from the mikveh warming themselves at the fire ---
@@ -251,7 +242,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   }
   const moked = new Crowd('beit-hamoked', mk, [], 6);
 
-  const all = [leviim, ezratYisrael, ezratNashim, kohanim, moked];
+  const all = [leviim, ezratYisrael, ezratNashim, moked];
   const group = new Group();
   group.name = 'people';
   for (const c of all) group.add(c.group);
@@ -267,7 +258,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
 
   // people stand in the way: a small box round each standing person in the courts
   const colliders: Box3[] = [];
-  for (const p of [...ey, ...en, ...ek, ...lev]) {
+  for (const p of [...ey, ...en, ...lev]) {
     colliders.push(new Box3(new Vector3(p.x - 0.5, p.y, p.z - 0.5), new Vector3(p.x + 0.5, p.y + 3, p.z + 0.5)));
   }
 
@@ -310,7 +301,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   };
 
   // everyone in the courts bows when the people bow, the Kohanim too (the Levi'im go on singing)
-  const people = [ezratYisrael, ezratNashim, kohanim];
+  const people = [ezratYisrael, ezratNashim];
   let bowing = 0;
   const crowds: Crowds = {
     group,
@@ -321,6 +312,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     bow(down) {
       bowing = 0;
       for (const c of people) c.setPose(down ? 'bow' : null);
+      for (const p of bowers) void p.prostrate(down, 180 + ((p.root.position.x * 7) % 10), 0.95);
     },
     bowFor(seconds) {
       this.bow(true);
