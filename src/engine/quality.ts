@@ -9,13 +9,15 @@ export interface QualitySettings {
   shadows: boolean;
   anisotropy: number;
   viewDistance: number; // in amot
+  /** Shade in corners, glow and colour grade (post.ts): depth samples per pixel for the shade, 0 = none of it. */
+  post: number;
 }
 
 const SETTINGS: Record<QualityTier, QualitySettings> = {
-  low: { maxPixelRatio: 0.75, shadowMapSize: 1024, shadows: true, anisotropy: 2, viewDistance: 1500 },
-  medium: { maxPixelRatio: 1, shadowMapSize: 2048, shadows: true, anisotropy: 4, viewDistance: 2500 },
-  high: { maxPixelRatio: 1.5, shadowMapSize: 4096, shadows: true, anisotropy: 8, viewDistance: 4000 },
-  ultra: { maxPixelRatio: 2, shadowMapSize: 8192, shadows: true, anisotropy: 16, viewDistance: 6000 },
+  low: { maxPixelRatio: 0.75, shadowMapSize: 1024, shadows: true, anisotropy: 2, viewDistance: 1500, post: 0 },
+  medium: { maxPixelRatio: 1, shadowMapSize: 2048, shadows: true, anisotropy: 4, viewDistance: 2500, post: 0 },
+  high: { maxPixelRatio: 1.5, shadowMapSize: 4096, shadows: true, anisotropy: 8, viewDistance: 4000, post: 10 },
+  ultra: { maxPixelRatio: 2, shadowMapSize: 8192, shadows: true, anisotropy: 16, viewDistance: 6000, post: 16 },
 };
 
 export function isTouchDevice(): boolean {

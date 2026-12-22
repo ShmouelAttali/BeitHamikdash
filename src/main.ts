@@ -319,7 +319,7 @@ const build = async () => {
   loadProgress('people', 1);
   await loadStep('ready');
   // Prepare the shaders now, behind the loading screen, so the first steps don't stutter.
-  await stage.renderer.compileAsync(stage.scene, stage.camera).catch(() => {});
+  await stage.compile().catch(() => {});
   let many: ReturnType<typeof buildIntroCrowd> | null = null;
   let manyUp = 0;
   if (intro) {

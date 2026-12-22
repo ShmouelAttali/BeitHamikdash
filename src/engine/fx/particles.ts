@@ -34,6 +34,9 @@ export interface ParticleOptions {
   wisp: number;
 }
 
+/** The exposure the picture will get, shared by all fire and smoke (set by post.ts). */
+export const worldExposure = { value: 0.4 };
+
 const vertex = /* glsl */ `
   attribute vec4 aSeed;
   uniform float uTime, uLife, uRise, uAccel, uConverge, uTurb, uScale;
@@ -76,7 +79,7 @@ const vertex = /* glsl */ `
 const fragment = /* glsl */ `
   uniform vec3 uC0, uC1, uC2;
   uniform vec3 uOp;
-  uniform float uIntensity, uWisp, uTime;
+  uniform float uIntensity, uWisp, uTime, uFire, uEyes;
   varying vec2 vUv;
   varying float vAge;
   varying float vSeed;
@@ -100,7 +103,17 @@ const fragment = /* glsl */ `
     float fadeIn = smoothstep(0.0, 0.06, vAge);
     float alpha = shape * op * fadeIn;
     if (alpha < 0.003) discard;
-    gl_FragColor = vec4(col * uIntensity, alpha);
+    col *= uIntensity;
+    #ifndef TONE_MAPPING
+      // Drawn into the effects' picture (post.ts), the layers add up as light rather than as
+      // finished screen colours: fire needs more of it, and smoke covers more than it should.
+      // At night the picture is exposed much longer; without less light here fire turns plain
+      // white and smoke glows by itself.
+      float night = clamp(0.4 / uEyes, 0.0, 1.0);
+      if (uFire > 0.5) col *= vec3(2.0, 1.55, 1.3) * night;
+      else { col *= vec3(0.8, 0.77, 0.72) * sqrt(night) * mix(0.6, 1.0, night); alpha = pow(alpha, 1.3); }
+    #endif
+    gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -139,6 +152,8 @@ export class GpuParticles extends Mesh<InstancedBufferGeometry, ShaderMaterial> 
         uOp: { value: new Vector3(...o.opacity) },
         uIntensity: { value: o.intensity },
         uWisp: { value: o.wisp },
+        uEyes: worldExposure,
+        uFire: { value: o.additive ? 1 : 0 },
       },
     });
     super(geo, mat);

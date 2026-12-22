@@ -19,6 +19,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { PostEffects } from './post';
 import { settingsFor, type QualitySettings, type QualityTier } from './quality';
 
 // Lighting balance by day, tuned together (ACES tone mapping). A strong, warm sun and little sky
@@ -69,6 +70,8 @@ export class Stage {
   get sunDirection(): Vector3 {
     return this.sunDir;
   }
+  /** Shade in corners, glow and colour grade; null on the lower quality levels. */
+  post: PostEffects | null = null;
   private resolutionScale = 1;
   /** Colour of the sunlit ground as the environment map sees it (call setSun to rebuild). */
   groundBounce = new Color(0xf6e2c2);
@@ -188,6 +191,10 @@ export class Stage {
     this.sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
+    this.post?.dispose();
+    // ?nopost to compare
+    const post = q.post > 0 && PostEffects.supported(this.renderer) && !new URLSearchParams(location.search).has('nopost');
+    this.post = post ? new PostEffects(this.renderer, { aoSamples: q.post }) : null;
     this.camera.far = q.viewDistance;
     (this.scene.fog as Fog).far = q.viewDistance;
     this.resize();
@@ -262,6 +269,14 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Prepare every shader, for the way the world is really drawn (into the effects' picture, or the screen). */
+  async compile(): Promise<void> {
+    this.renderer.setRenderTarget(this.post?.target ?? null);
+    const ready = this.renderer.compileAsync(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    await ready;
+  }
+
   render(): void {
     this.refreshShadows();
     if (this.xrCamera && this.renderer.xr.isPresenting) {
@@ -270,6 +285,7 @@ export class Stage {
       this.xrRender?.(false);
       return;
     }
-    this.renderer.render(this.scene, this.camera);
+    if (this.post) this.post.render(this.scene, this.camera);
+    else this.renderer.render(this.scene, this.camera);
   }
 }
