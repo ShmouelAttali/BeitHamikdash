@@ -10,12 +10,14 @@ import {
   SphereGeometry,
   Vector2,
 } from 'three';
-import { modelByLength } from '../world/models';
+import { model, modelByLength } from '../world/models';
 
 /**
  * Simple models of the service tools, made in code. The world model can
  * replace any of them by adding an object named `tool:<id>` (machta, kaf,
  * kuz, chatzotzrah-0, chatzotzrah-1); its origin is the bottom of the tool.
+ * The kaf, kuz and trumpet are made in Blender (scripts/tools.py); the simple
+ * shapes here are shown when a file didn't load.
  */
 
 const silver = () => new MeshPhysicalMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.18, clearcoat: 0.4 });
@@ -68,6 +70,7 @@ export function machtaModel(): Group {
 export function kafModel(): Group {
   const g = new Group();
   g.name = 'kaf';
+  const made = model('kaf');
   const m = gold();
   const bowl = new Mesh(new LatheGeometry([[0, 0], [0.18, 0.02], [0.22, 0.1], [0.21, 0.11], [0.16, 0.04], [0, 0.03]].map(([r, h]) => new Vector2(r, h)), 28), m);
   const handle = new Mesh(new CylinderGeometry(0.02, 0.025, 0.4, 10), m);
@@ -80,14 +83,24 @@ export function kafModel(): Group {
   spice.scale.y = 0.45;
   spice.position.y = 0.06;
   spice.name = 'ketoret';
-  g.add(bowl, handle, spice);
+  g.add(...(made ? [made] : [bowl, handle]), spice);
   return shade(g);
 }
 
-/** A golden jug of olive oil for the lamps (the "kuz"). */
-export function kuzModel(): Group {
+/** A golden jug (the "kuz"), full of olive oil for the lamps unless `oil` is false. */
+export function kuzModel(oil = true): Group {
   const g = new Group();
   g.name = 'kuz';
+  const made = model('kuz');
+  if (made) {
+    g.add(made);
+    if (oil) {
+      const top = new Mesh(new CylinderGeometry(0.056, 0.056, 0.004, 24), new MeshPhysicalMaterial({ color: 0xa88414, roughness: 0.08 }));
+      top.position.y = 0.4;
+      g.add(top);
+    }
+    return shade(g);
+  }
   const body = new Mesh(
     new LatheGeometry([[0, 0], [0.12, 0], [0.16, 0.08], [0.16, 0.2], [0.08, 0.32], [0.06, 0.4], [0.08, 0.44], [0.07, 0.45], [0, 0.42]].map(([r, h]) => new Vector2(r, h)), 28),
     gold(),
@@ -103,6 +116,14 @@ export function kuzModel(): Group {
 export function trumpetModel(): Group {
   const g = new Group();
   g.name = 'chatzotzrah';
+  const wrap = new Group();
+  wrap.add(g);
+  const made = model('chatzotzrah');
+  if (made) {
+    g.add(made);
+    g.position.y = 0.13; // lying on its bell
+    return shade(wrap);
+  }
   const pts: Vector2[] = [];
   for (let i = 0; i <= 24; i++) {
     const t = i / 24;
@@ -115,8 +136,6 @@ export function trumpetModel(): Group {
   mouth.position.x = -0.02;
   g.add(tube, mouth);
   g.position.y = 0.12;
-  const wrap = new Group();
-  wrap.add(g);
   return shade(wrap);
 }
 

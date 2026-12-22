@@ -15,7 +15,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { modelBox } from '../world/models';
+import { model, modelBox } from '../world/models';
 
 /**
  * Simple placeholder models for the morning Tamid, made in code. The world
@@ -202,13 +202,14 @@ export function birdOlahModel(): Group {
 /** The silver mizrak, the bowl the blood was carried in. */
 export function mizrakModel(): Group {
   const g = new Group();
+  const made = model('mizrak'); // made in Blender (scripts/tools.py), or the simple bowl if it didn't load
   const silver = new MeshPhysicalMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.2 });
   const bowl = new Mesh(
     new LatheGeometry([[0, 0], [0.12, 0], [0.2, 0.08], [0.24, 0.2], [0.22, 0.2], [0.18, 0.09], [0, 0.02]].map(([r, h]) => new Vector2(r, h)), 28),
     silver,
   );
   bowl.material.side = DoubleSide;
-  g.add(bowl);
+  g.add(made ?? bowl);
   // the blood inside: dark and glossy; tamid.ts lowers it after each throw
   const blood = new Mesh(new CylinderGeometry(0.205, 0.16, 0.1, 28), BLOOD);
   blood.name = 'blood';
