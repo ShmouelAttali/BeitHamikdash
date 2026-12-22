@@ -12,6 +12,7 @@ import {
   PerspectiveCamera,
   PMREMGenerator,
   Scene,
+  ShaderChunk,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
@@ -20,11 +21,27 @@ import {
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { settingsFor, type QualitySettings, type QualityTier } from './quality';
 
-// Lighting balance, tuned together (ACES tone mapping).
-const EXPOSURE = 0.5;
-const SUN = 3.2;
-const HEMI = 0.2;
-const ENV = 0.5;
+// Lighting balance by day, tuned together (ACES tone mapping). A strong, warm sun and little sky
+// light: that is what gives the stone its shape and keeps white walls from burning out.
+// The night's own values are in daylight.ts.
+const EXPOSURE = 0.4;
+const SUN = 4.4;
+const HEMI = 0.4;
+const ENV = 0.36;
+/**
+ * Metals (gold doors, silver, bronze) are seen almost only by what they reflect, so they get more
+ * of it than the stone gets sky light. It is done here for every material at once: three ignores
+ * a material's own `envMapIntensity` when the reflections come from `scene.environment`.
+ */
+const METAL_REFLECTIONS = 2.2;
+{
+  const plain = 'vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );';
+  if (!ShaderChunk.lights_fragment_maps.includes(plain)) console.warn('metal reflections: the three.js shader has changed');
+  ShaderChunk.lights_fragment_maps = ShaderChunk.lights_fragment_maps.replace(
+    plain,
+    `vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * mix( 1.0, ${METAL_REFLECTIONS.toFixed(1)}, metalnessFactor );`,
+  );
+}
 const ENV_SKY_TURBIDITY = 10;
 const ENV_SKY_RAYLEIGH = 0.5;
 /** Half-width of the shadow box around the player, in amot (tall walls at a low sun need it wide). */
@@ -54,7 +71,7 @@ export class Stage {
   }
   private resolutionScale = 1;
   /** Colour of the sunlit ground as the environment map sees it (call setSun to rebuild). */
-  groundBounce = new Color(0xffe0b0);
+  groundBounce = new Color(0xf6e2c2);
   quality: QualitySettings;
 
   constructor(container: HTMLElement, public tier: QualityTier) {
@@ -80,9 +97,9 @@ export class Stage {
     this.scene.fog = new Fog(new Color(0xd8cdb8), 600, this.quality.viewDistance);
 
     // A little sky/ground fill; most of the soft light now comes from the environment map.
-    this.scene.add(new HemisphereLight(0xcfdcf0, 0x9a8060, HEMI));
+    this.scene.add(new HemisphereLight(0xe2e2e0, 0xb8a488, HEMI));
 
-    this.sun = new DirectionalLight(0xfff1d6, SUN);
+    this.sun = new DirectionalLight(0xffe6c0, SUN);
     this.sun.shadow.bias = -0.0002;
     this.sun.shadow.normalBias = 0.04;
     // PCFShadowMap samples a disk of this many texels: soft edges (PCFSoftShadowMap is gone in r187)

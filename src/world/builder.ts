@@ -27,7 +27,11 @@ export class Builder {
   readonly colliders: Box3[] = [];
   private zones: Zone[] = [];
 
-  constructor(name: string) {
+  /**
+   * `localUV`: each box's texture starts at its own centre (for plates and panels made to fit
+   * their wall) rather than running on through the world.
+   */
+  constructor(name: string, private localUV = false) {
     this.group.name = name;
   }
 
@@ -38,9 +42,9 @@ export class Builder {
     // larger than its true size, by one of sixteen slightly different amounts (up to 0.048), so no two
     // neighbours' faces lie exactly on the same plane. Colliders keep the true size.
     const g = Builder.GROW * (1 + (Builder.count++ % 16));
-    const m = new Mesh(worldBox(x1 - x0 + 2 * g, y1 - y0 + 2 * g, z1 - z0 + 2 * g, tile), mat);
-    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    // shift UVs so neighbouring boxes line up: worldBox UVs are local, good enough at this scale
+    const c: [number, number, number] = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+    const m = new Mesh(worldBox(x1 - x0 + 2 * g, y1 - y0 + 2 * g, z1 - z0 + 2 * g, tile, this.localUV ? undefined : c), mat);
+    m.position.set(...c);
     m.castShadow = m.receiveShadow = true;
     this.group.add(m);
     if (collide) this.colliders.push(new Box3(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1)));

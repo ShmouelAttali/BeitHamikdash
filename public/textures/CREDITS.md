@@ -7,7 +7,7 @@ Colours of some were adjusted by `scripts/fetch_textures.py`.
 | --- | --- | --- |
 | marble_01 | https://polyhaven.com/a/marble_01 | Rob Tuytel |
 | rock_tile_floor | https://polyhaven.com/a/rock_tile_floor | Charlotte Baglioni |
-| large_sandstone_blocks | https://polyhaven.com/a/large_sandstone_blocks | Rob Tuytel |
+| sandstone_courses (four courses cropped out of it) | https://polyhaven.com/a/large_sandstone_blocks | Rob Tuytel |
 | dry_ground_rocks | https://polyhaven.com/a/dry_ground_rocks | Rob Tuytel |
 | castle_wall_varriation | https://polyhaven.com/a/castle_wall_varriation | Rob Tuytel |
 | rough_wood | https://polyhaven.com/a/rough_wood | Rob Tuytel |

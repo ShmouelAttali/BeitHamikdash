@@ -16,8 +16,8 @@ import type { Layout } from './temple';
  * The sky and bounce light are turned down too, more so up toward the ceiling, far above the
  * top of the opening.
  */
-const SKY_LOW = 0.2; // share of the sky/bounce light left inside, up to the top of the opening
-const SKY_HIGH = 0.08; // ... and up under the ceiling
+const SKY_LOW = 0.35; // share of the sky/bounce light left inside, up to the top of the opening
+const SKY_HIGH = 0.14; // ... and up under the ceiling
 
 export function shadeUlam(roots: Object3D[], L: Layout, sunDir: Vector3): void {
   const C = L.C;
@@ -38,12 +38,14 @@ export function shadeUlam(roots: Object3D[], L: Layout, sunDir: Vector3): void {
 
   const cache = new Map<string, Material>();
   const shaded = (m: Material): Material => {
-    // only lit materials, and none that already rewrite their own shader
-    if (!(m as MeshStandardMaterial).isMeshStandardMaterial || m.onBeforeCompile !== Material.prototype.onBeforeCompile) return m;
+    // only lit materials, and none that already rewrite their own shader (but weathered stone gets both)
+    const stone = m.userData.stone as string | undefined;
+    if (!(m as MeshStandardMaterial).isMeshStandardMaterial || (!stone && m.onBeforeCompile !== Material.prototype.onBeforeCompile)) return m;
     let c = cache.get(m.uuid);
     if (!c) {
       c = m.clone();
-      c.onBeforeCompile = (sh) => {
+      c.onBeforeCompile = (sh, renderer) => {
+        if (stone) m.onBeforeCompile(sh, renderer);
         Object.assign(sh.uniforms, uniforms);
         sh.vertexShader = sh.vertexShader
           .replace('#include <common>', '#include <common>\nvarying vec3 vUlamPos;')
@@ -103,7 +105,7 @@ export function shadeUlam(roots: Object3D[], L: Layout, sunDir: Vector3): void {
             }`,
           );
       };
-      c.customProgramCacheKey = () => 'ulam-shade';
+      c.customProgramCacheKey = () => `ulam-shade-${stone ?? ''}`;
       cache.set(m.uuid, c);
     }
     return c;

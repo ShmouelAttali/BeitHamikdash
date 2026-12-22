@@ -1,6 +1,7 @@
 import { BoxGeometry, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { photo } from './photoTextures';
+import { weatherStone } from './stoneShader';
 import { ashlarTexture, herodianAshlarTexture } from './textures';
 import { terrainHeight, pathDist, VALLEYS } from './terrain';
 
@@ -121,9 +122,10 @@ const QUARTERS: { poly: P[]; share: number }[] = [
 export function buildJerusalem(o: { low?: boolean } = {}): Group {
   const group = new Group();
   group.name = 'jerusalem';
-  const her = photo('large_sandstone_blocks') ?? { ...herodianAshlarTexture(), size: 12 };
+  const her = photo('sandstone_courses') ?? { ...herodianAshlarTexture(), size: 12 };
   const stoneTile = her.size;
   const stoneMat = new MeshStandardMaterial({ map: her.map, normalMap: her.normalMap, roughnessMap: her.roughnessMap, color: 0xe8dcc4 });
+  weatherStone(stoneMat, { courses: photo('sandstone_courses') ? 'photo' : 6, streaks: 0.18 });
   const parts: BufferGeometry[] = [];
 
   // --- the walls ---

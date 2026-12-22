@@ -57,7 +57,7 @@ export function buildVessels(L: Layout): Vessels {
   // whole field stones, never cut or touched by iron, whitewashed (Middot 3:4); not dressed blocks
   const stones = fieldstoneTexture(1024);
   const plaster = new MeshStandardMaterial({
-    map: stones.map, normalMap: stones.normalMap, roughnessMap: stones.roughnessMap, roughness: 1,
+    map: stones.map, normalMap: stones.normalMap, roughnessMap: stones.roughnessMap, roughness: 1, color: 0xfff3e0,
   });
   const ms = clonePbr(marbleTexture(512));
   const marble = new MeshPhysicalMaterial({ map: ms.map, roughnessMap: ms.roughnessMap, normalMap: ms.normalMap, clearcoat: 0.3 });

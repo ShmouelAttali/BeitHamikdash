@@ -8,6 +8,7 @@ import { Builder } from './builder';
 import { BIG_LISHKOT as BIG, EZRAT_NASHIM as EN, LEVELS, LISHKOT as LK } from './measurements';
 import { photo } from './photoTextures';
 import type { Layout } from './temple';
+import { weatherStone } from './stoneShader';
 import { ashlarTexture, clonePbr } from './textures';
 
 /**
@@ -34,10 +35,11 @@ export function buildLishkot(L: Layout): Lishkot {
   const items: Record<string, Object3D> = {};
   const points: Lishkot['points'] = {};
 
-  const wallPhoto = photo('large_sandstone_blocks');
+  const wallPhoto = photo('sandstone_courses');
   const ws = wallPhoto ?? { ...clonePbr(ashlarTexture(512)), size: 24 };
   const stone = new MeshStandardMaterial({ map: ws.map, normalMap: ws.normalMap, roughnessMap: ws.roughnessMap });
   const TILE = ws.size;
+  weatherStone(stone, { courses: wallPhoto ? 'photo' : 6, streaks: 0.14 });
   const cedarP = photo('japanese_cedar_planks');
   const wood = new MeshStandardMaterial({ color: cedarP ? 0xc9a27e : 0x8a5a36, map: cedarP?.map, normalMap: cedarP?.normalMap, roughness: 0.8 });
   const logP = photo('rough_wood');
