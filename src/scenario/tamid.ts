@@ -1120,8 +1120,13 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           c.onEnd(() => kgd.hide());
         }
         await c.go(ulamTop, L('עמדו על מדרגות האולם, מול העם', 'Stand on the steps of the Ulam, facing the people'), 3.5);
+        // you bless together, so until he is back there is nothing to press: watch him
+        if (!kgIn) {
+          c.sub({ hint: L('הכהן הגדול נכנס להשתחוות בהיכל. חכו לו כאן, וכשיחזור תברכו יחד את העם', 'The Kohen Gadol is going in to bow in the Heichal. Wait for him here, and when he comes back you will bless the people together'), where: ulamTop, look: () => kgd.person?.root.position.clone().setY(ulamTop.y + 2) ?? null });
+          await c.until(() => kgIn);
+        }
         const s = c.spot(ulamTop.x + 4, ulamTop.y, ulamTop.z, [1, 4, 12]);
-        await c.press(s, L('לברך את העם', 'Bless the people'), L('הביטו אל העם (מזרחה) ולחצו E', 'Face the people (east) and press E'), { where: ulamTop, range: 8, enabled: () => kgIn });
+        await c.press(s, L('לברך את העם', 'Bless the people'), L('הביטו אל העם (מזרחה) ולחצו E', 'Face the people (east) and press E'), { where: ulamTop, range: 8 });
         brothers.forEach((k, i) => setTimeout(() => k.bless(true), i * 40));
         kgd.bless(true);
         const hands = blessingHands();
