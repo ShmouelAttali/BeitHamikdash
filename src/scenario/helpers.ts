@@ -53,6 +53,7 @@ export class Helpers {
   /** A burning torch for a Kohen's hand (the lamb was checked "by the light of the torches", Tamid 3:4). */
   torch(): Group {
     const g = new Group();
+    g.userData.grip = 0.36;
     const stick = new Mesh(new CylinderGeometry(0.05, 0.07, 1.4, 8), new MeshStandardMaterial({ color: 0x5a3e26, roughness: 0.9 }));
     stick.position.y = 0.7;
     const rag = new Mesh(new CylinderGeometry(0.11, 0.09, 0.3, 10), new MeshStandardMaterial({ color: 0x2a2018, roughness: 1 }));

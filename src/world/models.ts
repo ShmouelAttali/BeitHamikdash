@@ -50,6 +50,8 @@ export const MODELS = {
   kaf: { height: 0.13, yaw: 0, asBuilt: true },
   mizrak: { height: 0.21, yaw: 0, asBuilt: true },
   chatzotzrah: { height: 0.26, yaw: 0, asBuilt: true },
+  // a man's right hand in each pose, for the people near you and the player's own (scripts/hands.py); used through scenario/hands.ts
+  hands: { height: 0.2, yaw: 0, asBuilt: true },
   // the golden garments of the Kohen Gadol, cut to the kohen-elder (scripts/bigdei_kehuna.py); worn in scenario/kohen-gadol.ts
   'bigdei-zahav': { height: 3, yaw: 0, asBuilt: true },
   kohen: { height: 3.66, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)

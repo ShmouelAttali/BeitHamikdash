@@ -1,22 +1,64 @@
-import { CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Experience } from '../engine/experience';
+import { model } from '../world/models';
 
 /**
  * Your own hands, seen in first person: holding out a finger for the payis
  * (Yoma 22a) and raised for Birkat Kohanim (Sotah 7:6). Sizes are in amot
- * (a hand is about 0.38 amah long). Built in code so the pose is exact.
+ * (a hand is about 0.38 amah long). The hands are made in Blender, one for each pose
+ * (scripts/hands.py); the ones built in code here stand in if that file is missing.
  *
  * Local frame of one hand: fingers point to -Z, palm faces -Y (down),
  * the thumb is on the inner side (toward the middle of the view).
  */
 
 const skin = new MeshPhysicalMaterial({ color: 0xd8a184, roughness: 0.55, sheen: 0.4, sheenColor: 0xffc9b0, sheenRoughness: 0.6 });
+const ownSkin = new MeshPhysicalMaterial({ color: 0xe2ad90, roughness: 0.55, sheen: 0.4, sheenColor: 0xffc9b0, sheenRoughness: 0.6, vertexColors: true });
 const nail = new MeshStandardMaterial({ color: 0xf0c8b8, roughness: 0.3 });
 const linen = new MeshStandardMaterial({ color: 0xf4f0e6, roughness: 0.95 });
 
-/** 'relaxed': fingers a little curled, as a hand hangs at rest (the people's hands). */
-export type HandPose = 'point' | 'bless' | 'open' | 'relaxed';
+/** 'relaxed': fingers a little curled, as a hand hangs at rest; 'grip': closed round a stick (the people's hands). */
+export type HandPose = 'point' | 'bless' | 'open' | 'relaxed' | 'grip';
+
+/**
+ * The hand made in Blender, in the frame above (the wrist at the origin), its colours only light
+ * and shade over the skin colour. The left hand is the right one mirrored. Null if it didn't load.
+ */
+const made = new Map<string, BufferGeometry>();
+export function handGeometry(side: 1 | -1, pose: HandPose): BufferGeometry | null {
+  const key = `${side}:${pose}`;
+  const known = made.get(key);
+  if (known) return known;
+  const all = model('hands');
+  if (!all) return null;
+  all.updateMatrixWorld(true);
+  let src: Mesh | null = null;
+  all.traverse((o) => {
+    if ((o as Mesh).isMesh && (o.userData.pose ?? o.parent?.userData.pose) === pose) src = o as Mesh;
+  });
+  if (!src) return null;
+  const { geometry: from, matrixWorld } = src as Mesh;
+  const { position: p, normal: n, color: c } = from.attributes;
+  const pos = new Float32Array(p.count * 3); // (the file keeps them as small whole numbers)
+  const nor = new Float32Array(p.count * 3);
+  const v = new Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(matrixWorld);
+    pos.set([v.x * side, v.y, v.z], i * 3);
+    v.fromBufferAttribute(n, i).transformDirection(matrixWorld);
+    nor.set([v.x * side, v.y, v.z], i * 3);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('normal', new BufferAttribute(nor, 3));
+  g.setAttribute('color', c);
+  const idx = Array.from(from.index!.array);
+  if (side === -1) for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
+  g.setIndex(idx);
+  made.set(key, g);
+  return g;
+}
 
 
 /** A tapering segment along -Z from its base: radius r0 at the base, r1 at the tip. */
@@ -62,6 +104,24 @@ function finger(len: number, r: number, curl: number, splay: number): Group {
 /** One hand with its linen sleeve. side = 1 for the right hand, -1 for the left. */
 export function handModel(side: 1 | -1, pose: HandPose, sleeveLen = 0.5): Group {
   const g = new Group();
+  const real = handGeometry(side, pose);
+  if (real) g.add(new Mesh(real, ownSkin));
+  else codeHand(g, side, pose);
+  // the sleeve (the ketonet's sleeve reached the wrist)
+  const sleeve = new Mesh(new CylinderGeometry(0.066, 0.083, sleeveLen, 18, 1, true), linen);
+  sleeve.rotation.x = Math.PI / 2;
+  sleeve.position.z = 0.08 + sleeveLen / 2;
+  sleeve.material.side = 2;
+  g.add(sleeve);
+  g.traverse((o) => {
+    o.userData.collision = 'none';
+    (o as Mesh).castShadow = false;
+  });
+  return g;
+}
+
+/** The simple hand built in code. */
+function codeHand(g: Group, side: 1 | -1, pose: HandPose): void {
   const w = 0.17;
   const palmLen = 0.19;
   // the palm: a flat rounded slab, a little wider at the knuckles than at the wrist
@@ -98,22 +158,11 @@ export function handModel(side: 1 | -1, pose: HandPose, sleeveLen = 0.5): Group 
   else if (pose === 'bless') thumb.rotation.set(0.05, side * 1.2, 0); // out from the index finger, across to the other thumb
   else thumb.rotation.set(0, side * 0.75, side * 0.6);
   g.add(thumb);
-  // wrist and sleeve (the ketonet's sleeve reached the wrist)
   const wrist = new Mesh(new CylinderGeometry(0.045, 0.05, 0.12, 14), skin);
   wrist.rotation.x = Math.PI / 2;
   wrist.scale.set(1.3, 1, 0.8);
   wrist.position.z = 0.04;
   g.add(wrist);
-  const sleeve = new Mesh(new CylinderGeometry(0.058, 0.075, sleeveLen, 16, 1, true), linen);
-  sleeve.rotation.x = Math.PI / 2;
-  sleeve.position.z = 0.08 + sleeveLen / 2;
-  sleeve.material.side = 2;
-  g.add(sleeve);
-  g.traverse((o) => {
-    o.userData.collision = 'none';
-    (o as Mesh).castShadow = false;
-  });
-  return g;
 }
 
 /** Your hand reaching into the middle of the payis circle with one finger out. */
@@ -137,7 +186,7 @@ export function blessingHands(): Group {
     h.rotation.order = 'ZXY';
     h.rotation.x = Math.PI / 2 - 0.1; // fingers up, palm facing out
     h.rotation.z = side * 0.06; // the hands upright and side by side, the thumbs meeting
-    h.position.x = side * 0.155;
+    h.position.x = side * 0.172;
     g.add(h);
   }
   return g;

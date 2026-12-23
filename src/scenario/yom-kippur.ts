@@ -1305,10 +1305,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         k.tableParts.visible = false;
         c.carry(eimurimModel('cattle'), { position: new Vector3(0, -0.55, -0.95) }); // the par's and the goat's: no alyah
         for (const p of carriers) {
-          p.holdUp();
+          p.holdBoth(true);
           const b = bundleModel(2);
+          b.userData.under = 0.02;
           life.scene.add(b);
-          p.held = b;
+          p.heldBoth = b;
           c.onEnd(() => b.removeFromParent());
         }
         for (const [i, p] of carriers.entries()) void p.walkTo(Lo.ENE + 4, Lo.C - 1 + i * 2);
