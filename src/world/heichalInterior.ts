@@ -5,6 +5,7 @@ import {
 import { Builder } from './builder';
 import { HEICHAL as H } from './measurements';
 import { photo } from './photoTextures';
+import { dressedStone } from './mouldings';
 import type { Layout } from './temple';
 
 /**
@@ -158,7 +159,8 @@ export function buildHeichalInterior(L: Layout): Builder {
   const PLATE = 5; // one gold plate every 5 amot
 
   // north and south walls, the west wall of the Kodesh HaKodashim, and the east wall with its door
-  b.box(x0, x1, fl, ceil, zN + d, zN + d + 0.05, gold, PLATE, false);
+  const D = H.cell.doorway; // into the cell on the north, by which the great gate was reached each morning
+  b.wall(x0, x1, fl, ceil, zN + d, zN + d + 0.05, gold, PLATE, [{ at: L.cell.doorX, width: D.width, bottom: fl, top: fl + D.height }]);
   b.box(x0, x1, fl, ceil, zS - d - 0.05, zS - d, gold, PLATE, false);
   b.box(x0 + d, x0 + d + 0.05, fl, ceil, zN, zS, gold, PLATE, false);
   b.wall(x1 - d - 0.05, x1 - d, fl, ceil, zN, zS, gold, PLATE, [
@@ -170,6 +172,51 @@ export function buildHeichalInterior(L: Layout): Builder {
   // stone floor
   const marbleP = photo('marble_01');
   const floor = new MeshStandardMaterial({ map: marbleP?.map, normalMap: marbleP?.normalMap, roughnessMap: marbleP?.roughnessMap, color: 0xe8e2d6 });
-  b.box(x0, x1, fl, fl + d, zN, zS, indoor(floor), marbleP?.size ?? 6, false).userData.surface = 'marble';
+  const FLOOR = marbleP?.size ?? 6;
+  b.box(x0, x1, fl, fl + d, zN, zS, indoor(floor), FLOOR, false).userData.surface = 'marble';
+
+  // The cell in the north-east corner (Middot 4:3), between the pishpash and the Heichal: plain
+  // stone, dark but for the light brought into it. ASSUMPTION: its finish.
+  {
+    const c = L.cell;
+    const top = fl + H.cell.height;
+    const courses = photo('sandstone_courses');
+    const stone = indoor(courses ? new MeshStandardMaterial({ map: courses.map, normalMap: courses.normalMap, roughnessMap: courses.roughnessMap }) : dressedStone());
+    const T = courses?.size ?? 8;
+    const s = 0.05; // thickness of the lining
+    const dx0 = c.doorX - D.width / 2;
+    const dx1 = c.doorX + D.width / 2;
+    const P = H.pishpash;
+    b.box(c.x0, c.x1, fl, top, c.z0 + d, c.z0 + d + s, stone, T, false);
+    b.box(c.x0 + d, c.x0 + d + s, fl, top, c.z0, c.z1, stone, T, false);
+    b.wall(c.x0, c.x1, fl, top, c.z1 - d - s, c.z1 - d, stone, T, [{ at: c.doorX, width: D.width, bottom: fl, top: fl + D.height }]);
+    // (this one is longer up than along: laid out by hand, as `wall` does)
+    const pz0 = c.pishpashZ - P.width / 2;
+    const pz1 = c.pishpashZ + P.width / 2;
+    b.box(c.x1 - d - s, c.x1 - d, fl, top, c.z0, pz0, stone, T, false);
+    b.box(c.x1 - d - s, c.x1 - d, fl, top, pz1, c.z1, stone, T, false);
+    b.box(c.x1 - d - s, c.x1 - d, fl + P.height, top, pz0, pz1, stone, T, false);
+    b.box(c.x0, c.x1, fl, fl + d, c.z0, c.z1, indoor(floor), FLOOR, false).userData.surface = 'marble';
+    b.box(c.x0, c.x1, top - d - s, top - d, c.z0, c.z1, ceilMat, 2.5, false);
+    for (let x = c.x0 + 1.5; x < c.x1; x += 3) b.box(x - 0.25, x + 0.25, top - 0.6, top - d, c.z0, c.z1, ceilMat, 2.5, false);
+    // the way through the wall of the Heichal
+    b.box(dx0 + d, dx0 + d + s, fl, fl + D.height, c.z1 - d, zN + d, stone, T, false);
+    b.box(dx1 - d - s, dx1 - d, fl, fl + D.height, c.z1 - d, zN + d, stone, T, false);
+    b.box(dx0, dx1, fl + D.height - d - s, fl + D.height - d, c.z1 - d, zN + d, stone, T, false);
+    b.box(dx0, dx1, fl, fl + d, c.z1, zN, indoor(floor), FLOOR, false).userData.surface = 'marble';
+    // its other three openings (Middot 4:3), closed: to the next cell, to the mesibah, and up to
+    // the cell above it. ASSUMPTION: where each was, and that they had wooden doors.
+    const wood = indoor(new MeshStandardMaterial({ color: 0x8a6240, map: cedarP?.map, normalMap: cedarP?.normalMap, roughness: 0.75 }));
+    const iron = indoor(new MeshStandardMaterial({ color: 0x3d3c3a, metalness: 0.8, roughness: 0.5 }));
+    const zm = (c.z0 + c.z1) / 2;
+    const xm = c.x0 + 5.4;
+    b.box(c.x0 + d, c.x0 + 0.3, fl, fl + 6, zm - 1.4, zm + 1.4, wood, 2.5, false);
+    b.box(xm - 1.4, xm + 1.4, fl, fl + 6, c.z0 + d, c.z0 + 0.3, wood, 2.5, false);
+    for (const y of [1.2, 4.6]) {
+      b.box(c.x0 + 0.3, c.x0 + 0.36, fl + y, fl + y + 0.25, zm - 1.35, zm + 1.1, iron, 2, false);
+      b.box(xm - 1.35, xm + 1.1, fl + y, fl + y + 0.25, c.z0 + 0.3, c.z0 + 0.36, iron, 2, false);
+    }
+    b.box(c.x0 + 1.9, c.x0 + 4.1, top - 0.7, top - 0.55, zm - 1.1, zm + 1.1, wood, 2.5, false);
+  }
   return b;
 }

@@ -3,7 +3,7 @@ import type { Layout } from './temple';
 
 export type AreaId =
   | 'harHaBayit' | 'cheil' | 'ezratNashim' | 'ezratYisrael' | 'ezratKohanim'
-  | 'azara' | 'ulam' | 'heichal' | 'kodeshHaKodashim';
+  | 'azara' | 'ulam' | 'cell' | 'heichal' | 'kodeshHaKodashim';
 
 /** Which part of the Temple a point on the ground is in. */
 export function areaAt(L: Layout, x: number, z: number): AreaId {
@@ -11,6 +11,7 @@ export function areaAt(L: Layout, x: number, z: number): AreaId {
   const bodyZ = Math.abs(z - L.C) <= L.innerHalf;
   if (x <= L.kkEast && x >= L.kkWest && bodyZ) return 'kodeshHaKodashim';
   if (x <= L.hallEast && x > L.kkEast && bodyZ) return 'heichal';
+  if (x <= L.cell.x1 && x >= L.cell.x0 && z >= L.cell.z0 && z < L.C - L.innerHalf) return 'cell';
   if (x <= L.xUlamFront && x > L.xUlamFront - H.ulamSectionDepth && Math.abs(z - L.C) <= H.frontWidth / 2) return 'ulam';
   if (inZ && x >= L.xYisrael && x <= L.AE) return 'ezratYisrael';
   if (inZ && x >= L.xYisrael - 11 && x < L.xYisrael) return 'ezratKohanim';

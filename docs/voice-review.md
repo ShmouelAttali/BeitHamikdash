@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 245 of 382 lines.
-- **Not heard yet:** 137. These were only checked by transcribing them.
+- **Approved by ear:** 245 of 384 lines.
+- **Not heard yet:** 139. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -148,3 +148,5 @@ change gets a new key, so it counts as not heard again.
 | 378 | `ffcd9a5e354b9f79` | ariel | בשבת, בשחר שרים מזמור שיר ליום השבת. במוסף שרים את שירת האזינו, מחולקת לשישה פרקים: כל שבת פרק אחד, וסימנם הזיו לך. כשגומרים את ששת הפרקים חוזרים לראש. הלויים מנגנים בכלים, ובסוף הכהנים תוקעים וכל העם משתחווים. |  |
 | 379 | `8f6e124b1de38f90` | ariel | הכהן הגדול מקדש ידיו ורגליו, פושט את בגדי הזהב, לובש את בגדיו שלו ויוצא לביתו, וכל העם מלווים אותו עד ביתו. ויום טוב היה עושה לאוהביו, על שיצא בשלום מן הקודש. |  |
 | 380 | `62c574a471bf95fa` | ariel | שישה כהנים מוליכים את חלקי הקרבן, עטופים ונקיים, אל חצי הכבש התחתון בצד המערבי. שם מניחים אותם ומולחים אותם במלח. עוד שניים מביאים את הסולת ואת החביתין, והתשיעי מביא את היין לנסכים. |  |
+| 383 | `a019b356efa05ec9` | ariel | היכנסו בפשפש אל התא. חברכם בא אחריכם עם נר |  |
+| 384 | `1ca12fb76042a776` | ariel | צאו מן התא אל ההיכל, ולכו אל השער הגדול |  |

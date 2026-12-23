@@ -130,5 +130,7 @@ per person and pose and each person loops his own motion from his own moment.
   low quality halves the crowds and drops their shadows.
 - `src/scenario/helpers.ts`: Kohanim beside the player: the payis circle with the memuneh, who
   turns round as he counts; a Kohen holding a torch when the lamb is checked (Tamid 3:4); the
-  second Kohen at the great gate. The gate step now goes through the northern pishpash into the
-  Heichal and opens the gate from inside (Tamid 3:7, Middot 4:2), using `ctx.teleport`.
+  second Kohen at the great gate. In the gate step you walk in through the northern pishpash (a real door,
+  `pair: 'pishpash'`) to the cell and from it into the Heichal, and open the gate from inside (Tamid
+  3:7, Middot 4:2-4); he follows with a lamp. ASSUMPTIONS: the cell's length, height and finish, the
+  size of the small doors, and where its closed doors stand (`HEICHAL.cell` in measurements.ts).

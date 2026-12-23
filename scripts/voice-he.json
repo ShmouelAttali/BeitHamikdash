@@ -6496,5 +6496,38 @@
     "seed": 2
    }
   ]
+ },
+ "a019b356efa05ec9": {
+  "key": "a019b356efa05ec9",
+  "n": 383,
+  "text": "היכנסו בפשפש אל התא. חברכם בא אחריכם עם נר",
+  "voice": "ariel",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "הִכָּנְסוּ בַּפִּשְׁפָּשׁ אֶל הַתָּא.",
+    "ipa": "hikansˈu bapiʃpˈaʃ ʔˈel hatˈa.",
+    "seed": 2
+   },
+   {
+    "text": "חֲבֵרְכֶם בָּא אַחֲרֵיכֶם עִם נֵר.",
+    "ipa": "χaveʁχˈem bˈa ʔaχaʁejχˈem ʔˈim nˈeʁ.",
+    "seed": 1
+   }
+  ]
+ },
+ "1ca12fb76042a776": {
+  "key": "1ca12fb76042a776",
+  "n": 384,
+  "text": "צאו מן התא אל ההיכל, ולכו אל השער הגדול",
+  "voice": "ariel",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "צְאוּ מִן הַתָּא אֶל הַהֵיכָל, וּלְכוּ אֶל הַשַּׁעַר הַגָּדוֹל.",
+    "ipa": "tseʔˈu mˈin hatˈa ʔˈel haheχˈal, velˈeχu ʔˈel haʃˈaʔaʁ haɡadˈol.",
+    "seed": 5
+   }
+  ]
  }
 }

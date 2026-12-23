@@ -353,7 +353,6 @@ export class ScenarioRunner {
       say: (text, kind) => live() && c.say(text, kind),
       role: () => c.role(),
       chime: (v, s) => live() && c.chime(v, s),
-      teleport: (to, text) => later(() => c.teleport(to, text)),
       onEnd: (f) => (alive(), c.onEnd(f)),
       talk: (lines) => later(() => c.talk(lines)),
       ask: (line, answers) => later(() => c.ask(line, answers)),
@@ -492,21 +491,6 @@ export class ScenarioRunner {
     say: (text, kind = 'note') => this.onSay?.(text, kind),
     role: () => this.state?.role.id ?? 'kohen',
     chime: (v = 0.3, s: ActionSound = 'step') => this.life.audio.play(s, v),
-    teleport: async (to, text) => {
-      // the screen goes dark, the player is moved, and it comes back
-      const veil = document.createElement('div');
-      veil.className = 'scenario-veil';
-      document.body.append(veil);
-      if (text) this.onSay?.(text, 'note');
-      await this.ctx.sleep(30);
-      veil.classList.add('dark');
-      await this.ctx.sleep(700);
-      this.player.setPose(to.x, to.z, to.yaw ?? 0, to.y + 0.5);
-      await this.ctx.sleep(text ? 1800 : 400);
-      veil.classList.remove('dark');
-      await this.ctx.sleep(700);
-      veil.remove();
-    },
     onEnd: (f) => {
       this.cleanup.push(f);
     },
@@ -558,8 +542,6 @@ export interface Ctx {
   role(): Role;
   /** A short sound for what was just done (default: a light "tok-tok" for a step done). */
   chime(volume?: number, sound?: ActionSound): void;
-  /** Fade out, move the player to `to` (saying `text` while it is dark), and fade back in. */
-  teleport(to: Spot, text?: Label): Promise<void>;
   /** Run `f` when this step ends (finished or skipped), e.g. to send helpers away. */
   onEnd(f: () => void): void;
   /** Someone says a line (or a few), in a speech bubble, read aloud. */

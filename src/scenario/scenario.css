@@ -48,20 +48,6 @@
 }
 
 .tamid-card .quest { font-size: 12.5px; opacity: .8; margin-bottom: 2px; }
-/* the screen going dark while the player is moved (through the pishpash, between the walls) */
-.scenario-veil {
-  position: fixed;
-  inset: 0;
-  background: #000;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.6s ease;
-  z-index: 5; /* under the scenario panel, so its words show in the dark */
-}
-.scenario-veil.dark {
-  opacity: 1;
-}
-
 /* the line from the source, read aloud */
 .tamid-card .src-q {
   margin: 2px 0 8px; padding: 6px 10px; border-inline-start: 3px solid var(--gold); background: rgba(255,255,255,.06);

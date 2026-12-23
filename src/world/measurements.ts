@@ -142,6 +142,18 @@ export const HEICHAL = {
   ulamGate: { width: 20, height: 40 },
   /** Heichal entrance: 10 wide, 20 high. (Middot 4:1) */
   heichalGate: { width: 10, height: 20 },
+  /**
+   * The two small doors (pishpashim) beside the great gate (Middot 4:2), each in front of the row
+   * of cells on its side. ASSUMPTION: their size.
+   */
+  pishpash: { width: 3, height: 7 },
+  /**
+   * The cell in the north-east corner, on the lowest storey: the pishpash opens into it, and it
+   * opens into the Heichal (Middot 4:3). The lowest cells were 5 wide, the wall of the Heichal
+   * being an amah thicker beside them (Middot 4:4). ASSUMPTION: its length, its height, and the
+   * size and place of its doorway into the Heichal (`doorway.at`: from the cell's east end).
+   */
+  cell: { width: 5, length: 9, height: 9, wall: 7, doorway: { at: 4.5, width: 3, height: 7 } },
   /** ASSUMPTION: depth of the Ulam's wide front section (its walls plus the Ulam itself). */
   ulamSectionDepth: 5 + 11 + 6,
   /** ASSUMPTION: Ulam interior height. */
