@@ -1,27 +1,46 @@
 import type { AudioEngine } from './engine';
 import { noise } from './synth';
 
+/** How much is heard of people talking and of people praying, 0..1 each, and of the wind. */
+export interface Murmur {
+  talk: number;
+  prayer: number;
+  wind: number;
+}
+
+/** The loops of scripts/build_background_voices.py: LOOP seconds, with PAD of the other end round them. */
+const LOOP = 48;
+const PAD = 0.5;
+const VOICES = { talk: 0.15, prayer: 0.15 } as const; // the level at 1
+
 /**
- * The background sound of Har HaBayit: wind over the mountain, birds and
- * doves, and the murmur of a crowd. Crowd level can be raised for festivals.
+ * The background sound of Har HaBayit: birds and doves, people talking and people saying
+ * Tehillim (recorded, so many over each other that no sentence stands out), and now and
+ * then a breath of wind, with quiet between.
  */
 export class Ambience {
-  private crowdGain: GainNode;
+  private gains: Record<keyof typeof VOICES, GainNode>;
+  /** Everybody together: goes down while a line is read aloud or the Levi'im sing. */
+  private people: GainNode;
   private windGain: GainNode;
   private birdsGain: GainNode;
   private timers: number[] = [];
   private running = false;
-  private crowd = 0.25;
+  private now: Murmur = { talk: 0, prayer: 0, wind: 1 };
 
   constructor(private audio: AudioEngine) {
     const c = audio.ctx;
     this.windGain = c.createGain();
-    this.crowdGain = c.createGain();
     this.birdsGain = c.createGain();
+    this.people = c.createGain();
+    this.gains = { talk: c.createGain(), prayer: c.createGain() };
     this.windGain.gain.value = 0;
-    this.crowdGain.gain.value = 0;
     this.birdsGain.gain.value = 0.5;
-    for (const g of [this.windGain, this.crowdGain, this.birdsGain]) g.connect(audio.ambient);
+    for (const g of Object.values(this.gains)) {
+      g.gain.value = 0;
+      g.connect(this.people);
+    }
+    for (const g of [this.windGain, this.people, this.birdsGain]) g.connect(audio.ambient);
   }
 
   start(): void {
@@ -29,22 +48,33 @@ export class Ambience {
     this.running = true;
     this.audio.whenReady(() => {
       this.startWind();
-      this.startCrowd();
+      void this.startVoices('talk');
+      void this.startVoices('prayer');
       this.scheduleBirds();
       this.scheduleDoves();
     });
   }
 
-  /** 0 = empty, 1 = packed for the Regalim. */
-  setCrowd(level: number): void {
-    this.crowd = level;
-    this.crowdGain.gain.setTargetAtTime(level * 0.5, this.audio.ctx.currentTime, 1);
+  /** What is heard where the player is now (see world/murmur.ts). Changes softly. */
+  setMurmur(m: Murmur): void {
+    const t = this.audio.ctx.currentTime;
+    for (const k of ['talk', 'prayer'] as const) {
+      if (Math.abs(m[k] - this.now[k]) > 0.005) this.gains[k].gain.setTargetAtTime(m[k] * VOICES[k], t, 1);
+      else m[k] = this.now[k];
+    }
+    this.now = { ...m };
+  }
+
+  /** The people hush (1 = as usual, 0 = silent). */
+  setHush(level: number): void {
+    this.people.gain.setTargetAtTime(level, this.audio.ctx.currentTime, 0.4);
   }
 
   setBirds(level: number): void {
     this.birdsGain.gain.setTargetAtTime(level * 0.5, this.audio.ctx.currentTime, 1);
   }
 
+  /** Mostly still; a light gust every quarter of a minute or more. */
   private startWind(): void {
     const c = this.audio.ctx;
     const src = c.createBufferSource();
@@ -52,52 +82,35 @@ export class Ambience {
     src.loop = true;
     const lp = c.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 500;
+    lp.frequency.value = 400;
     lp.Q.value = 0.6;
     src.connect(lp).connect(this.windGain);
     src.start();
-    this.windGain.gain.setTargetAtTime(0.16, c.currentTime, 2);
-    // Gusts: wander the filter and the level.
     const gust = () => {
       const t = c.currentTime;
-      lp.frequency.setTargetAtTime(280 + Math.random() * 700, t, 1.5 + Math.random() * 2);
-      this.windGain.gain.setTargetAtTime(0.08 + Math.random() * 0.16, t, 1.5 + Math.random() * 2);
-      this.timers.push(window.setTimeout(gust, 2500 + Math.random() * 3500));
+      const long = 2 + Math.random() * 3;
+      lp.frequency.setTargetAtTime(300 + Math.random() * 350, t, 1.5);
+      this.windGain.gain.setTargetAtTime((0.025 + Math.random() * 0.03) * this.now.wind, t, 1.5);
+      this.windGain.gain.setTargetAtTime(0, t + long, 2);
+      this.timers.push(window.setTimeout(gust, (long + 15 + Math.random() * 25) * 1000));
     };
-    gust();
+    this.timers.push(window.setTimeout(gust, 8000));
   }
 
-  /** Many people talking far away: band-passed noise shaped into syllables. */
-  private startCrowd(): void {
-    const c = this.audio.ctx;
-    const base = noise(c, 10, 'pink', 77);
-    const voices = [320, 520, 780, 1150];
-    voices.forEach((f, i) => {
-      const src = c.createBufferSource();
-      src.buffer = base;
-      src.loop = true;
-      const bp = c.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = f;
-      bp.Q.value = 2.5;
-      const amp = c.createGain();
-      amp.gain.value = 0;
-      const pan = c.createStereoPanner();
-      pan.pan.value = (i / (voices.length - 1)) * 1.4 - 0.7;
-      src.connect(bp).connect(amp).connect(pan).connect(this.crowdGain);
-      src.start(c.currentTime, Math.random() * 9);
-      // syllable-rate wobble, scheduled a few seconds ahead at a time
-      const talk = () => {
-        let t = c.currentTime;
-        for (let k = 0; k < 30; k++) {
-          t += 0.12 + Math.random() * 0.2;
-          amp.gain.setTargetAtTime(0.25 + Math.random() * 0.75, t, 0.04);
-        }
-        this.timers.push(window.setTimeout(talk, (t - c.currentTime) * 1000 - 300));
-      };
-      talk();
-    });
-    this.setCrowd(this.crowd);
+  /** One of the recorded loops. If it doesn't load, there are simply no voices. */
+  private async startVoices(name: keyof typeof VOICES): Promise<void> {
+    try {
+      await this.audio.loadSample(name, `${import.meta.env.BASE_URL}sounds/${name}.m4a`);
+    } catch {
+      return;
+    }
+    const src = this.audio.ctx.createBufferSource();
+    src.buffer = this.audio.buffer(name)!;
+    src.loop = true;
+    src.loopStart = PAD;
+    src.loopEnd = PAD + LOOP;
+    src.connect(this.gains[name]);
+    src.start(0, PAD + Math.random() * LOOP);
   }
 
   private scheduleBirds(): void {

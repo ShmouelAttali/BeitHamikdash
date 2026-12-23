@@ -62,6 +62,11 @@ export class Daylight {
     if (seconds <= 0) this.apply(true);
   }
 
+  /** The sun's height now, in degrees (below 0: before sunrise or after sunset). */
+  get elevation(): number {
+    return this.elev;
+  }
+
   update(dt: number): void {
     if (this.t >= 1) return;
     this.t = Math.min(1, this.t + dt / this.dur);

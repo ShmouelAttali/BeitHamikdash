@@ -60,7 +60,7 @@ const CREDITS: Credit[] = [
     license: { he: 'SIL OFL 1.1', en: 'SIL OFL 1.1' },
   },
   {
-    what: { he: 'ההקראה בעברית', en: 'Hebrew narration' },
+    what: { he: 'ההקראה בעברית וקולות האנשים ברקע', en: 'Hebrew narration and the voices in the background' },
     who: { he: 'BlueTTS (Maxim Melichov), Supertonic-3 (Supertone); הקולות מתוך LibriTTS-R', en: 'BlueTTS (Maxim Melichov), Supertonic-3 (Supertone); voices from LibriTTS-R' },
     license: { he: 'MIT, OpenRAIL-M, CC BY 4.0', en: 'MIT, OpenRAIL-M, CC BY 4.0' },
   },

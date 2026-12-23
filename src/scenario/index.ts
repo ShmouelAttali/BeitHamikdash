@@ -46,8 +46,9 @@ export function setupScenarios(
   const voice = new Voice();
   // people's lines are read aloud too
   runner.talk.speak = (text) => voice.speak(text, lang());
-  // the music goes quieter while a line is read
+  // the music goes quieter while a line is read, and so do the people in the background
   voice.onSpeaking = (on) => {
+    life.reading = on;
     const g = life.audio.music.gain;
     g.setTargetAtTime(on ? 0.3 : 0.9, life.audio.ctx.currentTime, 0.25);
   };

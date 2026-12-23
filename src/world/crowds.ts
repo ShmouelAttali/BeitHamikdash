@@ -40,6 +40,8 @@ export interface Crowds {
    * Ma'amad, and Ezrat Nashim crowded with men and women (Yoma 6:2; 7:1). Built the first time.
    */
   festival(on: boolean): void;
+  /** Are the courts full now? */
+  readonly full: boolean;
 }
 
 export function buildCrowds(L: Layout, ground: (x: number, z: number) => number, o: { low?: boolean; avoid?: { x: number; z: number; r: number }[]; solid?: Box3[] } = {}): Crowds {
@@ -264,6 +266,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
 
   // --- a festival day: built when first asked for (see festival) ---
   let feast: Crowd[] | null = null;
+  let full = false;
   const buildFeast = (): Crowd[] => {
     const fr = seeded(17);
     // Ezrat Yisrael from wall to Duchan, in loose rows, the way from the Nikanor Gate kept clear
@@ -318,7 +321,11 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
       this.bow(true);
       bowing = seconds;
     },
+    get full() {
+      return full;
+    },
     festival(on) {
+      full = on;
       if (on && !feast) feast = buildFeast();
       if (!feast) return;
       for (const c of feast) {
