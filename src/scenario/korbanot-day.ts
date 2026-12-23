@@ -2,7 +2,7 @@ import { Box3, Group, Vector3, type Object3D } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Interactable, Label } from '../engine/interact';
 import { lambModel } from '../world/animals';
-import { addPerson, Person, type Look } from '../world/people';
+import { addPerson, Person, SEMICHAH_LAMB, type Look } from '../world/people';
 import { hitBox } from './models';
 import { Skip, type Ctx, type Spot, type StepDef } from './runner';
 import type { TamidWorld } from './tamid';
@@ -202,8 +202,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     p.place(x, Number.isNaN(y) ? Lo.azaraFloor : y, z, yaw);
     k.life.scene.add(p.root);
     // easy to aim at
-    const hit = hitBox(1.4, 3.2, 1.4);
-    hit.position.y = 1.6;
+    const hit = hitBox(1.4, 3.8, 1.4);
+    hit.position.y = 1.9;
     p.root.add(hit);
     return { p, hit };
   };
@@ -224,9 +224,9 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     const yaw = r.rotation.y;
     // a little ahead and to his left; a bird or a bowl in his hands
     const small = h.o.animal === 'birds' || h.o.animal === 'flour';
-    const ahead = small ? 0.55 : 0.9;
+    const ahead = small ? 0.66 : 0.9;
     const side = small ? 0 : 0.9;
-    h.thing.position.set(r.position.x + Math.cos(yaw) * ahead - Math.sin(yaw) * side, r.position.y + (small ? 1.55 : 0), r.position.z - Math.sin(yaw) * ahead - Math.cos(yaw) * side);
+    h.thing.position.set(r.position.x + Math.cos(yaw) * ahead - Math.sin(yaw) * side, r.position.y + (small ? 1.86 : 0), r.position.z - Math.sin(yaw) * ahead - Math.cos(yaw) * side);
     h.thing.rotation.y = yaw;
   };
 
@@ -306,9 +306,9 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       k.lamb.rotation.y = Math.PI;
       // he stands at its left side by the head, bent over it, both hands on its head (tuned with
       // Person.semichah's pose)
-      await walk(h.p, [[k.lamb.position.x + 0.3, k.lamb.position.z + 1.3], [k.lamb.position.x - 0.68, k.lamb.position.z + 0.55]], 3);
+      await walk(h.p, [[k.lamb.position.x + 0.3, k.lamb.position.z + 1.3], [k.lamb.position.x - 0.72, k.lamb.position.z + 0.67]], 3);
       h.p.face(90);
-      h.p.semichah(true);
+      h.p.semichah(true, SEMICHAH_LAMB);
       c.sub({ hint: L('הבעלים סומך את ידיו על ראש הבהמה. הקשיבו למה שהוא אומר…', 'The owner leans his hands on the animal\'s head. Listen to what he says…') });
       c.say(L('🙌 הבעלים סומך את שתי ידיו בכל כוחו על ראש הבהמה', '🙌 The owner leans both hands with all his strength on the animal\'s head'), 'note');
       await c.talk({ who: h.o.name, icon: '🙌', text, say });

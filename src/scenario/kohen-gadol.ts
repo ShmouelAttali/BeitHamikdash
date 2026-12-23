@@ -3,7 +3,7 @@ import {
   SkinnedMesh, SRGBColorSpace, TorusGeometry, Vector3,
 } from 'three';
 import type { Experience } from '../engine/experience';
-import { model } from '../world/models';
+import { MODELS, model } from '../world/models';
 import { addPerson, Person } from '../world/people';
 
 /** The Kohen Gadol's garments: the eight golden, the four white (Yom Kippur), or his own clothes. */
@@ -245,6 +245,9 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   return p;
 }
 
+/** The garments were cut to a man of 3 amot (scripts/kohen-body.js): how much bigger he stands now. */
+const grown = () => MODELS['kohen-elder'].height / 3;
+
 /**
  * The golden garments from Blender (scripts/bigdei_kehuna.py): the me'il with its bells, the ephod, the
  * choshen and the tzitz, cut to this man as he stands, each point with the bones it moves with. They are
@@ -256,6 +259,7 @@ function wearGarments(p: Person): boolean {
   if (!made || !body) return false;
   p.root.updateMatrixWorld(true);
   body.skeleton.update();
+  made.scale.setScalar(grown());
   made.updateMatrixWorld(true);
   // where each bone takes a point of the body's own space, as seen from his feet
   const toHim = p.root.matrixWorld.clone().invert().multiply(body.matrixWorld).multiply(body.bindMatrixInverse);
@@ -328,7 +332,7 @@ function hideUnderMeil(p: Person, body: SkinnedMesh): void {
   const { skinIndex, skinWeight } = geo.attributes;
   const v = new Vector3();
   for (let i = 0; i < count; i++) {
-    body.getVertexPosition(i, v).applyMatrix4(toHim);
+    body.getVertexPosition(i, v).applyMatrix4(toHim).divideScalar(grown());
     if (v.y < 0.15 || v.y > 1.68) continue;
     let arm = 0;
     for (let k = 0; k < 4; k++) if (arms.has(skinIndex.getComponent(i, k))) arm += skinWeight.getComponent(i, k);

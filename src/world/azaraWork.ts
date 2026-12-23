@@ -31,7 +31,7 @@ export function buildAzaraWork(L: Layout, ground: (x: number, z: number) => numb
     o.userData.worker = { kind, yaw, dress: 'kohen', bows: true, ...more };
     group.add(o);
     // those who stay in their place are in the way, like the people of the crowds
-    if (!more.carry) colliders.push(new Box3(new Vector3(x - 0.5, o.position.y, z - 0.5), new Vector3(x + 0.5, o.position.y + 3, z + 0.5)));
+    if (!more.carry) colliders.push(new Box3(new Vector3(x - 0.5, o.position.y, z - 0.5), new Vector3(x + 0.5, o.position.y + 3.6, z + 0.5)));
   };
   const put = (o: Object3D, x: number, y: number, z: number) => {
     o.position.set(x, y, z);
@@ -158,6 +158,7 @@ export function workThing(kind: 'broom' | 'cloth' | 'bowl' | 'jug' | 'logs' | 'p
       g.add(log);
     }
   }
+  if (kind === 'broom' || kind === 'pestle') g.children.forEach((o) => (o.position.multiplyScalar(1.2), o.scale.multiplyScalar(1.2))); // to a man's height
   g.traverse((o) => {
     o.userData.collision = 'none';
     o.castShadow = true;

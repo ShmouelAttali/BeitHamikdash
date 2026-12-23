@@ -1,4 +1,5 @@
 import { Box3, BoxGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
+import { EYE_HEIGHT } from '../engine/controls';
 import type { Experience } from '../engine/experience';
 import type { Label } from '../engine/interact';
 import { MIZBEACH as M } from '../world/measurements';
@@ -1058,7 +1059,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         const waker = addPerson(new Person('kohen', 77));
         waker.ground = k.w.ground;
         const gy = k.w.ground(wx, wz);
-        waker.place(wx, Number.isNaN(gy) ? eye.y - 3 : gy, wz, 0);
+        waker.place(wx, Number.isNaN(gy) ? eye.y - EYE_HEIGHT : gy, wz, 0);
         waker.faceTowards(eye.x, eye.z);
         life.scene.add(waker.root);
         c.onEnd(() => waker.remove());

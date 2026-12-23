@@ -607,7 +607,7 @@ export function seat(look: Look = looksFor('kohen')[0]): { height: number; back:
   for (let i = 0; i < pos.count; i++) minX = Math.min(minX, pos.getX(i));
   let h = Infinity;
   for (let i = 0; i < pos.count; i++) {
-    if (pos.getX(i) < minX + 0.5 && pos.getY(i) > 0.4) h = Math.min(h, pos.getY(i));
+    if (pos.getX(i) < minX + 0.6 && pos.getY(i) > 0.48) h = Math.min(h, pos.getY(i));
   }
   return { height: Number.isFinite(h) ? h : 1, back: minX };
 }
@@ -841,10 +841,18 @@ export function setPeopleGaze(f: () => Vector3): void {
 
 /**
  * Semichah: bent over the animal, both hands pressed down on its head (Rambam, Ma'aseh
- * HaKorbanot 3:13). Tuned for a lamb facing west with him standing at its left side by the
- * head, 0.68 amah west and 0.55 south of its middle, facing north (scenario/korbanot-day.ts).
+ * HaKorbanot 3:13). This one for a goat, its head at the height of his waist.
  */
 const SEMICHAH: [string, number, number?, number?][] = [['Spine', 0.45], ['Spine01', 0.35], ['Spine02', 0.25], ['RightArm', 1.5, 0, 0.56], ['LeftArm', 1.5, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.6], ['LeftHand', -0.6]];
+
+/**
+ * The same over a lamb, bent down much lower. Tuned for a lamb facing west with him standing at its left
+ * side by the head, 0.72 amah west and 0.67 south of its middle, facing north (scenario/korbanot-day.ts).
+ */
+export const SEMICHAH_LAMB: [string, number, number?, number?][] = [['Spine', 0.2], ['Spine01', 0.35], ['Spine02', 1], ['RightArm', 1.7, 0, 0.56], ['LeftArm', 1.7, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.6], ['LeftHand', -0.6]];
+
+/** The same over the par, whose head is as high as his shoulders: the arms held out over it. */
+export const SEMICHAH_PAR: [string, number, number?, number?][] = [['Spine', 0.1], ['Spine01', 0.1], ['Spine02', 0.12], ['RightArm', 1.95, 0, 0.56], ['LeftArm', 1.8, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.3], ['LeftHand', -0.3]];
 
 /** Birkat Kohanim: both arms up beside the head, the hands above it (Sotah 7:6). */
 const BLESS: [string, number, number?, number?][] = [['RightArm', 2.5, 0.5, 0], ['LeftArm', 2.5, -0.5, 0], ['RightForeArm', 0.3], ['LeftForeArm', 0.3], ['RightHand', 0, 0, -0.9], ['LeftHand', 0, 0.9, 0.9]];
@@ -1008,7 +1016,7 @@ export class Person {
       return;
     }
     this.mixer = this.idle = this.walking = null;
-    this.walk = walkCycle(name, m, 2.4, { alwaysOn: true, restWhenStill: true });
+    this.walk = walkCycle(name, m, 2.9, { alwaysOn: true, restWhenStill: true });
     this.walk?.set(0);
     // standing still, the legs go back together (the clip's first frame is mid-stride)
     for (const n of ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']) {
@@ -1252,7 +1260,7 @@ export class Person {
   handsMid(out: Vector3): Vector3 {
     const r = this.bones.RightHand;
     const l = this.bones.LeftHand;
-    if (!r || !l) return this.root.getWorldPosition(out).setY(this.root.position.y + 1.9);
+    if (!r || !l) return this.root.getWorldPosition(out).setY(this.root.position.y + 2.3);
     this.root.updateMatrixWorld(true);
     r.getWorldPosition(out);
     return out.add(l.getWorldPosition(_hm)).multiplyScalar(0.5);
@@ -1296,11 +1304,11 @@ export class Person {
     this.moving = speed > 0.05;
     this.walk?.set(speed);
     if (this.mixer && this.walking && this.idle) {
-      // cross over from standing to walking; the walk clip covers ~2.5 amot a cycle
+      // cross over from standing to walking; the walk clip covers ~3 amot a cycle
       this.walkW += ((this.moving ? 1 : 0) - this.walkW) * Math.min(1, dt * 6);
       this.walking.weight = this.walkW;
       this.idle.weight = 1 - this.walkW;
-      this.walking.timeScale = this.moving ? Math.max(0.5, speed / 1.9) : 1;
+      this.walking.timeScale = this.moving ? Math.max(0.5, speed / 2.3) : 1;
       this.mixer.update(dt);
     }
   }
@@ -1329,7 +1337,7 @@ export class Person {
       this.bowDown(dt);
       this.fingers?.update();
       const r = this.root;
-      for (const [o, side] of [[this.held, -1.15], [this.heldBoth, 1.15]] as const) {
+      for (const [o, side] of [[this.held, -1.35], [this.heldBoth, 1.35]] as const) {
         if (!o) continue;
         const y = r.rotation.y;
         o.position.set(r.position.x - Math.sin(y) * side, r.position.y + 0.12, r.position.z - Math.cos(y) * side);
@@ -1352,7 +1360,7 @@ export class Person {
     this.lookAtEyes(dt);
     if (this.heldBoth) {
       this.handsMid(this.heldBoth.position);
-      this.heldBoth.position.y -= 0.15; // the hands hold it a little above its middle
+      this.heldBoth.position.y -= 0.18; // the hands hold it a little above its middle
       this.heldBoth.rotation.set(0, this.root.rotation.y - Math.PI / 2, 0);
     }
     const hand = this.held && this.bones.RightHand;
@@ -1362,9 +1370,9 @@ export class Person {
       hand.getWorldPosition(this.held!.position);
       // the fist closes a hand's width past the wrist, a little way up the stick
       const yaw = this.root.rotation.y;
-      this.held!.position.x += Math.cos(yaw) * 0.2;
-      this.held!.position.z -= Math.sin(yaw) * 0.2;
-      this.held!.position.y -= 0.3;
+      this.held!.position.x += Math.cos(yaw) * 0.24;
+      this.held!.position.z -= Math.sin(yaw) * 0.24;
+      this.held!.position.y -= 0.36;
     }
   }
 }

@@ -71,8 +71,8 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
   const withSegan = (p: { x: number; z: number }, yaw: number): Person => {
     // the segan at his right (Tamid 7:3): to the right of one facing `yaw`
     const r = ((yaw - 90) * Math.PI) / 180;
-    const sx = p.x + Math.cos(r) * 1.1;
-    const sz = p.z - Math.sin(r) * 1.1;
+    const sx = p.x + Math.cos(r) * 1.3;
+    const sz = p.z - Math.sin(r) * 1.3;
     if (!segan) segan = helpers.kohen(sx, sz, yaw, 333, false, 'kohen-mid'); // (not the Kohen Gadol's own face)
     segan.root.visible = true;
     segan.place(sx, ground(sx, sz), sz, yaw);
@@ -127,8 +127,8 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
     async bow(c: Ctx, standAt: { x: number; z: number }): Promise<Person> {
       const start = { x: at.ulamTop.x + 9, z: at.ulamTop.z + 1.5 };
       const k = show(start, 180).readyToBow();
-      const SIDE = 0.95;
-      const BEHIND = 1.25; // clear of him: an arm's length behind his back
+      const SIDE = 1.1;
+      const BEHIND = 1.45; // clear of him: an arm's length behind his back
       // by his right hand (north of one facing west), by his left, and behind him by the stones on his
       // shoulders; going out he faces east, and the third is to the west of him
       const offs = (behind: 1 | -1) => [[0, -SIDE], [0, SIDE], [BEHIND * behind, 0]];
@@ -225,7 +225,7 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       const ch = chavitin ?? this.waitAtKevesh();
       const { bearer, plate } = ch;
       plate.visible = true;
-      await during(c, bearer.walkTo(k.root.position.x - 1.2, k.root.position.z + 0.6));
+      await during(c, bearer.walkTo(k.root.position.x - 1.4, k.root.position.z + 0.6));
       bearer.faceTowards(k.root.position.x, k.root.position.z);
       await c.sleep(600);
       // into the Kohen Gadol's hands, and onto the fire

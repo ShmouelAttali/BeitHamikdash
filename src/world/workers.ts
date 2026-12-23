@@ -19,27 +19,27 @@ type Motion = Labour[];
 const WORK: Record<string, { motion: Motion; period: number }> = {
   // the pestle up and down, the back following a little
   pound: { period: 1.1, motion: [
-    { bone: 'Spine', base: 0.15, swing: 0.15 }, { bone: 'RightArm', base: 0.7, swing: 0.6 }, { bone: 'LeftArm', base: 0.7, swing: 0.6 },
+    { bone: 'Spine02', base: 0.3, swing: 0 }, { bone: 'Spine', base: 0.15, swing: 0.15 }, { bone: 'RightArm', base: 0.7, swing: 0.6 }, { bone: 'LeftArm', base: 0.7, swing: 0.6 },
     { bone: 'RightForeArm', base: 1.1, swing: -0.5 }, { bone: 'LeftForeArm', base: 1.1, swing: -0.5 },
   ] },
   // leaning over a trough, the hands pushing in turn
   knead: { period: 1.4, motion: [
-    { bone: 'Spine', base: 0.35, swing: 0.12 }, { bone: 'RightArm', base: 1.0, swing: 0.3 }, { bone: 'LeftArm', base: 1.0, swing: 0.3, lag: 0.5 },
+    { bone: 'Spine02', base: 0.4, swing: 0 }, { bone: 'Spine', base: 0.35, swing: 0.12 }, { bone: 'RightArm', base: 1.0, swing: 0.3 }, { bone: 'LeftArm', base: 1.0, swing: 0.3, lag: 0.5 },
     { bone: 'RightForeArm', base: 0.4, swing: 0.3 }, { bone: 'LeftForeArm', base: 0.4, swing: 0.3, lag: 0.5 },
   ] },
   // turning over what is on the fire, or stirring a pot, with one hand
   stir: { period: 2.2, motion: [
-    { bone: 'Spine', base: 0.2, swing: 0.05 }, { bone: 'RightArm', base: 0.9, swing: 0.35 }, { bone: 'RightForeArm', base: 0.8, swing: -0.4 },
+    { bone: 'Spine02', base: 0.2, swing: 0 }, { bone: 'Spine', base: 0.2, swing: 0.05 }, { bone: 'RightArm', base: 0.9, swing: 0.35 }, { bone: 'RightForeArm', base: 0.8, swing: -0.4 },
     { bone: 'LeftArm', base: 0.25, swing: 0 },
   ] },
   // bent over the water, both hands washing
   wash: { period: 1.8, motion: [
-    { bone: 'Spine', base: 0.55, swing: 0.1 }, { bone: 'RightArm', base: 1.15, swing: 0.3 }, { bone: 'LeftArm', base: 1.15, swing: 0.3, lag: 0.5 },
+    { bone: 'Spine02', base: 0.45, swing: 0 }, { bone: 'Spine', base: 0.4, swing: 0.1 }, { bone: 'RightArm', base: 1.15, swing: 0.3 }, { bone: 'LeftArm', base: 1.15, swing: 0.3, lag: 0.5 },
     { bone: 'RightForeArm', base: 0.3, swing: 0.2 }, { bone: 'LeftForeArm', base: 0.3, swing: 0.2, lag: 0.5 },
   ] },
   // bending down to take up salt, spices or oil, and straightening
   scoop: { period: 2.6, motion: [
-    { bone: 'Spine', base: 0.15, swing: 0.45 }, { bone: 'RightArm', base: 0.5, swing: 0.7 }, { bone: 'LeftArm', base: 0.5, swing: 0.6 },
+    { bone: 'Spine02', base: 0.1, swing: 0.4 }, { bone: 'Spine', base: 0.15, swing: 0.45 }, { bone: 'RightArm', base: 0.5, swing: 0.7 }, { bone: 'LeftArm', base: 0.5, swing: 0.6 },
     { bone: 'RightForeArm', base: 0.5, swing: -0.2 }, { bone: 'LeftForeArm', base: 0.5, swing: -0.2 },
   ] },
   // both hands on the crank, round and round
@@ -74,7 +74,7 @@ const WORK: Record<string, { motion: Motion; period: number }> = {
   ] },
   // wiping a table: leaning on one hand, the cloth in the other going round
   wipe: { period: 1.5, motion: [
-    { bone: 'Spine02', base: 0.2, swing: 0.05, twist: 0.12 }, { bone: 'Spine', base: 0.3, swing: 0.08, twist: 0.12 },
+    { bone: 'Spine02', base: 0.5, swing: 0.05, twist: 0.12 }, { bone: 'Spine', base: 0.3, swing: 0.08, twist: 0.12 },
     { bone: 'RightArm', base: 0.75, swing: 0.35, inward: 0.15 }, { bone: 'RightForeArm', base: 0.45, swing: -0.2 },
     { bone: 'LeftArm', base: 0.5, swing: 0.05 }, { bone: 'LeftForeArm', base: 0.5, swing: 0 },
   ] },

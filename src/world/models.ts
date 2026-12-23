@@ -25,24 +25,25 @@ export const MODELS = {
   kiyor: { height: 3, yaw: 0, tint: 0xdcae88 }, // the bronze Kiyor with its 12 spouts; its texture came out gold, warm it toward copper // a clay storage jar for oil or wine
   // people (Meshy, rigged): three Kohanim of different ages, a man and a woman of Yisrael, each
   // with a light copy for crowds (scripts/lod.mjs); they move with peopleClip's motions
-  'kohen-elder': { height: 3.0, yaw: Math.PI / 2 },
-  'kohen-mid': { height: 3.1, yaw: Math.PI / 2 },
-  'kohen-young': { height: 3.05, yaw: Math.PI / 2 },
-  'yisrael-man': { height: 3.0, yaw: Math.PI / 2 },
-  'yisrael-woman': { height: 2.85, yaw: Math.PI / 2 },
+  // A man stands about 3.6 amot (1.73 m) with his mitznefet; the boy 3.1
+  'kohen-elder': { height: 3.6, yaw: Math.PI / 2 },
+  'kohen-mid': { height: 3.72, yaw: Math.PI / 2 },
+  'kohen-young': { height: 3.66, yaw: Math.PI / 2 },
+  'yisrael-man': { height: 3.6, yaw: Math.PI / 2 },
+  'yisrael-woman': { height: 3.4, yaw: Math.PI / 2 },
   // more men of Yisrael for the crowds (2026-12-21): a young man, an old man and a boy, barefoot
   // as on Har HaBayit (Berachot 9:5)
-  'yisrael-young': { height: 3.0, yaw: Math.PI / 2 },
-  'yisrael-old': { height: 2.9, yaw: Math.PI / 2 },
-  'yisrael-boy': { height: 2.75, yaw: Math.PI / 2 },
-  'kohen-elder-lod': { height: 3.0, yaw: Math.PI / 2 },
-  'kohen-mid-lod': { height: 3.1, yaw: Math.PI / 2 },
-  'kohen-young-lod': { height: 3.05, yaw: Math.PI / 2 },
-  'yisrael-man-lod': { height: 3.0, yaw: Math.PI / 2 },
-  'yisrael-woman-lod': { height: 2.85, yaw: Math.PI / 2 },
-  'yisrael-young-lod': { height: 3.0, yaw: Math.PI / 2 },
-  'yisrael-old-lod': { height: 2.9, yaw: Math.PI / 2 },
-  'yisrael-boy-lod': { height: 2.75, yaw: Math.PI / 2 },
+  'yisrael-young': { height: 3.6, yaw: Math.PI / 2 },
+  'yisrael-old': { height: 3.5, yaw: Math.PI / 2 },
+  'yisrael-boy': { height: 3.1, yaw: Math.PI / 2 },
+  'kohen-elder-lod': { height: 3.6, yaw: Math.PI / 2 },
+  'kohen-mid-lod': { height: 3.72, yaw: Math.PI / 2 },
+  'kohen-young-lod': { height: 3.66, yaw: Math.PI / 2 },
+  'yisrael-man-lod': { height: 3.6, yaw: Math.PI / 2 },
+  'yisrael-woman-lod': { height: 3.4, yaw: Math.PI / 2 },
+  'yisrael-young-lod': { height: 3.6, yaw: Math.PI / 2 },
+  'yisrael-old-lod': { height: 3.5, yaw: Math.PI / 2 },
+  'yisrael-boy-lod': { height: 3.1, yaw: Math.PI / 2 },
   menorah: { height: 3, yaw: 0, asBuilt: true }, // made in Blender in amot, already in its place (scripts/menorah.py)
   // the vessels the player holds, the same way (scripts/tools.py)
   kuz: { height: 0.47, yaw: 0, asBuilt: true },
@@ -51,10 +52,10 @@ export const MODELS = {
   chatzotzrah: { height: 0.26, yaw: 0, asBuilt: true },
   // the golden garments of the Kohen Gadol, cut to the kohen-elder (scripts/bigdei_kehuna.py); worn in scenario/kohen-gadol.ts
   'bigdei-zahav': { height: 3, yaw: 0, asBuilt: true },
-  kohen: { height: 3.05, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
+  kohen: { height: 3.66, yaw: Math.PI / 2 }, // the player's body: a young Kohen, eyes at EYE_HEIGHT (rigged, faces +Z in the file)
   par: { height: 2.9, yaw: Math.PI / 2 }, // a young bull, ~1.3 m at the shoulder (rigged, faces +Z in the file): the Kohen Gadol's par on Yom Kippur
   seir: { height: 2, yaw: Math.PI / 2 }, // a he-goat, ~0.8 m at the shoulder (rigged, faces +Z): the goats of Yom Kippur
-  'kohen-lod': { height: 3.05, yaw: Math.PI / 2 }, // the same Kohen at 1,800 triangles, for crowds (scripts/lod.mjs)
+  'kohen-lod': { height: 3.66, yaw: Math.PI / 2 }, // the same Kohen at 1,800 triangles, for crowds (scripts/lod.mjs)
 } as const satisfies Record<string, { height: number; yaw: number; tint?: number; asBuilt?: boolean }>;
 
 export type ModelName = keyof typeof MODELS;

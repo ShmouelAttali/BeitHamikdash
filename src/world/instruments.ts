@@ -110,8 +110,8 @@ export function buildInstruments(places: Place[], kinds: Instrument[]): Group {
   const low = Math.min(h.left.y, h.right.y);
   const local: Record<Instrument, Matrix4> = {
     // the lyre stands on the lower hand, leaning a little away from the body
-    kinor: new Matrix4().compose(new Vector3(mid.x + 0.12, low - 0.32, mid.z), new Quaternion().setFromEuler(new Euler(0, 0, -0.2)), new Vector3(0.75, 0.75, 0.75)),
-    nevel: new Matrix4().compose(new Vector3(mid.x + 0.15, low - 0.85, mid.z), new Quaternion().setFromEuler(new Euler(0, 0, -0.1)), new Vector3(0.8, 0.8, 0.8)),
+    kinor: new Matrix4().compose(new Vector3(mid.x + 0.14, low - 0.38, mid.z), new Quaternion().setFromEuler(new Euler(0, 0, -0.2)), new Vector3(0.9, 0.9, 0.9)),
+    nevel: new Matrix4().compose(new Vector3(mid.x + 0.18, low - 1.02, mid.z), new Quaternion().setFromEuler(new Euler(0, 0, -0.1)), new Vector3(0.96, 0.96, 0.96)),
     tziltzal: new Matrix4().compose(new Vector3(mid.x + 0.05, mid.y, mid.z), new Quaternion(), new Vector3(1, 1, 1)),
   };
   const up = new Vector3(0, 1, 0);
