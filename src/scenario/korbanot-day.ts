@@ -120,7 +120,7 @@ const OWNERS: Owner[] = [
   {
     id: 'oleh-veyored', steps: ['k-chatat-haof', 'k-olat-haof'], animal: 'birds', seed: 39,
     name: L('גד', 'Gad'),
-    hello: L('נכנסתי למקדש בטומאה, ולא ידעתי. אני עני, אז אני מביא קרבן עולה ויורד: שתי תורים, אחת לחטאת ואחת לעולה. החטאת קודמת.', 'I came into the Mikdash while tamei, without knowing. I am poor, so I bring a korban oleh veyored: two turtledoves, one for a chatat and one for an olah. The chatat comes first.'),
+    hello: L('נכנסתי למקדש בטומאה, ולא ידעתי. אני עני, אז אני מביא קרבן עולה ויורד: שני תורים, אחד לחטאת ואחד לעולה. החטאת קודמת.', 'I came into the Mikdash while tamei, without knowing. I am poor, so I bring a korban oleh veyored: two turtledoves, one for a chatat and one for an olah. The chatat comes first.'),
     bye: L('תודה! עכשיו אני טהור לגמרי.', 'Thank you! Now I am completely tahor.'),
   },
   {

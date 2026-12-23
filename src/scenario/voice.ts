@@ -5,7 +5,7 @@ import type { Lang } from '../ui/i18n';
  * what the people say, in Hebrew (or English when the game is in English).
  *
  * Each line is a recording made ahead of time (public/voice/<lang>/<key>.mp3, made by
- * scripts/build_voice.py; `index.json` lists them), found by a hash of its words, so a line
+ * scripts/build_voice_he.py and build_voice.py; `index.json` lists them), found by a hash of its words, so a line
  * plays the same on every device. A line with no recording (one that changed since) is not
  * read at all: never the device's own voice, so every line sounds the same everywhere.
  * On or off is kept in the browser.

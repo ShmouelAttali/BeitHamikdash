@@ -6,8 +6,7 @@
 
 Whisper writes what it hears in plain spelling, so most differences are spelling (קורבן for
 קרבן); the list ignores letters that sound alike. What is left is worth a listen: a word read as
-another word (שער as "se'ar", הערביים as "arba'im"). A fix goes into FIXES in build_voice.py,
-then: build_voice.py --fixed --lang he, and check again.
+another word. A fix goes into the line's `ipa` in voice-he.json, then: build_voice_he.py --only KEY.
 """
 import argparse, difflib, json, re, sys
 from pathlib import Path
