@@ -13,7 +13,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 export const MODELS = {
   lamb: { height: 1.5, yaw: Math.PI }, // a yearling lamb: ~1 amah at the back, ~1.5 to the top of the head (~72 cm)
   firewood: { height: 0.5, yaw: 0 }, // one split log; the ma'arachah sizes each with modelBox
-  lechem: { height: 7 / 24, yaw: Math.PI / 2, tint: 0xd8a070 }, // its texture came out pale: warm it toward baked crust // one loaf of the Lechem HaPanim (sized with modelBox)
+  lechem: { height: 7 / 24, yaw: 0 }, // one loaf of the Lechem HaPanim, its long side along z (scripts/lechem.py; sized with modelBox)
   machta: { height: 0.2, yaw: Math.PI }, // the silver fire pan (sized by length in tool-models)
   olive: { height: 9, yaw: 0 }, // an old olive tree, ~4.5 m
   jar: { height: 1.8, yaw: 0 },

@@ -722,6 +722,8 @@ export function buildVessels(L: Layout): Vessels {
         const loaf = modelBox('lechem', lw, lh, ll);
         if (loaf) {
           loaf.position.set(s * 0.5, yb, 0);
+          // no two neighbours alike: every other loaf turned round
+          if ((i + (s > 0 ? 1 : 0)) % 2) loaf.rotation.y = Math.PI;
           g.add(loaf);
         } else g.add(boxMesh(s * 0.5 - lw / 2, s * 0.5 + lw / 2, yb, yb + lh, -ll / 2, ll / 2, bread));
         if (i === 0) continue;

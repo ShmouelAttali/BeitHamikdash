@@ -1,4 +1,4 @@
-// Make the vessels from Blender (menorah.py, tools.py, bigdei_kehuna.py) small enough to download: node scripts/pack-metal.mjs in.glb out.glb [largest colour texture]
+// Make the vessels from Blender (menorah.py, tools.py, bigdei_kehuna.py) and the loaf (lechem.py) small enough to download: node scripts/pack-metal.mjs in.glb out.glb [largest colour texture]
 // (needs: npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp)
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
