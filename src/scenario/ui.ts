@@ -25,6 +25,7 @@ const U = {
   ask: { he: 'שאלו את', en: 'Ask' },
   voiceOff: { he: 'הקראה בקול: כבויה', en: 'Reading aloud: off' },
   watching: { he: '👀 צופים', en: '👀 Watching' },
+  fold: { he: 'הקטנה', en: 'Make smaller' },
 } as const;
 
 const t = (l: Label) => l[lang()];
@@ -33,6 +34,8 @@ export const keys = (s: string) =>
   isTouchDevice()
     ? s.replace(/לחצו E/g, 'לחצו על הכפתור').replace(/press E/gi, 'tap the button')
     : s.replace(/(לחצו|[Pp]ress) ([A-Z])\b/g, (_, w: string, k: string) => `${w} ${keycap(k)}`);
+/** A phone, upright or on its side: there the step card is a slim strip (src/ui/phone.css). */
+const PHONE = matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px)');
 const key = (k: string) => (isTouchDevice() ? '' : keycap(k));
 
 export interface ScenarioUi {
@@ -44,6 +47,10 @@ export interface ScenarioUi {
  * The step card (what to do now, an arrow to where, Take me there, Skip).
  * Each step shows a short line from its source, read aloud (🔊 again, 🔈/🔇 on or off).
  * Scenarios are picked on the start screen (menu.ts); ✖ goes back there.
+ *
+ * On a phone it is a slim strip (.mini) with what to do now and Take me there; a tap opens the
+ * whole card, and a tap beside it closes it. Something new to do shows in full for as long as it
+ * takes to read (.fresh), then folds to two lines.
  */
 export function addScenarioUi(
   runner: ScenarioRunner,
@@ -69,6 +76,49 @@ export function addScenarioUi(
   }
   let showAbout = !isTouchDevice();
 
+  // ---------- on a phone: the strip ----------
+  let open = false;
+  let freshTimer = 0;
+  const fold = () => {
+    card.classList.toggle('mini', PHONE.matches && !open && !runner.state?.finished);
+  };
+  const setOpen = (on: boolean) => {
+    if (open === on) return;
+    open = on;
+    fold();
+  };
+  /** Something new to do: all of it shows, long enough to read. */
+  const freshen = (text: string) => {
+    card.classList.add('fresh');
+    clearTimeout(freshTimer);
+    freshTimer = window.setTimeout(() => card.classList.remove('fresh'), Math.max(5000, (text.length / 11) * 1000 + 2000));
+  };
+  /** The words without their numbers: "lamp 3 of 7" is not something new. */
+  const words = (s: string) => s.replace(/\d+/g, '');
+  let lastStep = '';
+  PHONE.addEventListener('change', fold);
+  card.addEventListener('click', (e) => {
+    if (PHONE.matches && !open && !(e.target as HTMLElement).closest('button')) setOpen(true);
+  });
+  // a tap beside the open card closes it, and does nothing else in the world
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      if (!open || !PHONE.matches || card.hidden || card.contains(e.target as Node)) return;
+      setOpen(false);
+      if (e.target instanceof HTMLCanvasElement) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    { passive: false, capture: true },
+  );
+  // what shows under the card (messages) begins where it ends
+  new ResizeObserver(() => {
+    const r = card.getBoundingClientRect();
+    document.body.style.setProperty('--card-b', `${Math.round(r.bottom)}px`);
+  }).observe(card);
+
   let lastHint = '';
   const hintText = (s: ScenarioState): string => {
     const h = s.sub?.hint;
@@ -80,9 +130,14 @@ export function addScenarioUi(
     const s = runner.state;
     card.hidden = !s;
     document.body.classList.toggle('tamid-on', !!s);
-    if (!s) return;
+    if (!s) {
+      lastStep = '';
+      return;
+    }
     const r = s.role;
     const run = s.run;
+    fold();
+    card.classList.toggle('nohint', !hintText(s));
     if (s.finished) {
       card.innerHTML = `
         <div class="head"><span>${r.icon} ${t(r.name)}</span><button data-a="stop" class="x" aria-label="${t(U.close)}">✖</button></div>
@@ -90,7 +145,12 @@ export function addScenarioUi(
         ${run?.doneSub ? `<p class="about">${t(run.doneSub)}</p>` : ''}
         <div class="row"><button data-a="menu" class="go">${t(U.menu)}</button></div>`;
     } else {
-      lastHint = hintText(s);
+      const hint = hintText(s);
+      const id = (s.part ?? s.step).id;
+      if (id !== lastStep) setOpen(false);
+      if (id !== lastStep || words(hint) !== words(lastHint)) freshen(hint);
+      lastStep = id;
+      lastHint = hint;
       // a korban played inside the day's korbanot shows as itself
       const st = s.part ?? s.step;
       const q = o.quote(st.id);
@@ -101,6 +161,7 @@ export function addScenarioUi(
           <span title="${t(s.step.garments ?? r.garments)}">${r.icon} ${t(r.name)}${s.watching ? ` · ${t(U.watching)}` : ''}</span>
           <span class="n">${s.count > 1 ? `${t(U.step)} ${s.pos + 1} ${t(U.of)} ${s.count}` : ''}</span>
           ${canVoice ? `<button data-a="voice" class="x" title="${t(v.enabled ? U.voiceOn : U.voiceOff)}" aria-label="${t(v.enabled ? U.voiceOn : U.voiceOff)}">${v.enabled ? '🔈' : '🔇'}</button>` : ''}
+          <button data-a="fold" class="x fold" aria-label="${t(U.fold)}">▴</button>
         </div>
         ${s.count > 1 ? `<div class="bar"><i style="width:${((s.pos + (s.watching ? 0.5 : 0)) / s.count) * 100}%"></i></div>` : ''}
         ${run ? `<div class="quest">${run.icon} ${t(run.title)}</div>` : ''}
@@ -111,7 +172,7 @@ export function addScenarioUi(
         <button data-a="about" class="link">${showAbout ? '▾' : '▸'} ${t(U.more)}</button>
         ${showAbout ? `<p class="about">${t(st.about)}<br><small>📜 ${t(st.source)}</small></p>` : ''}
         <div class="row">
-          ${runner.where() ? `<button data-a="there">${icon('pin')}<span>${t(U.there)}</span>${key('T')}</button>` : ''}
+          ${runner.where() ? `<button data-a="there" aria-label="${t(U.there)}">${icon('pin')}<span>${t(U.there)}</span>${key('T')}</button>` : ''}
           ${s.watching ? `<button data-a="next" class="go">${icon('next')}<span>${t(U.next)}</span>${key('N')}</button>` : `<button data-a="next">${icon('skip')}<span>${t(U.skip)}</span>${key('N')}</button>`}
           <button data-a="guide" class="guide-ask" hidden></button>
         </div>
@@ -120,6 +181,8 @@ export function addScenarioUi(
     card.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
       b.addEventListener('click', () => {
         const a = b.dataset.a;
+        // these are seen or heard in the world: make room
+        if (a === 'there' || a === 'guide') setOpen(false);
         if (a === 'stop') {
           // the scenario stays saved: the start screen offers to continue it
           runner.stop();
@@ -136,6 +199,7 @@ export function addScenarioUi(
           render();
         } else if (a === 'say') o.readAloud((s.part ?? s.step).id);
         else if (a === 'next') runner.next();
+        else if (a === 'fold') setOpen(false);
         else if (a === 'there') runner.goThere();
         else if (a === 'guide') o.guide.ask();
         else if (a === 'about') {
@@ -175,7 +239,9 @@ export function addScenarioUi(
       // a hint that changes by itself (the ketoret follows the tools in hand)
       const h = hintText(s);
       if (h !== lastHint) {
+        if (words(h) !== words(lastHint)) freshen(h);
         lastHint = h;
+        card.classList.toggle('nohint', !h);
         const el = card.querySelector('.hint .txt');
         if (el) el.innerHTML = h; // our own words, with key caps
       }

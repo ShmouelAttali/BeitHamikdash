@@ -536,6 +536,11 @@ export function buildLishkot(L: Layout): Lishkot {
         const pool = mesh(new BoxGeometry(px1 - px0, 0.04, pz1 - pz0), clear, (px0 + px1) / 2, lower - 0.55, (pz0 + pz1) / 2);
         pool.castShadow = false;
         sub.add(pool);
+        // where you stand to immerse (scenario/more-steps.ts): at the head of its steps, facing the water
+        const edge = new Object3D();
+        edge.name = 'anchor:mikveh-edge';
+        edge.position.set(px0 - 0.9, lower, (pz0 + pz1) / 2 + 1.4); // beside the Kohen below, who stops there too
+        sub.add(edge);
         // the stair down from this room, along its west wall
         b.steps(hx0, hx0 + 3, hz0, hz1, lower, 14, 0.5, '+z', stone, TILE);
         // a railing round the opening, on the side you don't go down

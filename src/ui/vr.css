@@ -8,10 +8,6 @@ body.xr-ok.in-play:not(.paused) .vr-float {
   background: var(--panel); color: var(--ink); border: 1px solid rgba(231,185,90,.6); border-radius: 10px;
   font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,.35);
 }
-/* upright phones: the step card reaches almost to the pause button, so this one goes under it */
-@media (max-width: 600px) {
-  body.xr-ok.in-play.tamid-on:not(.paused) .vr-float { top: 64px; inset-inline-end: 12px; width: 40px; height: 40px; }
-}
 body.scenario-ended .vr-float { display: none !important; }
 .vr-note {
   position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 30; padding: 10px 16px;
