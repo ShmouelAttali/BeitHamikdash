@@ -4,7 +4,7 @@ import {
 import type { Label } from '../engine/interact';
 import { leviimPlay } from '../world/crowds';
 import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
-import { addPerson, Crowd, Person, type Dress, type Place } from '../world/people';
+import { addPerson, Crowd, people, Person, type Dress, type Place } from '../world/people';
 import { bloodMark, liquid } from './blood';
 import { eimurimModel } from './models';
 import type { MoreKit } from './more-steps';
@@ -79,9 +79,11 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
     list.length = 0;
   };
   const HEAD: Label = L('יהודה, ראש החבורה', 'Yehudah, the head of the chaburah');
-  const head = (text: Label): Line => ({ who: HEAD, icon: '🧔', text });
+  /** He stands with the chaburah, or walks with you (guide-kohen.ts). */
+  const headNow = () => chaburah[0] ?? [...people].find((p) => p.root.name === 'guide-kohen' && p.root.parent);
+  const head = (text: Label): Line => ({ who: HEAD, by: headNow(), icon: '🧔', text });
   const leviim = (text: Label): Line => ({ who: L('הלויים על הדוכן', 'The Levi\'im on the Duchan'), icon: '🎵', text });
-  const kohen = (text: Label): Line => ({ who: L('כהן', 'A Kohen'), icon: '🤍', text });
+  const kohen = (text: Label, by?: Person): Line => ({ who: L('כהן', 'A Kohen'), by, icon: '🤍', text });
 
   // ---------- places ----------
   const mzN = cz - M.base / 2; // the Mizbeach's north side (the yesod runs along it)
@@ -460,7 +462,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         c.say(L('🚪 העזרה מלאה. נעלו את דלתות העזרה', '🚪 The Azara is full. The doors of the Azara are locked'), 'note');
         await c.sleep(1600);
         k.trumpets();
-        await c.talk(kohen(L('תקיעה, תרועה, תקיעה! מי ששוחט, אני מקבל את הדם במזרק. אין לו שוליים, כדי שלא נניח אותו והדם לא יקרוש.', 'Tekiah, teruah, tekiah! Whoever slaughters, I receive the blood in the mizrak. It has no base, so we never put it down and the blood does not set.')));
+        await c.talk(kohen(L('תקיעה, תרועה, תקיעה! מי ששוחט, אני מקבל את הדם במזרק. אין לו שוליים, כדי שלא נניח אותו והדם לא יקרוש.', 'Tekiah, teruah, tekiah! Whoever slaughters, I receive the blood in the mizrak. It has no base, so we never put it down and the blood does not set.'), rows[0][ROW - 1]));
       },
       result: () => {
         follow = false;
@@ -498,7 +500,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
           color: 0x5a0709, ms: 400, arc: 0.2, width: 0.04, hold: 600, drops: 6, splash: 4,
         });
         blood.visible = true;
-        await c.talk(kohen(L('קיבלתי! עכשיו הוא עובר משורה לשורה.', 'Received! Now it passes along the row.')));
+        await c.talk(kohen(L('קיבלתי! עכשיו הוא עובר משורה לשורה.', 'Received! Now it passes along the row.'), receiver));
         // from hand to hand, up to the one by the Mizbeach; each gives his empty one back
         for (let i = ROW - 1; i > 0; i--) {
           pass(rows[0][i], rows[0][i - 1]);
@@ -580,7 +582,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         c.chime(0.2, 'place');
         await c.sleep(500);
         c.chime(0.2, 'salt');
-        await c.talk(kohen(L('החלב, שתי הכליות, היותרת והאליה. מלחתי אותם, ואני מעלה אותם עכשיו על המזבח.', 'The fat, the two kidneys, the lobe and the tail. I have salted them, and now I take them up onto the Mizbeach.')));
+        await c.talk(kohen(L('החלב, שתי הכליות, היותרת והאליה. מלחתי אותם, ואני מעלה אותם עכשיו על המזבח.', 'The fat, the two kidneys, the lobe and the tail. I have salted them, and now I take them up onto the Mizbeach.'), kohenM));
         // round the east side of the Mizbeach, to the foot of the kevesh
         void kohenM.walkTo(cx + M.base / 2 + 3, cz).then(() => kohenM.walkTo(cx + 4, cz + M.base / 2 + M.kevesh.length + 2));
         await c.sleep(2500);

@@ -24,6 +24,7 @@ import {
   type Material,
 } from 'three';
 import { PersonHands } from './personHands';
+import { giveMouth, type Mouth } from './personMouth';
 import type { HandPose } from '../scenario/hands';
 import { hasModel, model, modelClips, peopleClip, walkCycle, type ModelName } from './models';
 
@@ -951,6 +952,16 @@ export class Person {
   private handsOf = new Map<ModelName, PersonHands>();
   private fingers: PersonHands | null = null;
   private handPose: HandPose = 'relaxed';
+  /** Mouths that open, on the full models only (see personMouth). */
+  private mouths = new Map<ModelName, Mouth>();
+  /** How loud he speaks now (0..1; null = he has finished), while he speaks. */
+  private speech: (() => number | null) | null = null;
+  /** How open his mouth is, how lively he speaks (it moves his head), and for how long. */
+  private mouth = 0;
+  private lively = 0;
+  private speechT = 0;
+  /** What he stood doing before he began to speak with his hands. */
+  private before: string | null = null;
 
   /** Put on the body made from model `name` (built once, then kept), carrying the motion over. */
   private wear(name: ModelName): void {
@@ -971,6 +982,11 @@ export class Person {
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.frustumCulled = false; // skinned bounds don't follow the walk
       });
+      if (own && !name.endsWith('-lod')) {
+        m.updateMatrixWorld(true);
+        const mouth = giveMouth(mat, own, m, name);
+        if (mouth) this.mouths.set(name, mouth);
+      }
       m.scale.multiplyScalar(this.size);
       this.bodies.set(name, m);
       if (own && !name.endsWith('-lod')) {
@@ -1054,6 +1070,35 @@ export class Person {
     return true;
   }
 
+  /**
+   * He speaks: his mouth moves with `level` (how loud his voice is now, 0..1) until it gives null,
+   * his head a little with it, and if his hands are free he speaks with them too.
+   */
+  speak(level: () => number | null): void {
+    this.speech = level;
+    const now = this.idle?.getClip().name;
+    const free = !this.held && !this.heldBoth && !this.labour && !this.prone && !this.arm?.t;
+    if (free && (now === 'Idle_Loop' || now === 'Idle_FoldArms_Loop') && this.play('Idle_Talking_Loop')) this.before = now;
+  }
+
+  /** His mouth this frame. */
+  private moveMouth(dt: number): void {
+    const level = this.speech?.() ?? null;
+    if (this.speech && level === null) {
+      this.speech = null;
+      if (this.before && this.idle?.getClip().name === 'Idle_Talking_Loop') this.play(this.before);
+      this.before = null;
+    }
+    const to = (level ?? 0) * 0.8;
+    // it opens faster than it closes
+    this.mouth += (to - this.mouth) * Math.min(1, dt * (to > this.mouth ? 28 : 18));
+    if (this.mouth < 0.004) this.mouth = 0;
+    this.lively += (to - this.lively) * Math.min(1, dt * 5);
+    this.speechT += dt;
+    const m = this.mouths.get(this.modelName);
+    if (m) m.open.value = this.mouth;
+  }
+
   /** Standing near you, he turns his head to look at you (within what a neck can turn). */
   private lookAtEyes(dt: number): void {
     const head = this.bones.Head;
@@ -1070,8 +1115,9 @@ export class Person {
     const want = !this.moving && !this.held && !this.prone && dist < 9 && dist > 0.8 && Math.abs(turn) < 1.6 ? 1 : 0;
     this.gaze += (want - this.gaze) * Math.min(1, dt * 3);
     if (this.gaze < 0.01) return;
-    const t = Math.max(-1.1, Math.min(1.1, turn));
-    const pitch = Math.max(-0.5, Math.min(0.6, Math.atan2(_d.y, Math.hypot(_d.x, _d.z))));
+    // (speaking, he nods and sways a little with his voice)
+    const t = Math.max(-1.1, Math.min(1.1, turn)) + this.lively * 0.07 * Math.sin(this.speechT * 1.7);
+    const pitch = Math.max(-0.5, Math.min(0.6, Math.atan2(_d.y, Math.hypot(_d.x, _d.z)))) + this.lively * 0.09 * Math.sin(this.speechT * 4.3);
     _d.set(Math.cos(yaw + t) * Math.cos(pitch), Math.sin(pitch), -Math.sin(yaw + t) * Math.cos(pitch));
     head.getWorldQuaternion(_hq);
     _f.copy(this.headFwd).applyQuaternion(_hq).normalize();
@@ -1350,6 +1396,7 @@ export class Person {
 
   /** After the walk clip has run this frame: the raised arm goes on top of it. */
   afterAnimation(dt: number): void {
+    this.moveMouth(dt);
     if (!this.moving && !this.mixer) for (const [b, q] of this.legs) b.quaternion.copy(q);
     if (this.prone) {
       // whatever he was doing waits; what he held lies on the ground beside him

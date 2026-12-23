@@ -229,8 +229,8 @@ export const VESSELS = {
   menorahHeight: 3,
   /** Shulchan: 2 long, 1 wide, 1.5 high. (Shemot 25:23) Stands on the north side. */
   shulchan: { length: 2, width: 1, height: 1.5 },
-  /** Lechem HaPanim: 12 loaves in two stacks of six; each 10 × 5 tefachim, 7 fingers high. (Menachot 11:4) */
-  loaf: { length: 10 / 6, width: 5 / 6, height: 7 / 24 },
+  /** Lechem HaPanim: 12 loaves in two stacks of six; each 10 × 5 tefachim, 7 fingers high (Menachot 11:4). The 2 tefachim that stick out past the table at each end are folded up (Rambam, Temidin uMusafin 5:9), so it is 6 long as it lies. */
+  loaf: { length: 6 / 6, width: 5 / 6, height: 7 / 24 },
   /** Mizbeach HaZahav: 1 × 1 × 2. (Shemot 30:2) */
   mizbeachHaZahav: { size: 1, height: 2 },
   /** Even HaShetiya rose three fingerbreadths above the floor. (Yoma 5:2) */

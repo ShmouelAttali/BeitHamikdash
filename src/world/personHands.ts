@@ -41,6 +41,18 @@ function skinOf(name: ModelName): MeshStandardMaterial {
   return m;
 }
 
+/**
+ * One such hand, for the loading screen to draw once: people get theirs only when they come near,
+ * and the first one would stop the game while its shader is made.
+ */
+export function sampleHand(): Mesh | null {
+  const geo = handGeometry(1, 'relaxed');
+  if (!geo) return null;
+  const mesh = new Mesh(geo, skinOf('kohen'));
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
 /** The end of a Kohen's sleeve: it covers the ragged edge where the model's own hand was drawn in. */
 const cuffGeo = new CylinderGeometry(0.076, 0.1, 0.13, 20, 1, true).rotateX(Math.PI / 2).scale(1, 0.84, 1).translate(0, 0, 0.075);
 const linen = new MeshStandardMaterial({ color: 0xebe7de, roughness: 0.95, side: 2 });

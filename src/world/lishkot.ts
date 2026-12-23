@@ -491,7 +491,7 @@ export function buildLishkot(L: Layout): Lishkot {
         sub.add(mesh(new CylinderGeometry(1.4, 1.6, 2.2, 24), clay, sx - 2, fl + 1.1, sz)); // oven
         sub.add(mesh(new BoxGeometry(3, 1.1, 1.6), wood, sx + 2, fl + 0.55, sz));
         for (let i = 0; i < 4; i++) {
-          const loaf = modelBox('lechem', 0.6, 0.25, 1.4);
+          const loaf = modelBox('lechem', 0.62, 0.22, 0.75);
           if (loaf) {
             loaf.position.set(sx + 1 + i * 0.7, fl + 1.1, sz);
             sub.add(loaf);

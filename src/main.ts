@@ -6,6 +6,7 @@ import { cinema } from './engine/cinema';
 import { loadModels, updateModelAnimations } from './world/models';
 import { afterPeopleAnimation, setPeopleGaze, updatePeople } from './world/people';
 import * as peopleKit from './world/people';
+import { sampleHand } from './world/personHands';
 import { buildCrowds } from './world/crowds';
 import { murmurAt } from './world/murmur';
 import { mergeStatic } from './engine/merge-static';
@@ -195,6 +196,7 @@ const build = async () => {
     loadPhotos((done, total) => loadProgress('textures', done / total)).then(arrived('textures')),
     loadModels((f) => loadProgress('models', f)).then(arrived('models')),
     intro?.load(),
+    life.audio.prepare(), // while the downloads run, not on the click that enters
   ]);
   if (photosMissing + modelsMissing > MISSING_OK) return loadBroke(true);
   await loadStep('temple');
@@ -327,8 +329,6 @@ const build = async () => {
   stage.applyQuality(stage.tier); // apply anisotropy to new textures
   loadProgress('people', 1);
   await loadStep('ready');
-  // Prepare the shaders now, behind the loading screen, so the first steps don't stutter.
-  await stage.compile().catch(() => {});
   let many: ReturnType<typeof buildIntroCrowd> | null = null;
   let manyUp = 0;
   if (intro) {
@@ -350,6 +350,12 @@ const build = async () => {
       if (many) manyUp = peopleKit.motionClock.time.value + 5.5; // they get up with everyone else
     };
   }
+  // Everything is in the scene: prepare the picture now, behind the loading screen, so nothing
+  // stops after the click that enters.
+  const hand = sampleHand();
+  if (hand) stage.scene.add(hand);
+  await stage.warmUp((f) => loadProgress('ready', f)).catch((e) => console.warn('warm-up', e));
+  hand?.removeFromParent();
   hud.setReady();
   // The opening plays with music: browsers allow sound only after a tap, so unless one came
   // already, the loading screen ends with an "enter" button and the flight starts on that tap.

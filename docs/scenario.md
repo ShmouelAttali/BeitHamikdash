@@ -42,7 +42,7 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 
 ## People to talk to
 
-- `talk.ts`: the speech bubble. `ctx.talk(line)` says a line (read aloud, goes on by itself or at a click / Enter), `ctx.ask(line, answers)` asks and waits for a button (or 1, 2, 3; Esc picks the last). While it asks, the mouse is let go (`.talk.ask` in free-cursor.ts).
+- `talk.ts`: the speech bubble. `ctx.talk(line)` says a line (read aloud, goes on by itself or at a click / Enter), `ctx.ask(line, answers)` asks and waits for a button (or 1, 2, 3; Esc picks the last). While it asks, the mouse is let go (`.talk.ask` in free-cursor.ts). `line.by` is the `Person` (or several) before you who says it: his mouth moves with the loudness of the recording (`Voice.level`), or with about as many syllables when it isn't read aloud. Give it on every line said by someone who stands there; leave it out for what the player says and for narration.
 - `korbanot-day.ts`: eleven people wait in Ezrat Yisrael, one for each kind of korban of one person (olah, chatat, asham, shelamim, todah, bechor, ma'aser, olat ha'of, oleh veyored, minchah, and a nazir with his three). Talk to one and his korban steps (`k-*` in more-steps.ts) are played inside `lm-korbanot` (`ctx.part(step)`; the card shows the korban, Skip skips only it). He walks his animal to where it is slaughtered, leans his hands on its head and says the vidui or words of praise (Rambam, Ma'aseh HaKorbanot 3:14–15); no semichah for birds, a minchah, a bechor or ma'aser (Menachot 9:7). Then he thanks you and goes home. Who is done is kept in `localStorage['day-korbanot']` until the next `lm-wake`. The memuneh sends you on to Bein HaArbayim.
 - `guide-kohen.ts`: Elazar, an older Kohen, goes with you and helps (on erev Pesach, Yehudah the head of the chaburah).
   - He walks ahead to the next place, waits (and beckons) when you fall behind, and stands beside it. He moves with the player's own physics, so he goes round corners and up steps. Where there is no straight way he stays with you and points. He never stands where someone else does.
@@ -107,7 +107,7 @@ generated people (Meshy, rigged): `kohen-elder`, `kohen-mid`, `kohen-young`, `yi
 `public/models/`, each with a ~4,000-triangle `-lod` copy for crowds (`scripts/lod.mjs`, then
 textures resized to 512). The crowd recolour finds the robe by its being bright and grey, so a
 new person's linen must be near-neutral in its texture (warm off-white is left uncoloured).
-Near people get hands with fingers (`personHands.ts`). The Kohanim's avnet colours come from a Meshy retexture on the same UVs,
+Near people get hands with fingers (`personHands.ts`) and a mouth that opens when they speak (`personMouth.ts`: made in the material, from where the lips are on each model; a new or changed face needs its `LIPS` measured). The Kohanim's avnet colours come from a Meshy retexture on the same UVs,
 put on the rigged file by `scripts/swap-textures.mjs`. The old single Kohen (`kohen.glb`) is the
 player's body and the fallback.
 

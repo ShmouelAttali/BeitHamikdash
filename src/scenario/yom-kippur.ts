@@ -230,7 +230,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     });
   };
   const you = (text: Label, say?: Label): Line => ({ who: L('אתם, הכהן הגדול', 'You, the Kohen Gadol'), icon: '👑', text, say });
-  const elder = (text: Label): Line => ({ who: L('זקני הכהונה', 'The elders of the Kehunah'), icon: '🧓', text });
+  const elder = (text: Label, by: Person): Line => ({ who: L('זקני הכהונה', 'The elders of the Kehunah'), by, icon: '🧓', text });
   const people = (text: Label): Line => ({ who: L('הכהנים והעם בעזרה', 'The Kohanim and the people in the Azara'), icon: '🙇', text });
   /** The people answer the Name with "Baruch Shem" and fall on their faces (Yoma 6:2; Rambam 2:7). */
   const baruchShem = async (c: Ctx) => {
@@ -743,8 +743,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         c.onEnd(() => elders.forEach((e) => e.remove()));
         await c.go(oathSpot, L('אתם הכהן הגדול. זקני הכהונה מחכים לכם בבית אבטינס, בדרום העזרה, שם מכינים את הקטורת', 'You are the Kohen Gadol. The elders of the Kehunah wait for you in Beit Avtinas, on the south side of the Azara, where the ketoret is made'), 4);
         await c.talk([
-          elder(L('"אישי כהן גדול! אנו שלוחי בית דין, ואתה שלוחנו ושליח בית דין."', '"My master, Kohen Gadol! We are the messengers of the Beit Din, and you are our messenger and the messenger of the Beit Din."')),
-          elder(L('"משביעין אנו עליך במי ששיכן שמו בבית הזה, שלא תשנה דבר מכל מה שאמרנו לך."', '"We make you swear by the One who made His Name dwell in this House, that you will not change anything of all that we told you."')),
+          elder(L('"אישי כהן גדול! אנו שלוחי בית דין, ואתה שלוחנו ושליח בית דין."', '"My master, Kohen Gadol! We are the messengers of the Beit Din, and you are our messenger and the messenger of the Beit Din."'), elders[1]),
+          elder(L('"משביעין אנו עליך במי ששיכן שמו בבית הזה, שלא תשנה דבר מכל מה שאמרנו לך."', '"We make you swear by the One who made His Name dwell in this House, that you will not change anything of all that we told you."'), elders[1]),
         ]);
         await c.ask(you(L('(מה תענו?)', '(What do you answer?)')), [{ id: 'swear', label: L('"אני נשבע"', '"I swear"') }]);
         c.say(L('😢 פירשתם הצידה ובכיתם, וגם הזקנים פירשו ובכו: הם בכו על שחשדו בכם, ואתם על שחשדו בכם', '😢 You turn aside and weep, and the elders turn aside and weep: they, for having suspected you; you, for being suspected'), 'done');
@@ -766,12 +766,12 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         c.onEnd(() => young.forEach((p) => p.remove()));
         await c.go(eitzSpot, L('הלילה יורד. חזרו ללשכת הכהן הגדול, לשכת העץ שבצפון העזרה', 'Night falls. Go back to the Kohen Gadol\'s chamber, Lishkat HaEitz, on the north side of the Azara'), 4);
         await c.talk([
-          { who: L('תלמיד חכם', 'A scholar'), icon: '📖', text: L('"נקרא לפניך בספר דניאל, באיוב ובעזרא, כדי שלא תירדם…"', '"We will read before you from Daniel, Iyov and Ezra, so you don\'t fall asleep…"') },
+          { who: L('תלמיד חכם', 'A scholar'), by: young[1], icon: '📖', text: L('"נקרא לפניך בספר דניאל, באיוב ובעזרא, כדי שלא תירדם…"', '"We will read before you from Daniel, Iyov and Ezra, so you don\'t fall asleep…"') },
         ]);
         await c.sleep(1200);
         young[0].raiseHand(true);
         c.chime(0.3, 'crunch');
-        await c.talk({ who: L('פרחי כהונה', 'Young Kohanim'), icon: '🫰', text: L('*טק!* "אישי כהן גדול, עמוד והפג אחת על הרצפה!"', '*Snap!* "My master, Kohen Gadol, stand up and cool off once on the floor!"') });
+        await c.talk({ who: L('פרחי כהונה', 'Young Kohanim'), by: young[0], icon: '🫰', text: L('*טק!* "אישי כהן גדול, עמוד והפג אחת על הרצפה!"', '*Snap!* "My master, Kohen Gadol, stand up and cool off once on the floor!"') });
         young[0].raiseHand(false);
         const floor = c.spot(eitzSpot.x - 1.5, eitzSpot.y, eitzSpot.z, [3, 0.4, 3]);
         await c.press(floor, L('לעמוד על הרצפה הקרה', 'Stand on the cold floor'), L('קומו ועמדו יחפים על רצפת השיש הקרה, כדי להתעורר. לחצו E', 'Get up and stand barefoot on the cold marble floor, to wake up. Press E'), { where: eitzSpot, range: 7 });
@@ -926,11 +926,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         const right = Math.random() < 0.5;
         if (right) {
           segan.raiseHand(true);
-          await c.talk({ who: L('הסגן', 'The segan'), icon: '🤚', text: L('"אישי כהן גדול, הגבה ימינך!" הגורל "לה׳" עלה בימין', '"My master, Kohen Gadol, raise your right hand!" The lot "for Hashem" came up in the right hand') });
+          await c.talk({ who: L('הסגן', 'The segan'), by: segan, icon: '🤚', text: L('"אישי כהן גדול, הגבה ימינך!" הגורל "לה׳" עלה בימין', '"My master, Kohen Gadol, raise your right hand!" The lot "for Hashem" came up in the right hand') });
           segan.raiseHand(false);
         } else {
           rosh.raiseHand(true);
-          await c.talk({ who: L('ראש בית האב', 'The head of the beit av'), icon: '🤚', text: L('"אישי כהן גדול, הגבה שמאלך!" הגורל "לה׳" עלה בשמאל', '"My master, Kohen Gadol, raise your left hand!" The lot "for Hashem" came up in the left hand') });
+          await c.talk({ who: L('ראש בית האב', 'The head of the beit av'), by: rosh, icon: '🤚', text: L('"אישי כהן גדול, הגבה שמאלך!" הגורל "לה׳" עלה בשמאל', '"My master, Kohen Gadol, raise your left hand!" The lot "for Hashem" came up in the left hand') });
           rosh.raiseHand(false);
         }
         // the right hand's lot goes on the goat on the right (north), the left hand's on the left
@@ -1553,7 +1553,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await changeGarments(c, 'gold', 'chol', L('🧺 קידשתם ידיים ורגליים, פשטתם את בגדי הזהב ולבשתם את בגדיכם שלכם', '🧺 You wash your hands and feet, take off the golden garments and put on your own clothes'), '🧺');
         await c.go(gate, L('לבשתם את בגדיכם. צאו דרך שער ניקנור ועזרת הנשים אל השער המזרחי', 'You have put on your own clothes. Go out through the Nikanor Gate and Ezrat Nashim to the eastern gate'), 4);
         crowd[1].raiseHand(true);
-        await c.talk({ who: L('העם', 'The people'), icon: '🎉', text: L('"יצא בשלום מן הקודש! נלווה אותך עד ביתך!"', '"He came out of the Kodesh in peace! We will walk you home!"') });
+        await c.talk({ who: L('העם', 'The people'), by: crowd, icon: '🎉', text: L('"יצא בשלום מן הקודש! נלווה אותך עד ביתך!"', '"He came out of the Kodesh in peace! We will walk you home!"') });
         const s = c.spot(gate.x + 2.5, gate.y, gate.z, [1, 6, 10]);
         await c.press(s, L('ללכת הביתה', 'Go home'), L('הביטו בשער ולחצו E, וכל העם מלווה אתכם הביתה', 'Look at the gate and press E, and all the people walk you home'), { where: gate, range: 9 });
         for (const p of crowd) void p.walkTo(Lo.ENE + 8, p.root.position.z);
