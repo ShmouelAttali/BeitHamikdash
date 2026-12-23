@@ -264,8 +264,11 @@ export function buildVessels(L: Layout): Vessels {
     {
       const mx = cx + M.kevesh.width / 2 + M.smallKevesh.width + 2; // past the small kevesh
       const mz = zSouth + kLen - 3;
-      b.box(mx - 0.6, mx + 0.6, y0, y0 + 1.1, mz - 0.6, mz + 0.6, plaster, 2).userData.surface = 'stone';
-      g.add(anchor('tool-machta', mx, y0 + 1.1, mz));
+      const block = b.box(mx - 0.6, mx + 0.6, y0, y0 + 1.1, mz - 0.6, mz + 0.6, plaster, 2);
+      block.userData.surface = 'stone';
+      // on the top as it is drawn: a box is drawn a hair larger than its size (Builder.box), and
+      // that hair would hide the thin floor of the pan
+      g.add(anchor('tool-machta', mx, new Box3().setFromObject(block).max.y, mz));
     }
     // west of the kevesh: a marble table for the limbs and a silver one for the vessels (Shekalim 6:4).
     {
