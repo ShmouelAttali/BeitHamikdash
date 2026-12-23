@@ -120,7 +120,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
 
   // ---------- props ----------
   /** A pile of the Lechem HaPanim: each loaf a thick sheet with folded-up sides (Menachot 11:4); `plain`: other bread, as flat slabs. */
-  const loafMat = new MeshStandardMaterial({ color: 0xd9a868, roughness: 0.85 });
+  const loafMat = new MeshStandardMaterial({ color: 0xc89a5c, roughness: 0.85 });
   const loaves = (n = 6, plain = false) => {
     const g = new Group();
     for (let i = 0; i < n; i++) {
