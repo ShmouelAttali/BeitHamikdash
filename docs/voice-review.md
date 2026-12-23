@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 245 of 384 lines.
-- **Not heard yet:** 139. These were only checked by transcribing them.
+- **Approved by ear:** 245 of 389 lines.
+- **Not heard yet:** 144. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -150,3 +150,8 @@ change gets a new key, so it counts as not heard again.
 | 380 | `62c574a471bf95fa` | ariel | שישה כהנים מוליכים את חלקי הקרבן, עטופים ונקיים, אל חצי הכבש התחתון בצד המערבי. שם מניחים אותם ומולחים אותם במלח. עוד שניים מביאים את הסולת ואת החביתין, והתשיעי מביא את היין לנסכים. |  |
 | 383 | `a019b356efa05ec9` | ariel | היכנסו בפשפש אל התא. חברכם בא אחריכם עם נר |  |
 | 384 | `1ca12fb76042a776` | ariel | צאו מן התא אל ההיכל, ולכו אל השער הגדול |  |
+| 385 | `a6c684d493d997ef` | jonathan | חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: לֹא קִיַּמְתִּי מִצְוַת עֲשֵׂה כָּרָאוּי. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי |  |
+| 386 | `16f34e6b25a4cb75` | michael | חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: אָכַלְתִּי חֵלֶב בִּשְׁגָגָה. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי |  |
+| 387 | `a016e1cd0ca9e78d` | ethan | חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: נִשְׁבַּעְתִּי לַשֶּׁקֶר עַל פִּקָּדוֹן. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי |  |
+| 388 | `4e58822264ff50ea` | michael | חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: צִעַרְתִּי אֶת עַצְמִי מִן הַיַּיִן. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי |  |
+| 389 | `8483558e2f133ce2` | michael | חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: לֹא קִיַּמְתִּי מִצְוַת עֲשֵׂה כָּרָאוּי. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי. |  |
