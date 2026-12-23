@@ -1,4 +1,4 @@
-import { Bone, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { Bone, Color, CylinderGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import { handGeometry, type HandPose } from '../scenario/hands';
 import type { ModelName } from './models';
 
@@ -55,7 +55,7 @@ interface Fitted {
   side: 1 | -1;
   mesh: Mesh;
   pose: HandPose;
-  turned: PalmTurn;
+  turned: PalmTurn | null;
 }
 
 /**
@@ -129,6 +129,22 @@ export class PersonHands {
     }
   }
 
+  /**
+   * Lay a hand some exact way in the world for this frame: the way its fingers point and the way
+   * its palm faces (at right angles). `turn` takes it back when this stops being called.
+   */
+  aim(side: 1 | -1, fingers: Vector3, palm: Vector3): void {
+    const h = this.hands.find((x) => x.side === side);
+    if (!h) return;
+    // the made hand's fingers point to -Z, its palm to -Y
+    _z.copy(fingers).negate();
+    _up.copy(palm).negate();
+    _q.setFromRotationMatrix(_m.makeBasis(_v.crossVectors(_up, _z), _up, _z));
+    h.mesh.quaternion.copy(h.mesh.parent!.getWorldQuaternion(_pq).invert().multiply(_q));
+    h.mesh.updateMatrixWorld(true);
+    h.turned = null;
+  }
+
   /** Where the right hand holds a stick in its closed fingers, or a thing on its palm, in the world. */
   holds(out: Vector3, what: 'fist' | 'palm', side: 1 | -1 = 1): Vector3 | null {
     const h = this.hands.find((x) => x.side === side);
@@ -144,6 +160,11 @@ export class PersonHands {
 const _v = new Vector3();
 const _x = new Vector3(1, 0, 0);
 const _y = new Vector3(0, 1, 0);
+const _z = new Vector3();
+const _up = new Vector3();
+const _q = new Quaternion();
+const _pq = new Quaternion();
+const _m = new Matrix4();
 
 /** From the hand toward the hips, in the hand bone's own space, across the bone (unit). */
 function toHips(body: SkinnedMesh, boneIndex: number): Vector3 {

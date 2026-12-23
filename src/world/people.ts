@@ -831,6 +831,14 @@ const _d = new Vector3();
 const _f = new Vector3();
 const _q = new Quaternion();
 const _pq = new Quaternion();
+const _a = new Vector3();
+const _b = new Vector3();
+const _c = new Vector3();
+const _t = new Vector3();
+const _n = new Vector3();
+const _fingers = new Vector3();
+const _palm = new Vector3();
+const _thingQ = new Quaternion();
 const _hq = new Quaternion();
 
 /** Where the player's eyes are: people standing near turn their heads to look at you. */
@@ -869,6 +877,28 @@ export interface Labour {
   lag?: number;
   twist?: number;
   inward?: number;
+}
+
+/** Where one palm touches a thing: the place, the way the fingers point and the way the palm faces. */
+export interface Grip {
+  at: [number, number, number];
+  fingers: [number, number, number];
+  palm: [number, number, number];
+}
+/**
+ * How a thing is held in both hands, as `userData.cradle`. All as he sees it: +X ahead, +Y up,
+ * +Z to his right; the grips are measured from the thing's origin.
+ */
+export interface Cradle {
+  /** Where its origin is before him, from the ground between his feet (for a man of the usual size). */
+  at: [number, number, number];
+  /** How far it leans toward him, in radians. */
+  tilt?: number;
+  left: Grip;
+  /** Left out when `rub` is set. */
+  right?: Grip;
+  /** The right hand rubs the side of a bowl of this shape (its origin at mid-height) with its `cloth`. */
+  rub?: { top: number; bottom: number; height: number };
 }
 
 /** A rigged person who can walk to a place, turn, and lift a hand. */
@@ -1264,6 +1294,13 @@ export class Person {
     if (this.arm && (this.arm.turns === HOLD_UP || this.arm.turns === HOLD_LEVEL)) this.arm.turns = palm ? HOLD_LEVEL : HOLD_UP;
     const under = this.heldBoth?.visible === true && this.heldBoth.userData.under !== undefined;
     this.fingers?.turn(palm || under ? 'up' : flat ? 'down' : 'in', under ? 'up' : 'in');
+    const cradle = this.heldBoth?.visible ? (this.heldBoth.userData.cradle as Cradle | undefined) : undefined;
+    if (cradle) {
+      // a hand under the thing lies flat (curled fingers would go up through it); one at its side curls round it
+      const under = (g?: Grip): HandPose => (g && g.palm[1] > 0.9 ? 'open' : 'relaxed');
+      this.fingers?.setPose(under(cradle.right), under(cradle.left));
+      return;
+    }
     this.fingers?.setPose(grip ? 'grip' : flat ? 'open' : this.handPose, grip && this.heldByBoth ? 'grip' : this.handPose);
   }
 
@@ -1332,6 +1369,91 @@ export class Person {
     }
   }
 
+  /**
+   * Something held in both hands (`userData.cradle`): it is kept in front of his chest, and both
+   * arms are bent to reach it, so the palms really touch it whatever his build and while he walks.
+   * While he stoops to take it up or set it down it follows his hands instead.
+   */
+  private cradle(thing: Object3D, c: Cradle, dt: number): void {
+    const w = this.labour;
+    const stooping = !!w && !c.rub;
+    this.cradled += ((stooping ? 0 : 1) - this.cradled) * (c.rub ? 1 : Math.min(1, dt * 5));
+    this.root.updateMatrixWorld(true);
+    this.root.localToWorld(_t.set(...c.at).multiplyScalar(this.size));
+    if (this.cradled < 0.999) _t.lerp(this.handsMid(_n), 1 - this.cradled);
+    thing.position.copy(_t);
+    _thingQ.copy(this.root.quaternion).multiply(_q.setFromAxisAngle(_n.set(0, 0, 1), c.tilt ?? 0));
+    let right = c.right;
+    if (c.rub) {
+      // the right palm goes round the side over the cloth, and a little up and down
+      const { top, bottom, height } = c.rub;
+      const phase = w ? (w.t / w.period) * Math.PI * 2 : 0;
+      const round = 0.05 + Math.sin(phase) * 0.35;
+      const up = Math.cos(phase) * 0.02;
+      const r = bottom + (top - bottom) * (0.5 + up / height) + 0.055; // (room for the cloth and the thumb)
+      const [s, k] = [Math.sin(round), Math.cos(round)];
+      right = { at: [s * r, up, k * r], fingers: [k, 0, -s], palm: [-s * height, top - bottom, -k * height] }; // straight onto the slanting side
+      const cloth = thing.getObjectByName('cloth');
+      if (cloth) cloth.rotation.y = round + Math.PI / 2;
+    }
+    for (const [side, g] of [[-1, c.left], [1, right]] as const) {
+      if (!g) continue;
+      _palm.set(...g.palm).normalize();
+      _fingers.set(...g.fingers);
+      _fingers.addScaledVector(_palm, -_fingers.dot(_palm)).normalize(); // at right angles to the palm
+      this.reach(side, _t.set(...g.at).applyQuaternion(_thingQ).add(thing.position), _fingers.applyQuaternion(_thingQ), _palm.applyQuaternion(_thingQ));
+    }
+    thing.quaternion.copy(_thingQ).multiply(_q.setFromAxisAngle(_n.set(0, 1, 0), -Math.PI / 2)); // its own +Z faces him
+  }
+  /** 1: what he cradles is before his chest; 0: it follows his hands. */
+  private cradled = 0;
+
+  /** Bend an arm so that the palm comes to `at`, the hand laid with its fingers and palm facing as given (all in the world). */
+  private reach(side: 1 | -1, at: Vector3, fingers: Vector3, palm: Vector3): void {
+    const name = side === 1 ? 'Right' : 'Left';
+    const arm = this.bones[`${name}Arm`];
+    const fore = this.bones[`${name}ForeArm`];
+    const hand = this.bones[`${name}Hand`];
+    if (!arm || !fore || !hand) return;
+    // the palm isn't at the wrist, and moves a little as the arm turns: a few rounds settle it
+    for (let i = 0; i < 3; i++) {
+      this.fingers?.aim(side, fingers, palm);
+      arm.getWorldPosition(_a);
+      fore.getWorldPosition(_b);
+      hand.getWorldPosition(_c);
+      const upper = _a.distanceTo(_b);
+      const lower = _b.distanceTo(_c);
+      // where the wrist has to be (the light copy's hand has no palm to ask: it goes on from the arm)
+      if (!this.fingers?.holds(_n, 'palm', side)) _n.subVectors(_c, _b).setLength(0.15).add(_c);
+      const wrist = _c.add(at).sub(_n);
+      const d = _n.subVectors(wrist, _a);
+      const dist = Math.min(d.length(), (upper + lower) * 0.999);
+      d.normalize();
+      // the elbow hangs down, a little out from his side
+      const along = (upper * upper - lower * lower + dist * dist) / (2 * dist);
+      const yaw = this.root.rotation.y;
+      _d.set(-0.25, -1, side * 0.45).applyAxisAngle(_f.set(0, 1, 0), yaw);
+      _d.addScaledVector(d, -_d.dot(d)).normalize();
+      const elbow = _d.multiplyScalar(Math.sqrt(Math.max(0, upper * upper - along * along))).addScaledVector(d, along).add(_a);
+      d.multiplyScalar(dist).add(_a); // the wrist, as far as the arm goes
+      this.swing(arm, _f.subVectors(_b, _a), _hp.subVectors(elbow, _a));
+      fore.getWorldPosition(_b);
+      hand.getWorldPosition(_c);
+      this.swing(fore, _f.subVectors(_c, _b), _hp.subVectors(d, _b));
+    }
+    this.fingers?.aim(side, fingers, palm);
+    // the next frame undoes this together with the arm's own turn (see addTurns)
+    for (const b of [arm, fore]) this.armBase.get(b)?.post.copy(b.quaternion);
+  }
+
+  /** Turn a bone in the world so that what pointed along `from` points along `to`. */
+  private swing(b: Bone, from: Vector3, to: Vector3): void {
+    _q.setFromUnitVectors(from.normalize(), to.normalize());
+    b.getWorldQuaternion(_hq).premultiply(_q);
+    b.quaternion.copy(b.parent!.getWorldQuaternion(_pq).invert().multiply(_hq));
+    b.updateMatrixWorld(true);
+  }
+
   /** Turn bones on top of the clip's pose, by `up` (0..1) of each turn. */
   private addTurns(turns: [string, number, number?, number?][], up: number): void {
     for (const [n, x, y = 0, z = 0] of turns) {
@@ -1361,6 +1483,7 @@ export class Person {
         const y = r.rotation.y;
         o.position.set(r.position.x - Math.sin(y) * side, r.position.y + 0.12, r.position.z - Math.cos(y) * side);
         if (o === this.held) o.rotation.set(0, y, Math.PI / 2);
+        else o.rotation.set(0, y - Math.PI / 2, 0);
       }
       return;
     }
@@ -1378,7 +1501,11 @@ export class Person {
     this.closeHands();
     this.fingers?.update();
     this.lookAtEyes(dt);
-    if (this.heldBoth) {
+    const cradle = this.heldBoth?.userData.cradle as Cradle | undefined;
+    if (this.heldBoth && cradle) {
+      if (this.heldBoth.visible) this.cradle(this.heldBoth, cradle, dt);
+      else this.cradled = 0;
+    } else if (this.heldBoth) {
       this.handsMid(this.heldBoth.position);
       const under = this.heldBoth.userData.under as number | undefined; // lying on both palms: how far its underside is below its origin
       if (under !== undefined && this.fingers?.holds(this.heldBoth.position, 'palm') && this.fingers.holds(_hm, 'palm', -1)) {
