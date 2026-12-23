@@ -44,6 +44,8 @@ export function setupScenarios(
   const runner = new ScenarioRunner(life, player, camera, tamid.steps, tamid.zones);
   runner.onSay = (text: Label, kind) => o.say(text[lang()], kind);
   const voice = new Voice();
+  // on erev Pesach Yehudah walks with you, not old Elazar: the lines both say are recorded in each one's voice
+  voice.speaker = () => (runner.state?.role.serves === false ? 'yehudah' : null);
   // people's lines are read aloud too
   runner.talk.speak = (text) => voice.speak(text, lang());
   runner.talk.voiceLevel = (text) => voice.level(text, lang());
