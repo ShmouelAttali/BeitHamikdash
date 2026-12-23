@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-Record every line the game reads aloud, ahead of time:
-public/voice/<he|en>/<key>.mp3, and public/voice/<lang>/index.json listing them.
+Find every line the game reads aloud, and record the English ones ahead of time:
+public/voice/en/<key>.mp3, and index.json listing them. The Hebrew recordings are made by
+build_voice_he.py (other voices, with the stress and pointing of every word); it takes the
+list of lines from here.
 
 Engine "edge" (default): Microsoft's neural voices behind Edge's Read Aloud, through the
 edge-tts package (pip install edge-tts); no account or key. Host speech.platform.bing.com.
@@ -38,12 +40,11 @@ API = 'https://texttospeech.googleapis.com/v1'
 
 # preferred voices, best first (the first one the API offers is used)
 VOICES = {
-    'he': ['he-IL-Chirp3-HD-Charon', 'he-IL-Chirp3-HD-Orus', 'he-IL-Wavenet-B', 'he-IL-Wavenet-D', 'he-IL-Standard-B'],
     'en': ['en-US-Chirp3-HD-Charon', 'en-US-Wavenet-D', 'en-US-Standard-D'],
 }
-RATE = {'he': 0.92, 'en': 0.95}
-EDGE_VOICE = {'he': 'he-IL-AvriNeural', 'en': 'en-US-AndrewNeural'}
-EDGE_RATE = {'he': '-8%', 'en': '-5%'}
+RATE = {'en': 0.95}
+EDGE_VOICE = {'en': 'en-US-AndrewNeural'}
+EDGE_RATE = {'en': '-5%'}
 
 STR = r"'((?:\\.|[^'\\])*)'|\"((?:\\.|[^\"\\])*)\""
 PAIR = re.compile(r'\bL\(\s*(?:' + STR + r')\s*,\s*(?:' + STR + r')\s*,?\s*\)', re.S)
@@ -204,61 +205,11 @@ def lines() -> dict:
     return {l: {norm(t) for t in v if norm(t)} for l, v in out.items()}
 
 
-NIKUD = re.compile('[\u0591-\u05C7]')
-# A fix carries as little nikud as works: full nikud made the voice worse (tried 2026-12).
-# Words the voice misreads in plain text, and the spelling it reads right: found by
-# transcribing every recording with Whisper and comparing it with the line (scripts/check_voice.py).
-# Only whole words are swapped, so a fix touches no other word.
-FIXES: dict = {
-    # sha'ar (gate), not se'ar (hair)
-    'שער': 'שַׁעַר', 'השער': 'הַשַּׁעַר', 'בשער': 'בַּשַּׁעַר', 'ושער': 'וְשַׁעַר', 'שערי': 'שַׁעֲרֵי', 'השערים': 'הַשְּׁעָרִים',
-    # evarim (limbs), not ivrim (Hebrews)
-    'האיברים': 'האֵברים', 'איברי': 'אֵברי',
-    # leviyim, not Elohim
-    'הלויים': 'הלֵוִיִּים', 'והלויים': 'והלֵוִיִּים',
-    # bein ha'arbayim, not arba'im (forty)
-    'הערביים': 'הערבַּיִם',
-    'ימינך': 'יְמִינְךָ',
-    # Shmouel's corrections (2026-12-20): habitu, Nikanor. The voice says a vowel for a silent
-    # shva even with nikud; picked by ear: a yod before it (ולִיחְצוּ), or a space after it (הַגְ בַּה)
-    'הביטו': 'הַבִּיטוּ', 'ניקנור': 'נִיקָנוֹר',
-    'ולחצו': 'ולִח צֻ', 'לחצו': 'לִיחְצוּ', 'עמדו': 'עִימְדוּ', 'ועמדו': 'ועִימְדוּ', 'הגבה': 'הַגְ בַּה',
-    # from the user's review of the recordings (2026-12-20): their spellings, as they wrote them
-    'כוז': 'כּוּז', 'הכוז': 'הַכּוּז', 'בכוז': 'בַּכּוּז',
-    'מחתה': 'מָחְתָה', 'המחתה': 'הַמָּחְתָה', 'במחתה': 'בַּמָּחְתָה', 'מחתת': 'מַחְתַת', 'מחתות': 'מַחְתוֹת',
-    'הביאו': 'הַבִיאוּ', 'בכל': 'בְּכֹל', 'הדשן': 'הַדֶשֶן', 'דשן': 'דֶשֶן',
-    'כיור': 'כִּיוֹר', 'הכיור': 'הַכִּיוֹר', 'מהכיור': 'מֵהַכִּיוֹר', 'בכיור': 'בַּכִּיוֹר',
-    'מביא': 'מֵבִיא', 'קרבן': 'קוֹרְבַּן', 'פסח': 'פֶּסַח',
-    # second review: mizbeach, the kevesh (ramp) as the user spelled it, Shemaniyah
-    # (picked by ear: 1 on its own, 8 in smichut, "מזבח הזהב")
-    'מזבח': 'מִזְבַּח', 'המזבח': 'הַמִּזְבֵּחַ', 'למזבח': 'לַמִּזְבֵּחַ', 'מהמזבח': 'מֵהַמִּזְבֵּחַ', 'המזבחה': 'הַמִּזְבֵּחָה',
-    # the voice says a sin even with a shin dot; a kuf with a shin dot came out KEVESH (user's pick)
-    'הכבש': 'הקֶבֶשׁ', 'בכבש': 'בַּקֶבֶשׁ', 'לכבש': 'לַקֶבֶשׁ', 'מהכבש': 'מהקֶבֶשׁ',
-    'כבשי': 'כִּבְשֵׂי', 'כבשה': 'כִּבְשָׂה', 'שמניה': 'שמנֵיהָ', 'והניחו': 'וְהַנִּיחוּ', 'רדו': 'רֶדוּ', 'השליכו': 'הַשְלִיכוּ', 'שבעזרה': 'שֵבַּעַזַרַה',
-}
-# where the same letters are the lamb (keves, sin) and not the ramp (kevesh): fixed before FIXES
-PHRASES: dict = {
-    'רדו מהכבש והניחו': 'רדו מהכבש, והניחו',
-    'שחטו את הכבש': 'שחטו את הַכֶּבֶשׂ', 'וזה הכבש': 'וזה הַכֶּבֶשׂ', 'כסף לכבש': 'כסף לְכֶבֶשׂ', 'כבש לעולה': 'כֶּבֶשׂ לעולה',
-}
-
-
-def fix_words(t: str) -> str:
-    for a, b in PHRASES.items():
-        t = t.replace(a, b)
-    parts = re.split(r'([\u05D0-\u05EA\u0591-\u05C7"\'׳״]+)', t)
-    return ''.join(FIXES.get(w, w) for w in parts)
-
-
-def spoken(t: str, lang: str) -> str:
-    """What the voice is given: the Name read as "Hashem", no emoji, and the misread words fixed."""
+def spoken(t: str) -> str:
+    """What the voice is given: no emoji."""
     t = EMOJI.sub('', t)
     # a source in brackets, "(תמיד א, א)" or "(Tamid 1:1)", is for the eye only
     t = SOURCE.sub('', t)
-    if lang == 'he':
-        t = t.replace('ה׳', 'השם').replace("ה'", 'השם')
-        t = norm(t)
-        return fix_words(t)
     return norm(t)
 
 
@@ -270,7 +221,7 @@ def call(path: str, body=None):
 
 
 def pick(lang: str) -> str:
-    code = 'he-IL' if lang == 'he' else 'en-US'
+    code = 'en-US'
     have = {v['name'] for v in call(f'/voices?languageCode={code}')['voices']}
     for v in VOICES[lang]:
         if v in have:
@@ -318,33 +269,26 @@ def main() -> None:
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--prune', action='store_true')
     ap.add_argument('--force', action='store_true', help='record every line again')
-    ap.add_argument('--fixed', action='store_true', help='record again the Hebrew lines that have a word from FIXES')
-    ap.add_argument('--word', action='append', help='record again the Hebrew lines that have this word (after a change to its fix)')
-    ap.add_argument('--lang', choices=['he', 'en'], action='append')
     ap.add_argument('--engine', choices=['edge', 'google'], default='edge')
     a = ap.parse_args()
     all_lines = lines()
-    for lang in a.lang or ['he', 'en']:
+    for lang in ['en']:
         want = {key(t): t for t in all_lines[lang]}
         d = OUT / lang
         d.mkdir(parents=True, exist_ok=True)
-        def redo(t: str) -> bool:
-            if lang == 'he' and a.word and any(w in re.findall(r'[\u05D0-\u05EA\u0591-\u05C7"\'׳״]+', norm(t)) for w in a.word):
-                return True
-            return a.force or (a.fixed and lang == 'he' and fix_words(norm(t)) != norm(t))
-        missing = [k for k, t in want.items() if redo(t) or not (d / f'{k}.mp3').exists()]
+        missing = [k for k, t in want.items() if a.force or not (d / f'{k}.mp3').exists()]
         print(f'{lang}: {len(want)} lines, {sum(len(t) for t in want.values())} chars, {len(missing)} to record')
         if a.list:
             continue
         if missing and a.engine == 'edge':
             print('  voice', EDGE_VOICE[lang])
-            record_edge([(spoken(want[k], lang), d / f'{k}.mp3') for k in missing], lang)
+            record_edge([(spoken(want[k]), d / f'{k}.mp3') for k in missing], lang)
         elif missing:
             voice = pick(lang)
             print('  voice', voice)
             for i, k in enumerate(missing):
                 body = {
-                    'input': {'text': spoken(want[k], lang)},
+                    'input': {'text': spoken(want[k])},
                     'voice': {'languageCode': voice[:5], 'name': voice},
                     'audioConfig': {'audioEncoding': 'MP3', 'speakingRate': RATE[lang]},
                 }
