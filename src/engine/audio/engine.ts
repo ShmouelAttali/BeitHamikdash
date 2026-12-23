@@ -96,23 +96,35 @@ export class AudioEngine {
     return this.unlocked;
   }
 
-  /** Must be called from a click/tap handler. Builds the sounds on first call. */
+  /** The sounds still to be built (about a second of work in all). */
+  private toBuild: (() => void)[] = [
+    () => (this.reverbYard.buffer = impulse(this.ctx, 1.4, 3.2, 0.03)),
+    () => (this.reverbHall.buffer = impulse(this.ctx, 3.8, 2.2, 0.04)),
+    ...(['stone', 'marble', 'wood', 'dirt', 'metal'] as StepSurface[]).map((s) => () => void this.steps.set(s, footsteps(this.ctx, s, 8))),
+    () => this.buffers.set('fire', fireLoop(this.ctx)),
+    () => this.buffers.set('gate', gateSound(this.ctx, 6.5, true)), // 4 s swing + echo
+    () => this.buffers.set('door', gateSound(this.ctx, 2, false)),
+    () => this.buffers.set('magrefah', magrefahSound(this.ctx)),
+    // a sound for each kind of action; the old generic 'chime' now plays the soft step sound
+    ...ACTION_SOUNDS.map((k) => () => void this.buffers.set(k, actionSound(this.ctx, k))),
+    () => this.buffers.set('chime', this.buffers.get('step')!),
+  ];
+
+  /** Build the sounds during loading, one at a time so the page stays alive. Needs no click. */
+  async prepare(): Promise<void> {
+    while (this.toBuild.length) {
+      this.toBuild.shift()!();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+
+  /** Must be called from a click/tap handler. Builds the sounds that prepare() has not built yet. */
   unlock(): void {
     this.paused = false;
     void this.ctx.resume();
     if (this.unlocked) return;
     this.unlocked = true;
-    const c = this.ctx;
-    this.reverbYard.buffer = impulse(c, 1.4, 3.2, 0.03);
-    this.reverbHall.buffer = impulse(c, 3.8, 2.2, 0.04);
-    for (const s of ['stone', 'marble', 'wood', 'dirt', 'metal'] as StepSurface[]) this.steps.set(s, footsteps(c, s, 8));
-    this.buffers.set('fire', fireLoop(c));
-    this.buffers.set('gate', gateSound(c, 6.5, true)); // 4 s swing + echo
-    this.buffers.set('door', gateSound(c, 2, false));
-    this.buffers.set('magrefah', magrefahSound(c));
-    // a sound for each kind of action; the old generic 'chime' now plays the soft step sound
-    for (const k of ACTION_SOUNDS) this.buffers.set(k, actionSound(c, k));
-    this.buffers.set('chime', this.buffers.get('step')!);
+    for (const build of this.toBuild.splice(0)) build();
     this.readyFns.splice(0).forEach((fn) => fn());
   }
 

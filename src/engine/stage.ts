@@ -7,6 +7,7 @@ import {
   MathUtils,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   CircleGeometry,
   PCFShadowMap,
   PerspectiveCamera,
@@ -14,6 +15,7 @@ import {
   Scene,
   ShaderChunk,
   SRGBColorSpace,
+  Texture,
   Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
@@ -286,6 +288,59 @@ export class Stage {
     const ready = this.renderer.compileAsync(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
     await ready;
+  }
+
+  /**
+   * Do behind the loading screen what the first frames would otherwise stop for (seconds, right
+   * after the click that enters): send every texture to the graphics card, prepare the shaders,
+   * and draw the whole world once, shadows too, also what the camera doesn't see yet.
+   * `onProgress` gets 0..1.
+   */
+  async warmUp(onProgress: (f: number) => void): Promise<void> {
+    const breathe = () => new Promise((r) => setTimeout(r, 0));
+    const textures = new Set<Texture>();
+    const add = (v: unknown) => {
+      const t = v as (Texture & { isCubeTexture?: boolean; isData3DTexture?: boolean; isDataArrayTexture?: boolean }) | null;
+      if (t?.isTexture && t.version > 0 && !t.isRenderTargetTexture && !t.isCubeTexture && !t.isData3DTexture && !t.isDataArrayTexture) textures.add(t);
+    };
+    this.scene.traverse((o) => {
+      const m = (o as Mesh).material;
+      for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
+        Object.values(mat).forEach(add);
+        const u = (mat as { uniforms?: Record<string, { value: unknown }> }).uniforms;
+        if (u) for (const k of Object.keys(u)) add(u[k]?.value);
+      }
+    });
+    let done = 0;
+    let since = performance.now();
+    for (const t of textures) {
+      this.renderer.initTexture(t);
+      done++;
+      if (performance.now() - since < 40) continue;
+      onProgress((0.6 * done) / textures.size);
+      await breathe();
+      since = performance.now();
+    }
+    onProgress(0.6);
+    await this.compile();
+    onProgress(0.8);
+    await breathe();
+    const culled: Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (!o.frustumCulled) return;
+      o.frustumCulled = false;
+      culled.push(o);
+    });
+    try {
+      this.followSun(this.camera.position);
+      this.render();
+    } finally {
+      for (const o of culled) o.frustumCulled = true;
+    }
+    // wait until the graphics card has really finished
+    const gl = this.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    onProgress(1);
   }
 
   render(): void {
