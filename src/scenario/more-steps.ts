@@ -509,6 +509,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.go(k.gazit, L('חזרו אל לשכת הגזית', 'Go back to Lishkat HaGazit'), 4);
         await c.talk({
           who: L('כהן מהמשמר הנכנס', 'A Kohen of the incoming mishmar'),
+          by: row[2],
           icon: '🙋',
           text: L('"שבת שלום! הגענו לשבוע העבודה שלנו. מהיום בערב אנחנו נעשה את העבודה."', '"Shabbat shalom! We have come for our week of service. From this afternoon on we will do the avodah."'),
         });
@@ -553,6 +554,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.go(at, L('לכו אל לשכת בית שמניה, בפינה הדרומית-מערבית של עזרת הנשים, לקבל את המנחה והנסכים', 'Go to Lishkat Beit HaShemaniyah, in the south-west corner of Ezrat Nashim, for the minchah and the wine'), 3.5);
         await c.talk({
           who: L('הממונה על הנסכים', 'The one in charge of the nesachim'),
+          by: giver,
           icon: '🧔',
           text: L('"לשני כבשי המוסף: שני עשרונים סולת בלולה בשמן, וחצי הין יין. בבקשה!"', '"For the two Musaf lambs: two tenths of fine flour mixed with oil, and half a hin of wine. Here you are!"'),
         });
@@ -1068,6 +1070,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         waker.raiseHand(true);
         await c.talk({
           who: L('כהן מבית האב', 'A Kohen of the beit av'),
+          by: waker,
           icon: '👋',
           text: L('"קומו, קומו! מי שרוצה לתרום את המזבח, ישכים ויטבול לפני שהממונה בא!"', '"Get up, get up! Whoever wants to clear the Mizbeach, rise and immerse before the memuneh comes!"'),
         });

@@ -311,7 +311,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       h.p.semichah(true, SEMICHAH_LAMB);
       c.sub({ hint: L('הבעלים סומך את ידיו על ראש הבהמה. הקשיבו למה שהוא אומר…', 'The owner leans his hands on the animal\'s head. Listen to what he says…') });
       c.say(L('🙌 הבעלים סומך את שתי ידיו בכל כוחו על ראש הבהמה', '🙌 The owner leans both hands with all his strength on the animal\'s head'), 'note');
-      await c.talk({ who: h.o.name, icon: '🙌', text, say });
+      await c.talk({ who: h.o.name, by: h.p, icon: '🙌', text, say });
       h.p.semichah(false);
       await walk(h.p, [[h.p.root.position.x, h.p.root.position.z + 1.5]], 3);
       c.say(L('🔪 "תכף לסמיכה שחיטה": מיד אחרי הסמיכה שוחטים', '🔪 "Right after semichah, shechita": the animal is slaughtered at once'), 'note');
@@ -321,7 +321,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
   /** He thanks you and goes home through Sha'ar Nikanor. */
   const leave = async (h: Here, c: Ctx) => {
     h.p.semichah(false);
-    await c.talk({ who: h.o.name, icon: '😊', text: h.o.bye }).catch(() => {});
+    await c.talk({ who: h.o.name, by: h.p, icon: '😊', text: h.o.bye }).catch(() => {});
     here = here.filter((x) => x !== h);
     h.thing?.removeFromParent();
     const p = h.p;
@@ -381,7 +381,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
         if (ch === 'memuneh') {
           const left = here.length;
           const a = await c.ask(
-            { who: L('הממונה', 'The memuneh'), icon: '🧔', text: left ? L(`עוד ${left} אנשים מחכים עם קרבנות. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלהם.`, `${left} more people are waiting with korbanot. Go on to the Tamid of Bein HaArbayim? Other Kohanim will offer theirs.`) : L('יפה מאוד! כל הקרבנות הוקרבו. הגיע הזמן לתמיד של בין הערביים.', 'Very good! All the korbanot are offered. It is time for the Tamid of Bein HaArbayim.') },
+            { who: L('הממונה', 'The memuneh'), by: memuneh?.p, icon: '🧔', text: left ? L(`עוד ${left} אנשים מחכים עם קרבנות. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלהם.`, `${left} more people are waiting with korbanot. Go on to the Tamid of Bein HaArbayim? Other Kohanim will offer theirs.`) : L('יפה מאוד! כל הקרבנות הוקרבו. הגיע הזמן לתמיד של בין הערביים.', 'Very good! All the korbanot are offered. It is time for the Tamid of Bein HaArbayim.') },
             [
               { id: 'go', label: L('לסדר בין הערביים', 'To Seder Bein HaArbayim') },
               { id: 'stay', label: L('עוד לא', 'Not yet') },
@@ -395,7 +395,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
         h.p.faceTowards(k.life.eye.x, k.life.eye.z);
         const first = !said.has(h.o.id);
         said.add(h.o.id);
-        const a = await c.ask({ who: h.o.name, icon: '🙂', text: first ? h.o.hello : L('נו, נקריב?', 'Well, shall we offer it?') }, [
+        const a = await c.ask({ who: h.o.name, by: h.p, icon: '🙂', text: first ? h.o.hello : L('נו, נקריב?', 'Well, shall we offer it?') }, [
           { id: 'yes', label: L('בואו נקריב!', "Let's offer it!") },
           { id: 'later', label: L('אחר כך', 'Later') },
         ]);

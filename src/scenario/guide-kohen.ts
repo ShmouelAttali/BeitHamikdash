@@ -486,7 +486,7 @@ export class GuideKohen {
 
   private line(text: Label, say?: Label): Line {
     const yisrael = this.dress === 'yisrael';
-    return { who: yisrael ? HEAD : WHO, icon: yisrael ? '🧔' : '🧓', text, say };
+    return { who: yisrael ? HEAD : WHO, icon: yisrael ? '🧔' : '🧓', text, say, by: this.p };
   }
 
   /** The hint as he says it: what to press shows in the bubble, but isn't read. */
