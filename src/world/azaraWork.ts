@@ -1,3 +1,4 @@
+import type { Cradle } from './people';
 import { Box3, BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import { jugModel } from '../scenario/models';
 import type { Layout } from './temple';
@@ -148,22 +149,45 @@ export function workThing(kind: 'broom' | 'cloth' | 'bowl' | 'jug' | 'logs' | 'p
   if (kind === 'cloth') g.userData.flat = true;
   if (kind === 'cloth') g.add(new Mesh(new BoxGeometry(0.34, 0.03, 0.3), new MeshStandardMaterial({ color: 0xe9e2d0, roughness: 1 })));
   if (kind === 'bowl') {
-    g.userData.drop = 0.03;
+    const size = { top: 0.25, bottom: 0.13, height: 0.22 };
+    // resting on the left palm, the right hand rubbing its side
+    g.userData.cradle = { at: [0.62, 2.3, 0.02], tilt: 0.2, left: { at: [0, -0.12, 0], fingers: [0.85, 0, 0.53], palm: [0, 1, 0] }, rub: size } satisfies Cradle;
     const silver = new MeshStandardMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.2, side: 2 });
-    const bowl = new Mesh(new CylinderGeometry(0.25, 0.13, 0.22, 24, 1, true), silver);
+    const bowl = new Mesh(new CylinderGeometry(size.top, size.bottom, size.height, 24, 1, true), silver);
     const bottom = new Mesh(new CylinderGeometry(0.13, 0.13, 0.015, 24), silver);
     bottom.position.y = -0.11;
-    g.add(bowl, bottom);
+    // the cloth under his rubbing hand: wrapped on the bowl's side, its edges a little uneven
+    const linen = new CylinderGeometry(size.top + 0.012, size.bottom + 0.012, size.height, 18, 4, true, -0.6, 1.2);
+    const p = linen.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const a = Math.atan2(p.getX(i), p.getZ(i));
+      const out = 1 + 0.03 * (Math.sin(a * 9 + p.getY(i) * 20) + 1) * Math.abs(a);
+      p.setXYZ(i, p.getX(i) * out, p.getY(i) + 0.012 * Math.sin(a * 5 + 1), p.getZ(i) * out);
+    }
+    linen.computeVertexNormals();
+    const cloth = new Mesh(linen, new MeshStandardMaterial({ color: 0xa8926c, roughness: 1, side: 2 }));
+    cloth.name = 'cloth';
+    g.add(bowl, bottom, cloth);
   }
   if (kind === 'jug') {
-    g.userData.drop = 0.05;
+    // the left palm under it, the right one round its side
+    g.userData.cradle = {
+      at: [0.54, 2.49, 0],
+      left: { at: [-0.03, -0.355, -0.04], fingers: [0.85, 0, 0.53], palm: [0, 1, 0] },
+      right: { at: [0.04, -0.06, 0.275], fingers: [1, 0.25, 0], palm: [-0.12, 0, -1] },
+    } satisfies Cradle;
     const j = jugModel();
     j.scale.setScalar(1.5);
     j.position.y = -0.35;
     g.add(j);
   }
   if (kind === 'logs') {
-    g.userData.under = 0.18;
+    // lying on both palms
+    g.userData.cradle = {
+      at: [0.62, 2.35, 0],
+      left: { at: [0, -0.185, -0.36], fingers: [1, 0, 0.15], palm: [0, 1, 0] },
+      right: { at: [0, -0.185, 0.36], fingers: [1, 0, -0.15], palm: [0, 1, 0] },
+    } satisfies Cradle;
     for (const [y, z] of [[0, -0.14], [0, 0.14], [0.24, 0]]) {
       const log = logOf(2, 0.28);
       log.position.set(0, y - 0.04, z);
