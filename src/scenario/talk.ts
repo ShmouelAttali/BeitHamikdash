@@ -2,6 +2,11 @@ import type { Label } from '../engine/interact';
 import { lang } from '../ui/i18n';
 import { isFrozen } from '../ui/pause-menu';
 
+/** Someone whose mouth moves as he speaks (a `Person`): `level` is how loud he is now, 0..1, null when he has finished. */
+export interface Speaker {
+  speak(level: () => number | null): void;
+}
+
 /**
  * Talking with the people in the Mikdash: a speech bubble at the bottom of the screen with
  * who is speaking and what they say, read aloud. A line goes on by itself after a while (or
@@ -18,6 +23,8 @@ export interface Line {
   icon?: string;
   /** As it is read aloud, if not as written (the Name is written ה׳ and read "השם"). */
   say?: Label;
+  /** The one (or ones) before you who says it: his mouth moves with the words. */
+  by?: Speaker | Speaker[] | null;
   /** The same words as on the step card: on a phone they are only heard (src/ui/phone.css). */
   echo?: boolean;
 }
@@ -33,9 +40,13 @@ export class Talk {
   private timer = 0;
   /** Counts the times it was closed, so the lines still to come are not said. */
   private closed = 0;
+  /** Counts the lines shown. */
+  private shown = 0;
   /** Read a line aloud (the device's voice); returns nothing. */
   speak: (text: string) => void = () => {};
   stopSpeaking: () => void = () => {};
+  /** How loud a line being read is, moment by moment (null: it isn't read). */
+  voiceLevel: (text: string) => (() => number | null) | null = () => null;
 
   constructor() {
     this.el.className = 'talk';
@@ -88,6 +99,7 @@ export class Talk {
 
   private show(line: Line, answers: Answer[]): Promise<string | null> {
     this.finish(null);
+    this.shown++;
     const t = (l: Label) => l[lang()];
     const text = t(line.text);
     this.el.classList.toggle('ask', answers.length > 0);
@@ -99,7 +111,13 @@ export class Talk {
         ? `<div class="answers">${answers.map((a, i) => `<button data-id="${a.id}"${i === 0 ? ' class="go"' : ''}>${t(a.label)}<kbd>${i + 1}</kbd></button>`).join('')}</div><button class="close" hidden></button>`
         : `<div class="more">▸</div>`}`;
     this.el.hidden = false;
-    this.speak((line.say ? t(line.say) : text).replace(/["“”]/g, ''));
+    const said = (line.say ? t(line.say) : text).replace(/["“”]/g, '');
+    this.speak(said);
+    const by = Array.isArray(line.by) ? line.by : line.by ? [line.by] : [];
+    if (by.length) {
+      const level = this.voiceLevel(said) ?? this.silentLevel(text.replace(/<[^>]*>/g, ''));
+      for (const p of by) p.speak(level);
+    }
     return new Promise((resolve) => {
       this.done = resolve;
       this.el.querySelectorAll<HTMLButtonElement>('button[data-id]').forEach((b) => b.addEventListener('click', () => this.finish(b.dataset.id!)));
@@ -121,6 +139,22 @@ export class Talk {
         this.timer = window.setTimeout(next, 200);
       }
     });
+  }
+
+  /** For a line that isn't read aloud: a mouth saying about as many syllables, while the line shows. */
+  private silentLevel(text: string): () => number | null {
+    const n = this.shown;
+    const seconds = text.length / 14;
+    let t = 0;
+    let last = performance.now();
+    return () => {
+      const now = performance.now();
+      if (!isFrozen()) t += (now - last) / 1000;
+      last = now;
+      if (this.el.hidden || n !== this.shown || t > seconds) return null;
+      // syllables, some fuller than others, with a breath now and then
+      return Math.max(0, Math.sin(t * 25)) * (0.55 + 0.35 * Math.sin(t * 7.3)) * (Math.sin(t * 2.1) > -0.85 ? 1 : 0);
+    };
   }
 
   private finish(id: string | null): void {

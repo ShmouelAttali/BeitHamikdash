@@ -6,6 +6,7 @@ import { MIZBEACH as M } from '../world/measurements';
 import { bloodMark, liquid } from './blood';
 import { korbanotDay, type OwnerHook } from './korbanot-day';
 import { birdOlahModel, bundleModel, chazehShokModel, cupModel, eimurimModel, jugModel, mizrakModel } from './models';
+import { modelBox } from '../world/models';
 import type { KohenGadolDay } from './kohen-gadol-day';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { TamidWorld } from './tamid';
@@ -118,13 +119,15 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   const step = (id: string) => (k.steps.find((s) => s.id === id) ?? built.find((s) => s.id === id))!;
 
   // ---------- props ----------
-  /** Twelve loaves in two rows of six, each a flat box with folded-up sides (Menachot 11:4). */
+  /** A pile of the Lechem HaPanim: each loaf a thick sheet with its two ends folded up (Rambam, Temidin uMusafin 5:9); `plain`: other bread, as flat slabs. */
   const loafMat = new MeshStandardMaterial({ color: 0xc89a5c, roughness: 0.85 });
-  const loaves = (n = 6) => {
+  const loaves = (n = 6, plain = false) => {
     const g = new Group();
     for (let i = 0; i < n; i++) {
-      const b = new Mesh(new BoxGeometry(0.55, 0.09, 0.32), loafMat);
-      b.position.y = i * 0.1;
+      const m = plain ? null : modelBox('lechem', 0.36, 0.126, 0.43);
+      const b = m ?? new Mesh(new BoxGeometry(0.55, 0.09, 0.32), loafMat);
+      if (m) m.rotation.y = i % 2 ? -Math.PI / 2 : Math.PI / 2;
+      b.position.y = m ? i * 0.13 - 0.02 : i * 0.1;
       b.castShadow = true;
       g.add(b);
     }
@@ -265,7 +268,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   // the forty loaves of a todah: four kinds, ten of each (Menachot 7:1)
   const todahBread = new Group();
   for (let i = 0; i < 4; i++) {
-    const r = loaves(3);
+    const r = loaves(3, true);
     r.position.x = i * 0.65;
     todahBread.add(r);
   }
@@ -509,6 +512,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.go(k.gazit, L('חזרו אל לשכת הגזית', 'Go back to Lishkat HaGazit'), 4);
         await c.talk({
           who: L('כהן מהמשמר הנכנס', 'A Kohen of the incoming mishmar'),
+          by: row[2],
           icon: '🙋',
           text: L('"שבת שלום! הגענו לשבוע העבודה שלנו. מהיום בערב אנחנו נעשה את העבודה."', '"Shabbat shalom! We have come for our week of service. From this afternoon on we will do the avodah."'),
         });
@@ -553,6 +557,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.go(at, L('לכו אל לשכת בית שמניה, בפינה הדרומית-מערבית של עזרת הנשים, לקבל את המנחה והנסכים', 'Go to Lishkat Beit HaShemaniyah, in the south-west corner of Ezrat Nashim, for the minchah and the wine'), 3.5);
         await c.talk({
           who: L('הממונה על הנסכים', 'The one in charge of the nesachim'),
+          by: giver,
           icon: '🧔',
           text: L('"לשני כבשי המוסף: שני עשרונים סולת בלולה בשמן, וחצי הין יין. בבקשה!"', '"For the two Musaf lambs: two tenths of fine flour mixed with oil, and half a hin of wine. Here you are!"'),
         });
@@ -1068,6 +1073,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         waker.raiseHand(true);
         await c.talk({
           who: L('כהן מבית האב', 'A Kohen of the beit av'),
+          by: waker,
           icon: '👋',
           text: L('"קומו, קומו! מי שרוצה לתרום את המזבח, ישכים ויטבול לפני שהממונה בא!"', '"Get up, get up! Whoever wants to clear the Mizbeach, rise and immerse before the memuneh comes!"'),
         });

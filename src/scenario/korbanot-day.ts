@@ -2,6 +2,7 @@ import { Box3, Group, Vector3, type Object3D } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Interactable, Label } from '../engine/interact';
 import { lambModel } from '../world/animals';
+import { LEVELS } from '../world/measurements';
 import { addPerson, Person, SEMICHAH_LAMB, type Look } from '../world/people';
 import { hitBox } from './models';
 import { Skip, type Ctx, type Spot, type StepDef } from './runner';
@@ -177,7 +178,12 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
   const Lo = k.w.layout;
   const xY = Lo.xYisrael;
   /** The way along Ezrat Yisrael, between the Levi'im on the Duchan and the Ma'amad behind them. */
-  const aisle = xY + 4.2;
+  const aisle = xY + 5.1;
+  /** The floor. Under Ezrat Yisrael are the Levi'im's chambers, whose floor `k.ground` gives there: not that one. */
+  const ground = (x: number, z: number): number => {
+    const y = k.ground(x, z);
+    return x > xY && x < Lo.AE && y < LEVELS.ezratYisrael ? LEVELS.ezratYisrael : y;
+  };
   const group = new Group();
   group.name = 'korbanot-day';
   k.life.scene.add(group);
@@ -196,8 +202,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
 
   const person = (dress: 'kohen' | 'yisrael', x: number, z: number, yaw: number, seed: number, look?: Look) => {
     const p = addPerson(new Person(dress, seed, false, look));
-    p.ground = k.ground;
-    const y = k.ground(x, z);
+    p.ground = ground;
+    const y = ground(x, z);
     p.place(x, Number.isNaN(y) ? Lo.azaraFloor : y, z, yaw);
     k.life.scene.add(p.root);
     // easy to aim at
@@ -216,30 +222,57 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     if (a === 'ewe') l.scale.multiplyScalar(0.95);
     return l;
   };
-  /** Keep the animal at his side (it walks with him). */
+  /** Carried in his hand (a bird, a bowl of flour), not led beside him. */
+  const carried = (a: Animal) => a === 'birds' || a === 'flour';
+  /** Put it on his palm: `Person` keeps `held` at the hand each frame. */
+  const giveToHand = (p: Person, thing: Object3D) => {
+    // its underside, not its middle, lies on the palm
+    const under = new Box3().setFromObject(thing).min.y;
+    const onPalm = new Group();
+    onPalm.name = 'korban-in-hand';
+    thing.position.y -= under;
+    onPalm.add(thing);
+    p.held = onPalm;
+    p.holdUp();
+    return onPalm;
+  };
+  /** He has handed over what he carried: his hand is empty, and goes down. */
+  const emptyHand = (h: Here) => {
+    if (!h.p.held) return;
+    h.p.held.removeFromParent();
+    h.p.held = null;
+    h.thing = null;
+    h.p.raiseHand(false);
+  };
+  /** Keep the animal at his side (it walks with him), its feet on the floor it stands on. */
   const besideHim = (h: Here) => {
     if (!h.thing) return;
     const r = h.p.root;
     const yaw = r.rotation.y;
-    // a little ahead and to his left; a bird or a bowl in his hands
-    const small = h.o.animal === 'birds' || h.o.animal === 'flour';
-    const ahead = small ? 0.66 : 0.9;
-    const side = small ? 0 : 0.9;
-    h.thing.position.set(r.position.x + Math.cos(yaw) * ahead - Math.sin(yaw) * side, r.position.y + (small ? 1.86 : 0), r.position.z - Math.sin(yaw) * ahead - Math.cos(yaw) * side);
     h.thing.rotation.y = yaw;
+    if (carried(h.o.animal)) return;
+    // a little ahead and to his left
+    const ahead = 0.3;
+    const side = 0.9;
+    const x = r.position.x + Math.cos(yaw) * ahead - Math.sin(yaw) * side;
+    const z = r.position.z - Math.sin(yaw) * ahead - Math.cos(yaw) * side;
+    const y = ground(x, z);
+    h.thing.position.set(x, Number.isNaN(y) ? r.position.y : y, z);
   };
 
   const placeAll = () => {
     clear();
     // in Ezrat Yisrael, looking west to the Mizbeach, to both sides of the Levi'im on the Duchan
     // (who stand from 16 amot north of the middle to 20 south of it: world/crowds.ts), not among them
-    const x = xY + 3.5;
+    // far enough back that the animals stand clear of the Duchan's steps (they end at xY + 2.5)
+    const x = xY + 4;
     const waiting = OWNERS.filter((o) => !done.has(o.id));
     waiting.forEach((o, i) => {
       const side = i % 2 === 0 ? 1 : -1;
       const z = Lo.C + side * ((side > 0 ? 25 : 21) + Math.floor(i / 2) * 4.4);
       const { p, hit } = person('yisrael', x, z, 180, o.seed);
-      const thing = thingFor(o.animal);
+      let thing = thingFor(o.animal);
+      if (thing && carried(o.animal)) thing = giveToHand(p, thing);
       if (thing) group.add(thing);
       const h: Here = { o, p, thing, hit, home: { x, z } };
       besideHim(h);
@@ -300,7 +333,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       const fwd = k.life.tools.hands.getWorldDirection(new Vector3()).negate().setY(0).normalize();
       const ax = eye.x + fwd.x * 5;
       const az = eye.z + fwd.z * 5;
-      const ay = k.ground(ax, az);
+      const ay = ground(ax, az);
       if (!Number.isNaN(ay) && Math.abs(ay - k.lamb.position.y) < 1) k.lamb.position.set(ax, ay, az);
       k.lamb.rotation.y = Math.PI;
       // he stands at its left side by the head, bent over it, both hands on its head (tuned with
@@ -310,7 +343,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       h.p.semichah(true, SEMICHAH_LAMB);
       c.sub({ hint: L('הבעלים סומך את ידיו על ראש הבהמה. הקשיבו למה שהוא אומר…', 'The owner leans his hands on the animal\'s head. Listen to what he says…') });
       c.say(L('🙌 הבעלים סומך את שתי ידיו בכל כוחו על ראש הבהמה', '🙌 The owner leans both hands with all his strength on the animal\'s head'), 'note');
-      await c.talk({ who: h.o.name, icon: '🙌', text, say });
+      await c.talk({ who: h.o.name, by: h.p, icon: '🙌', text, say });
       h.p.semichah(false);
       await walk(h.p, [[h.p.root.position.x, h.p.root.position.z + 1.5]], 3);
       c.say(L('🔪 "תכף לסמיכה שחיטה": מיד אחרי הסמיכה שוחטים', '🔪 "Right after semichah, shechita": the animal is slaughtered at once'), 'note');
@@ -320,7 +353,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
   /** He thanks you and goes home through Sha'ar Nikanor. */
   const leave = async (h: Here, c: Ctx) => {
     h.p.semichah(false);
-    await c.talk({ who: h.o.name, icon: '😊', text: h.o.bye }).catch(() => {});
+    await c.talk({ who: h.o.name, by: h.p, icon: '😊', text: h.o.bye }).catch(() => {});
     here = here.filter((x) => x !== h);
     h.thing?.removeFromParent();
     const p = h.p;
@@ -380,7 +413,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
         if (ch === 'memuneh') {
           const left = here.length;
           const a = await c.ask(
-            { who: L('הממונה', 'The memuneh'), icon: '🧔', text: left ? L(`עוד ${left} אנשים מחכים עם קרבנות. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלהם.`, `${left} more people are waiting with korbanot. Go on to the Tamid of Bein HaArbayim? Other Kohanim will offer theirs.`) : L('יפה מאוד! כל הקרבנות הוקרבו. הגיע הזמן לתמיד של בין הערביים.', 'Very good! All the korbanot are offered. It is time for the Tamid of Bein HaArbayim.') },
+            { who: L('הממונה', 'The memuneh'), by: memuneh?.p, icon: '🧔', text: left ? L(`עוד ${left} אנשים מחכים עם קרבנות. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלהם.`, `${left} more people are waiting with korbanot. Go on to the Tamid of Bein HaArbayim? Other Kohanim will offer theirs.`) : L('יפה מאוד! כל הקרבנות הוקרבו. הגיע הזמן לתמיד של בין הערביים.', 'Very good! All the korbanot are offered. It is time for the Tamid of Bein HaArbayim.') },
             [
               { id: 'go', label: L('לסדר בין הערביים', 'To Seder Bein HaArbayim') },
               { id: 'stay', label: L('עוד לא', 'Not yet') },
@@ -394,11 +427,12 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
         h.p.faceTowards(k.life.eye.x, k.life.eye.z);
         const first = !said.has(h.o.id);
         said.add(h.o.id);
-        const a = await c.ask({ who: h.o.name, icon: '🙂', text: first ? h.o.hello : L('נו, נקריב?', 'Well, shall we offer it?') }, [
+        const a = await c.ask({ who: h.o.name, by: h.p, icon: '🙂', text: first ? h.o.hello : L('נו, נקריב?', 'Well, shall we offer it?') }, [
           { id: 'yes', label: L('בואו נקריב!', "Let's offer it!") },
           { id: 'later', label: L('אחר כך', 'Later') },
         ]);
         if (a !== 'yes') continue;
+        emptyHand(h); // the Kohen takes the bird or the flour from him
         for (const id of h.o.steps) {
           const s = k.step(id);
           if (id === 'k-nazir') {

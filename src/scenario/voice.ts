@@ -32,6 +32,26 @@ export function voiceKey(text: string): string {
   return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
 }
 
+/** How loud a recording is, moment by moment: `RATE` values a second, 0..1 of its own loud moments. */
+const RATE = 60;
+async function loudness(url: string): Promise<Float32Array> {
+  const bytes = await (await fetch(url)).arrayBuffer();
+  const rate = 16000;
+  const wave = (await new OfflineAudioContext(1, 1, rate).decodeAudioData(bytes)).getChannelData(0);
+  const hop = rate / RATE;
+  const out = new Float32Array(Math.ceil(wave.length / hop));
+  for (let i = 0; i < out.length; i++) {
+    const from = Math.floor(i * hop);
+    const to = Math.min(wave.length, Math.floor(from + hop * 1.5));
+    let sum = 0;
+    for (let j = from; j < to; j++) sum += wave[j] * wave[j];
+    out[i] = Math.sqrt(sum / Math.max(1, to - from));
+  }
+  const loud = [...out].sort((a, b) => a - b)[Math.floor(out.length * 0.93)] || 1;
+  // the quiet between words closes the mouth
+  return out.map((v) => Math.min(1, Math.max(0, (v / loud - 0.12) / 0.88)));
+}
+
 export class Voice {
   private on = localStorage.getItem(KEY) !== 'off';
   private listeners = new Set<() => void>();
@@ -110,6 +130,21 @@ export class Voice {
     a.onended = done;
     a.onerror = done;
     if (!this.paused) this.playAudio(a, done);
+  }
+
+  /**
+   * How loud `text`, playing now, is (for the mouth of the one who says it), until it is over and
+   * that gives null. Null at once if it isn't what is playing.
+   */
+  level(text: string, l: Lang): (() => number | null) | null {
+    const a = this.audio;
+    if (!a?.src.endsWith(`/${l}/${voiceKey(text)}.mp3`)) return null;
+    let loud: Float32Array | null = null;
+    loudness(a.src).then((l) => (loud = l)).catch(() => {});
+    return () => {
+      if (this.audio !== a) return null;
+      return a.paused || !loud ? 0 : (loud[Math.floor(a.currentTime * RATE)] ?? 0);
+    };
   }
 
   /** Start (or go on with) a recording. Pausing it before it began also rejects play(): that isn't its end. */
