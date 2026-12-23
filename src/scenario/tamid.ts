@@ -106,9 +106,10 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   };
   const neStand = S(cx + M.base / 2 + 1.5, mzNorth - 1.5, undefined, y0);
   const swStand = S(cx - M.base / 2 - 1.5, zSouth + 1.5, undefined, y0);
-  // the small northern door in the Ulam's west wall, and inside the Heichal behind the great gate
+  // the small northern door in the Ulam's west wall, the cell behind it, and inside the Heichal behind the great gate
   // (out of the way of the inner leaves, which swing into the house)
-  const pishpashSpot = S(Lo.hallEast + 6 + 2.5, Lo.C - 16, 90, Lo.heichalFloor);
+  const pishpashSpot = S(Lo.hallEast + 6 + 2.5, Lo.cell.pishpashZ, 90, Lo.heichalFloor);
+  const inCell = S(Lo.cell.doorX, (Lo.cell.z0 + Lo.cell.z1) / 2, 180, Lo.heichalFloor);
   const insideGate = S(Lo.hallEast - 7.5, Lo.C - 1.5, -90, Lo.heichalFloor);
   const hz = hazahav ? wp(hazahav) : new Vector3((Lo.hallEast + Lo.hallWest) / 2 + 6, Lo.heichalFloor, Lo.C);
   const hazahavSpot = S(hz.x + 2, hz.z, 90, Lo.heichalFloor);
@@ -820,9 +821,15 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       result: () => openHeichal(),
       serve: async (c) => {
         const doors = heichalDoors();
-        // the second Kohen waits by the small northern door, in the Ulam
-        const friend = helpers.kohen(pishpashSpot.x + 1.5, pishpashSpot.z + 3, 180, 3);
-        c.onEnd(() => friend.remove());
+        const small = life.doors.find((d) => d.pair === 'pishpash');
+        // the second Kohen waits by the small northern door, in the Ulam, with a lamp for the dark cell
+        const friend = helpers.kohen(pishpashSpot.x + 1.5, pishpashSpot.z - 3, 180, 3);
+        friend.holdUp();
+        helpers.inHand(friend, helpers.lamp());
+        c.onEnd(() => {
+          friend.remove();
+          small?.set(false);
+        });
         await c.go(pishpashSpot, L('עלו במדרגות אל האולם, אל הפשפש הצפוני שליד השער הגדול', 'Climb the steps into the Ulam, to the small northern door beside the great gate'), 3);
         if (doors.length && doors.every((d) => d.isOpen)) {
           // played on its own, after the gate was already open: nothing to go in for
@@ -833,26 +840,40 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const door = c.spot(Lo.hallEast + 6 + 0.3, Lo.heichalFloor, pishpashSpot.z, [0.8, 7, 4]);
         friend.faceTowards(door.position.x, door.position.z);
         await c.press(door, L('לפתוח את הפשפש במפתח', 'Open the small door with the key'), L('הביטו בפשפש ולחצו E כדי לפתוח אותו במפתח', 'Look at the small door and press E to open it with the key'), { where: pishpashSpot, range: 7 });
-        sound('door', 0.8);
-        await c.teleport(insideGate, L('🗝️ נכנסתם בפשפש אל התא, ומן התא אל ההיכל. חברכם נכנס אחריכם', '🗝️ You go in through the small door into the cell, and from the cell into the Heichal. Your friend comes in after you'));
-        friend.place(insideGate.x + 0.5, Lo.heichalFloor, insideGate.z + 4, 0);
-        friend.faceTowards(Lo.hallEast, Lo.C + 2);
+        if (small) small.set(true);
+        else sound('door', 0.8);
+        // He comes in after you, a few steps behind, lighting the way: to the door, into the cell,
+        // out into the Heichal. Each stretch waits until you are out of his way.
+        const doorX = Lo.hallEast + 3;
+        const hallZ = Lo.C - Lo.innerHalf;
+        const inHall = () => Math.abs(life.eye.z - Lo.C) < Lo.innerHalf && life.eye.x < Lo.hallEast;
+        const follow = (async () => {
+          await c.until(() => inHall() || life.eye.x < Lo.hallEast + 1.5);
+          await friend.walkTo(pishpashSpot.x, pishpashSpot.z);
+          await friend.walkTo(doorX, pishpashSpot.z);
+          await c.until(() => inHall() || life.eye.z > Lo.cell.z1 + 1);
+          await friend.walkTo(inCell.x, inCell.z);
+          await c.until(inHall);
+          await friend.walkTo(inCell.x, hallZ + 1.5);
+          await friend.walkTo(insideGate.x + 0.5, insideGate.z + 4);
+          friend.faceTowards(Lo.hallEast, Lo.C + 2);
+        })();
+        let there = false;
+        follow.then(() => (there = true), () => undefined); // (skipped: he is taken away)
+        await c.go(inCell, L('היכנסו בפשפש אל התא. חברכם בא אחריכם עם נר', 'Go in through the small door into the cell. Your friend comes after you with a lamp'), 2.2);
+        await c.go(insideGate, L('צאו מן התא אל ההיכל, ולכו אל השער הגדול', 'Go out of the cell into the Heichal, and walk to the great gate'), 3);
         const leaf = find('heichal-door-inner-north');
         if (doors.length) {
           // the doors' own "open the gate" action, from inside: you take one leaf, he takes the other
           c.sub({ hint: L('העבירו את הבריח ופתחו: הביטו בשער ולחצו E', 'Slide back the bar and open: look at the gate and press E'), where: insideGate, target: leaf ?? undefined, look: leaf ? wp(leaf) : undefined });
-          await c.until(() => doors.some((d) => d.isOpen));
-          friend.raiseHand(true);
-          await c.until(() => doors.every((d) => d.isOpen));
+          await c.until(() => there && doors.every((d) => d.isOpen));
         } else {
           const s = c.spot(Lo.hallEast + 0.8, Lo.heichalFloor, Lo.C, [1, 8, 10]);
           await c.press(s, L('לפתוח את השער הגדול', 'Open the great gate'), L('הביטו בשער ולחצו E כדי לפתוח אותו', 'Look at the gate and press E to open it'), { where: insideGate, range: 9 });
-          friend.raiseHand(true);
           openHeichal();
         }
         c.say(L('🚪 פתחתם את השער מבפנים! הקול נשמע עד יריחו', '🚪 You opened the gate from inside! It was heard all the way to Yericho'), 'done');
         await c.sleep(1800);
-        friend.raiseHand(false);
         await gateBlasts(c);
       },
       levi: async (c) => {
@@ -1442,6 +1463,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     for (const m of bloodMarks) m.hide();
     // the gates of the Heichal are shut at night
     for (const d of heichalDoors()) if (d.isOpen) d.set(false);
+    life.doors.find((d) => d.pair === 'pishpash')?.set(false);
   };
   // hide the props until a scenario starts (the doors stay as the model has them)
   deshen.visible = lamb.visible = parts.visible = tableParts.visible = machtaStand.stand.visible = false;

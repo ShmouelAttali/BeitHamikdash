@@ -34,6 +34,8 @@ export interface Layout {
   hallEast: number; hallWest: number;
   /** Kodesh HaKodashim: east and west inner faces */
   kkEast: number; kkWest: number;
+  /** the cell in the north-east corner, its doorway into the Heichal, and the centre of the pishpash before it */
+  cell: { x0: number; x1: number; z0: number; z1: number; doorX: number; pishpashZ: number };
   /** half inner width of Heichal */
   innerHalf: number;
   /** Ezrat Nashim west and east inner faces */
@@ -508,12 +510,36 @@ export function buildTemple(): Temple {
   b.box(ulamInW, ulamInE, fl, top, C - fw, C - fw + 5, hstone, HTILE);
   b.box(ulamInW, ulamInE, fl, top, C + fw - 5, C + fw, hstone, HTILE);
   b.box(ulamInW, ulamInE, fl + H.ulamInnerHeight, top, C - fw + 5, C + fw - 5, hstone, HTILE, false);
-  // wall between Ulam and Heichal, with the 10 × 20 doorway
+  // The cell in the north-east corner, on the lowest storey (Middot 4:3–4), and the two pishpashim,
+  // each in line with the cells on its side.
+  const P = H.pishpash;
+  const cz1 = C - iw - H.cell.wall;
+  const cell = {
+    x0: ulamBack - H.cell.length, x1: ulamBack, z0: cz1 - H.cell.width, z1: cz1,
+    doorX: ulamBack - H.cell.doorway.at, pishpashZ: cz1 - H.cell.width / 2,
+  };
+  const pishpashS = 2 * C - cell.pishpashZ;
+  // wall between Ulam and Heichal, with the 10 × 20 doorway and the pishpashim
   b.wall(ulamBack, ulamInW, fl, top, C - fw, C + fw, hstone, HTILE, [
     { at: C, width: H.heichalGate.width, bottom: fl, top: fl + H.heichalGate.height },
+    { at: cell.pishpashZ, width: P.width, bottom: fl, top: fl + P.height },
+    { at: pishpashS, width: P.width, bottom: fl, top: fl + P.height },
   ]);
+  // no one ever went in by the southern one: behind its door the wall is whole
+  b.box(ulamBack, ulamInW - 0.4, fl, fl + P.height, pishpashS - P.width / 2, pishpashS + P.width / 2, hstone, HTILE);
   // body: thick side masses (walls + three storeys of chambers), west mass, and the upper storey
-  b.box(west, ulamBack, fl, top, C - bw, C - iw, hstone, HTILE);
+  // (on the north, all of one growth amount, built around the cell and its doorway into the Heichal)
+  {
+    const g = 8 * Builder.GROW;
+    const cTop = fl + H.cell.height;
+    const D = H.cell.doorway;
+    b.box(west, ulamBack, fl, top, C - bw, cell.z0, hstone, HTILE, true, g);
+    b.box(west, cell.x0, fl, top, cell.z0, C - iw, hstone, HTILE, true, g);
+    b.box(cell.x0, ulamBack, cTop, top, cell.z0, C - iw, hstone, HTILE, true, g);
+    b.box(cell.x0, cell.doorX - D.width / 2, fl, cTop, cell.z1, C - iw, hstone, HTILE, true, g);
+    b.box(cell.doorX + D.width / 2, ulamBack, fl, cTop, cell.z1, C - iw, hstone, HTILE, true, g);
+    b.box(cell.doorX - D.width / 2, cell.doorX + D.width / 2, fl + D.height, cTop, cell.z1, C - iw, hstone, HTILE, true, g);
+  }
   b.box(west, ulamBack, fl, top, C + iw, C + bw, hstone, HTILE);
   b.box(west, hallEnd, fl, top, C - iw, C + iw, hstone, HTILE);
   b.box(hallEnd, ulamBack, fl + H.hallHeight, top, C - iw, C + iw, hstone, HTILE, false);
@@ -635,18 +661,39 @@ export function buildTemple(): Temple {
     }
   }
   // two small doors (pishpashim) on either side of the great gate of the Heichal. Through the
-  // northern one a kohen went in, between the walls, to open the great gate from inside; the
-  // southern one was never opened (Rambam 4:6).
+  // northern one a kohen went into the cell, and from it into the Heichal, to open the great gate
+  // from inside (Middot 4:2); the southern one was never opened (Rambam 4:6).
   {
-    const ulamInW = e(H.ulamWall + H.ulam);
     const g = new Group();
     g.name = 'item:pishpashim';
     gates.pishpashim = g;
     b.group.add(g);
     for (const s of [-1, 1]) {
-      const z = C + s * 16;
-      g.add(b.box(ulamInW + 0.02, ulamInW + 0.2, fl, fl + 7, z - 2, z + 2, goldDoor, 2, false));
-      g.add(b.box(ulamInW + 0.02, ulamInW + 0.12, fl, fl + 7.5, z - 2.5, z + 2.5, nikanorBronze, 2, false));
+      const z = s < 0 ? cell.pishpashZ : pishpashS;
+      const hw = P.width / 2;
+      // the frame, a little over the edges of the opening
+      for (const k of [-1, 1]) g.add(b.box(ulamInW + 0.02, ulamInW + 0.14, fl, fl + P.height + 0.4, z + k * (hw + 0.15) - 0.3, z + k * (hw + 0.15) + 0.3, nikanorBronze, 2, false));
+      g.add(b.box(ulamInW + 0.02, ulamInW + 0.13, fl + P.height - 0.12, fl + P.height + 0.4, z - hw, z + hw, nikanorBronze, 2, false));
+      // The leaf, just inside the opening. As with the leaves of the great gate, it sits unturned in
+      // a frame turned so local +X runs south and +Z faces west, the way it opens.
+      const w = P.width - 0.3;
+      const h = P.height - 0.12;
+      const leaf = new Group();
+      leaf.name = s < 0 ? 'pishpash-north' : 'pishpash-south';
+      leaf.add(new Mesh(new BoxGeometry(w, h, 0.24), goldDoor));
+      for (const side of [-1, 1]) for (const k of [-1, 1]) {
+        const panel = new Mesh(new BoxGeometry(w - 0.8, h / 2 - 0.8, 0.08), goldDoor);
+        panel.position.set(0, (k * h) / 4, side * 0.14);
+        leaf.add(panel);
+      }
+      leaf.traverse((o) => ((o as Mesh).castShadow = (o as Mesh).receiveShadow = true));
+      leaf.userData.surface = 'metal';
+      if (s < 0) leaf.userData.fx = { type: 'door', hinge: 'left', angle: -90, pair: 'pishpash', gate: false };
+      const turned = new Group();
+      turned.rotation.y = -Math.PI / 2;
+      turned.position.set(ulamInW - 0.2, fl + h / 2, z);
+      turned.add(leaf);
+      g.add(turned);
     }
   }
 
@@ -735,7 +782,7 @@ export function buildTemple(): Temple {
     C, AW, AE, ZN, ZS, xYisrael, xUlamFront,
     hallEast: ulamBack, hallWest: ulamBack - H.heichalHall,
     kkEast: ulamBack - H.heichalHall - H.amahTraksin, kkWest: hallEnd,
-    innerHalf: iw, azaraFloor: L.ezratKohanim, heichalFloor: fl,
+    cell, innerHalf: iw, azaraFloor: L.ezratKohanim, heichalFloor: fl,
     ENW, ENE, soreg: { x0: sx0, x1: sx1, z0: sz0, z1: sz1 },
     wallT: t, gazitX, mokedX,
   };

@@ -315,10 +315,10 @@ export const ITEMS: Record<string, InfoEntry> = {
   pishpashim: {
     name: { he: 'הפשפשים', en: 'The Two Small Doors' },
     text: {
-      he: 'משני צידי השער הגדול של ההיכל היו שני פשפשים, דלתות קטנות. בצפוני נכנס כהן בבוקר, הלך בין הכתלים עד שהגיע להיכל, ופתח את השער הגדול מבפנים. בדרומי לא נכנס אדם מעולם, ועליו אמר יחזקאל: "השער הזה סגור יהיה, לא ייפתח".',
-      en: 'On either side of the great gate of the Heichal was a small door. Each morning a kohen went in through the northern one, walked between the walls into the Heichal, and opened the great gate from inside. No one ever went through the southern one; of it Yechezkel said, "This gate shall be shut, it shall not be opened."',
+      he: 'משני צידי השער הגדול של ההיכל היו שני פשפשים, דלתות קטנות. בצפוני נכנס כהן בבוקר אל תא קטן שבין הכתלים, ומן התא אל ההיכל, ופתח את השער הגדול מבפנים. בדרומי לא נכנס אדם מעולם, ועליו אמר יחזקאל: "השער הזה סגור יהיה, לא ייפתח".',
+      en: 'On either side of the great gate of the Heichal was a small door. Each morning a kohen went in through the northern one to a small cell between the walls, and from the cell into the Heichal, and opened the great gate from inside. No one ever went through the southern one; of it Yechezkel said, "This gate shall be shut, it shall not be opened."',
     },
-    source: 'רמב"ם בית הבחירה ד, ו; מידות ד, ב; יחזקאל מד, ב',
+    source: 'רמב"ם בית הבחירה ד, ו; מידות ד, ב-ג; יחזקאל מד, ב',
   },
   gezuztra: {
     name: { he: 'הגזוזטרא', en: 'The Women\'s Balcony' },
@@ -482,6 +482,7 @@ export const AREAS: Record<string, Record<Lang, string>> = {
   ezratKohanim: { he: 'עזרת כהנים', en: 'Ezrat Kohanim' },
   azara: { he: 'העזרה', en: 'The Azara' },
   ulam: { he: 'האולם', en: 'The Ulam' },
+  cell: { he: 'התא שליד ההיכל', en: 'The cell beside the Heichal' },
   heichal: { he: 'ההיכל', en: 'The Heichal' },
   kodeshHaKodashim: { he: 'קודש הקדשים', en: 'Kodesh HaKodashim' },
   'lishkat-hagazit': { he: 'לשכת הגזית', en: 'Lishkat HaGazit' },
