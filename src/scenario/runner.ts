@@ -29,6 +29,8 @@ export interface Spot {
   y: number;
   /** Facing when "take me there" puts you here, degrees (0 = north, 90 = west). */
   yaw?: number;
+  /** And how far up or down to look, in radians (else straight ahead, or at the thing to use). */
+  pitch?: number;
 }
 
 export interface Sub {
@@ -269,7 +271,8 @@ export class ScenarioRunner {
       yaw = (Math.atan2(-(look.x - x), -(look.z - z)) * 180) / Math.PI;
     }
     this.player.setPose(x, z, yaw, s.y + 0.5);
-    if (look) {
+    if (s.pitch !== undefined) (this.player as unknown as { pitch: number }).pitch = s.pitch;
+    else if (look) {
       // and look up or down at it
       const eyeY = this.player.position.y + EYE_HEIGHT;
       (this.player as unknown as { pitch: number }).pitch = Math.max(-0.75, Math.min(0.3, Math.atan2(look.y - eyeY, Math.max(0.5, Math.hypot(look.x - x, look.z - z)))));
@@ -498,14 +501,19 @@ export class ScenarioRunner {
       veil.className = 'scenario-veil';
       document.body.append(veil);
       if (text) this.onSay?.(text, 'note');
-      await this.ctx.sleep(30);
-      veil.classList.add('dark');
-      await this.ctx.sleep(700);
-      this.player.setPose(to.x, to.z, to.yaw ?? 0, to.y + 0.5);
-      await this.ctx.sleep(text ? 1800 : 400);
-      veil.classList.remove('dark');
-      await this.ctx.sleep(700);
-      veil.remove();
+      try {
+        await this.ctx.sleep(30);
+        veil.classList.add('dark');
+        await this.ctx.sleep(700);
+        this.player.setPose(to.x, to.z, to.yaw ?? 0, to.y + 0.5);
+        await this.ctx.sleep(text ? 1800 : 400);
+        veil.classList.remove('dark');
+        await this.ctx.sleep(700);
+      } finally {
+        // skipped in the middle: the dark goes away all the same
+        veil.classList.remove('dark');
+        setTimeout(() => veil.remove(), 700);
+      }
     },
     onEnd: (f) => {
       this.cleanup.push(f);

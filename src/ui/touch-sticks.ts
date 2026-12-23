@@ -8,7 +8,8 @@ const T = {
 
 /**
  * Two on-screen sticks for phones and tablets: the left one walks, the right
- * one turns to look. (Swiping elsewhere on the right side also looks.)
+ * one turns to look. (Swiping elsewhere on the right side also looks.) They are faint until
+ * touched, and each one's name goes away once it has been used.
  */
 export function addTouchSticks(player: PlayerController): { show(on: boolean): void } {
   const make = (kind: 'move' | 'look') => {
@@ -44,7 +45,12 @@ export function addTouchSticks(player: PlayerController): { show(on: boolean): v
     place(move, { active: false, ox: c.move[0], oy: c.move[1], dx: 0, dy: 0 });
     place(look, { active: false, ox: c.look[0], oy: c.look[1], dx: 0, dy: 0 });
   };
+  const used = (el: ReturnType<typeof make>, on: boolean) => {
+    if (on) el.base.classList.add('known');
+  };
   player.onSticks = (s) => {
+    used(move, s.move.active);
+    used(look, s.look.active);
     place(move, s.move);
     place(look, s.look);
   };

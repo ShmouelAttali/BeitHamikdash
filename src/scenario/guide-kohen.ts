@@ -490,12 +490,12 @@ export class GuideKohen {
   }
 
   /** The hint as he says it: what to press shows in the bubble, but isn't read. */
-  private hintLine(before?: Label): Line | null {
+  private hintLine(before?: Label, asked = false): Line | null {
     const h = this.runner.state?.sub?.hint;
     const l = h ? (typeof h === 'function' ? h() : h) : null;
     if (!l) return null;
     const b = (k: 'he' | 'en') => (before ? `${before[k]} ` : '') + keys(l[k]);
-    return this.line({ he: b('he'), en: b('en') }, withoutPress(l));
+    return { ...this.line({ he: b('he'), en: b('en') }, withoutPress(l)), echo: !before && !asked };
   }
 
   /** Say these, one after the other, unless someone else begins to talk. */
@@ -610,7 +610,7 @@ export class GuideKohen {
     this.helped = 0; // he starts counting again
     this.subAge = 0;
     this.point(a === 'what' ? 8 : 5);
-    if (a === 'what') return this.say(this.hintLine());
+    if (a === 'what') return this.say(this.hintLine(undefined, true));
     const w = this.runner.where();
     const me = this.runner.player.position;
     this.blockedUntil = 0;
