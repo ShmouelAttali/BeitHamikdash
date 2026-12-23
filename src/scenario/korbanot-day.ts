@@ -49,13 +49,12 @@ interface Owner {
  * The confession, as the Rambam gives it for semichah (Ma'aseh HaKorbanot 3:15): "I have sinned,
  * done wrong and rebelled, and I did such and such; I have returned in teshuvah before You,
  * and this is my atonement." On an olah, for a positive mitzvah left undone (3:14).
+ * Each is written out whole: scripts/build_voice.py finds the lines to record in the source.
  */
-const VIDUI = (sin: string, sinEn: string): [Label, Label] => {
-  const he = `חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: ${sin}. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי`;
-  const en = `I have sinned, done wrong and rebelled: ${sinEn}. I have returned in teshuvah before You, and this is my atonement.`;
-  return [L(`"${he}"`, `"${en}"`), L(he, en)];
-};
-const OLAH_VIDUI = VIDUI('לֹא קִיַּמְתִּי מִצְוַת עֲשֵׂה כָּרָאוּי', 'I did not keep a positive mitzvah as I should');
+const VIDUI = (words: Label): [Label, Label] => [L(`"${words.he}"`, `"${words.en}"`), words];
+const OLAH_VIDUI = VIDUI(L('חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: לֹא קִיַּמְתִּי מִצְוַת עֲשֵׂה כָּרָאוּי. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי', 'I have sinned, done wrong and rebelled: I did not keep a positive mitzvah as I should. I have returned in teshuvah before You, and this is my atonement.'));
+/** The same words from the nazir: the full stop gives them their own recording, in his voice. */
+const NAZIR_OLAH_VIDUI = VIDUI(L('חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: לֹא קִיַּמְתִּי מִצְוַת עֲשֵׂה כָּרָאוּי. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי.', 'I have sinned, done wrong and rebelled: I did not keep a positive mitzvah as I should. I have returned in teshuvah before You, and this is my atonement.'));
 /** On shelamim he does not confess but says words of praise ("it seems to me": Rambam 3:15). */
 const PRAISE: [Label, Label] = [
   L('"הוֹדוּ לַה׳ כִּי טוֹב, כִּי לְעוֹלָם חַסְדּוֹ"', '"Give thanks to Hashem for He is good, for His kindness is forever"'),
@@ -74,14 +73,14 @@ const OWNERS: Owner[] = [
     id: 'chatat', steps: ['k-chatat'], animal: 'ewe', seed: 32,
     name: L('שמעון', 'Shimon'),
     hello: L('כהן, אכלתי בטעות חלב, ולא ידעתי שאסור. הבאתי כשבה לחטאת.', 'Kohen, I ate chelev by mistake; I didn\'t know it was forbidden. I brought a ewe for a chatat.'),
-    ...((): Pick<Owner, 'words' | 'wordsSay'> => { const [w, s] = VIDUI('אָכַלְתִּי חֵלֶב בִּשְׁגָגָה', 'I ate chelev by mistake'); return { words: w, wordsSay: s }; })(),
+    ...((): Pick<Owner, 'words' | 'wordsSay'> => { const [w, s] = VIDUI(L('חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: אָכַלְתִּי חֵלֶב בִּשְׁגָגָה. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי', 'I have sinned, done wrong and rebelled: I ate chelev by mistake. I have returned in teshuvah before You, and this is my atonement.')); return { words: w, wordsSay: s }; })(),
     bye: L('אני מרגיש כמו חדש. תודה רבה!', 'I feel brand new. Thank you so much!'),
   },
   {
     id: 'asham', steps: ['k-asham'], animal: 'ram', seed: 33,
     name: L('לוי', 'Levi'),
     hello: L('חבר הפקיד אצלי כסף, ונשבעתי בטעות שאין לי. כבר החזרתי לו הכל ועוד חומש. עכשיו הבאתי איל לאשם.', 'A friend left money with me, and I swore wrongly that I didn\'t have it. I have paid it all back, and a fifth more. Now I brought a ram for an asham.'),
-    ...((): Pick<Owner, 'words' | 'wordsSay'> => { const [w, s] = VIDUI('נִשְׁבַּעְתִּי לַשֶּׁקֶר עַל פִּקָּדוֹן', 'I swore falsely about money left with me'); return { words: w, wordsSay: s }; })(),
+    ...((): Pick<Owner, 'words' | 'wordsSay'> => { const [w, s] = VIDUI(L('חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: נִשְׁבַּעְתִּי לַשֶּׁקֶר עַל פִּקָּדוֹן. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי', 'I have sinned, done wrong and rebelled: I swore falsely about money left with me. I have returned in teshuvah before You, and this is my atonement.')); return { words: w, wordsSay: s }; })(),
     bye: L('תודה. מהיום אני נזהר בכל מילה.', 'Thank you. From now on I am careful with every word.'),
   },
   {
@@ -139,7 +138,7 @@ const OWNERS: Owner[] = [
 // the nazir's chatat: "he sinned in that he held himself back from wine" (Nazir 19a; Nedarim 10a)
 {
   const n = OWNERS.find((o) => o.id === 'nazir')!;
-  const [w, s] = VIDUI('צִעַרְתִּי אֶת עַצְמִי מִן הַיַּיִן', 'I held myself back from wine');
+  const [w, s] = VIDUI(L('חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: צִעַרְתִּי אֶת עַצְמִי מִן הַיַּיִן. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי', 'I have sinned, done wrong and rebelled: I held myself back from wine. I have returned in teshuvah before You, and this is my atonement.'));
   n.words = w;
   n.wordsSay = s;
 }
@@ -293,7 +292,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       // which words: his own on his main korban; on a nazir's olah the olah's, on shelamim praise
       const [text, say] =
         korban === 'k-shelamim' && h.o.id !== 'shelamim' ? PRAISE
-        : korban === 'k-olah' && h.o.id !== 'olah' ? OLAH_VIDUI
+        : korban === 'k-olah' && h.o.id !== 'olah' ? NAZIR_OLAH_VIDUI
         : [h.o.words, h.o.wordsSay ?? h.o.words];
       // in front of you, so you see it: the animal facing west, and he beside it, his hands
       // between its horns (Rambam 3:14)
