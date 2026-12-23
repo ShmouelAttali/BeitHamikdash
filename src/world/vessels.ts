@@ -517,20 +517,31 @@ export function buildVessels(L: Layout): Vessels {
     // the doorway to cover the thickness of the wall, the inner ones open into the house to cover
     // the backs of the doors (Rambam, Beit HaBechirah 4:7; Middot 4:1). They start open; the
     // engine swings all four together (pair 'heichal').
+    // The field behind the raised panels is a deeper, duller gold, so the panels stand out from it
+    // whatever the light. ASSUMPTION: the panels and the two finishes.
+    const doorField = gold();
+    doorField.color.set(0xb8923f);
+    doorField.roughness = 0.45;
+    doorField.normalScale.set(0.15, 0.15);
+    doorField.clearcoat = 0;
+    doorField.envMapIntensity = 1.3;
     for (const [x, where] of [[L.hallEast + 6 - 0.2, 'outer'], [L.hallEast + 0.25, 'inner']] as const) {
       const H2 = 20;
       const W2 = 5;
       for (const s of [-1, 1]) {
         const leaf = new Group();
         leaf.name = `heichal-door-${where}-${s < 0 ? 'north' : 'south'}`;
-        const plate = shadowed(new Mesh(new BoxGeometry(W2, H2, 0.3), GOLD));
-        leaf.add(plate);
-        // raised panels on the face
-        for (let k = 0; k < 4; k++) {
-          const p = shadowed(new Mesh(new BoxGeometry(W2 - 1.2, H2 / 4 - 1.2, 0.08), GOLD));
-          p.position.set(0, -H2 / 2 + H2 / 8 + (k * H2) / 4, 0.17);
-          leaf.add(p);
+        leaf.add(joined([block(-W2 / 2, W2 / 2, -H2 / 2, H2 / 2, -0.15, 0.15)], doorField));
+        // raised panels on both faces: shut, one is seen from the Ulam and the other from inside;
+        // open, it is the back of each leaf that shows
+        const panels: BufferGeometry[] = [];
+        for (const face of [-1, 1]) {
+          for (let k = 0; k < 4; k++) {
+            const panel = sweepRect(W2 / 2 - 0.6, H2 / 8 - 0.6, [[0, 0], [0, 0.05], [-0.14, 0.12]]);
+            panels.push(at(panel.rotateX((face * Math.PI) / 2), 0, -H2 / 2 + H2 / 8 + (k * H2) / 4, face * 0.15));
+          }
         }
+        leaf.add(joined(panels, GOLD));
         // the leaf sits unturned inside a frame that is turned so local +X runs south and +Z
         // faces west, into the Heichal (the door effect swings the leaf in its parent's space)
         const frame = new Group();
