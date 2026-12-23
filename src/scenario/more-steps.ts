@@ -1,10 +1,11 @@
-import { Box3, BoxGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
+import { Box3, BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import { EYE_HEIGHT } from '../engine/controls';
 import type { Experience } from '../engine/experience';
 import type { Label } from '../engine/interact';
 import { MIZBEACH as M } from '../world/measurements';
 import { bloodMark, liquid } from './blood';
 import { korbanotDay, type OwnerHook } from './korbanot-day';
+import { DOVE_FEET, doveModel } from '../world/dove';
 import { birdOlahModel, bundleModel, chazehShokModel, cupModel, eimurimModel, jugModel, mizrakModel } from './models';
 import { modelBox } from '../world/models';
 import type { KohenGadolDay } from './kohen-gadol-day';
@@ -240,28 +241,11 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     return { ...h, at, mark, stand: S(cx + h.x * (kx - 2), cz + h.z * (kx - 2), undefined, topY) };
   });
 
-  // A dove (tor or ben yonah) for the bird offerings, waiting in a basket-stand (Kinnim; Zevachim 6:4–5)
-  const makeBird = () => {
-    const g = new Group();
-    const feathers = new MeshStandardMaterial({ color: 0xd9d4cc, roughness: 0.9 });
-    const body = new Mesh(new SphereGeometry(0.16, 14, 10), feathers);
-    body.scale.set(1.4, 1, 1);
-    const head = new Mesh(new SphereGeometry(0.08, 12, 8), feathers);
-    head.position.set(0.2, 0.12, 0);
-    const beak = new Mesh(new ConeGeometry(0.02, 0.06, 6), new MeshStandardMaterial({ color: 0x9a6a4a }));
-    beak.rotation.z = -Math.PI / 2;
-    beak.position.set(0.3, 0.11, 0);
-    const tail = new Mesh(new BoxGeometry(0.16, 0.02, 0.12), feathers);
-    tail.position.set(-0.26, 0.04, 0);
-    tail.rotation.z = 0.3;
-    g.add(body, head, beak, tail);
-    g.traverse((o) => (o.userData.collision = 'none'));
-    return g;
-  };
-  const bird = makeBird();
+  // A dove (tor or ben yonah) for the bird offerings, standing on the floor (Kinnim; Zevachim 6:4–5)
+  const bird = doveModel();
   bird.visible = false;
   props.add(bird);
-  const putBird = (s: Spot, h = 1.1) => {
+  const putBird = (s: Spot, h = DOVE_FEET) => {
     bird.position.set(s.x, s.y + h, s.z);
     bird.visible = true;
   };
@@ -841,8 +825,8 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       serve: async (c) => {
         birdOlahMark.hide();
         const se = karnot[0];
-        putBird(se.stand, 1.1);
-        bird.position.y = topY + 1.1;
+        putBird(se.stand);
+        bird.position.y = topY + 0.07 + DOVE_FEET; // on the sooty stone (vessels.ts)
         await c.press(bird, L('מליקה', 'Melikah'), L('עלו לראש המזבח, אל הקרן הדרומית-מזרחית. הביטו בעוף ולחצו E', 'Go up to the top of the Mizbeach, to the south-east corner. Look at the bird and press E'), { where: se.stand, range: 6, hit: [0.8, 0.8, 0.8] });
         c.chime(0.12, 'blood');
         await c.press(bird, L('מיצוי הדם', 'Squeeze out the blood'), L('ממצים את הדם על קיר המזבח, למעלה, מעל החוט. לחצו E', 'Squeeze the blood out on the Mizbeach wall, high up, above the red line. Press E'), { where: se.stand, range: 6, hit: [0.8, 0.8, 0.8] });
@@ -873,7 +857,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       serve: async (c) => {
         birdChatatMark.hide();
         const at = P.swStand;
-        putBird(at, 1.1);
+        putBird(at);
         await c.press(bird, L('מליקה', 'Melikah'), L('לכו אל הקרן הדרומית-מערבית, למטה. הביטו בעוף ולחצו E', 'Go to the south-west corner, down below. Look at the bird and press E'), { where: at, range: 6, hit: [0.8, 0.8, 0.8] });
         c.chime(0.12, 'blood');
         await c.press(bird, L('הזאת הדם', 'Sprinkle the blood'), L('מזים מהדם על הקיר, מתחת לחוט הסיקרא. לחצו E', 'Sprinkle blood on the wall, below the red line. Press E'), { where: at, range: 6, hit: [0.8, 0.8, 0.8] });
@@ -1139,7 +1123,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       b.scale.setScalar(1.6);
       return b;
     },
-    dove: makeBird,
+    dove: doveModel,
   });
   built.push(...korbanot, ...life2);
 
