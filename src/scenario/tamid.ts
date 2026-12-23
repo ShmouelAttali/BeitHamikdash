@@ -107,7 +107,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const neStand = S(cx + M.base / 2 + 1.5, mzNorth - 1.5, undefined, y0);
   const swStand = S(cx - M.base / 2 - 1.5, zSouth + 1.5, undefined, y0);
   // the small northern door in the Ulam's west wall, the cell behind it, and inside the Heichal behind the great gate
-  // (out of the way of the inner leaves, which swing into the house)
+  // (out of the way of the inner leaves, which swing through the house to the wall)
   const pishpashSpot = S(Lo.hallEast + 6 + 2.5, Lo.cell.pishpashZ, 90, Lo.heichalFloor);
   const inCell = S(Lo.cell.doorX, (Lo.cell.z0 + Lo.cell.z1) / 2, 180, Lo.heichalFloor);
   const insideGate = S(Lo.hallEast - 7.5, Lo.C - 1.5, -90, Lo.heichalFloor);
