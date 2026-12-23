@@ -2,13 +2,14 @@ import {
   Box3, BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry,
   Raycaster, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3,
 } from 'three';
+import { EYE_HEIGHT } from '../engine/controls';
 import { cinema, type Shot } from '../engine/cinema';
 import type { Label } from '../engine/interact';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
 import { bowDown, festivalCrowd } from '../world/crowds';
 import { lambModel } from '../world/animals';
 import { hasModel, model, walkCycle } from '../world/models';
-import { addPerson, Person, type Dress, type Look } from '../world/people';
+import { addPerson, Person, SEMICHAH_PAR, type Dress, type Look } from '../world/people';
 import { MIZBEACH as M } from '../world/measurements';
 import { charcoal } from './ash';
 import { kohenGadolFigure, type KgGarb } from './kohen-gadol';
@@ -521,23 +522,23 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
    * immerse and dress) in the ones you put on; then back to your own eyes.
    */
   const changeGarments = async (c: Ctx, from: Garb, to: Garb, text: Label, icon = '💧') => {
-    const y = life.eye.y - 2.8;
+    const y = life.eye.y - EYE_HEIGHT;
     const me = yourPlace(y);
     let fig = kohenGadol(from, me.x, y, me.z, me.yaw);
     c.onEnd(() => {
       fig.remove();
       cinema.stop();
     });
-    const at = new Vector3(me.x, y + 1.7, me.z);
+    const at = new Vector3(me.x, y + 2, me.z);
     const a0 = (-me.yaw * Math.PI) / 180; // straight in front of you
-    void cinema.play(orbit(at, 4.6, 0.5, a0 + 1.0, a0 + 0.35, 3), Infinity);
+    void cinema.play(orbit(at, 5.4, 0.5, a0 + 1.0, a0 + 0.35, 3), Infinity);
     await c.sleep(2800);
     const dark = veil(c, text, 1600, icon);
     dark.catch(() => undefined); // skipped while dark: the step's own await reports it
     await c.sleep(1300);
     fig.remove();
     fig = kohenGadol(to, me.x, y, me.z, me.yaw);
-    cinema.cut(orbit(at, 4.6, 0.5, a0 - 0.5, a0 + 0.4, 4.2), Infinity);
+    cinema.cut(orbit(at, 5.4, 0.5, a0 - 0.5, a0 + 0.4, 4.2), Infinity);
     await dark;
     await c.sleep(3400);
     fig.remove();
@@ -557,26 +558,28 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     await c.press(b.root, L('סמיכה ווידוי', 'Semichah and vidui'), hint, { where: standAt, range: 6, hit: [2.4, 2.4, 2.4], look: b.headAt() });
     // semichah, seen from outside: both hands pressed on its head, and the vidui (Rambam 3:13; 4:1)
     const head = b.headAt();
-    const y = life.eye.y - 2.8;
+    const y = life.eye.y - EYE_HEIGHT;
     const me = yourPlace(y);
     // he stands beside its head, on your side, close enough to lean his hands on it
     const ux0 = head.x - b.root.position.x, uz0 = head.z - b.root.position.z, ul = Math.hypot(ux0, uz0) || 1;
     const ux = ux0 / ul, uz = uz0 / ul; // along the body, toward the head
     const pSign = (me.x - head.x) * -uz + (me.z - head.z) * ux > 0 ? 1 : -1;
     const px = -uz * pSign, pz = ux * pSign; // across the body, toward where you stood
-    const fx = head.x + px * 0.8 + ux * 0.15, fz = head.z + pz * 0.8 + uz * 0.15;
+    const tall = head.y - y > 2.2; // the par: arms out over its head, from a step further back
+    const back = tall ? 1.05 : 0.6;
+    const fx = head.x + px * back + ux * 0.15, fz = head.z + pz * back + uz * 0.15;
     const fig = kohenGadol(garbNow, fx, y, fz, me.yaw);
     fig.faceTowards(head.x, head.z);
-    fig.semichah(true);
+    fig.semichah(true, tall ? SEMICHAH_PAR : undefined);
     const off = () => {
       fig.remove();
       cinema.stop();
     };
     c.onEnd(off);
-    const mid = new Vector3((fx + head.x) / 2, y + 1.6, (fz + head.z) / 2);
+    const mid = new Vector3((fx + head.x) / 2, y + 1.9, (fz + head.z) / 2);
     // from in front of its head, on the far side: his face over its head, and his hands on it
     const ahead = Math.atan2(uz - pz * 0.7, ux - px * 0.7);
-    void cinema.play(orbit(mid, 4.2, 0.3, ahead + 0.25, ahead - 0.2, 6), Infinity);
+    void cinema.play(orbit(mid, 4.8, 0.3, ahead + 0.25, ahead - 0.2, 6), Infinity);
     c.chime(0.15, 'place');
     await c.talk(you(words));
     await baruchShem(c);
@@ -1330,8 +1333,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         // they are there already, waiting with the Sefer Torah, in a row from the west (the
         // Nikanor Gate) to where you will stand: the chazan, the head of the assembly, the segan
         const chain = [
-          person('levi', ezratNashim.x - 5.8, ezratNashim.z, 0, 500),
-          person('yisrael', ezratNashim.x - 4.3, ezratNashim.z, 180, 501),
+          person('levi', ezratNashim.x - 6.4, ezratNashim.z, 0, 500),
+          person('yisrael', ezratNashim.x - 4.6, ezratNashim.z, 180, 501),
           person('kohen', ezratNashim.x - 2.8, ezratNashim.z, 180, 502),
         ];
         const torah = seferTorah();

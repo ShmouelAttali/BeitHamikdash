@@ -77,7 +77,7 @@ interface XZ {
 const dist = (a: XZ, b: XZ) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** He walks like the player does: round corners, up steps, not through walls. */
-const BODY = { radius: 0.5, height: 3.4, maxStep: 1.2, maxDrop: 1.3 };
+const BODY = { radius: 0.5, height: 3.7, maxStep: 1.2, maxDrop: 1.3 };
 const WALK = 4.7;
 const HURRY = 6.5;
 /** How far ahead he goes before he waits, and how near you come before he goes on. */
@@ -181,8 +181,8 @@ export class GuideKohen {
       const p = (this.p = addPerson(new Person(this.dress, this.dress === 'kohen' ? 55 : 260)));
       p.root.name = 'guide-kohen';
       p.play('Idle_Loop', 0); // hands free, not folded
-      const hit = hitBox(1.7, 3.6, 1.7);
-      hit.position.y = 1.8;
+      const hit = hitBox(1.7, 4, 1.7);
+      hit.position.y = 2;
       p.root.add(hit);
       this.life.interactions.register({
         object: hit,
@@ -468,7 +468,7 @@ export class GuideKohen {
     if (this.pointing && !this.goal) {
       const a = this.pointing.at;
       face = a;
-      const pitch = Math.atan2(a.y - (at.y + 2.7), Math.max(1, dist(a, at)));
+      const pitch = Math.atan2(a.y - (at.y + 3), Math.max(1, dist(a, at)));
       p.hands('open');
       p.gesture([['RightArm', Math.max(0.8, Math.min(2.4, 1.5 + pitch))]]);
     } else if (this.clock < this.beckonUntil && !this.goal) {

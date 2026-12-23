@@ -38,7 +38,7 @@ export class PlayerBody {
       mesh.frustumCulled = false; // it's always right under the camera
     });
     this.root.add(m);
-    this.walk = walkCycle('kohen', m, 2.4, { alwaysOn: true });
+    this.walk = walkCycle('kohen', m, 2.9, { alwaysOn: true });
   }
 
   get available(): boolean {

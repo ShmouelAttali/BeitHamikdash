@@ -61,7 +61,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     }
     const y = floorY ?? ground(x, z);
     probe.min.set(x - 1.9, (Number.isNaN(y) ? 0 : y) + 0.3, z - 0.7);
-    probe.max.set(x + 1.9, (Number.isNaN(y) ? 0 : y) + 2.8, z + 0.7);
+    probe.max.set(x + 1.9, (Number.isNaN(y) ? 0 : y) + 3.4, z + 0.7);
     return !(o.solid ?? []).some((b) => b.intersectsBox(probe));
   };
   const at = (x: number, z: number, yaw: number, dress: Place['dress'], pose?: Pose, floorY?: number): Place => {
@@ -93,7 +93,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
         const cx = gx + (rnd() - 0.5) * spacing * 0.5;
         const cz = gz + (rnd() - 0.5) * spacing * 0.5;
         const n = rnd() < 0.25 ? 1 : 2 + Math.floor(rnd() * 3); // alone, or two to four together
-        const r = n === 1 ? 0 : n === 2 ? 0.75 : 1.05;
+        const r = n === 1 ? 0 : n === 2 ? 0.9 : 1.25;
         const a0 = rnd() * Math.PI * 2;
         for (let k = 0; k < n; k++) {
           const a = a0 + (k / n) * Math.PI * 2 + (rnd() - 0.5) * 0.5;
@@ -259,7 +259,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   // people stand in the way: a small box round each standing person in the courts
   const colliders: Box3[] = [];
   for (const p of [...ey, ...en, ...lev]) {
-    colliders.push(new Box3(new Vector3(p.x - 0.5, p.y, p.z - 0.5), new Vector3(p.x + 0.5, p.y + 3, p.z + 0.5)));
+    colliders.push(new Box3(new Vector3(p.x - 0.5, p.y, p.z - 0.5), new Vector3(p.x + 0.5, p.y + 3.6, p.z + 0.5)));
   }
 
   // --- a festival day: built when first asked for (see festival) ---
