@@ -8,6 +8,7 @@ import { afterPeopleAnimation, setPeopleGaze, updatePeople } from './world/peopl
 import * as peopleKit from './world/people';
 import { sampleHand } from './world/personHands';
 import { buildCrowds } from './world/crowds';
+import { murmurAt } from './world/murmur';
 import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
 import { XRMode, headsetBrowser } from './engine/xr';
@@ -282,6 +283,7 @@ const build = async () => {
   }
   const workers = azaraWork ? buildWorkers([lishkot.group, temple.group, azaraWork.group], (x, z) => player.ground(x, z)) : null;
   if (workers) stage.scene.add(workers.group);
+  if (crowds) life.murmur = (p) => murmurAt(temple.layout, p, daylight.elevation, crowds.full);
   Object.assign(window, { crowds, peopleKit });
   // Things to do: tools, activities, the way into the Kodesh HaKodashim.
   const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });

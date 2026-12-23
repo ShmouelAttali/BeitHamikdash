@@ -1,7 +1,7 @@
 import { BoxGeometry, BufferGeometry, Mesh, MeshBasicMaterial, Object3D, Raycaster, Vector3, type Camera, type Scene } from 'three';
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
 import { AudioEngine, type PositionalSound, type Space } from './audio/engine';
-import { Ambience } from './audio/ambience';
+import { Ambience, type Murmur } from './audio/ambience';
 import { LeviimMusic } from './audio/music';
 import type { PlayerController } from './controls';
 import { Cloth, type ClothOptions } from './fx/cloth';
@@ -66,6 +66,10 @@ export class Experience {
   readonly smoke: SmokeColumn[] = [];
   readonly tools: Tools;
   music: LeviimMusic | null = null;
+  /** A line is being read aloud: the people in the background hush. */
+  reading = false;
+  /** What is heard of the people where the camera is (main.ts sets it). */
+  murmur: ((p: Vector3) => Murmur) | null = null;
   private updatables: Updatable[] = [];
   private fireSounds = new Map<FireEffect, PositionalSound | null>();
   private spaceRay = Object.assign(new Raycaster(), { firstHitOnly: true });
@@ -277,6 +281,8 @@ export class Experience {
     if (this.spaceTimer <= 0) {
       this.spaceTimer = 0.3;
       this.audio.setSpace(this.detectSpace());
+      if (this.murmur) this.ambience.setMurmur(this.murmur(this.eye));
+      this.ambience.setHush(this.reading ? 0.35 : this.music?.isPlaying ? 0.25 : 1);
     }
   }
 

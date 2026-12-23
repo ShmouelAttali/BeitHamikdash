@@ -82,7 +82,7 @@ export function noise(ctx: BaseAudioContext, seconds: number, color: 'white' | '
   return buf;
 }
 
-/** A wood fire: low roar, hiss, and random crackles and pops. Loops. */
+/** A wood fire: crackles and pops over a faint roar and hiss (steady noise sounds like wind). Loops. */
 export function fireLoop(ctx: BaseAudioContext, seconds = 9, seed = 7): AudioBuffer {
   const sr = ctx.sampleRate;
   const len = Math.floor(sr * seconds);
@@ -94,14 +94,14 @@ export function fireLoop(ctx: BaseAudioContext, seconds = 9, seed = 7): AudioBuf
     let last = 0;
     for (let i = 0; i < len; i++) {
       last = (last + 0.02 * (r() * 2 - 1)) / 1.02;
-      d[i] = last * 2.2;
+      d[i] = last * 0.9;
     }
     biquad(d, sr, 'lp', 220);
     // slow surging
     for (let i = 0; i < len; i++) d[i] *= 0.7 + 0.3 * Math.sin((i / sr) * 1.3 + c) * Math.sin((i / sr) * 0.37);
     // hiss
     const hiss = new Float32Array(len);
-    for (let i = 0; i < len; i++) hiss[i] = (r() * 2 - 1) * 0.035;
+    for (let i = 0; i < len; i++) hiss[i] = (r() * 2 - 1) * 0.012;
     biquad(hiss, sr, 'hp', 3000);
     // crackles
     const cr = new Float32Array(len);
