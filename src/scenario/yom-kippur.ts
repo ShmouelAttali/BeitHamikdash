@@ -56,7 +56,7 @@ export interface YkKit {
   karnot: { he: string; en: string; x: number; z: number; at: Vector3; mark: Mark; stand: Spot }[];
   parochetAt: Vector3;
   westPool: Mark;
-  /** The mikveh of Beit HaMoked. */
+  /** Where you stand before the mikveh of Beit HaMoked, facing the water (east). */
   mikveh: Spot;
 }
 
@@ -598,9 +598,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   /** Immerse and change garments: on the roof of Beit HaParvah, or (the first time) in Beit HaMoked. */
   const tevilah = (n: number, from: 'chol' | 'gold' | 'white', to: 'gold' | 'white'): ((c: Ctx) => Promise<void>) => async (c) => {
     const first = from === 'chol';
-    const at = first ? S(mikveh.x, mikveh.z, 0) : roof;
+    const at = first ? mikveh : roof;
     // the Kohen with the kiton is waiting there already
-    const kohen = person('kohen', at.x + 1.2, at.z + 2.4, -90, 300 + n, false, 'kohen-young');
+    const kohen = person('kohen', at.x + (first ? -0.4 : 1.2), at.z + 2.4, -90, 300 + n, false, 'kohen-young');
     kohen.faceTowards(at.x, at.z);
     kohen.holdUp();
     const kiton = kuzModel(false);
@@ -615,11 +615,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     }
     if (!first) await kiddush(c, kohen, at, true);
     // the sheet is spread between him and the people (Yoma 3:4)
-    if (first) putSadin(at.x - 2.2, at.z, 'z', at.y);
+    if (first) putSadin(at.x - 1.3, at.z, 'z', at.y);
     else putSadin(pv.x, pv.z - 3.9, 'x', at.y);
     c.onEnd(hideSadin);
     c.say(L('🧺 פרסו סדין של בוץ ביניכם לבין העם', '🧺 A linen sheet is spread between you and the people'), 'note');
-    const pool = first ? c.spot(at.x, at.y, at.z, [4, 3, 4]) : c.spot(poolAt.x, poolAt.y, poolAt.z, [6, 1.6, 6]);
+    const pool = first ? c.spot(at.x + 3, at.y - 2, at.z, [4, 3, 4]) : c.spot(poolAt.x, poolAt.y, poolAt.z, [6, 1.6, 6]);
     await c.press(pool, L('לפשוט ולטבול', 'Undress and immerse'), L(`טבילה ${n} מתוך 5: לחצו E כדי לפשוט את ${from === 'gold' ? 'בגדי הזהב' : from === 'white' ? 'בגדי הלבן' : 'בגדי החול'} ולטבול`, `Immersion ${n} of 5: press E to take off the ${from === 'gold' ? 'golden' : from === 'white' ? 'white' : 'ordinary'} clothes and immerse`), { where: at, range: 8, look: first ? undefined : poolAt });
     c.chime(0.25, 'splash');
     await changeGarments(c, from, to, to === 'gold'

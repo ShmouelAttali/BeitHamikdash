@@ -54,6 +54,9 @@ const SHADOW_JUMP = 4;
 /** Face size of the environment map. */
 const ENV_SIZE = 256;
 
+/** How much is seen from top to bottom, in degrees (more on an upright phone: resize()). */
+const FOV = 70;
+
 /**
  * Renderer, camera, sky, sun and image-based lighting.
  * Axes: +X = east, -Z = north, +Y = up. 1 unit = 1 amah.
@@ -86,7 +89,7 @@ export class Stage {
     container.appendChild(this.renderer.domElement);
 
     this.quality = settingsFor(tier);
-    this.camera = new PerspectiveCamera(70, 1, 0.1, this.quality.viewDistance);
+    this.camera = new PerspectiveCamera(FOV, 1, 0.1, this.quality.viewDistance);
 
     this.sky = new Sky();
     this.sky.scale.setScalar(20000);
@@ -272,6 +275,8 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.quality.maxPixelRatio) * this.resolutionScale);
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
+    // a screen taller than wide (a phone held upright) sees very little to the sides: open the view
+    this.camera.fov = FOV * (1 + 0.36 * Math.max(0, 1 - Math.max(0.5, w / h)));
     this.camera.updateProjectionMatrix();
   }
 

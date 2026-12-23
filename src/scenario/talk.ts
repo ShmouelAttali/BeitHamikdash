@@ -18,6 +18,8 @@ export interface Line {
   icon?: string;
   /** As it is read aloud, if not as written (the Name is written ה׳ and read "השם"). */
   say?: Label;
+  /** The same words as on the step card: on a phone they are only heard (src/ui/phone.css). */
+  echo?: boolean;
 }
 
 export interface Answer<T extends string = string> {
@@ -89,6 +91,7 @@ export class Talk {
     const t = (l: Label) => l[lang()];
     const text = t(line.text);
     this.el.classList.toggle('ask', answers.length > 0);
+    this.el.classList.toggle('echo', !!line.echo);
     this.el.innerHTML = `
       <div class="who">${line.icon ?? '🗣️'} ${t(line.who)}</div>
       <div class="text">${text}</div>

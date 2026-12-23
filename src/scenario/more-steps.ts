@@ -962,10 +962,12 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   const mp = w2s(k.w.points['beit-hamoked'], Lo);
   const moked = S(mp.x, mp.z, 0);
   const mikvehRoom = find('item:moked-mikveh');
+  const mikvehEdge = find('anchor:mikveh-edge')?.getWorldPosition(new Vector3());
   const mikveh = mikvehRoom ? (() => {
     const b = new Box3().setFromObject(mikvehRoom);
     return S((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, 0);
   })() : moked;
+  const toImmerse: Spot = mikvehEdge ? { ...S(mikvehEdge.x, mikvehEdge.z, -90, mikvehEdge.y), pitch: -0.6 } : mikveh;
   const eatSpot = S(P.between.x + 1.5, Lo.C + 16.2, 90, y0); // the outgoing mishmar's side, the south, just south of the Kiyor
   const shareBread = new Group();
   const sb1 = loaves(4);
@@ -1070,9 +1072,9 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
           text: L('"קומו, קומו! מי שרוצה לתרום את המזבח, ישכים ויטבול לפני שהממונה בא!"', '"Get up, get up! Whoever wants to clear the Mizbeach, rise and immerse before the memuneh comes!"'),
         });
         waker.raiseHand(false);
-        await c.go(mikveh, L('רדו אל המקווה, בפינה הצפונית-מערבית של בית המוקד', 'Go down to the mikveh, in the north-west corner of Beit HaMoked'), 3.5);
-        const s = c.spot(mikveh.x, mikveh.y, mikveh.z, [4, 3, 4]);
-        await c.press(s, L('לטבול', 'Immerse'), L('לחצו E כדי לטבול במקווה', 'Press E to immerse in the mikveh'), { where: mikveh, range: 7 });
+        await c.go(toImmerse, L('רדו אל המקווה, בפינה הצפונית-מערבית של בית המוקד', 'Go down to the mikveh, in the north-west corner of Beit HaMoked'), 3.5);
+        const s = c.spot(toImmerse.x + (mikvehEdge ? 3 : 0), toImmerse.y - (mikvehEdge ? 2 : 0), toImmerse.z, [4, 3, 4]); // the water, before you
+        await c.press(s, L('לטבול', 'Immerse'), L('לחצו E כדי לטבול במקווה', 'Press E to immerse in the mikveh'), { where: toImmerse, range: 7 });
         c.chime(0.2, 'splash');
         c.say(L('💧 טבלתם, התלבשתם בבגדי הכהונה והתחממתם ליד המדורה. עכשיו לפייס!', '💧 You immersed, put on the priestly garments and warmed up by the fire. Now to the payis!'), 'done');
         await c.sleep(1800);
@@ -1136,7 +1138,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   built.push(...korbanot, ...life2);
 
   // ---------- Yom Kippur (yom-kippur.ts) ----------
-  const yk = yomKippur({ k, step, onFire, twoThatAreFour, holdMizrak, innerKarnot, karnot, parochetAt, westPool, mikveh });
+  const yk = yomKippur({ k, step, onFire, twoThatAreFour, holdMizrak, innerKarnot, karnot, parochetAt, westPool, mikveh: toImmerse });
   // ---------- erev Pesach (pesach.ts) ----------
   const ps = pesach({ k, step });
 

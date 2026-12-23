@@ -29,6 +29,8 @@ export interface Spot {
   y: number;
   /** Facing when "take me there" puts you here, degrees (0 = north, 90 = west). */
   yaw?: number;
+  /** And how far up or down to look, in radians (else straight ahead, or at the thing to use). */
+  pitch?: number;
 }
 
 export interface Sub {
@@ -269,7 +271,8 @@ export class ScenarioRunner {
       yaw = (Math.atan2(-(look.x - x), -(look.z - z)) * 180) / Math.PI;
     }
     this.player.setPose(x, z, yaw, s.y + 0.5);
-    if (look) {
+    if (s.pitch !== undefined) (this.player as unknown as { pitch: number }).pitch = s.pitch;
+    else if (look) {
       // and look up or down at it
       const eyeY = this.player.position.y + EYE_HEIGHT;
       (this.player as unknown as { pitch: number }).pitch = Math.max(-0.75, Math.min(0.3, Math.atan2(look.y - eyeY, Math.max(0.5, Math.hypot(look.x - x, look.z - z)))));

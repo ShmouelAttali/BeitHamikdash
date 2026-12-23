@@ -41,6 +41,7 @@ import { buildIntroCrowd } from './ui/intro-crowd';
 import { addPauseMenu, setFrozen } from './ui/pause-menu';
 import { lang } from './ui/i18n';
 import './ui/theme.css'; // the game's look, over all the other styles
+import './ui/phone.css'; // small touch screens, over that
 
 const container = document.getElementById('app')!;
 const probe = document.createElement('canvas').getContext('webgl2');
