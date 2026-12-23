@@ -514,9 +514,10 @@ export function buildVessels(L: Layout): Vessels {
     // the golden vine above the entrance, trained on gold poles (Middot 3:8; see vine.ts)
     g.add(buildGoldVine({ wallX: wallFace + 0.2, floor: fl0, c: L.C, gold: GOLD }));
     // the doors of the Heichal: four leaves, two outside and two inside. The outer ones open into
-    // the doorway to cover the thickness of the wall, the inner ones open into the house to cover
-    // the backs of the doors (Rambam, Beit HaBechirah 4:7; Middot 4:1). They start open; the
-    // engine swings all four together (pair 'heichal').
+    // the doorway to cover the thickness of the wall. The inner ones open into the house to cover
+    // what is behind the doors (Rambam, Beit HaBechirah 4:7; Middot 4:1): they fold back flat on the
+    // wall either side of the doorway, which was the one part of the house not overlaid with gold.
+    // They start open; the engine swings all four together (pair 'heichal').
     // The field behind the raised panels is a deeper, duller gold, so the panels stand out from it
     // whatever the light. ASSUMPTION: the panels and the two finishes.
     const doorField = gold();
@@ -549,6 +550,8 @@ export function buildVessels(L: Layout): Vessels {
         frame.position.set(x, fl0 + H2 / 2, L.C);
         leaf.position.set(s * (W2 / 2), 0, 0);
         leaf.userData.fx = { type: 'door', hinge: s < 0 ? 'left' : 'right', angle: -90, pair: 'heichal', gate: true, open: true };
+        // (the pin at the face of the wall, so the leaf comes to rest just clear of its gold lining)
+        if (where === 'inner') Object.assign(leaf.userData.fx, { angle: -180, pin: { in: 0.08, out: 0.34 } });
         leaf.userData.surface = 'metal';
         frame.add(leaf);
         g.add(frame);

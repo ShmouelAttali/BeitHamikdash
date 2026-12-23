@@ -3,6 +3,12 @@ import { Box3, Object3D, Quaternion, Vector3 } from 'three';
 export interface DoorOptions {
   /** Which vertical edge of the door (in its own space) is the hinge. */
   hinge?: 'left' | 'right';
+  /**
+   * Where the hinge pin stands, if not on the edge itself: how far in from the edge, and how far
+   * out of the leaf's middle toward its +Z side. A leaf that folds back flat against the wall
+   * (180°) needs its pin at the face of the wall.
+   */
+  pin?: { in: number; out: number };
   /** Opening angle in degrees; positive swings toward the door's +Z side. */
   angle?: number;
   /** Seconds to open fully. The great gates of the Azarah were slow and heavy. */
@@ -54,8 +60,9 @@ export class HingedDoor {
       const m = c.matrixWorld.clone().premultiply(leaf.matrixWorld.clone().invert());
       _box.union(g.boundingBox!.clone().applyMatrix4(m));
     });
-    const hingeX = (o.hinge ?? 'left') === 'left' ? _box.min.x : _box.max.x;
-    const hingeLocal = _v.set(hingeX, 0, (_box.min.z + _box.max.z) / 2);
+    const pin = o.pin ?? { in: 0, out: 0 };
+    const hingeX = (o.hinge ?? 'left') === 'left' ? _box.min.x + pin.in : _box.max.x - pin.in;
+    const hingeLocal = _v.set(hingeX, 0, (_box.min.z + _box.max.z) / 2 + pin.out);
     const hingeInParent = leaf.localToWorld(hingeLocal.clone());
     parent.worldToLocal(hingeInParent);
 

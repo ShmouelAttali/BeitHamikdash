@@ -49,7 +49,8 @@ obj.userData.fx = { type: 'music' };
 ```
 
 A door leaf must be its own mesh (or group). It swings on its left or right
-edge; leaves with the same `pair` open together; the player opens and closes
+edge (`pin` moves the hinge off the edge, for a leaf that folds back 180° onto
+the wall); leaves with the same `pair` open together; the player opens and closes
 it by looking at it and pressing E. Big gates get the heavy gate sound (the
 Great Gate was heard as far as Yericho, Tamid 3:8).
 
