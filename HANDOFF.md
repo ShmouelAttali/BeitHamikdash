@@ -53,7 +53,7 @@ src/
   scenario/        ארבעת התרחישים (ראו סעיף 4)
   ui/              תפריטים, כרטיסי מידע, מפה, תפריט השהיה, פתיחה, אודות
 public/
-  models/          מודלים (glb) מ-Meshy; המנורה הכלים שביד ובגדי הזהב נבנו ב-Blender (scripts/menorah.py, tools.py, bigdei_kehuna.py)
+  models/          מודלים (glb) מ-Meshy; המנורה, הכלים שביד, בגדי הזהב ולחם הפנים נבנו ב-Blender (scripts/menorah.py, tools.py, bigdei_kehuna.py, lechem.py)
   voice/he, en/    קובצי ההקראה המוקלטים מראש (mp3)
   shir/, music/, sounds/, textures/
 scripts/           כלים שמייצרים נכסים (הקראה, ציטוטים, תהלים, Meshy, טקסטורות)
