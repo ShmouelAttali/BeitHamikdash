@@ -63,7 +63,7 @@ All sounds are generated in code for now (no downloads), and each can be
 replaced by a recording with `life.audio.loadSample(name, url)` (`fire`,
 `gate`, `door`, `chime`).
 
-- Ambience: songbirds, doves, a rare light gust of wind, and people talking and saying Tehillim
+- Ambience: songbirds, doves (no wind), and people talking and saying Tehillim
   (`public/sounds/talk.m4a` and `prayer.m4a`, made by `scripts/build_background_voices.py`). How much of
   each is heard depends on the place, the time of day and a full court (`src/world/murmur.ts`); they hush
   while a line is read aloud or the Levi'im sing.

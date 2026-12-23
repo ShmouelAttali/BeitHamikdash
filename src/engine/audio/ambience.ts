@@ -1,53 +1,47 @@
 import type { AudioEngine } from './engine';
-import { noise } from './synth';
 
-/** How much is heard of people talking and of people praying, 0..1 each, and of the wind. */
+/** How much is heard of people talking and of people praying, 0..1 each. */
 export interface Murmur {
   talk: number;
   prayer: number;
-  wind: number;
 }
 
 /** The loops of scripts/build_background_voices.py: LOOP seconds, with PAD of the other end round them. */
 const LOOP = 48;
 const PAD = 0.5;
-const VOICES = { talk: 0.15, prayer: 0.15 } as const; // the level at 1
+const VOICES = { talk: 0.12, prayer: 0.12 } as const; // the level at 1
 
 /**
  * The background sound of Har HaBayit: birds and doves, people talking and people saying
- * Tehillim (recorded, so many over each other that no sentence stands out), and now and
- * then a breath of wind, with quiet between.
+ * Tehillim (recorded, several over each other). No wind: any steady noise under the
+ * voices soon becomes tiring.
  */
 export class Ambience {
   private gains: Record<keyof typeof VOICES, GainNode>;
   /** Everybody together: goes down while a line is read aloud or the Levi'im sing. */
   private people: GainNode;
-  private windGain: GainNode;
   private birdsGain: GainNode;
   private timers: number[] = [];
   private running = false;
-  private now: Murmur = { talk: 0, prayer: 0, wind: 1 };
+  private now: Murmur = { talk: 0, prayer: 0 };
 
   constructor(private audio: AudioEngine) {
     const c = audio.ctx;
-    this.windGain = c.createGain();
     this.birdsGain = c.createGain();
     this.people = c.createGain();
     this.gains = { talk: c.createGain(), prayer: c.createGain() };
-    this.windGain.gain.value = 0;
     this.birdsGain.gain.value = 0.5;
     for (const g of Object.values(this.gains)) {
       g.gain.value = 0;
       g.connect(this.people);
     }
-    for (const g of [this.windGain, this.people, this.birdsGain]) g.connect(audio.ambient);
+    for (const g of [this.people, this.birdsGain]) g.connect(audio.ambient);
   }
 
   start(): void {
     if (this.running) return;
     this.running = true;
     this.audio.whenReady(() => {
-      this.startWind();
       void this.startVoices('talk');
       void this.startVoices('prayer');
       this.scheduleBirds();
@@ -72,29 +66,6 @@ export class Ambience {
 
   setBirds(level: number): void {
     this.birdsGain.gain.setTargetAtTime(level * 0.5, this.audio.ctx.currentTime, 1);
-  }
-
-  /** Mostly still; a light gust every quarter of a minute or more. */
-  private startWind(): void {
-    const c = this.audio.ctx;
-    const src = c.createBufferSource();
-    src.buffer = noise(c, 12, 'pink', 21);
-    src.loop = true;
-    const lp = c.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 400;
-    lp.Q.value = 0.6;
-    src.connect(lp).connect(this.windGain);
-    src.start();
-    const gust = () => {
-      const t = c.currentTime;
-      const long = 2 + Math.random() * 3;
-      lp.frequency.setTargetAtTime(300 + Math.random() * 350, t, 1.5);
-      this.windGain.gain.setTargetAtTime((0.025 + Math.random() * 0.03) * this.now.wind, t, 1.5);
-      this.windGain.gain.setTargetAtTime(0, t + long, 2);
-      this.timers.push(window.setTimeout(gust, (long + 15 + Math.random() * 25) * 1000));
-    };
-    this.timers.push(window.setTimeout(gust, 8000));
   }
 
   /** One of the recorded loops. If it doesn't load, there are simply no voices. */

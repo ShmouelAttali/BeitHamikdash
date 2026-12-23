@@ -6,13 +6,13 @@ The voices in the background (public/sounds/): people talking, and people saying
     prayer.m4a   men saying pesukim of Tehillim (those of the Shir shel Yom and the others in psalms-data.ts),
                  each one by himself and at his own pace
 
-Many voices over each other, so that no single sentence can be followed. Both play as loops
+Several voices over each other, so that no single sentence stands out. Both play as loops
 (src/engine/audio/ambience.ts): PAD seconds of the loop's other end are kept before and after
 it, so the loop points sit inside the file and the AAC padding is never heard.
 ASSUMPTION: men's voices only. No recording of a real person; the voices are the same BlueTTS
 ones as the Hebrew narration, never those of Elazar (ariel) or the source quotes (adam).
 
-    BLUE_BUNDLE=<BlueV3 folder> python scripts/build_background_voices.py [--wav DIR]
+    BLUE_BUNDLE=<BlueV3 folder> python scripts/build_background_voices.py [--wav DIR] [--clips FILE]
 
 Needs what scripts/build_voice_he.py needs, and renikud-plus (its model is in the bundle).
 """
@@ -20,9 +20,11 @@ import argparse
 import inspect
 import json
 import os
+import pickle
 import random
 import re
 import subprocess
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -113,16 +115,14 @@ def mix(clips, sr, people, gap, cut, seed):
         line = lp(line, sr, cut * (0.6 + 0.6 * far)) * far
         bed[0] += line * np.sqrt((1 - pan) / 2)
         bed[1] += line * np.sqrt((1 + pan) / 2)
-    # the echo of the stone courts, round the loop
-    q = np.random.default_rng(seed)
-    for c in (0, 1):
-        ir = q.standard_normal(int(1.3 * sr)) * np.exp(-np.arange(int(1.3 * sr)) / sr / 0.28)
-        ir[: int(0.02 * sr)] = 0
-        ir /= np.sqrt((ir ** 2).sum())
-        ir = np.pad(ir, (0, n - len(ir)))
-        wet = np.fft.irfft(np.fft.rfft(bed[c]) * np.fft.rfft(ir), n)
-        bed[c] = bed[c] * 0.75 + lp(wet, sr, 1500) * 0.65
-    bed = np.fft.irfft(np.fft.rfft(bed) * (np.fft.rfftfreq(n, 1 / sr) > 90), n)
+    # the walls of the court: a few soft echoes. (Not a dense tail: that, and voices too dull or too
+    # many, melt together into a steady hush that sounds like wind.)
+    dry = bed.copy()
+    for d, g in ((0.061, 0.22), (0.113, 0.16), (0.187, 0.1)):
+        for c in (0, 1):
+            bed[c] += lp(np.roll(dry[1 - c], int(d * sr)), sr, 1800) * g
+    f = np.fft.rfftfreq(n, 1 / sr)
+    bed = np.fft.irfft(np.fft.rfft(bed) * (f ** 4 / (f ** 4 + 190 ** 4)), n)  # no rumble
     bed *= 0.1 / np.sqrt((bed ** 2).mean())  # one loudness for both (-20 dBFS)
     # soft limit: the odd louder word
     return np.tanh(bed / 0.6) * 0.6
@@ -141,34 +141,44 @@ def save(name, bed, sr, wav):
         print(path, path.stat().st_size // 1024, 'KB')
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--wav', type=Path)
-    a = ap.parse_args()
+def record(voice):
+    """All the sentences of one voice (in a process of its own)."""
     from blue_onnx import load_text_to_speech, load_voice_style
     b = Path(os.environ['BLUE_BUNDLE'])
     tts, ph = load_text_to_speech(str(b / 'onnx')), g2p()
     sr = tts.sample_rate
-    styles = {v: load_voice_style([str(b / 'voices' / f'{v}.json')]) for v in VOICES}
+    style = load_voice_style([str(b / 'voices' / f'{voice}.json')])
 
-    def say(t, v, seed, speed):
-        np.random.seed(seed)
-        w, _ = tts(ph(t), lang='he', style=styles[v], total_step=8, speed=speed, text_is_phonemes=True, silence_duration=0.2)
+    def say(t, speed):
+        np.random.seed(1)
+        w, _ = tts(ph(t), lang='he', style=style, total_step=8, speed=speed, text_is_phonemes=True, silence_duration=0.2)
         w = np.asarray(w, dtype=np.float64).reshape(-1)
         loud = np.where(abs(w) > 0.01 * abs(w).max())[0]
         w = w[loud[0]:loud[-1] + int(0.05 * sr)]
         return w * 0.1 / np.sqrt((w[abs(w) > 0.01] ** 2).mean())
 
-    vs = verses()
-    print(len(vs), 'verses, e.g.', vs[0].encode('unicode_escape')[:60])
-    r = random.Random(4)
-    talk, prayer = {}, {}
-    for i, v in enumerate(VOICES):
-        talk[v] = [say(t, v, 1, 1.05) for t in r.sample(TALK, 10)]
-        prayer[v] = [say(t, v, 1, 0.92) for t in r.sample(vs, 10)]
-        print(v, flush=True)
-    save('talk', mix(talk, sr, 14, (0.6, 3.5), 2600, 3), sr, a.wav)
-    save('prayer', mix(prayer, sr, 13, (0.4, 1.4), 1900, 8), sr, a.wav)
+    r = random.Random(VOICES.index(voice))
+    return sr, [say(t, 1.05) for t in r.sample(TALK, 10)], [say(t, 0.92) for t in r.sample(verses(), 10)]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--wav', type=Path)
+    ap.add_argument('--clips', type=Path, help='keep the recorded sentences in this file, and mix from it next time')
+    a = ap.parse_args()
+    if a.clips and a.clips.exists():
+        got = pickle.loads(a.clips.read_bytes())
+    else:
+        os.environ.setdefault('ORT_NUM_THREADS', '2')
+        with ProcessPoolExecutor(len(VOICES)) as ex:
+            got = list(ex.map(record, VOICES))
+        if a.clips:
+            a.clips.write_bytes(pickle.dumps(got))
+    sr = got[0][0]
+    talk = {v: g[1] for v, g in zip(VOICES, got)}
+    prayer = {v: g[2] for v, g in zip(VOICES, got)}
+    save('talk', mix(talk, sr, 6, (0.8, 4), 6000, 3), sr, a.wav)
+    save('prayer', mix(prayer, sr, 5, (0.8, 3), 4500, 8), sr, a.wav)
 
 
 if __name__ == '__main__':
