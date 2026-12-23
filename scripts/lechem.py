@@ -3,7 +3,8 @@
   blender -b --factory-startup --python scripts/lechem.py -- OUT_DIR
   node scripts/pack-metal.mjs OUT_DIR/lechem-raw.glb public/models/lechem.glb
 
-1 unit = 1 amah. A thick sheet of dough with two sides folded up, soft at every edge, baked to a
+1 unit = 1 amah. A thick sheet of dough, 10 x 5 tefachim, its two ends (2 tefachim each) folded up,
+with a space between them (Rambam, Temidin uMusafin 5:9): 6 x 5 when folded. Soft at every edge, baked to a
 golden crust: browner on the rims and the high places, paler in the folds, with dark blisters (it is
 matzah, baked quickly on a hot wall) and a little flour. modelBox() gives it its exact measurements.
 """
@@ -13,10 +14,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from metalwork import make, new_scene, material
 
 OUT = sys.argv[sys.argv.index('--') + 1]
-W, H, L = 5 / 6, 7 / 24, 10 / 6
+W, H, L = 1, 7 / 24, 5 / 6     # between the folded ends, the height, the loaf's width
 T = .042                      # half the thickness of the dough
 R = .105                      # the fold's radius, at the middle of the dough
-SIZE, NU, NV = 1024, 60, 16   # texture; the mesh round the section and along the loaf
+SIZE, SV, NU, NV = 1024, 512, 60, 9   # texture; the mesh round the section and along the loaf
 END, ROUND = .11, .055        # an end's share of the texture along the loaf, and how deep its rounding is
 VL = L - 2 * ROUND + 2 * END  # the texture's length along the loaf: over the ends too, so it does not stretch there
 rng = np.random.default_rng(5)
@@ -32,7 +33,8 @@ def noise(u, v, nu, nv):
     b = g[j + 1, i % nu] * (1 - fx) + g[j + 1, (i + 1) % nu] * fx
     return a * (1 - fy) + b * fy
 def fbm(u, v, n, octaves):
-    return sum(noise(u, v, int(n * 1.6 * 2 ** o), n * 2 ** o) * .5 ** o for o in range(octaves)) / sum(.5 ** o for o in range(octaves))
+    """Noise of several sizes, the largest with n cells to an amah both ways."""
+    return sum(noise(u, v, max(2, round(n * PERI * 2 ** o)), max(2, round(n * VL * 2 ** o))) * .5 ** o for o in range(octaves)) / sum(.5 ** o for o in range(octaves))
 step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
 # ---------- the section: the middle line of the dough (a U), then its outline ----------
@@ -70,42 +72,42 @@ def surface(u, v):
     k = np.minimum(q, L / 2 - ROUND) + ROUND * np.sin(turn)
     z = .5 + np.sign(v - .5) * k / L
     round_ = np.cos(turn)
-    rng = np.random.default_rng(g_thick); puff = fbm(u, v, 4, 2) - .5
-    rng = np.random.default_rng(g_rim); wave = noise(u * 0 + .1 + .5 * (s > LEN / 2), v, 4, 9) - .5
+    rng = np.random.default_rng(g_thick); puff = fbm(u, v, 2.3, 2) - .5
+    rng = np.random.default_rng(g_rim); wave = noise(u * 0 + .1 + .5 * (s > LEN / 2), v, 4, 5) - .5
     rng = np.random.default_rng(g_end); ends = noise(s / LEN * .8, (z > .5) * 1.0, 9, 1) - .5
     rng = keep
     up = step(LEN * .5 - .22, LEN * .5, np.abs(s - LEN / 2))
     t = T * (1 + .5 * puff) * round_
     x, y = c[..., 0] + d[..., 0] * t, c[..., 1] + d[..., 1] * t
     y = y + up * wave * .05 + (1 - up) * .012 * (1 + np.cos(np.pi * np.clip(c[..., 0] / wx, -1, 1))) * ins * round_
-    return np.stack([x, (z - .5) * L + np.sign(z - .5) * ends * .07 * step(L * .28, L / 2, k), y], -1)
+    return np.stack([x, (z - .5) * L + np.sign(z - .5) * ends * .045 * step(L * .28, L / 2, k), y], -1)
 
 # ---------- the relief and the colour, straight on the texture ----------
-u, v = np.meshgrid((np.arange(SIZE) + .5) / SIZE, (np.arange(SIZE) + .5) / SIZE)
+u, v = np.meshgrid((np.arange(SIZE) + .5) / SIZE, (np.arange(SV) + .5) / SV)
 _, _, s, ins = section(u)
 rim = step(LEN * .5 - .07, LEN * .5, np.abs(s - LEN / 2))
 end = step(VL / 2 - .2, VL / 2 - .06, np.abs(v - .5) * VL)
 fold = np.exp(-((np.abs(s - LEN / 2) - (wx - R + R * np.pi / 4)) / .06) ** 2)
-big, middle, fine, grain = fbm(u, v, 5, 3), fbm(u, v, 14, 3), fbm(u, v, 55, 3), rng.random((SIZE, SIZE))
+big, middle, fine, grain = fbm(u, v, 2.8, 3), fbm(u, v, 8, 3), fbm(u, v, 31, 3), rng.random((SV, SIZE))
 
 def blisters(count, lo, hi):
     """Bubbles in the crust: (height 0..1, how scorched 0..1)."""
-    h, burn = np.zeros((SIZE, SIZE)), np.zeros((SIZE, SIZE))
+    h, burn = np.zeros((SV, SIZE)), np.zeros((SV, SIZE))
     for _ in range(count):
         cu, cv, r = rng.random(), rng.random(), lo + (hi - lo) * rng.random() ** 2.2
         a, sq, dark = rng.random() * np.pi, rng.uniform(.65, 1), rng.random() ** 1.3
-        ku, kv = int(r / PERI * SIZE * 1.7) + 2, int(r / VL * SIZE * 1.7) + 2
+        ku, kv = int(r / PERI * SIZE * 1.7) + 2, int(r / VL * SV * 1.7) + 2
         iu, iv = np.arange(-ku, ku + 1), np.arange(-kv, kv + 1)
-        ci, cj = int(cu * SIZE), int(cv * SIZE)
-        iv = iv[(iv + cj >= 0) & (iv + cj < SIZE)]
-        X, Y = np.meshgrid(iu / SIZE * PERI, iv / SIZE * VL)
+        ci, cj = int(cu * SIZE), int(cv * SV)
+        iv = iv[(iv + cj >= 0) & (iv + cj < SV)]
+        X, Y = np.meshgrid(iu / SIZE * PERI, iv / SV * VL)
         at = np.ix_(iv + cj, (iu + ci) % SIZE)
         q = np.hypot(X * np.cos(a) + Y * np.sin(a), (Y * np.cos(a) - X * np.sin(a)) / sq) / r + (middle[at] - .5) * .9
         h[at] = np.maximum(h[at], np.clip(1 - q * q, 0, 1) ** 1.3 * min(1, r / hi + .25))
         burn[at] = np.maximum(burn[at], step(1.0, .15, q) * dark)
     return h, burn
-h1, b1 = blisters(150, .012, .05)
-h2, b2 = blisters(900, .004, .013)
+h1, b1 = blisters(85, .012, .05)
+h2, b2 = blisters(500, .004, .013)
 
 relief = .010 * h1 + .0035 * h2 + .012 * (middle - .5) + .0045 * (fine - .5) + .0006 * grain
 bake = np.clip(.40 + .55 * (big - .5) + .5 * (middle - .5) + .4 * (fine - .5) + .26 * rim + .10 * end - .20 * fold * ins + .14 * h1, 0, 1)
@@ -114,12 +116,12 @@ crust = np.array([(246, 216, 150), (239, 194, 114), (226, 166, 82), (202, 132, 5
 col = np.stack([np.interp(bake, stops, crust[:, k]) for k in range(3)], -1)
 scorch = np.clip(.7 * b1 * step(.5, .75, middle + .35 * b1) + .5 * b2, 0, .7)[..., None]
 col = col * (1 - scorch) + np.array([112, 64, 30]) * scorch
-flour = (step(.52, .8, fbm(u, v, 7, 4)) * step(.4, .7, fine) * .15)[..., None]
+flour = (step(.52, .8, fbm(u, v, 4, 4)) * step(.4, .7, fine) * .15)[..., None]
 col = col * (1 - flour) + np.array([247, 236, 212]) * flour
 col *= (1 + .16 * (fine - .5) + .07 * (grain - .5))[..., None]
 
 du = (np.roll(relief, -1, 1) - np.roll(relief, 1, 1)) / (2 * PERI / SIZE)
-dv = np.gradient(relief, VL / SIZE, axis=0)
+dv = np.gradient(relief, VL / SV, axis=0)
 nor = np.stack([-du, -dv, np.ones_like(du)], -1)
 nor = nor / np.linalg.norm(nor, axis=-1, keepdims=True) * .5 + .5
 rough = np.clip(.86 - .16 * bake + .1 * flour[..., 0], 0, 1)
@@ -145,9 +147,9 @@ F = np.stack([i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j], 1
 UV = np.stack([U, V], -1).reshape(-1, 2)[F]
 
 def image(kind, rgb, srgb):
-    img = bpy.data.images.new(f'lechem-{kind}', SIZE, SIZE, alpha=False)
+    img = bpy.data.images.new(f'lechem-{kind}', SIZE, SV, alpha=False)
     if not srgb: img.colorspace_settings.name = 'Non-Color'
-    img.pixels.foreach_set(np.dstack([np.clip(rgb, 0, 1), np.ones((SIZE, SIZE))]).astype(np.float32).ravel())
+    img.pixels.foreach_set(np.dstack([np.clip(rgb, 0, 1), np.ones((SV, SIZE))]).astype(np.float32).ravel())
     img.filepath_raw = os.path.join(OUT, f'lechem-{kind}.png'); img.file_format = 'PNG'; img.save()
     return img
 m, b = material('lechem', (1, 1, 1), .8, 0)

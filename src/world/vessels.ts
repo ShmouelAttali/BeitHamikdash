@@ -707,8 +707,8 @@ export function buildVessels(L: Layout): Vessels {
       }
       g.add(joined(parts, GOLD));
     }
-    // two stacks of six loaves; the long side runs across the table's width. The first loaf lies
-    // on the table; three gold half-tubes (kanim) under each loaf above it, two under the top
+    // two stacks of six loaves; the length runs across the table's width, its two ends folded up
+    // (Rambam, Temidin uMusafin 5:9). The first loaf lies on the table; three gold half-tubes (kanim) under each loaf above it, two under the top
     // one, 14 to a stack; their ends rest in two forked gold posts (senifin) for each stack
     // (Rambam, Beit HaBechirah 3:13–15).
     const bread = new MeshStandardMaterial({ color: 0xc98a4b, roughness: 0.85 });

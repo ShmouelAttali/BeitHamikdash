@@ -119,15 +119,15 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   const step = (id: string) => (k.steps.find((s) => s.id === id) ?? built.find((s) => s.id === id))!;
 
   // ---------- props ----------
-  /** A pile of the Lechem HaPanim: each loaf a thick sheet with folded-up sides (Menachot 11:4); `plain`: other bread, as flat slabs. */
+  /** A pile of the Lechem HaPanim: each loaf a thick sheet with its two ends folded up (Rambam, Temidin uMusafin 5:9); `plain`: other bread, as flat slabs. */
   const loafMat = new MeshStandardMaterial({ color: 0xc89a5c, roughness: 0.85 });
   const loaves = (n = 6, plain = false) => {
     const g = new Group();
     for (let i = 0; i < n; i++) {
-      const m = plain ? null : modelBox('lechem', 0.32, 0.098, 0.55);
+      const m = plain ? null : modelBox('lechem', 0.36, 0.126, 0.43);
       const b = m ?? new Mesh(new BoxGeometry(0.55, 0.09, 0.32), loafMat);
       if (m) m.rotation.y = i % 2 ? -Math.PI / 2 : Math.PI / 2;
-      b.position.y = i * 0.1 - (m ? 0.045 : 0);
+      b.position.y = m ? i * 0.13 - 0.02 : i * 0.1;
       b.castShadow = true;
       g.add(b);
     }
