@@ -5,12 +5,19 @@ The Hebrew recordings (public/voice/he): BlueTTS on this computer, one voice per
 scripts/voice-he.json holds every line, by its key (voiceKey in src/scenario/voice.ts):
   n         its number on the review page
   text      the words as the game shows them (a changed line gets a new key, so a new entry)
-  voice     who says it: ariel = Elazar and the guide, jonathan / michael / ethan / daniel = the
-            other people, adam = the source quotes, slower
-  reviewed  the day the user listened to this recording and approved it; null = not heard yet
+  voice     who says it: elazar = Elazar, the old Kohen who walks with you (scripts/voices/elazar.json,
+            made from ariel lowered), jonathan / michael / ethan / daniel = the other people, the
+            same with -old = the old ones among them (the same take, then lower, slower and with a
+            slight tremor), ariel = Yehudah, who walks with you on erev Pesach, adam = the source
+            quotes, slower
+  reviewed  the day the user listened to this recording and approved it (an -old one: to this take,
+            before it was aged); null = not heard yet
   units     its sentences: `text` with full nikud and punctuation, `ipa` (ˈ before the stressed
             vowel; as many words as the text), `say` where the voice needs other phonemes than
             the correct ones, `seed` of the chosen take, `cut` [from, to] seconds taken out
+
+A line that two people say in turn (Elazar, and Yehudah on erev Pesach) has a second entry whose
+key ends in -yehudah, with its own voice and recording (Voice.speaker in voice.ts).
 
     python scripts/build_voice_he.py --list        # what is recorded, reviewed, missing
     python scripts/build_voice_he.py               # record the lines that have no mp3
@@ -37,6 +44,10 @@ BOOK = Path(__file__).with_name('voice-he.json')
 OUT = bv.OUT / 'he'
 REPORT = bv.ROOT / 'docs' / 'voice-review.md'
 QUOTES = 'adam'
+OWN = Path(__file__).with_name('voices')  # voices of our own, beside the bundle's
+SPEED = {QUOTES: .88, 'elazar': .86}
+OLD = '-old'
+AGED = 'rubberband=pitch=0.88:tempo=0.88:formant=shifted,vibrato=f=5.2:d=0.08,tremolo=f=5.2:d=0.12'
 
 
 def load() -> dict:
@@ -45,7 +56,7 @@ def load() -> dict:
 
 def check(book: dict) -> None:
     for k, l in book.items():
-        assert bv.key(l['text']) == k, (k, 'the text does not match its key')
+        assert bv.key(l['text']) == k.split('-')[0], (k, 'the text does not match its key')
         for u in l['units']:
             assert len(u['text'].split()) == len(u['ipa'].split()), (k, 'words in text and ipa differ', u['text'])
 
@@ -57,10 +68,12 @@ def engine():
 
     def say(u: dict, voice: str, seed: int):
         import numpy as np
+        voice = voice.removesuffix(OLD)  # aged when saved
         if voice not in styles:
-            styles[voice] = load_voice_style([str(b / 'voices' / f'{voice}.json')])
+            own = OWN / f'{voice}.json'
+            styles[voice] = load_voice_style([str(own if own.exists() else b / 'voices' / f'{voice}.json')])
         np.random.seed(seed)
-        w, _ = tts(u.get('say', u['ipa']), lang='he', style=styles[voice], total_step=10, speed=.88 if voice == QUOTES else 1.0,
+        w, _ = tts(u.get('say', u['ipa']), lang='he', style=styles[voice], total_step=10, speed=SPEED.get(voice, 1.0),
                    text_is_phonemes=True, silence_duration=.25)
         return finish(np.asarray(w).reshape(-1), tts.sample_rate, u.get('cut') if seed == u.get('seed') else None)
     return say, tts.sample_rate
@@ -80,14 +93,15 @@ def finish(w, sr: int, cut=None):
     return w
 
 
-def save(units: list, waves: list, sr: int, path: Path) -> None:
+def save(units: list, waves: list, sr: int, path: Path, voice: str) -> None:
     import numpy as np
     parts = []
     for i, w in enumerate(waves):
         if i:
             parts.append(np.zeros(int(sr * (.35 if units[i - 1]['text'][-1] in '.!?' else .2)), np.float32))
         parts.append(w)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-', '-b:a', '64k', str(path)],
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-',
+                    *(['-af', AGED] if voice.endswith(OLD) else []), '-b:a', '64k', str(path)],
                    input=np.concatenate(parts).astype('<f4').tobytes(), check=True)
 
 
@@ -121,6 +135,7 @@ def main() -> None:
     book = load()
     check(book)
     want = {bv.key(t): t for t in bv.lines()['he']}
+    want.update({k: want[k.split('-')[0]] for k in book if '-' in k and k.split('-')[0] in want})
     unknown = [k for k in [*a.only, *a.reviewed] if k not in book]
     if unknown:
         sys.exit(f'not in {BOOK.name}: {unknown}')
@@ -139,14 +154,14 @@ def main() -> None:
         for k in a.only:
             for i, u in enumerate(book[k]['units']):
                 for s in range(1, a.takes + 1):
-                    save([u], [say(u, book[k]['voice'], s)], sr, a.out / f'{k}-{i}-{s}.mp3')
+                    save([u], [say(u, book[k]['voice'], s)], sr, a.out / f'{k}-{i}-{s}.mp3', book[k]['voice'])
         return
     todo = list(dict.fromkeys([*missing, *a.only]))
     if todo:
         say, sr = engine()
         for k in todo:
             l = book[k]
-            save(l['units'], [say(u, l['voice'], u['seed']) for u in l['units']], sr, OUT / f'{k}.mp3')
+            save(l['units'], [say(u, l['voice'], u['seed']) for u in l['units']], sr, OUT / f'{k}.mp3', l['voice'])
             l['reviewed'] = None  # another recording: to be heard again
     for k in a.reviewed:
         book[k]['reviewed'] = datetime.date.today().isoformat()
