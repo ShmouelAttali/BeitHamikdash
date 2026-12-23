@@ -1112,8 +1112,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         };
         // (a way left open beside you, for the Kohen Gadol and the three who hold him)
         [4.6, 6.6, 8.6, 10.6].forEach((dz, i) => stand(0, dz, 60 + i));
-        for (let i = 1; i <= 9; i++) stand(0, -2.2 * i, 70 + i);
-        for (let i = 0; i < 8; i++) stand(1.5, -3.3 - 2.2 * i, 80 + i);
+        for (let i = 1; i <= 9; i++) stand(0, -0.7 - 2.2 * i, 70 + i);
+        for (let i = 0; i < 8; i++) stand(1.5, -4 - 2.2 * i, 80 + i);
         c.onEnd(() => brothers.forEach((k) => k.remove()));
         // the Kohen Gadol goes in to bow first, held by three, and comes out to stand with them (Tamid 7:1)
         let kgIn = !kgHere(c);
