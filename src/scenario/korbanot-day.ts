@@ -61,6 +61,8 @@ const PRAISE: [Label, Label] = [
   L('"הוֹדוּ לַה׳ כִּי טוֹב, כִּי לְעוֹלָם חַסְדּוֹ"', '"Give thanks to Hashem for He is good, for His kindness is forever"'),
   L('הוֹדוּ לַשֵּׁם כִּי טוֹב, כִּי לְעוֹלָם חַסְדּוֹ', 'Give thanks to Hashem for He is good, for His kindness is forever'),
 ];
+/** The same words from the nazir: the full stop gives them their own recording, in his voice. */
+const NAZIR_PRAISE: [Label, Label] = [PRAISE[0], L('הוֹדוּ לַשֵּׁם כִּי טוֹב, כִּי לְעוֹלָם חַסְדּוֹ.', 'Give thanks to Hashem for He is good, for His kindness is forever')];
 
 const OWNERS: Owner[] = [
   {
@@ -324,7 +326,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       if (!h.o.words || korban === 'k-bechor' || korban === 'k-maaser') return;
       // which words: his own on his main korban; on a nazir's olah the olah's, on shelamim praise
       const [text, say] =
-        korban === 'k-shelamim' && h.o.id !== 'shelamim' ? PRAISE
+        korban === 'k-shelamim' && h.o.id !== 'shelamim' ? NAZIR_PRAISE
         : korban === 'k-olah' && h.o.id !== 'olah' ? NAZIR_OLAH_VIDUI
         : [h.o.words, h.o.wordsSay ?? h.o.words];
       // in front of you, so you see it: the animal facing west, and he beside it, his hands
@@ -412,8 +414,14 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
         const ch = chosen as Here | 'memuneh' | null;
         if (ch === 'memuneh') {
           const left = here.length;
+          // a recording can't say a number that changes, so aloud it is left out
+          const waiting = left === 1
+            ? L('עוד אדם אחד מחכה עם קרבן. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלו.', 'One more person is waiting with a korban. Go on to the Tamid of Bein HaArbayim? Other Kohanim will offer it.')
+            : left
+              ? L('עוד אנשים מחכים עם קרבנות. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלהם.', 'More people are waiting with korbanot. Go on to the Tamid of Bein HaArbayim? Other Kohanim will offer theirs.')
+              : undefined;
           const a = await c.ask(
-            { who: L('הממונה', 'The memuneh'), by: memuneh?.p, icon: '🧔', text: left ? L(`עוד ${left} אנשים מחכים עם קרבנות. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלהם.`, `${left} more people are waiting with korbanot. Go on to the Tamid of Bein HaArbayim? Other Kohanim will offer theirs.`) : L('יפה מאוד! כל הקרבנות הוקרבו. הגיע הזמן לתמיד של בין הערביים.', 'Very good! All the korbanot are offered. It is time for the Tamid of Bein HaArbayim.') },
+            { who: L('הממונה', 'The memuneh'), by: memuneh?.p, icon: '🧔', say: waiting, text: left > 1 ? L(`עוד ${left} אנשים מחכים עם קרבנות. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלהם.`, `${left} more people are waiting with korbanot. Go on to the Tamid of Bein HaArbayim? Other Kohanim will offer theirs.`) : waiting ?? L('יפה מאוד! כל הקרבנות הוקרבו. הגיע הזמן לתמיד של בין הערביים.', 'Very good! All the korbanot are offered. It is time for the Tamid of Bein HaArbayim.') },
             [
               { id: 'go', label: L('לסדר בין הערביים', 'To Seder Bein HaArbayim') },
               { id: 'stay', label: L('עוד לא', 'Not yet') },

@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 245 of 389 lines.
-- **Not heard yet:** 144. These were only checked by transcribing them.
+- **Approved by ear:** 245 of 392 lines.
+- **Not heard yet:** 147. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -155,3 +155,6 @@ change gets a new key, so it counts as not heard again.
 | 387 | `a016e1cd0ca9e78d` | ethan | חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: נִשְׁבַּעְתִּי לַשֶּׁקֶר עַל פִּקָּדוֹן. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי |  |
 | 388 | `4e58822264ff50ea` | michael | חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: צִעַרְתִּי אֶת עַצְמִי מִן הַיַּיִן. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי |  |
 | 389 | `8483558e2f133ce2` | michael | חָטָאתִי, עָוִיתִי, פָּשַׁעְתִּי: לֹא קִיַּמְתִּי מִצְוַת עֲשֵׂה כָּרָאוּי. וְחָזַרְתִּי בִּתְשׁוּבָה לְפָנֶיךָ, וְזוֹ כַּפָּרָתִי. |  |
+| 390 | `26c88878297e3cf8` | michael | הוֹדוּ לַשֵּׁם כִּי טוֹב, כִּי לְעוֹלָם חַסְדּוֹ. |  |
+| 391 | `5e23ccd6314965be` | daniel | עוד אדם אחד מחכה עם קרבן. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלו. |  |
+| 392 | `6b38cd4592ca33b8` | daniel | עוד אנשים מחכים עם קרבנות. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלהם. |  |
