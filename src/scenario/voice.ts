@@ -91,8 +91,16 @@ export class Voice {
     return [...this.recorded.values()].some((s) => s.size > 0);
   }
 
-  private hasRecording(text: string, l: Lang): boolean {
-    return !!this.recorded.get(l)?.has(voiceKey(text));
+  /** Who walks with you now, when some lines have a second recording in his own voice (`<key>-<name>.mp3`). */
+  speaker: () => string | null = () => null;
+
+  /** The recording of `text`: the speaker's own one if there is one, else the usual one; null = none. */
+  private recording(text: string, l: Lang): string | null {
+    const have = this.recorded.get(l);
+    const key = voiceKey(text);
+    const who = this.speaker();
+    if (who && have?.has(`${key}-${who}`)) return `${key}-${who}`;
+    return have?.has(key) ? key : null;
   }
 
   get enabled(): boolean {
@@ -113,13 +121,14 @@ export class Voice {
 
   /** Play the recording of `text` (stopping whatever was playing). No recording: silence. */
   speak(text: string, l: Lang): void {
-    if (!this.on || !text || !this.hasRecording(text, l)) return;
+    const file = text && this.on ? this.recording(text, l) : null;
+    if (!file) return;
     if (!this.unlocked) {
       this.pending = { text, l };
       return;
     }
     this.stopAudio();
-    const a = new Audio(`${import.meta.env.BASE_URL}voice/${l}/${voiceKey(text)}.mp3`);
+    const a = new Audio(`${import.meta.env.BASE_URL}voice/${l}/${file}.mp3`);
     this.audio = a;
     const done = () => {
       if (this.audio !== a) return;
@@ -138,7 +147,7 @@ export class Voice {
    */
   level(text: string, l: Lang): (() => number | null) | null {
     const a = this.audio;
-    if (!a?.src.endsWith(`/${l}/${voiceKey(text)}.mp3`)) return null;
+    if (!a?.src.endsWith(`/${l}/${this.recording(text, l)}.mp3`)) return null;
     let loud: Float32Array | null = null;
     loudness(a.src).then((l) => (loud = l)).catch(() => {});
     return () => {

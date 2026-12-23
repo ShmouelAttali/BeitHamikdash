@@ -44,6 +44,8 @@ interface Owner {
   wordsSay?: Label;
   bye: Label;
   seed: number;
+  /** Which of the people he is, where the seed's own pick doesn't suit his words (a boy, say). */
+  look?: Look;
 }
 
 /**
@@ -114,13 +116,13 @@ const OWNERS: Owner[] = [
     bye: L('את הבשר אנחנו אוכלים בירושלים. תודה!', 'We eat the meat in Yerushalayim. Thank you!'),
   },
   {
-    id: 'olat-haof', steps: ['k-olat-haof'], animal: 'birds', seed: 38,
+    id: 'olat-haof', steps: ['k-olat-haof'], animal: 'birds', seed: 38, look: 'yisrael-young',
     name: L('נפתלי', 'Naftali'),
     hello: L('אין לי כסף לכבש, אבל גם אני רוצה להביא עולה. הבאתי תור. בעוף אין סמיכה.', 'I don\'t have money for a lamb, but I want to bring an olah too. I brought a turtledove. A bird has no semichah.'),
     bye: L('אמרו חכמים: אחד המרבה ואחד הממעיט, ובלבד שיכוון לבו לשמים. תודה!', 'The Sages said: whether one brings much or little, what matters is that his heart is for Heaven. Thank you!'),
   },
   {
-    id: 'oleh-veyored', steps: ['k-chatat-haof', 'k-olat-haof'], animal: 'birds', seed: 39,
+    id: 'oleh-veyored', steps: ['k-chatat-haof', 'k-olat-haof'], animal: 'birds', seed: 39, look: 'yisrael-young',
     name: L('גד', 'Gad'),
     hello: L('נכנסתי למקדש בטומאה, ולא ידעתי. אני עני, אז אני מביא קרבן עולה ויורד: שני תורים, אחד לחטאת ואחד לעולה. החטאת קודמת.', 'I came into the Mikdash while tamei, without knowing. I am poor, so I bring a korban oleh veyored: two turtledoves, one for a chatat and one for an olah. The chatat comes first.'),
     bye: L('תודה! עכשיו אני טהור לגמרי.', 'Thank you! Now I am completely tahor.'),
@@ -272,7 +274,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     waiting.forEach((o, i) => {
       const side = i % 2 === 0 ? 1 : -1;
       const z = Lo.C + side * ((side > 0 ? 25 : 21) + Math.floor(i / 2) * 4.4);
-      const { p, hit } = person('yisrael', x, z, 180, o.seed);
+      const { p, hit } = person('yisrael', x, z, 180, o.seed, o.look);
       let thing = thingFor(o.animal);
       if (thing && carried(o.animal)) thing = giveToHand(p, thing);
       if (thing) group.add(thing);

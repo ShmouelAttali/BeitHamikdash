@@ -218,13 +218,13 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
    * People already waiting at `at` before you come: a row `d` amot in front of where you will
    * stand (the way the spot faces), facing that place.
    */
-  const waitingAt = (at: Spot, n: number, d: number, dress: Dress, seed: number): Person[] => {
+  const waitingAt = (at: Spot, n: number, d: number, dress: Dress, seed: number, look?: Look): Person[] => {
     const yaw = ((at.yaw ?? 0) * Math.PI) / 180;
     const f = new Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); // 0 = north, 90 = west
     const side = new Vector3(-f.z, 0, f.x);
     return Array.from({ length: n }, (_, i) => {
       const o = (i - (n - 1) / 2) * 1.5;
-      const p = person(dress, at.x + f.x * d + side.x * o, at.z + f.z * d + side.z * o, 0, seed + i);
+      const p = person(dress, at.x + f.x * d + side.x * o, at.z + f.z * d + side.z * o, 0, seed + i, false, look);
       p.faceTowards(at.x, at.z);
       return p;
     });
@@ -739,7 +739,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: CHOL,
       serve: async (c) => {
         k.resetMorning();
-        const elders = waitingAt(oathSpot, 3, 3, 'kohen', 410);
+        const elders = waitingAt(oathSpot, 3, 3, 'kohen', 410, 'kohen-elder');
         c.onEnd(() => elders.forEach((e) => e.remove()));
         await c.go(oathSpot, L('אתם הכהן הגדול. זקני הכהונה מחכים לכם בבית אבטינס, בדרום העזרה, שם מכינים את הקטורת', 'You are the Kohen Gadol. The elders of the Kehunah wait for you in Beit Avtinas, on the south side of the Azara, where the ketoret is made'), 4);
         await c.talk([
