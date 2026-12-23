@@ -125,7 +125,15 @@ function logOf(length: number, thick: number): Object3D {
 export function workThing(kind: 'broom' | 'cloth' | 'bowl' | 'jug' | 'logs' | 'pestle'): Object3D {
   const g = new Group();
   const wood = new MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.8 });
-  if (kind === 'pestle') g.add(new Mesh(new CylinderGeometry(0.09, 0.14, 1.5, 10), wood));
+  if (kind === 'broom' || kind === 'pestle') g.userData.grip = kind === 'broom' ? 0 : 0.4;
+  if (kind === 'pestle') {
+    // a handle the hand closes round, and the heavy end
+    const handle = new Mesh(new CylinderGeometry(0.042, 0.05, 1, 10), wood);
+    handle.position.y = 0.25;
+    const end = new Mesh(new CylinderGeometry(0.07, 0.14, 0.55, 12), wood);
+    end.position.y = -0.475;
+    g.add(handle, end);
+  }
   if (kind === 'broom') {
     // a stick with a bundle of twigs; the origin is where the hand holds it
     const stick = new Mesh(new CylinderGeometry(0.035, 0.04, 2.2, 8), wood);
@@ -137,8 +145,10 @@ export function workThing(kind: 'broom' | 'cloth' | 'bowl' | 'jug' | 'logs' | 'p
     tie.position.y = -1.32;
     g.add(stick, twigs, tie);
   }
-  if (kind === 'cloth') g.add(new Mesh(new BoxGeometry(0.34, 0.06, 0.3), new MeshStandardMaterial({ color: 0xe9e2d0, roughness: 1 })));
+  if (kind === 'cloth') g.userData.flat = true;
+  if (kind === 'cloth') g.add(new Mesh(new BoxGeometry(0.34, 0.03, 0.3), new MeshStandardMaterial({ color: 0xe9e2d0, roughness: 1 })));
   if (kind === 'bowl') {
+    g.userData.drop = 0.03;
     const silver = new MeshStandardMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.2, side: 2 });
     const bowl = new Mesh(new CylinderGeometry(0.25, 0.13, 0.22, 24, 1, true), silver);
     const bottom = new Mesh(new CylinderGeometry(0.13, 0.13, 0.015, 24), silver);
@@ -146,12 +156,14 @@ export function workThing(kind: 'broom' | 'cloth' | 'bowl' | 'jug' | 'logs' | 'p
     g.add(bowl, bottom);
   }
   if (kind === 'jug') {
+    g.userData.drop = 0.05;
     const j = jugModel();
     j.scale.setScalar(1.5);
     j.position.y = -0.35;
     g.add(j);
   }
   if (kind === 'logs') {
+    g.userData.under = 0.18;
     for (const [y, z] of [[0, -0.14], [0, 0.14], [0.24, 0]]) {
       const log = logOf(2, 0.28);
       log.position.set(0, y - 0.04, z);

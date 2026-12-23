@@ -854,6 +854,10 @@ export const SEMICHAH_LAMB: [string, number, number?, number?][] = [['Spine', 0.
 /** The same over the par, whose head is as high as his shoulders: the arms held out over it. */
 export const SEMICHAH_PAR: [string, number, number?, number?][] = [['Spine', 0.1], ['Spine01', 0.1], ['Spine02', 0.12], ['RightArm', 1.95, 0, 0.56], ['LeftArm', 1.8, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.3], ['LeftHand', -0.3]];
 
+/** The right arm holding a torch up, and carrying something level on the palm. */
+const HOLD_UP: [string, number, number?, number?][] = [['RightArm', 0.45], ['RightForeArm', 1.5]];
+const HOLD_LEVEL: [string, number, number?, number?][] = [['RightArm', 0.3], ['RightForeArm', 1.2]];
+
 /** Birkat Kohanim: both arms up beside the head, the hands above it (Sotah 7:6). */
 const BLESS: [string, number, number?, number?][] = [['RightArm', 2.5, 0.5, 0], ['LeftArm', 2.5, -0.5, 0], ['RightForeArm', 0.3], ['LeftForeArm', 0.3], ['RightHand', 0, 0, -0.9], ['LeftHand', 0, 0.9, 0.9]];
 
@@ -970,12 +974,12 @@ export class Person {
       m.scale.multiplyScalar(this.size);
       this.bodies.set(name, m);
       if (own && !name.endsWith('-lod')) {
-        const h = new PersonHands(own);
+        const h = new PersonHands(own, name);
         if (h.ok) this.handsOf.set(name, h);
       }
     }
     this.fingers = this.handsOf.get(name) ?? null;
-    this.fingers?.setPose(this.handPose);
+    this.closeHands();
     if (was) this.frame.remove(was);
     this.frame.add(m);
     this.modelName = name;
@@ -1246,14 +1250,28 @@ export class Person {
   /** How his fingers are held: relaxed, open and flat, or spread for the blessing. */
   hands(pose: HandPose): void {
     this.handPose = pose;
-    this.fingers?.setPose(pose);
+    this.closeHands();
+  }
+
+  /**
+   * The fingers close round a stick he holds (a torch, a broom: `userData.grip` is how far up it),
+   * lie flat on a cloth (`userData.flat`), and carry anything else on the palm.
+   */
+  private closeHands(): void {
+    const grip = this.held?.userData.grip !== undefined;
+    const flat = this.held?.userData.flat === true;
+    const palm = !!this.held && !grip && !flat && !this.heldByBoth;
+    if (this.arm && (this.arm.turns === HOLD_UP || this.arm.turns === HOLD_LEVEL)) this.arm.turns = palm ? HOLD_LEVEL : HOLD_UP;
+    const under = this.heldBoth?.visible === true && this.heldBoth.userData.under !== undefined;
+    this.fingers?.turn(palm || under ? 'up' : flat ? 'down' : 'in', under ? 'up' : 'in');
+    this.fingers?.setPose(grip ? 'grip' : flat ? 'open' : this.handPose, grip && this.heldByBoth ? 'grip' : this.handPose);
   }
 
   /** Both arms forward and bent, the hands a little apart at the chest (to hold or hand on a Sefer Torah). */
   holdBoth(on = true, reach = 0): void {
     if (on) this.play('Idle_Loop', 0.3);
     const f = 0.55 + reach * 0.5;
-    this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns: [['RightArm', f, 0, 0.5], ['LeftArm', f, 0, -0.5], ['RightForeArm', 0.9 - reach * 0.5], ['LeftForeArm', 0.9 - reach * 0.5]] };
+    this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns: [['RightArm', f, 0, 0.57], ['LeftArm', f, 0, -0.57], ['RightForeArm', 0.9 - reach * 0.5], ['LeftForeArm', 0.9 - reach * 0.5]] };
   }
 
   /** Halfway between his hands, in the world. */
@@ -1266,9 +1284,10 @@ export class Person {
     return out.add(l.getWorldPosition(_hm)).multiplyScalar(0.5);
   }
 
-  /** Bend the right arm up in front of the chest, the fist at shoulder height (to hold a torch). */
+  /** Bend the right arm up in front of the chest: a torch in the fist, or a bowl level on the palm. */
   holdUp(): void {
-    this.arm = { up: 0, t: 1, turns: [['RightArm', 0.45], ['RightForeArm', 1.5]] };
+    this.play('Idle_Loop', 0.3); // from arms down at the sides, not folded
+    this.arm = { up: 0, t: 1, turns: HOLD_UP };
   }
 
   update(dt: number): void {
@@ -1356,17 +1375,30 @@ export class Person {
       a.up += (a.t - a.up) * Math.min(1, dt * 6);
       this.addTurns(a.turns, a.up);
     }
+    this.closeHands();
     this.fingers?.update();
     this.lookAtEyes(dt);
     if (this.heldBoth) {
       this.handsMid(this.heldBoth.position);
-      this.heldBoth.position.y -= 0.18; // the hands hold it a little above its middle
+      const under = this.heldBoth.userData.under as number | undefined; // lying on both palms: how far its underside is below its origin
+      if (under !== undefined && this.fingers?.holds(this.heldBoth.position, 'palm') && this.fingers.holds(_hm, 'palm', -1)) {
+        this.heldBoth.position.add(_hm).multiplyScalar(0.5);
+        this.heldBoth.position.y += under;
+      } else this.heldBoth.position.y -= (this.heldBoth.userData.drop as number | undefined) ?? 0.18; // the hands hold it a little above its middle
       this.heldBoth.rotation.set(0, this.root.rotation.y - Math.PI / 2, 0);
     }
     const hand = this.held && this.bones.RightHand;
-    if (this.held && this.heldByBoth) this.handsMid(this.held.position);
+    if (this.held && this.heldByBoth) {
+      this.root.updateMatrixWorld(true);
+      if (!this.fingers?.holds(this.held.position, 'fist')) this.handsMid(this.held.position);
+    }
     else if (hand) {
       this.root.updateMatrixWorld(true);
+      const grip = this.held!.userData.grip as number | undefined; // how far up the stick he holds it
+      if (this.fingers?.holds(this.held!.position, grip === undefined ? 'palm' : 'fist')) {
+        this.held!.position.y -= grip ?? (this.held!.userData.flat ? 0.02 : 0);
+        return;
+      }
       hand.getWorldPosition(this.held!.position);
       // the fist closes a hand's width past the wrist, a little way up the stick
       const yaw = this.root.rotation.y;

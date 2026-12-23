@@ -1,6 +1,6 @@
-import { Bone, BufferGeometry, Group, Material, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { handModel, type HandPose } from '../scenario/hands';
+import { Bone, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { handGeometry, type HandPose } from '../scenario/hands';
+import type { ModelName } from './models';
 
 /**
  * Hands with fingers for the people near you.
@@ -8,48 +8,54 @@ import { handModel, type HandPose } from '../scenario/hands';
  * The generated people's rigs have no finger bones and their hands are one piece, so a hand laid
  * on a korban's head (semichah) or raised for Birkat Kohanim looked like a mitten. On the full
  * models (the ones you see up close) the model's own hand is shrunk away into the wrist, and a
- * hand built in code, with jointed fingers, rides on the hand bone instead. Its pose changes with
- * what the person does: relaxed, open and flat (semichah), or the blessing (Sotah 7:6).
+ * hand made in Blender (scripts/hands.py) rides on the hand bone instead, in the colour of that
+ * person's skin. Its pose changes with what the person does: relaxed, open and flat (semichah),
+ * the blessing (Sotah 7:6), or closed round what he holds.
  *
  * The light copies far off keep their own hands: at that distance fingers aren't seen.
  */
 
 const HIDE = 0.05; // the model's own hand, shrunk to this into the wrist
-const SKIN = new MeshStandardMaterial({ color: 0x9a6a50, roughness: 0.62 });
-const NAIL = new MeshStandardMaterial({ color: 0xd9b2a0, roughness: 0.35 });
 
-/** One hand, merged to two meshes (skin and nails), cached by side and pose. */
-const cache = new Map<string, { skin: BufferGeometry; nail: BufferGeometry }>();
-function handGeometry(side: 1 | -1, pose: HandPose): { skin: BufferGeometry; nail: BufferGeometry } {
-  const key = `${side}:${pose}`;
-  let g = cache.get(key);
-  if (!g) {
-    const h = handModel(side, pose, 0.01);
-    h.updateMatrixWorld(true);
-    const skin: BufferGeometry[] = [];
-    const nail: BufferGeometry[] = [];
-    h.traverse((o) => {
-      const m = o as Mesh;
-      if (!m.isMesh) return;
-      const mat = m.material as MeshStandardMaterial;
-      if (mat.side === 2) return; // the sleeve: the model's own sleeve is there
-      let geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
-      if (geo.index) geo = geo.toNonIndexed();
-      for (const a of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(a)) geo.deleteAttribute(a);
-      (mat.roughness < 0.4 ? nail : skin).push(geo);
-    });
-    g = { skin: mergeGeometries(skin)!, nail: mergeGeometries(nail)! };
-    cache.set(key, g);
+/** The skin on the back of each model's own hands, measured from its picture. */
+const SKIN: Partial<Record<ModelName, number>> = {
+  kohen: 0x9b6052,
+  'kohen-elder': 0x9b5e47,
+  'kohen-mid': 0x8c5744,
+  'kohen-young': 0x84513d,
+  'yisrael-man': 0xa88777,
+  'yisrael-young': 0x7f4730,
+  'yisrael-old': 0x835f48,
+  'yisrael-woman': 0xc39284,
+  'yisrael-boy': 0x8e5a42,
+};
+const skins = new Map<number, MeshStandardMaterial>();
+function skinOf(name: ModelName): MeshStandardMaterial {
+  const hex = SKIN[name] ?? 0x9a6a50;
+  let m = skins.get(hex);
+  if (!m) {
+    m = new MeshStandardMaterial({ color: new Color(hex).multiplyScalar(1 / 0.86), roughness: 0.6, vertexColors: true }); // (the hand's own shading is 0.86 on its back)
+    m.envMapIntensity = 0.8; // as the people's own
+    skins.set(hex, m);
   }
-  return g;
+  return m;
 }
 
+/** The end of a Kohen's sleeve: it covers the ragged edge where the model's own hand was drawn in. */
+const cuffGeo = new CylinderGeometry(0.076, 0.1, 0.13, 20, 1, true).rotateX(Math.PI / 2).scale(1, 0.84, 1).translate(0, 0, 0.075);
+const linen = new MeshStandardMaterial({ color: 0xebe7de, roughness: 0.95, side: 2 });
+linen.envMapIntensity = 0.8;
+
+// in the made hand's frame: the middle of what the closed fingers hold, and the hollow of the palm
+const FIST = new Vector3(0, -0.066, -0.155);
+const PALM = new Vector3(0, -0.045, -0.13);
+export type PalmTurn = 'in' | 'up' | 'down';
 interface Fitted {
   bone: Bone;
   side: 1 | -1;
-  holder: Group;
-  skin: Mesh;
-  nail: Mesh;
+  mesh: Mesh;
+  pose: HandPose;
+  turned: PalmTurn;
 }
 
 /**
@@ -58,20 +64,20 @@ interface Fitted {
  */
 export class PersonHands {
   private hands: Fitted[] = [];
-  private pose: HandPose = 'relaxed';
 
-  constructor(body: SkinnedMesh) {
+  constructor(body: SkinnedMesh, name: ModelName) {
     const sk = body.skeleton;
-    for (const [name, side] of [['LeftHand', -1], ['RightHand', 1]] as const) {
-      const i = sk.bones.findIndex((b) => b.name === name);
-      if (i < 0) continue;
+    for (const [boneName, side] of [['LeftHand', -1], ['RightHand', 1]] as const) {
+      const i = sk.bones.findIndex((b) => b.name === boneName);
+      const geo = handGeometry(side, 'relaxed');
+      if (i < 0 || !geo) continue; // (without the file he keeps his own hands)
       const bone = sk.bones[i];
       // the hand's length in the bone's own space, from the model's vertices that follow it
       const len = handLength(body, i);
       if (!len) continue;
       const holder = new Group();
-      holder.name = `fingers:${name}`;
-      // the code hand's fingers point to -Z, its palm down (-Y); the bone runs along +Y
+      holder.name = `fingers:${boneName}`;
+      // the made hand's fingers point to -Z, its palm down (-Y); the bone runs along +Y
       const inner = new Group();
       // with the arms down at the sides the palms face the body: turn the palm (-Y, then -Z
       // after the first turn) toward the hips, as the bone sees them in the bind pose
@@ -82,19 +88,21 @@ export class PersonHands {
       const k = (len * 0.9) / 0.36; // our hand, wrist to fingertip, is about 0.36 amah (theirs runs into the wrist)
       inner.scale.setScalar(k);
       inner.position.y = len * 0.04;
-      const g = handGeometry(side, this.pose);
-      const skin = new Mesh(g.skin, SKIN as Material);
-      const nail = new Mesh(g.nail, NAIL as Material);
-      for (const m of [skin, nail]) {
-        m.castShadow = true;
-        m.userData.collision = 'none';
-        inner.add(m);
+      const mesh = new Mesh(geo, skinOf(name));
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.userData.collision = 'none';
+      inner.add(mesh);
+      if (name.startsWith('kohen')) {
+        const cuff = new Mesh(cuffGeo, linen);
+        cuff.receiveShadow = true; // (the sleeve inside it casts the shadow)
+        cuff.userData.collision = 'none';
+        inner.add(cuff);
       }
       holder.add(inner);
       holder.scale.setScalar(1 / HIDE);
       bone.add(holder);
       bone.scale.setScalar(HIDE);
-      this.hands.push({ bone, side, holder, skin, nail });
+      this.hands.push({ bone, side, mesh, pose: 'relaxed', turned: 'in' });
     }
   }
 
@@ -102,14 +110,29 @@ export class PersonHands {
     return this.hands.length > 0;
   }
 
-  setPose(pose: HandPose): void {
-    if (pose === this.pose) return;
-    this.pose = pose;
+  setPose(right: HandPose, left = right): void {
     for (const h of this.hands) {
-      const g = handGeometry(h.side, pose);
-      h.skin.geometry = g.skin;
-      h.nail.geometry = g.nail;
+      const pose = h.side === 1 ? right : left;
+      if (pose === h.pose) continue;
+      h.pose = pose;
+      h.mesh.geometry = handGeometry(h.side, pose) ?? h.mesh.geometry;
     }
+  }
+
+  /** Turn a palm: 'up' (carrying on it), 'down' (pressed on a table, the wrist bent back), or 'in' toward the body. */
+  turn(right: PalmTurn, left: PalmTurn = 'in'): void {
+    for (const h of this.hands) {
+      const t = h.side === 1 ? right : left;
+      if (t === h.turned) continue;
+      h.turned = t;
+      h.mesh.rotation.set(t === 'down' ? 0.95 : 0, 0, t === 'in' ? 0 : (t === 'up' ? -h.side : h.side) * Math.PI / 2, 'ZXY');
+    }
+  }
+
+  /** Where the right hand holds a stick in its closed fingers, or a thing on its palm, in the world. */
+  holds(out: Vector3, what: 'fist' | 'palm', side: 1 | -1 = 1): Vector3 | null {
+    const h = this.hands.find((x) => x.side === side);
+    return h ? h.mesh.localToWorld(out.copy(what === 'fist' ? FIST : PALM)) : null;
   }
 
   /** The clips may write the hand bones' scale: shrink the model's own hands again. */

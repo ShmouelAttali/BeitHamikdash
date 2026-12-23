@@ -80,8 +80,8 @@ const WORK: Record<string, { motion: Motion; period: number }> = {
   ] },
   // a silver bowl held in front of him in one hand, rubbed with the other
   polish: { period: 1.1, motion: [
-    { bone: 'Spine', base: 0.12, swing: 0.03 }, { bone: 'LeftArm', base: 0.5, swing: 0, inward: -0.5 }, { bone: 'LeftForeArm', base: 1.05, swing: 0 },
-    { bone: 'RightArm', base: 0.5, swing: 0.14, inward: 0.5 }, { bone: 'RightForeArm', base: 1.05, swing: 0.2, lag: 0.25 },
+    { bone: 'Spine', base: 0.12, swing: 0.03 }, { bone: 'LeftArm', base: 0.5, swing: 0, inward: -0.62 }, { bone: 'LeftForeArm', base: 1.05, swing: 0 },
+    { bone: 'RightArm', base: 0.5, swing: 0.14, inward: 0.62 }, { bone: 'RightForeArm', base: 1.05, swing: 0.2, lag: 0.25 },
   ] },
   // a Levi tuning a kinor before it goes up to the Duchan
   tune: { period: 2.4, motion: [
