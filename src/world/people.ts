@@ -132,6 +132,28 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
   return m;
 }
 
+/**
+ * Between the shirt and the avnet of `kohen-mid` his model has bare skin, which showed when he moved
+ * his arms: it is painted as the linen of his ketonet. (Heights in the model's own units, -1..1.)
+ */
+function linenWaist(m: MeshStandardMaterial): void {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWaist;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaist = position.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWaist;').replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      {
+        vec3 c = pow(diffuseColor.rgb, vec3(1.0 / 2.2));
+        // brown: greener than it is blue, as the red of the avnet never is
+        float skin = smoothstep(0.03, 0.12, (c.g - c.b) / max(c.r, 1e-3)) * smoothstep(0.15, 0.3, (c.r - c.b) / max(c.r, 1e-3));
+        float waist = smoothstep(0.17, 0.2, vWaist) * (1.0 - smoothstep(0.36, 0.4, vWaist));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.55), skin * waist);
+      }`,
+    );
+  };
+  m.customProgramCacheKey = () => 'linen-waist';
+}
+
 // ---------------- motion (crowds that breathe, talk and fold their arms) ----------------
 
 /**
@@ -909,6 +931,13 @@ export interface Cradle {
   rub?: { top: number; bottom: number; height: number };
 }
 
+/** One hand laid on another person: which of mine (1 right, -1 left), on which side of him, and where. */
+export interface HandOn {
+  mine: 1 | -1;
+  his: 1 | -1;
+  at: 'wrist' | 'shoulder';
+}
+
 /** A rigged person who can walk to a place, turn, and lift a hand. */
 export class Person {
   readonly root = new Group();
@@ -1023,6 +1052,7 @@ export class Person {
       if (!m || !base) return;
       const own = m.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
       const mat = dressMaterial(own?.material ? sharpen(own.material as MeshStandardMaterial, this.look) : base, this.dress, false, this.cloth, this.sash);
+      if (name === 'kohen-mid' && this.dress === 'kohen') linenWaist(mat);
       m.traverse((o) => {
         const mesh = o as SkinnedMesh;
         if (!mesh.isMesh) return;
@@ -1347,6 +1377,75 @@ export class Person {
     return !!this.prone;
   }
 
+  /** Whom he holds and with which hands, and how far each hand has come to its place (0..1). */
+  private holding: { of: Person; on: boolean; hands: (HandOn & { w: number })[] } | null = null;
+  /** Hold another person (the three who hold the Kohen Gadol, Tamid 7:1), as long as he is within reach; null lets go. */
+  holdOn(of: Person | null, hands: HandOn[] = []): void {
+    if (of) this.holding = { of, on: true, hands: hands.map((h) => ({ ...h, w: 0 })) };
+    else if (this.holding) this.holding.on = false;
+  }
+
+  /** His hands on the one he holds, wherever that one's arms and shoulders are in this frame. */
+  private keepHold(dt: number): void {
+    const hold = this.holding!;
+    const { of } = hold;
+    of.root.updateMatrixWorld(true);
+    this.root.updateMatrixWorld(true);
+    let any = hold.on;
+    for (const h of hold.hands) {
+      const his = h.his === 1 ? 'Right' : 'Left';
+      const mine = h.mine === 1 ? 'Right' : 'Left';
+      const [hisArm, hisFore, hisHand, neck] = [of.bones[`${his}Arm`], of.bones[`${his}ForeArm`], of.bones[`${his}Hand`], of.bones.neck];
+      const [arm, fore, hand] = [this.bones[`${mine}Arm`], this.bones[`${mine}ForeArm`], this.bones[`${mine}Hand`]];
+      if (!hisArm || !hisFore || !hisHand || !neck || !arm || !fore || !hand) continue;
+      const yaw = of.root.rotation.y;
+      const out = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(h.his); // from his middle to that side
+      const ahead = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const at = new Vector3();
+      const fingers = new Vector3();
+      const palm = new Vector3();
+      if (h.at === 'wrist') {
+        // round his sleeve from outside, just above the hand
+        hisFore.getWorldPosition(_a);
+        hisHand.getWorldPosition(at);
+        fingers.subVectors(at, _a).normalize();
+        at.lerp(_a, 0.12).addScaledVector(out, 0.1);
+        palm.copy(out).negate();
+      } else {
+        // from behind, on the top of his shoulder, at the stone
+        neck.getWorldPosition(_a);
+        hisArm.getWorldPosition(at);
+        _a.y = at.y;
+        at.lerp(_a, 0.35).addScaledVector(ahead, -0.1);
+        at.y += 0.17;
+        fingers.copy(ahead).setY(-0.15).normalize();
+        palm.set(0, -1, 0).addScaledVector(ahead, 0.25);
+      }
+      arm.getWorldPosition(_a);
+      fore.getWorldPosition(_b);
+      hand.getWorldPosition(_c);
+      const arms = _a.distanceTo(_b) + _b.distanceTo(_c) + 0.15;
+      const near = hold.on && !of.prone && _a.distanceTo(at) < arms * 1.12;
+      h.w = Math.max(0, Math.min(1, h.w + (near ? dt : -dt) * 2.5));
+      if (h.w === 0) continue;
+      any = true;
+      const w = ease(h.w);
+      // from how his arm hangs of itself, to there and back
+      const along = _c.clone().sub(_b).normalize();
+      const now = this.fingers?.holds(new Vector3(), 'palm', h.mine) ?? along.clone().multiplyScalar(0.15).add(_c);
+      const mineYaw = this.root.rotation.y;
+      const inward = new Vector3(Math.sin(mineYaw), 0, Math.cos(mineYaw)).multiplyScalar(-h.mine);
+      at.lerpVectors(now, at, w);
+      fingers.lerpVectors(along, fingers, w).normalize();
+      palm.lerpVectors(inward, palm, w);
+      palm.addScaledVector(fingers, -palm.dot(fingers)).normalize();
+      for (const b of [arm, fore]) this.changeBone(b, () => undefined); // (the next frame starts from the clip's own pose)
+      this.root.updateMatrixWorld(true);
+      this.reach(h.mine, at, fingers, palm);
+    }
+    if (!any) this.holding = null;
+  }
+
   /** One frame of the prostration, on top of the standing pose. */
   private bowDown(dt: number): void {
     const p = this.prone!;
@@ -1455,7 +1554,13 @@ export class Person {
         const facing = Math.max(0.1, Math.cos(this.heading - this.root.rotation.y));
         this.walked += dt;
         const own = 1 + 0.04 * Math.sin(this.walked * (0.9 + this.gait.ease * 0.6) + this.gait.phase * Math.PI * 2);
-        const want = this.speed * own * facing * Math.min(1, 0.45 + d);
+        let want = this.speed * own * facing * Math.min(1, 0.45 + d);
+        // holding someone, he keeps level with him: as far from his own place as the other is from his
+        const led = this.holding?.on ? this.holding.of : null;
+        if (led?.target) {
+          const behind = d - Math.hypot(led.target.x - led.root.position.x, led.target.z - led.root.position.z);
+          want *= 1 + Math.max(-0.5, Math.min(0.5, behind * 2));
+        }
         this.pace += (want - this.pace) * Math.min(1, dt * this.gait.quick);
         const step = Math.min(d, Math.max(0.3, this.pace) * dt);
         p.addScaledVector(_v, step);
@@ -1628,6 +1733,7 @@ export class Person {
     this.closeHands();
     this.fingers?.update();
     this.lookAtEyes(dt);
+    if (this.holding) this.keepHold(dt);
     const cradle = this.heldBoth?.userData.cradle as Cradle | undefined;
     if (this.heldBoth && cradle) {
       if (this.heldBoth.visible) this.cradle(this.heldBoth, cradle, dt);

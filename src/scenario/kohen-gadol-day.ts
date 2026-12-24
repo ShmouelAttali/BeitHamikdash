@@ -54,6 +54,9 @@ const LANE = 2.3;
 const CALM = 3.2;
 const PROCESSION = 2.7;
 
+/** His forearms held out before him a little, for those who hold his hands. */
+const HELD: [string, number, number?, number?][] = [['RightArm', 0.12], ['LeftArm', 0.12], ['RightForeArm', 0.75], ['LeftForeArm', 0.75]];
+
 /** Wait for a walk (or any promise) through the step, so that "Skip" ends the wait like any other. */
 const during = async (c: Ctx, p: Promise<unknown>): Promise<void> => {
   let there = false;
@@ -134,21 +137,31 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       const start = { x: at.ulamTop.x + 9, z: at.ulamTop.z + 1.5 };
       const k = show(start, 180).readyToBow();
       const SIDE = 1.1;
-      const BEHIND = 1.45; // clear of him: an arm's length behind his back
+      const BEHIND = 1.25; // an arm's length behind his back
       // by his right hand (north of one facing west), by his left, and behind him by the stones on his
       // shoulders; going out he faces east, and the third is to the west of him
       const offs = (behind: 1 | -1) => [[0, -SIDE], [0, SIDE], [BEHIND * behind, 0]];
       // other men than he, with other faces
-      const looks = ['kohen-mid', 'kohen-young', 'kohen-mid'] as const;
+      const looks = ['kohen-mid', 'kohen-young', 'kohen-young'] as const; // (the third with his arms up: on kohen-mid the shirt rides up)
       for (const [i, [dx, dz]] of offs(1).entries()) escorts.push(helpers.kohen(start.x + dx, start.z + dz, 180, 340 + i, false, looks[i]));
       // slowly, as one goes in to bow
       for (const p of [k, ...escorts]) p.speed = PROCESSION;
       c.onEnd(() => {
         escorts.splice(0).forEach((e) => e.remove());
         k.speed = CALM;
+        k.gesture(null);
       });
       const move = (x: number, z: number, behind: 1 | -1) =>
         during(c, Promise.all([k.walkTo(x, z), ...escorts.map((e, i) => e.walkTo(x + offs(behind)[i][0], z + offs(behind)[i][1]))]));
+      // (going out he faces the other way: the one who was at his right hand is now at his left)
+      const hold = (behind: 1 | -1) => {
+        const [right, left, back] = escorts;
+        k.gesture(HELD);
+        right.holdOn(k, [{ mine: -behind as 1 | -1, his: behind, at: 'wrist' }]);
+        left.holdOn(k, [{ mine: behind, his: -behind as 1 | -1, at: 'wrist' }]);
+        back.holdOn(k, [{ mine: 1, his: 1, at: 'shoulder' }, { mine: -1, his: -1, at: 'shoulder' }]);
+      };
+      hold(1);
       const inX = at.insideGate.x;
       const inZ = at.insideGate.z + 1.5; // the middle of the hall
       await move(at.ulamTop.x, at.ulamTop.z + LANE, 1);
@@ -157,6 +170,8 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       // they let go and step back, and he bows down to the ground, hands and feet spread out
       // (Tamid 7:1; Rambam, Tefillah 5:13), toward the Kodesh HaKodashim
       const [right, left, back] = escorts;
+      k.gesture(null);
+      escorts.forEach((e) => e.holdOn(null));
       await during(c, Promise.all([right.walkTo(inX + 1.2, inZ - 2.1), left.walkTo(inX + 1.2, inZ + 2.1), back.walkTo(inX + 3.6, inZ)]));
       escorts.forEach((e) => e.face(180));
       await during(c, k.prostrate(true, 180, 0.8));
@@ -168,7 +183,12 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
         left.walkTo(inX, inZ + SIDE),
         back.walkTo(inX + 2.4, inZ + 3.2).then(() => back.walkTo(inX - BEHIND, inZ + 2.6)).then(() => back.walkTo(inX - BEHIND, inZ)),
       ]));
+      k.face(0);
+      escorts.forEach((e) => e.face(0));
+      hold(-1);
+      await c.sleep(500);
       await move(at.ulamTop.x, at.ulamTop.z + LANE, -1);
+      k.gesture(null);
       escorts.splice(0).forEach((e) => e.remove());
       k.speed = CALM;
       await during(c, k.walkTo(standAt.x, standAt.z));
