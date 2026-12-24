@@ -211,7 +211,8 @@ export class LeviimMusic {
     });
   }
 
-  start(): void {
+  /** `fromVerse`: a composed tune can begin at a later verse (its number in the psalm's data). */
+  start(fromVerse = 0): void {
     if (this.playing) return;
     this.playing = true;
     this.audio.whenReady(() => {
@@ -234,7 +235,9 @@ export class LeviimMusic {
       src.gain.gain.value = 0.5;
       this.source = src;
       const at = c.currentTime + 0.25;
-      this.startAt = at;
+      const skip = fromVerse ? Math.max(0, score.cues.findIndex((q) => q.type === 'verse' && q.verse === fromVerse)) : 0;
+      const skipT = skip ? score.cues[skip].t : 0;
+      this.startAt = at - skipT; // tick() passes over the notes before it
       const sort = (a: Note[]) => [...a].sort((x, y) => x.t - y.t);
       const men = new Choir(c, src.gain, { voices: 6, formantScale: 1, level: 0.55, seed: score.psalm * 31 + 7 });
       const boys = new Choir(c, src.gain, { voices: 3, formantScale: 1.32, level: 0.28, seed: score.psalm * 17 + 3 });
@@ -249,8 +252,9 @@ export class LeviimMusic {
         { notes: sort(score.nevel), i: 0, play: (n, t) => this.pluck(n, t, 'n') },
         { notes: score.chalil, i: 0, play: (n, t) => this.breath && chalilNote(c, src.gain, n, t, this.breath) },
       ];
-      this.cymbalI = this.trumpetI = this.cueI = 0;
-      this.raisedT = -1;
+      this.cymbalI = this.trumpetI = 0;
+      this.cueI = skip;
+      this.raisedT = skip ? skipT : -1;
       this.emit({ type: 'start', t: 0 });
       this.timer = window.setInterval(() => this.tick(), 50);
       this.tick();

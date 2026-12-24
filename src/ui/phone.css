@@ -97,7 +97,10 @@
   .tamid-card:not(.mini) { inset-inline-end: auto; width: min(380px, 48vw); max-height: calc(100dvh - 16px); }
   .interact-prompt, body.shir-on .interact-prompt { bottom: 48px; }
   button.interact-prompt { max-width: calc(100vw - 340px); }
-  .shir { top: calc(var(--card-b, 60px) + 70px); }
+  /* the song right under the strip, off the middle of the view; messages under it */
+  .shir { top: calc(var(--card-b, 60px) + 22px); padding: 13px 20px 4px; }
+  .shir .verse.he { font-size: 18px; margin: 0; }
+  body.shir-on .banner, body.shir-on .banner.note, body.shir-on .toast { top: calc(var(--shir-b, 130px) + 8px); }
   .talk { bottom: 48px; width: min(440px, calc(100vw - 330px)); }
   body:has(.interact-prompt:not([hidden])) .talk { bottom: 104px; }
 }
