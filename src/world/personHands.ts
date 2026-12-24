@@ -12,7 +12,8 @@ import type { ModelName } from './models';
  * person's skin. Its pose changes with what the person does: relaxed, open and flat (semichah),
  * the blessing (Sotah 7:6), or closed round what he holds.
  *
- * The light copies far off keep their own hands: at that distance fingers aren't seen.
+ * The light copies far off keep their own hands: at that distance fingers aren't seen. Only one
+ * whose hands are closed round something (a trumpet) has these there too: a mitten can't hold it.
  */
 
 const HIDE = 0.05; // the model's own hand, shrunk to this into the wrist
@@ -31,7 +32,7 @@ const SKIN: Partial<Record<ModelName, number>> = {
 };
 const skins = new Map<number, MeshStandardMaterial>();
 function skinOf(name: ModelName): MeshStandardMaterial {
-  const hex = SKIN[name] ?? 0x9a6a50;
+  const hex = SKIN[name.replace(/-lod$/, '') as ModelName] ?? 0x9a6a50;
   let m = skins.get(hex);
   if (!m) {
     m = new MeshStandardMaterial({ color: new Color(hex).multiplyScalar(1 / 0.86), roughness: 0.6, vertexColors: true }); // (the hand's own shading is 0.86 on its back)
