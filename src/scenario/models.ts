@@ -1,6 +1,7 @@
 import {
   AdditiveBlending,
   BoxGeometry,
+  Color,
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
@@ -14,6 +15,7 @@ import {
   TorusGeometry,
   Vector2,
   Vector3,
+  type Object3D,
 } from 'three';
 import { model, modelBox } from '../world/models';
 
@@ -137,7 +139,10 @@ export function eimurimModel(beast: Beast = 'sheep', vessel = true): Group {
     lump.position.set(x, 0.07, z);
     on.add(lump);
   }
-  // the two kidneys, each in its fat
+  // the two kidneys, each in its fat, and the yoteret: laid on top of all in the tenufah (tenufahModel)
+  const above = new Group();
+  above.name = 'above';
+  on.add(above);
   for (const sd of [-1, 1]) {
     const kidney = new Mesh(new SphereGeometry(0.05, 12, 8), KIDNEY);
     kidney.scale.set(1.5, 0.8, 0.95);
@@ -147,14 +152,14 @@ export function eimurimModel(beast: Beast = 'sheep', vessel = true): Group {
     cap.scale.set(1.0, 0.7, 0.8);
     cap.position.copy(kidney.position).add(new Vector3(-0.04, 0.01, 0));
     cap.rotation.y = kidney.rotation.y;
-    on.add(kidney, cap);
+    above.add(kidney, cap);
   }
   // the yoteret, the lobe of the liver
   const lobe = new Mesh(new SphereGeometry(0.07, 12, 8), LIVER);
   lobe.scale.set(1.3, 0.35, 0.85);
   lobe.position.set(-0.1, 0.12, -0.13);
   lobe.rotation.y = 0.5;
-  on.add(lobe);
+  above.add(lobe);
   // the alyah: a sheep's broad fat tail
   if (beast === 'sheep') {
     const tail = part('tail');
@@ -166,14 +171,78 @@ export function eimurimModel(beast: Beast = 'sheep', vessel = true): Group {
   return shade(g);
 }
 
-/** The chest and the right thigh of shelamim, the Kohen's share after the tenufah (Vayikra 7:30–34). */
-export function chazehShokModel(): Group {
+/**
+ * What is waved of shelamim, as it lies on the owner's palms: the fats, on them the chest and the right
+ * thigh, on those the two kidneys and the yoteret, and `bread` (a todah's) on top of all (Vayikra
+ * 7:30–34; Rambam, Ma'aseh HaKorbanot 9:8).
+ */
+export function tenufahModel(bread?: Object3D): Group {
   const g = new Group();
+  const fats = eimurimModel('sheep', false);
+  const above = fats.getObjectByName('above')!;
+  fats.scale.set(1.5, 1.5, 1.35);
   const chest = part('chest');
-  chest.position.x = -0.28;
+  chest.scale.setScalar(0.88);
+  chest.position.set(-0.2, 0.085, 0);
   const leg = part('leg');
-  leg.position.set(0.3, 0, 0.05);
-  g.add(chest, leg);
+  leg.scale.setScalar(0.85);
+  leg.position.set(0.14, 0.085, 0.02);
+  leg.rotation.y = 0.75;
+  g.add(fats, chest, leg, above);
+  above.position.set(-0.12, 0.165, 0);
+  if (bread) {
+    bread.position.y = 0.3;
+    g.add(bread);
+  }
+  return shade(g);
+}
+
+/** A round flat loaf, its edge a little rounded; its origin at its middle. */
+function roundLoaf(thick: number, color: number): Mesh {
+  const r = 0.19;
+  const h = thick / 2;
+  const e = Math.min(h, 0.03);
+  const side = [[0, -h], [r - e, -h], [r - e * 0.3, -h * 0.7], [r, 0], [r - e * 0.3, h * 0.7], [r - e, h], [0, h * 1.15]] as const;
+  return new Mesh(new LatheGeometry(side.map(([x, y]) => new Vector2(x, y)), 28), new MeshStandardMaterial({ color, roughness: 0.9 }));
+}
+
+/** One of each of a todah's four kinds: loaves, wafers and scalded loaves, all matzah, and one of chametz (Menachot 7:1). */
+export function todahFourModel(): Group {
+  const g = new Group();
+  const kinds: [number, number, number, number, number][] = [
+    // thickness, colour, and where it lies
+    [0.09, 0xb9824a, -0.17, 0.045, -0.05],
+    [0.05, 0xd9b57c, 0.17, 0.03, -0.03],
+    [0.05, 0xc79a63, 0.1, 0.085, 0.07],
+    [0.016, 0xe9cf9c, -0.12, 0.105, 0.06],
+  ];
+  for (const [thick, color, x, y, z] of kinds) {
+    const loaf = roundLoaf(thick, color);
+    loaf.position.set(x, y, z);
+    g.add(loaf);
+  }
+  return shade(g);
+}
+
+/** On the nazir's palms: the cooked shoulder of his ram, and one loaf and one wafer of his matzot (Bamidbar 6:19). */
+export function nazirTenufahModel(): Group {
+  const g = new Group();
+  const shoulder = part('foreleg');
+  shoulder.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh) return;
+    const cooked = (m.material as MeshStandardMaterial).clone();
+    cooked.color.multiply(new Color(0xb08a62));
+    m.material = cooked;
+  });
+  shoulder.position.x = -0.08;
+  const loaf = roundLoaf(0.05, 0xd9b57c);
+  loaf.position.set(0.1, 0.225, 0);
+  loaf.rotation.z = -0.06;
+  const wafer = roundLoaf(0.016, 0xe9cf9c);
+  wafer.position.set(0.08, 0.262, 0.02);
+  wafer.rotation.z = -0.06;
+  g.add(shoulder, loaf, wafer);
   return shade(g);
 }
 

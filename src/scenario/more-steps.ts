@@ -8,7 +8,7 @@ import { bloodMark, liquid } from './blood';
 import { throwOnFire } from './throw';
 import { korbanotDay, type OwnerHook } from './korbanot-day';
 import { DOVE_FEET, doveModel } from '../world/dove';
-import { birdOlahModel, bundleModel, chazehShokModel, cupModel, eimurimModel, jugModel, mizrakModel } from './models';
+import { birdOlahModel, bundleModel, cupModel, eimurimModel, jugModel, mizrakModel, tenufahModel, todahFourModel } from './models';
 import { modelBox } from '../world/models';
 import type { KohenGadolDay } from './kohen-gadol-day';
 import type { Ctx, Spot, StepDef } from './runner';
@@ -392,6 +392,19 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   eimurimTable.position.copy(k.tableParts.position);
   eimurimTable.visible = false;
   k.tableParts.parent?.add(eimurimTable);
+  /** The tenufah of shelamim, east of the Mizbeach, with the owner (Rambam, Ma'aseh HaKorbanot 9:6–8); `bread`: a todah's loaves. */
+  const wave = async (c: Ctx, bread?: Object3D) => {
+    const load = tenufahModel(bread);
+    c.carry(load, { position: new Vector3(0, -0.55, -0.95) });
+    const o = owner;
+    const at = S(cx + k.hs + 6.5, P.neStand.z, 180, y0);
+    let here = !o;
+    void o?.comeToWave(at).then(() => (here = true));
+    await c.press(c.spot(at.x, y0, at.z, [2, 4, 2]), L('תנופה', 'Wave them'), L('מניפים את החזה והשוק עם האימורים: מוליך ומביא, מעלה ומוריד. לחצו E', 'Wave the chest and thigh with the eimurim: forward and back, up and down. Press E'), { where: S(at.x - 2.6, at.z, 0, y0), range: 6, enabled: () => here });
+    if (o) await o.wave(c, load);
+    else c.chime(0.2, 'whoosh');
+    c.drop();
+  };
   const takeEimurim = { what: L('לקחת את האימורים', 'Pick up the eimurim'), at: P.partsTable, table: eimurimTable };
 
   // ---------- Seder Bein HaArbayim ----------
@@ -772,15 +785,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await slaughter(c, east, L('את השלמים שוחטים בכל מקום בעזרה. הבעלים מחכים ממזרח למזבח', 'Shelamim may be slaughtered anywhere in the Azara. The owner waits east of the Mizbeach'));
         await twoThatAreFour(c);
         // the chest and thigh with the eimurim (Vayikra 7:30; Menachot 5:6)
-        const wave = chazehShokModel();
-        const fats = eimurimModel('sheep', false);
-        fats.position.set(0, 0.2, 0);
-        wave.add(fats);
-        c.carry(wave, { position: new Vector3(0, -0.5, -0.9) });
-        const s = c.spot(P.neStand.x + 2, y0, P.neStand.z, [3, 3, 3]);
-        await c.press(s, L('תנופה', 'Wave them'), L('מניפים את החזה והשוק עם האימורים: מוליך ומביא, מעלה ומוריד. לחצו E', 'Wave the chest and thigh with the eimurim: forward and back, up and down. Press E'), { where: P.neStand, range: 8 });
-        c.chime(0.2, 'whoosh');
-        c.drop();
+        await wave(c);
         await onFire(c, eimurimModel('sheep'), null, L('להקטיר את האימורים', 'Burn the eimurim'));
         c.say(L('🎉 החזה והשוק לכהן, ואת השאר אוכלים הבעלים בשמחה בירושלים', '🎉 The chest and thigh go to the Kohen, and the owners eat the rest joyfully in Yerushalayim'), 'done');
         await c.sleep(1500);
@@ -902,6 +907,8 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.press(todahBread, L('להרים תרומה מהלחמים', 'Take the terumah from the loaves'), L('קחו לחם אחד מכל אחד מארבעת המינים. הביטו בלחמים ולחצו E', 'Take one loaf of each of the four kinds. Look at the loaves and press E'), { where: east, range: 7, hit: [3, 1.5, 1.5] });
         c.chime(0.2, 'take');
         todahBread.visible = false;
+        // the four loaves are waved on top of the chest and thigh (Rambam, Ma'aseh HaKorbanot 9:7–8)
+        await wave(c, todahFourModel());
         await onFire(c, eimurimModel('sheep'), null, L('להקטיר את האימורים', 'Burn the eimurim'));
         c.say(L('🙏 ארבעה לחמים לכהן, ואת השאר אוכלים הבעלים עם הבשר, עד חצות הלילה', '🙏 Four loaves for the Kohen, and the owner eats the rest with the meat, until midnight'), 'done');
         await c.sleep(1500);

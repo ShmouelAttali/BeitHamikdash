@@ -258,6 +258,16 @@ export class Experience {
     return this.camera.getWorldDirection(new Vector3());
   }
 
+  /** The player stands still (but looks round), or walks again. */
+  standStill(on: boolean): void {
+    this.player.standing = on;
+  }
+
+  /** Turn the player's eyes gently toward a point, a frame at a time. */
+  turnToward(at: Vector3, dt: number): void {
+    this.player.turnToward(at, dt);
+  }
+
   /** Flames grouped by their parent (one Menorah). */
   get menorahFlames(): Map<Object3D, FlameHandle[]> {
     return this.flames.byParent;
