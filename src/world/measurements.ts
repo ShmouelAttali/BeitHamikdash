@@ -82,6 +82,14 @@ export const LISHKOT = {
  */
 export const DUCHAN = { firstStep: 1, steps: 3, rise: 0.5, depth: 0.5 };
 
+/**
+ * "They make boundaries in the Azara: up to here for Yisrael, up to here for the Kohanim" (Rambam 1:7);
+ * "the heads of pispasin divide Ezrat Yisrael from Ezrat Kohanim" (Middot 2:6).
+ * ASSUMPTION: their form, low stone heads along a band of dark red stone; the space between them, and
+ * the way left open in front of the gate.
+ */
+export const PISPASIN = { size: 0.45, height: 0.6, every: 4.5, open: 12, band: 0.35 };
+
 /** Ezrat Nashim: 135 × 135, with an unroofed 40 × 40 chamber in each corner. (Middot 2:5) */
 export const EZRAT_NASHIM = {
   size: 135,
@@ -186,14 +194,20 @@ export const HEICHAL = {
  */
 export const MIZBEACH = {
   base: 32,
-  /** The yesod and the karnot are measured in the amah of 5 tefachim (Menachot 97a; Kelim 17:10). */
+  /** The yesod and the height of the karnot are measured in the amah of 5 tefachim (Menachot 97a; Rambam 2:6-8). */
   yesodHeight: 5 / 6,
   sovevHeight: 5,
   topHeight: 3,
-  /** Each keren is 5 x 5 tefachim, 5 high. */
-  keren: 5 / 6,
-  /** The chut hasikra (red line) ran around the middle of its height. (Middot 3:1) */
-  redLineHeight: 5,
+  /**
+   * Each keren is an amah by an amah and 5 tefachim high, and hollow inside (Rambam 2:8, 2:16).
+   * ASSUMPTION: how thick its sides are; the hollow is open at the top.
+   */
+  keren: { size: 1, height: 5 / 6, side: 0.2 },
+  /**
+   * The chut hasikra (red line) ran around the middle of its height (Middot 3:1): 6 tefachim below
+   * the edge of the sovev, 29 of the 58 tefachim (Rambam 2:8-9).
+   */
+  redLineHeight: 29 / 6,
   /** Kevesh (ramp) on the south: 32 long, 16 wide. (Middot 3:3) */
   kevesh: { length: 32, width: 16 },
   /**
@@ -227,6 +241,13 @@ export const SLAUGHTER = { toRings: 8, rings: 24, tablesDepth: 8, tables: 8, mit
 export const VESSELS = {
   /** Menorah: 18 tefachim = 3 amot high. (Menachot 28b) ASSUMPTION: branches spread north–south, facing the entrance. */
   menorahHeight: 3,
+  /** How wide the Menorah is across its lamps (scripts/menorah.py). */
+  menorahSpan: 2.42,
+  /**
+   * The Shulchan was drawn 2.5 amot from the north wall and the Menorah 2.5 from the south wall
+   * (Yoma 33b). Taken as the open space between the wall and the vessel's near side.
+   */
+  fromWall: 2.5,
   /** Shulchan: 2 long, 1 wide, 1.5 high. (Shemot 25:23) Stands on the north side. */
   shulchan: { length: 2, width: 1, height: 1.5 },
   /** Lechem HaPanim: 12 loaves in two stacks of six; each 10 × 5 tefachim, 7 fingers high (Menachot 11:4). The 2 tefachim that stick out past the table at each end are folded up (Rambam, Temidin uMusafin 5:9), so it is 6 long as it lies. */

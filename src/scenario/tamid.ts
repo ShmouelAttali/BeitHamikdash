@@ -13,6 +13,7 @@ import { lambModel } from '../world/animals';
 import { walkCycle } from '../world/models';
 import { ashPile, bundleModel, cupModel, jugModel, mizrakModel } from './models';
 import { bloodMark, liquid } from './blood';
+import { throwOnFire } from './throw';
 import { blessingHands, payisHand, raiseIn } from './hands';
 import { ashBed, ashHeap, ashPuff, charcoal } from './ash';
 import { SHIR_SHEL_YOM, type Role } from './roles';
@@ -87,6 +88,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const kiyorP = kiyor ? new Box3().setFromObject(kiyor).getCenter(new Vector3()) : new Vector3(Lo.xUlamFront + 11, y0, Lo.C + 12);
   const kiyorSpot = S(kiyorP.x + 3.2, kiyorP.z, 90);
   const byFire = S(fire.x + 1, fire.z + 4.5, 0, topY);
+  // the end of the kevesh, before the air between it and the Mizbeach, straight across from the fire:
+  // the parts are thrown from here (Rambam, Beit HaBechirah 2:13)
+  const keveshHead = S(fire.x, zSouth - 1.3, 0, topY);
   const deshenSpot = fromAnchor('anchor:deshen-spot', S(cx + M.kevesh.width / 2 + 1.2, zSouth + 3, undefined, y0));
   const tapuachModel = find('item:tapuach');
   const tapuachP = tapuachModel ? new Box3().setFromObject(tapuachModel).getCenter(new Vector3()).setY(topY) : new Vector3(cx - 2, topY, cz);
@@ -372,6 +376,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     keveshFoot: new Vector3(cx + 3, y0, keveshFootZ + 2),
     keveshMid: new Vector3(cx + 3, keveshY(zSouth + 14), zSouth + 14),
     byFire: new Vector3(byFire.x + 1.5, topY, byFire.z),
+    keveshHead: new Vector3(cx + 3, topY, keveshHead.z),
     fire,
     sefel,
     wineSpot: new Vector3(wineSpot.x, topY, wineSpot.z),
@@ -1201,7 +1206,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         }
         await c.press(parts, L('לקחת את האיברים', 'Pick up the parts'), L('קחו את האיברים מהכבש', 'Pick up the parts from the kevesh'), { where: keveshParts, range: 7, hit: [3, 3, 2] });
         parts.visible = false;
-        c.carry(bundleModel(3), { position: new Vector3(0, -0.6, -1.0) });
+        const limbs = bundleModel(3);
+        c.carry(limbs, { position: new Vector3(0, -0.6, -1.0) });
         if (c.role() === 'kohenGadol') c.say(L('👑 הכהן הגדול מקריב חלק ראשון כשהוא רוצה', '👑 The Kohen Gadol offers first whenever he wishes'));
         if (kgMorning) {
           // he goes up with the segan at his right, and the Kohanim hand him the parts (Tamid 7:3)
@@ -1230,15 +1236,18 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           if (life.tools.held?.id === 'chatzotzrah') life.tools.putBack();
           return;
         }
-        await c.go(byFire, L('עלו בכבש אל האש', 'Walk up the kevesh to the fire'), 4);
-        await c.press(mizbeach, L('לזרוק את האיברים על האש', 'Put the parts on the fire'), L('הביטו באש ולחצו E', 'Look at the fire and press E'), {
-          where: byFire,
-          range: 12,
-          enabled: () => life.eye.distanceTo(fire) < 10,
+        await c.go(keveshHead, L('עלו בכבש אל האש', 'Walk up the kevesh to the fire'), 2.5);
+        await c.press(mizbeach, L('לזרוק את האיברים על האש', 'Throw the parts onto the fire'), L('הביטו באש ולחצו E', 'Look at the fire and press E'), {
+          where: keveshHead,
+          range: 20,
+          enabled: () => life.eye.distanceTo(fire) < 18,
           look: fire,
         });
+        const flying = throwOnFire(life, limbs, fire);
         c.drop();
+        await flying;
         c.chime(0.3, 'wood');
+        c.say(L('🔥 האיברים נזרקו מראש הכבש, מעל הרווח שבינו לבין המזבח, ונערכו על האש', '🔥 The parts were thrown from the top of the kevesh, over the gap between it and the Mizbeach, and arranged on the fire'), 'note');
         // toward evening the Kohen Gadol comes up for the other half of his chavitin
         if (kgHere(c) && kgEvening) {
           c.sub({ hint: L('הכהן הגדול עולה להקריב את מחצית החביתין השנייה. ראו אותו', 'The Kohen Gadol comes up to offer the other half of his chavitin. Watch him'), where: byFire, look: () => kgd.person?.root.position.clone().setY(topY + 2) ?? null });
@@ -1513,7 +1522,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   // the other quests' steps (Bein HaArbayim, Shabbat, korbanot): see more-steps.ts
   const more = moreSteps({
     life, w, L, S, wp, find, props, steps, mizbeach, menorah, fire, topY, y0, cx, cz, hs,
-    spots: { ring, neStand, swStand, byFire, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between, deshenSpot, nikanor },
+    spots: { ring, neStand, swStand, byFire, keveshHead, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between, deshenSpot, nikanor },
     resetMorning: () => reset(),
     lamb, placeLamb, setRingSide: (side: 'west' | 'east') => {
       ringSide = side;

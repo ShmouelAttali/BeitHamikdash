@@ -5,6 +5,7 @@ import type { Experience } from '../engine/experience';
 import type { Label } from '../engine/interact';
 import { MIZBEACH as M } from '../world/measurements';
 import { bloodMark, liquid } from './blood';
+import { throwOnFire } from './throw';
 import { korbanotDay, type OwnerHook } from './korbanot-day';
 import { DOVE_FEET, doveModel } from '../world/dove';
 import { birdOlahModel, bundleModel, chazehShokModel, cupModel, eimurimModel, jugModel, mizrakModel } from './models';
@@ -71,7 +72,7 @@ export interface MoreKit {
   cz: number;
   /** Half the width of the Mizbeach's wall above the yesod. */
   hs: number;
-  spots: Record<'ring' | 'neStand' | 'swStand' | 'byFire' | 'partsTable' | 'keveshParts' | 'hazahavSpot' | 'menorahSpot' | 'ezratYisrael' | 'duchan' | 'ulamTop' | 'between' | 'deshenSpot' | 'nikanor', Spot>;
+  spots: Record<'ring' | 'neStand' | 'swStand' | 'byFire' | 'keveshHead' | 'partsTable' | 'keveshParts' | 'hazahavSpot' | 'menorahSpot' | 'ezratYisrael' | 'duchan' | 'ulamTop' | 'between' | 'deshenSpot' | 'nikanor', Spot>;
   /** Put the world back as it is before dawn (for a new day). */
   resetMorning: () => void;
   lamb: Object3D;
@@ -361,8 +362,11 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     await c.sleep(1500);
   };
 
-  /** Carry something up the kevesh and put it on the fire. */
-  const onFire = async (c: Ctx, model: Object3D, take: { what: Label; at: Spot; table?: Object3D } | null, label: Label) => {
+  /**
+   * Carry something up the kevesh and offer it on the fire. Flesh is thrown, from the end of the kevesh
+   * (throw.ts), and so is a bird (Zevachim 6:5); flour and a kometz are put on the fire from beside it (`how`).
+   */
+  const onFire = async (c: Ctx, model: Object3D, take: { what: Label; at: Spot; table?: Object3D } | null, label: Label, how: 'throw' | 'put' = 'throw') => {
     if (take) {
       const table = take.table ?? k.tableParts;
       table.visible = true;
@@ -370,9 +374,13 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       table.visible = false;
     }
     c.carry(model, { position: new Vector3(0, -0.55, -1.0) });
-    await c.go(P.byFire, L('עלו בכבש אל האש', 'Walk up the kevesh to the fire'), 4);
-    await c.press(mizbeach, label, L('הביטו באש ולחצו E', 'Look at the fire and press E'), { where: P.byFire, range: 12, enabled: () => life.eye.distanceTo(fire) < 10, look: fire });
+    const thrown = how === 'throw';
+    const from = thrown ? P.keveshHead : P.byFire;
+    await c.go(from, L('עלו בכבש אל האש', 'Walk up the kevesh to the fire'), thrown ? 2.5 : 4);
+    await c.press(mizbeach, label, L('הביטו באש ולחצו E', 'Look at the fire and press E'), { where: from, range: thrown ? 20 : 12, enabled: () => life.eye.distanceTo(fire) < (thrown ? 18 : 10), look: fire });
+    const flying = thrown ? throwOnFire(life, model, fire) : null;
     c.drop();
+    await flying;
     c.chime(0.3, 'sizzle');
   };
 
@@ -549,7 +557,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         });
         const flour = bowl(0xf4efe2);
         flour.scale.setScalar(1.6);
-        await onFire(c, flour, null, L('להקטיר את המנחה', 'Burn the minchah'));
+        await onFire(c, flour, null, L('להקטיר את המנחה', 'Burn the minchah'), 'put');
         c.say(L('🔥 מנחת נסכים עולה כולה על האש. אין בה קמיצה, והכהנים לא אוכלים ממנה', '🔥 A minchah of nesachim goes wholly onto the fire. Nothing is taken out, and the Kohanim eat none of it'), 'done');
         await c.sleep(1500);
         const wine = jugModel();
@@ -936,7 +944,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         c.chime(0.15, 'place');
         await c.press(minchah, L('קמיצה', 'Take the kometz'), L('קמצו מהמנחה בשלוש אצבעות. לחצו E', 'Take a handful with three fingers. Press E'), { where: minchahAt, range: 6, hit: [1.2, 1.2, 1.2] });
         minchah.visible = false;
-        await onFire(c, cupModel(), null, L('להקטיר את הקומץ', 'Burn the kometz'));
+        await onFire(c, cupModel(), null, L('להקטיר את הקומץ', 'Burn the kometz'), 'put');
         c.say(L('🌾 הקומץ עלה באש, ואת שאר המנחה אוכלים הכהנים', '🌾 The kometz went up in the fire, and the Kohanim eat the rest of the minchah'), 'done');
         await c.sleep(1500);
       },

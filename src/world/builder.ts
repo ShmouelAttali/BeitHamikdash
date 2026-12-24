@@ -35,7 +35,7 @@ export class Builder {
     this.group.name = name;
   }
 
-  private static grow(): number {
+  static grow(): number {
     return Builder.GROW * (1 + (Builder.count++ % 16));
   }
 

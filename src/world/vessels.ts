@@ -5,7 +5,7 @@ import {
 } from 'three';
 import { Builder } from './builder';
 import { worldBox } from './geometry';
-import { KIYOR, LEVELS, MIZBEACH as M, SHOFAROT, SLAUGHTER, VESSELS as V } from './measurements';
+import { KIYOR, LEVELS, MIZBEACH as M, PISPASIN, SHOFAROT, SLAUGHTER, VESSELS as V } from './measurements';
 import type { Layout } from './temple';
 import { clonePbr, fieldstoneTexture, marbleTexture } from './textures';
 import { photo } from './photoTextures';
@@ -112,11 +112,19 @@ export function buildVessels(L: Layout): Vessels {
     // or the body's faces would hide it.
     const s = M.base - 2 + 0.16;
     b.box(cx - s / 2, cx + s / 2, y0 + M.redLineHeight - 0.15, y0 + M.redLineHeight + 0.15, cz - s / 2, cz + s / 2, red, 4, false);
-    // karnot: 5 x 5 tefachim and 5 high, at the four corners of the top
-    const kh = M.keren / 2;
+    // karnot: an amah by an amah and 5 tefachim high, at the four corners of the top. They were
+    // hollow (Rambam 2:8), so each is four sides round an open middle.
+    const kh = M.keren.size / 2;
     const k = topSize / 2 - kh;
     for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      b.box(cx + dx * k - kh, cx + dx * k + kh, topY, topY + M.keren, cz + dz * k - kh, cz + dz * k + kh, plaster, 2, false);
+      const [x0, x1, z0, z1] = [cx + dx * k - kh, cx + dx * k + kh, cz + dz * k - kh, cz + dz * k + kh];
+      const kt = topY + M.keren.height;
+      const w = M.keren.side;
+      const grow = Builder.grow(); // one for all four sides, so they meet without a step
+      b.box(x0, x1, topY, kt, z0, z0 + w, plaster, 2, false, grow);
+      b.box(x0, x1, topY, kt, z1 - w, z1, plaster, 2, false, grow);
+      b.box(x0, x0 + w, topY, kt, z0 + w, z1 - w, plaster, 2, false, grow);
+      b.box(x1 - w, x1, topY, kt, z0 + w, z1 - w, plaster, 2, false, grow);
     }
     // The top: an amah for the karnot, an amah where the kohanim walked, and the place of the
     // fires inside (Middot 3:1). The fire area is darkened by soot so the walkway stands out.
@@ -358,18 +366,19 @@ export function buildVessels(L: Layout): Vessels {
     // where the terumat hadeshen is put down: on the floor east of the kevesh,
     // three tefachim from it (Tamid 1:4; Rambam, Temidin uMusafin 2:12)
     g.add(anchor('deshen-spot', cx + M.kevesh.width / 2 + M.smallKevesh.width + 0.8, y0, zSouth + 10));
-    // the magrefah lay between the Ulam and the Mizbeach (Tamid 5:6)
+    // the magrefah lay between the Ulam and the Mizbeach (Tamid 5:6). All of gold, the handle too: a
+    // vessel of wood is not valid, and when the people can, even the magrefot are of gold (Rambam 1:18-19)
     {
       const mg = item('magrefah');
       const mx = (L.xUlamFront + (cx - M.base / 2)) / 2;
       const mz = cz + 8;
-      const handle = shadowed(new Mesh(new CylinderGeometry(0.05, 0.05, 3.2, 8), cedar));
+      const handle = shadowed(new Mesh(new CylinderGeometry(0.05, 0.05, 3.2, 16), GOLD));
       handle.rotation.z = Math.PI / 2;
       handle.position.set(0.3, 0.06, 0);
-      const blade = shadowed(new Mesh(new BoxGeometry(0.06, 0.12, 1.1), bronze));
+      const blade = shadowed(new Mesh(new BoxGeometry(0.06, 0.12, 1.1), GOLD));
       blade.position.set(-1.35, 0.08, 0);
       for (let i = 0; i < 8; i++) {
-        const tooth = shadowed(new Mesh(new BoxGeometry(0.25, 0.04, 0.05), bronze));
+        const tooth = shadowed(new Mesh(new BoxGeometry(0.25, 0.04, 0.05), GOLD));
         tooth.position.set(-1.5, 0.03, -0.5 + i * (1 / 7));
         mg.add(tooth);
       }
@@ -379,6 +388,27 @@ export function buildVessels(L: Layout): Vessels {
       mg.rotation.y = 0.4;
       add(mg);
     }
+  }
+
+  // ================= the boundary between Ezrat Yisrael and Ezrat Kohanim =================
+  {
+    const g = item('pispasin');
+    const p = PISPASIN;
+    const redStone = new MeshStandardMaterial({ color: 0x7e3b30, map: ms.map, roughness: 0.55 });
+    // the band lies in the floor at the edge of Ezrat Kohanim, where a Yisrael stops
+    const x = L.xYisrael - p.band / 2 - 0.05;
+    const band = boxMesh(x - p.band / 2, x + p.band / 2, y0 - 0.1, y0 + 0.06, L.ZN, L.ZS, redStone);
+    g.add(band);
+    const s = p.size / 2;
+    const heads: BufferGeometry[] = [];
+    for (let d = p.open / 2; d < (L.ZS - L.ZN) / 2 - 1; d += p.every) {
+      for (const side of [-1, 1]) {
+        heads.push(at(sweepRect(s, s, [[0.04, 0], [0.04, 0.1], [0, 0.14], [0, p.height - 0.14], [0.05, p.height - 0.1], [0.05, p.height - 0.03], [0.02, p.height]]), x, y0, L.C + side * d));
+      }
+    }
+    g.add(joined(heads, marble));
+    g.traverse((o) => (o.userData.collision = 'none'));
+    add(g);
   }
 
   // ================= Kiyor =================
@@ -581,7 +611,7 @@ export function buildVessels(L: Layout): Vessels {
   {
     const g = item('menorah');
     const x = hallMidX;
-    const z = L.C + L.innerHalf - 2.5;
+    const z = L.C + L.innerHalf - V.fromWall - V.menorahSpan / 2;
     const H = V.menorahHeight;
     const t = H / 18; // one tefach
     const spread = 0.36; // between the lamps
@@ -691,7 +721,7 @@ export function buildVessels(L: Layout): Vessels {
     const g = item('shulchan');
     const { length, width, height } = V.shulchan;
     const x = hallMidX;
-    const z = L.C - L.innerHalf + 2.5;
+    const z = L.C - L.innerHalf + V.fromWall + width / 2;
     // "A border a tefach round about, and a gold crown for its border", a gold crown round the
     // table itself, and four gold rings by the border, at the legs, for the poles (Shemot 25:23-28).
     // ASSUMPTION: the border runs between the legs, under the top (Menachot 96b has both views);
