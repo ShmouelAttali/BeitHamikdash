@@ -1193,20 +1193,6 @@
    }
   ]
  },
- "9e5c2dee5e2a8ad3": {
-  "key": "9e5c2dee5e2a8ad3",
-  "n": 76,
-  "text": "הודו לה׳ כי טוב, כי לעולם חסדו!",
-  "voice": "ethan",
-  "reviewed": "2026-12-22",
-  "units": [
-   {
-    "text": "הוֹדוּ לַשֵּׁם כִּי טוֹב, כִּי לְעוֹלָם חַסְדּוֹ!",
-    "ipa": "hodˈu laʃˈem kˈi tˈov, kˈi leʔolˈam χasdˈo!",
-    "seed": 1
-   }
-  ]
- },
  "913a192ff8988b4a": {
   "key": "913a192ff8988b4a",
   "n": 77,
@@ -2524,21 +2510,6 @@
     "seed": 1
    }
   ]
- },
- "e136106c6a0d8cf3": {
-  "key": "e136106c6a0d8cf3",
-  "n": 160,
-  "text": "עלו לראש המזבח, אל הקרן הדרומית-מזרחית, ותנו מהדם באצבע על ארבע הקרנות",
-  "voice": "elazar",
-  "reviewed": null,
-  "units": [
-   {
-    "text": "עֲלוּ לְרֹאשׁ הַמִּזְבֵּחַ, אֶל הַקֶּרֶן הַדְּרוֹמִית מִזְרָחִית, וּתְנוּ מֵהַדָּם בָּאֶצְבַּע עַל אַרְבַּע הַקְּרָנוֹת.",
-    "ipa": "ʔalˈu leʁˈoʃ hamizbˈeaχ, ʔˈel hakˈeʁen hadʁomˈit mizʁaχˈit, vetnˈu mehadˈam baʔˈetsba ʔˈal ʔaʁbˈa hakʁanˈot.",
-    "seed": 24
-   }
-  ],
-  "listen": "ʔaʁbˈa, hakʁanˈot."
  },
  "1bb15e4dab5cc91c": {
   "key": "1bb15e4dab5cc91c",
@@ -6934,5 +6905,25 @@
     "seed": 3
    }
   ]
+ },
+ "0aa6b67f74ab8920": {
+  "key": "0aa6b67f74ab8920",
+  "n": 394,
+  "text": "עלו בכבש הקטן אל הסובב, ולכו אל הקרן הדרומית-מזרחית. הביטו בה",
+  "voice": "elazar",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "עֲלוּ בַּכֶּבֶשׁ הַקָּטָן אֶל הַסּוֹבֵב, וּלְכוּ אֶל הַקֶּרֶן הַדְּרוֹמִית מִזְרָחִית.",
+    "ipa": "ʔalˈu bakˈeveʃ hakatˈan ʔˈel hasovˈev, veleχˈu ʔˈel hakˈeʁen hadʁomˈit mizʁaχˈit.",
+    "seed": 6
+   },
+   {
+    "text": "הַבִּיטוּ בָּהּ.",
+    "ipa": "habˈitu bˈah.",
+    "seed": 3
+   }
+  ],
+  "listen": "hasovˈev"
  }
 }

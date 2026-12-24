@@ -9,13 +9,13 @@ import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
 import { bowDown, festivalCrowd } from '../world/crowds';
 import { lambModel, ramModel } from '../world/animals';
 import { hasModel, model, walkCycle } from '../world/models';
+import { MIZBEACH as M, VESSELS } from '../world/measurements';
 import { addPerson, Person, type Dress, type Look } from '../world/people';
-import { MIZBEACH as M } from '../world/measurements';
 import { charcoal } from './ash';
 import { kohenGadolFigure, type KgGarb } from './kohen-gadol';
 import { handModel } from './hands';
 import { seferTorah } from './sefer-torah';
-import { bloodMark, liquid } from './blood';
+import { bloodMark, liquid, type Side } from './blood';
 import { bundleModel, eimurimModel, mizrakModel } from './models';
 import type { MoreKit } from './more-steps';
 import { layOnSide } from './shechita';
@@ -54,8 +54,11 @@ export interface YkKit {
   onFire: (c: Ctx, model: Object3D, take: { what: Label; at: Spot } | null, label: Label) => Promise<void>;
   twoThatAreFour: (c: Ctx) => Promise<void>;
   holdMizrak: (c: Ctx) => Object3D;
-  innerKarnot: { he: string; en: string; x: number; z: number; at: Vector3 }[];
-  karnot: { he: string; en: string; x: number; z: number; at: Vector3; mark: Mark; stand: Spot }[];
+  /** A chatat's blood on the four outer karnot, going round the sovev. */
+  onKarnot: (c: Ctx, mizrak: Object3D) => Promise<void>;
+  /** `side` moves the mark to the side facing `from`, and tells where that is. */
+  innerKarnot: { he: string; en: string; x: number; z: number; at: Vector3; mark: Mark; side: (from: Vector3) => Side }[];
+  karnot: { he: string; en: string; x: number; z: number; at: Vector3; mark: Mark; stand: Spot; side: (from?: Vector3) => Side }[];
   parochetAt: Vector3;
   westPool: Mark;
   /** Where you stand before the mikveh of Beit HaMoked, facing the water (east). */
@@ -203,7 +206,7 @@ function built(kind: 'par' | 'seir'): Group {
 }
 
 export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; update: (dt: number) => void } {
-  const { k, step, onFire, twoThatAreFour, holdMizrak, innerKarnot, karnot, parochetAt, westPool, mikveh } = y;
+  const { k, step, onFire, twoThatAreFour, holdMizrak, onKarnot, innerKarnot, karnot, parochetAt, westPool, mikveh } = y;
   const { life, L, S, find, props, y0, cx, cz, spots: P } = k;
   const Lo = k.w.layout;
   const ground = k.ground ?? k.w.ground;
@@ -484,9 +487,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   };
   const kkMarks = [0, 1, 2].map((i) => mark(new Vector3(evenTop.x + 2.2, Lo.heichalFloor + 0.02, Lo.C - 0.6 + i * 0.6), new Vector3(0, 1, 0), 0.35, i));
   const parochetMarks = [0, 1, 2, 3].map((i) => mark(new Vector3(parochetAt.x + 0.08, Lo.heichalFloor + 1.4 + (i % 2) * 0.5, Lo.C - 0.8 + i * 0.5), new Vector3(1, 0, 0), 0.4, i));
-  const hzMarks = innerKarnot.map((h) => mark(h.at.clone().add(new Vector3(h.x * 0.06, -0.1, 0)), new Vector3(h.x, 0, 0), 0.25));
-  const hzTopMark = mark(new Vector3(hz.x, innerKarnot[0].at.y + 0.08, hz.z + Math.abs(innerKarnot[2].at.z - hz.z) * 0.5), new Vector3(0, 1, 0), 0.35);
-  const allMarks = [...kkMarks, ...parochetMarks, ...hzMarks, hzTopMark];
+  const hzTopMark = mark(new Vector3(hz.x, innerKarnot[0].at.y + 0.05 - VESSELS.mizbeachHaZahav.keren.height, hz.z + Math.abs(innerKarnot[2].at.z - hz.z) * 0.5), new Vector3(0, 1, 0), 0.35);
+  const allMarks = [...kkMarks, ...parochetMarks, ...innerKarnot.map((h) => h.mark), hzTopMark];
   // The Parochet hangs in folds: put each mark on the cloth itself, where a ray from the east meets it
   let marksOnCloth = false;
   const parochetMarksOnCloth = () => {
@@ -1257,11 +1259,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: WHITE,
       serve: async (c) => {
         const mizrak = holdMizrak(c);
-        for (const [i, h] of innerKarnot.entries()) {
+        for (const h of innerKarnot) {
           const b = c.spot(h.at.x, h.at.y - 0.4, h.at.z, [0.6, 0.8, 0.6]);
           await c.press(b, L(`על הקרן ה${h.he}`, `On the ${h.en} keren`), L('עמדו בין מזבח הזהב למנורה, והקיפו את המזבח מקרן לקרן. הביטו בקרן ולחצו E', 'Stand between the golden Mizbeach and the Menorah, and go round the Mizbeach keren by keren. Look at the keren and press E'), { where: hzStand, range: 6, look: h.at });
-          await liquid(life, mizrak.getWorldPosition(new Vector3()), h.at, { color: BLOOD, ms: 260, arc: 0.05, width: 0.025, drops: 3 });
-          hzMarks[i].show(250);
+          await liquid(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, { color: BLOOD, ms: 260, arc: 0.05, width: 0.025, drops: 3 });
+          h.mark.show(250);
           c.chime(0.12, 'blood');
         }
         const top = c.spot(hz.x, innerKarnot[0].at.y, hz.z, [1.4, 0.6, 1.4]);
@@ -1279,7 +1281,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await c.sleep(1800);
       },
       result: () => {
-        hzMarks.forEach((m) => m.show(1));
+        for (const h of innerKarnot) {
+          if (h.mark.visible) continue;
+          h.side(new Vector3(hzStand.x, h.at.y, hzStand.z));
+          h.mark.show(1);
+        }
         hzTopMark.show(1);
         westPool.show(1);
       },
@@ -1465,17 +1471,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       serve: async (c) => {
         await slaughter(c, seirA, { x: P.ring.x - 3.4, z: P.ring.z }, 180, L('שעיר המוסף ממתין ליד הטבעות. הביטו בו ולחצו E', 'The Musaf\'s goat waits by the rings. Look at it and press E'));
         const mizrak = holdMizrak(c);
-        for (const h of karnot) h.mark.hide();
-        const se = karnot[0];
-        const s = c.spot(se.at.x, se.at.y - 0.5, se.at.z, [1.6, 1.6, 1.6]);
-        await c.press(s, L('מתן ארבע קרנות', 'Blood on the four karnot'), L('עלו לראש המזבח, אל הקרן הדרומית-מזרחית, ותנו מהדם באצבע על ארבע הקרנות', 'Go up to the top of the Mizbeach, to the south-east keren, and put blood with your finger on the four karnot'), { where: se.stand, range: 6, look: se.at });
-        for (const h of karnot) {
-          c.say(L(`קרן ${h.he}`, `The ${h.en} keren`), 'note');
-          await liquid(life, mizrak.getWorldPosition(new Vector3()), h.at, { color: BLOOD, ms: 300, arc: 0.1, width: 0.03, drops: 4 });
-          h.mark.show(300);
-          c.chime(0.12, 'blood');
-          await c.sleep(500);
-        }
+        await onKarnot(c, mizrak);
         c.drop();
         seirA.hide();
         await k.cutUp(c);
@@ -1489,7 +1485,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       },
       result: () => {
         seirA.hide();
-        for (const h of karnot) h.mark.show(1);
+        for (const h of karnot) {
+          if (h.mark.visible) continue;
+          h.side();
+          h.mark.show(1);
+        }
       },
     }),
     as(
