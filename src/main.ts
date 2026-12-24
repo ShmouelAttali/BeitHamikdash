@@ -266,16 +266,20 @@ const build = async () => {
     // at every pause in the Shir shel Yom the trumpets blow and all the people bow (Tamid 7:3)
     life.music?.on((e) => {
       if (e.type === 'raise') trumpetersBlow(e.seconds);
-      if (e.type === 'bow') crowds.bowFor(4.5);
+      if (e.type === 'strike') peopleKit.strikeCymbals();
+      // the strings rest while the trumpets blow, and go on with the song
+      if (e.type === 'raise') peopleKit.pluckStrings(false);
+      if (e.type === 'section' || e.type === 'verse') peopleKit.pluckStrings(true);
+      if (e.type === 'bow') crowds.bowFor(6);
       if (e.type === 'start') crowds.play(true);
+      // (those who are bowing get up in their own time: the song ends while they go down)
       if (e.type === 'stop') {
-        crowds.bow(false);
         crowds.play(false);
         trumpetersBlow(0);
       }
     });
     // the trumpet mini-game: at each blast the people bow
-    window.addEventListener('mikdash:bow', () => crowds.bowFor(4.5));
+    window.addEventListener('mikdash:bow', () => crowds.bowFor(6));
   }
   // the two Kohanim who blow the trumpets when the player doesn't, by Ben Arza
   const trumpeters = crowds ? new Trumpeters(temple.layout, (x, z) => player.ground(x, z), crowds.benArza) : null;
@@ -355,9 +359,9 @@ const build = async () => {
     };
     intro.onTrumpets = trumpetersBlow;
     intro.onBow = () => {
-      crowds?.bowFor(5.5);
+      crowds?.bowFor(6);
       many?.setPose('bow');
-      if (many) manyUp = peopleKit.motionClock.time.value + 5.5; // they get up with everyone else
+      if (many) manyUp = peopleKit.motionClock.time.value + 6; // they get up with everyone else
     };
   }
   // Everything is in the scene: prepare the picture now, behind the loading screen, so nothing

@@ -1,5 +1,5 @@
 import { Box3, Group, Vector3 } from 'three';
-import { addPerson, bowers, Crowd, Person, seat, seeded, setCrowdShadows, type Place, type Pose } from './people';
+import { addPerson, bowers, Crowd, Person, pluckStrings, seat, seeded, setCrowdShadows, type Place, type Pose } from './people';
 import type { Layout } from './temple';
 import { DUCHAN, LEVELS } from './measurements';
 import { buildInstruments, whoPlays } from './instruments';
@@ -82,11 +82,11 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     // (two of them stand further off, to leave the two Kohanim with the trumpets, beside Ben Arza, in sight)
     if (i % 2 === 0) lev.push(at(top + 0.5, z + (i === 2 ? -1.5 : i === 4 ? 11.7 : 1.4), 0, 'levi'));
   }
+  whoPlays(lev.length).forEach((kind, i) => (lev[i].plays = kind));
   const leviim = new Crowd('leviim', lev, ['play'], 11);
   // their instruments, in their hands while they play (Arachin 2:3–5)
-  const playing = whoPlays(lev.length);
-  const instruments = buildInstruments(lev, playing);
-  const benArza = lev[playing.indexOf('tziltzal')];
+  const instruments = buildInstruments(lev, leviim);
+  const benArza = lev.find((p) => p.plays === 'tziltzal')!;
 
   /**
    * People standing together in small groups, talking, each facing the middle of his group, with
@@ -253,7 +253,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const group = new Group();
   group.name = 'people';
   for (const c of all) group.add(c.group);
-  group.add(instruments);
+  group.add(instruments.group);
   for (const l of lambs) {
     const m = lambModel();
     m.position.set(l.x, LEVELS.ezratNashim, l.z);
@@ -345,9 +345,11 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     },
     play(on) {
       leviim.setPose(on ? 'play' : null);
-      instruments.visible = on;
+      instruments.group.visible = on;
+      pluckStrings(true);
     },
     update(dt) {
+      instruments.update();
       // while the people bow, the walkers stop where they are
       walkOn(dt, bowing > 0);
       if (bowing <= 0) return;
@@ -362,7 +364,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
 let current: Crowds | null = null;
 
 /** The people bow down (if there are crowds), e.g. at the trumpets in the Shir shel Yom (Tamid 7:3). */
-export function bowDown(seconds = 4): void {
+export function bowDown(seconds = 6): void {
   current?.bowFor(seconds);
 }
 

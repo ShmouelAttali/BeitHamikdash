@@ -4,7 +4,7 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 137 of 405 lines.
+- **Approved by ear:** 138 of 406 lines.
 - **Not heard yet:** 268. These were only checked by transcribing them.
 
 ## Not heard yet

@@ -234,8 +234,9 @@ export const KIYOR = { spouts: 12, southOffset: 12 };
  * Slaughter area north of the Mizbeach (Rambam 5:13–14), going north: 8 amot, the rings (24),
  * the tables (8 deep, 8 marble tables), Beit HaMitbachayim with its pillars and hooks (12.5),
  * then 8 amot to the north wall.
+ * ringR is one ring's radius. ASSUMPTION: just wide enough to close round a lamb's neck.
  */
-export const SLAUGHTER = { toRings: 8, rings: 24, tablesDepth: 8, tables: 8, mitbachayim: 12.5, pillars: 8 };
+export const SLAUGHTER = { ringR: 0.3, toRings: 8, rings: 24, tablesDepth: 8, tables: 8, mitbachayim: 12.5, pillars: 8 };
 
 /** Vessels of the Heichal. */
 export const VESSELS = {
