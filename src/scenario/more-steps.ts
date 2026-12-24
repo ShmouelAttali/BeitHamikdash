@@ -1152,7 +1152,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ps.reset();
     },
     update: (dt: number) => {
-      day.update();
+      day.update(dt);
       yk.update(dt);
       ps.update(dt);
     },
