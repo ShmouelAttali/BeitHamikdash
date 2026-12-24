@@ -127,6 +127,7 @@ clip for each person's own rest pose. Crowds bake their motions (idle, talking, 
 sitting, sitting and talking) into vertex animation textures, so a crowd stays one InstancedMesh
 per person and pose and each person loops his own motion from his own moment.
 
+- `src/world/people.ts`, `Person.fromHips`: a forward bend asked of the spine bones (semichah, the work in the lishkot) is made mostly at the hips, the back nearly straight and the feet in place. Ask for the whole bend on `Spine`/`Spine01`/`Spine02`; do not turn `Hips` yourself.
 - `src/world/people.ts`: `Crowd` bakes the rig into fixed poses (stand, bow, sit, sleep, hand)
   and draws each crowd as one InstancedMesh per pose. Non-Kohanim get the white robe recoloured
   per person and the avnet turned into a plain sash (shader on the model's own texture).

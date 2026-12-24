@@ -969,13 +969,18 @@ export function setPeopleGaze(f: () => Vector3): void {
 /** The arms of one who leans on an animal; the palms are then brought onto its head (Person.pressHands). */
 const PRESSING: [string, number, number?, number?][] = [['RightArm', 1.7, 0, 0.4], ['LeftArm', 1.7, 0, -0.4], ['RightForeArm', 0.15], ['LeftForeArm', 0.15]];
 
+/** The spine from the waist up; how far (radians) one stoops with the back alone, and how much of a deeper bend is at the hips. */
+const SPINE = ['Spine02', 'Spine01', 'Spine'];
+const STOOP = 0.2;
+const AT_HIPS = 0.8;
+
 /** Semichah on the parts of the Tamid: bent forward, both hands pressed down on them (Tamid 7:3). */
 const SEMICHAH: [string, number, number?, number?][] = [['Spine', 0.45], ['Spine01', 0.35], ['Spine02', 0.25], ['RightArm', 1.5, 0, 0.56], ['LeftArm', 1.5, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.6], ['LeftHand', -0.6]];
 
 /** Semichah on an animal's head (Rambam, Ma'aseh HaKorbanot 3:13), tuned for where scenario/semichah.ts stands him: over a lamb's back, */
-export const SEMICHAH_LAMB: [string, number, number?, number?][] = [['Spine', 0.2], ['Spine01', 0.35], ['Spine02', 1.2], ...PRESSING];
+export const SEMICHAH_LAMB: [string, number, number?, number?][] = [['Spine', 0.45], ['Spine01', 0.45], ['Spine02', 0.45], ...PRESSING];
 /** beside a goat, */
-export const SEMICHAH_SEIR: [string, number, number?, number?][] = [['Spine', 0.2], ['Spine01', 0.25], ['Spine02', 0.6], ...PRESSING];
+export const SEMICHAH_SEIR: [string, number, number?, number?][] = [['Spine', 0.35], ['Spine01', 0.35], ['Spine02', 0.35], ...PRESSING];
 /** and at the par's head, which is as high as his shoulders. */
 export const SEMICHAH_PAR: [string, number, number?, number?][] = [['Spine', 0.1], ['Spine01', 0.1], ['Spine02', 0.12], ['RightArm', 1.95, 0, 0.56], ['LeftArm', 1.8, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.3], ['LeftHand', -0.3]];
 
@@ -1788,9 +1793,57 @@ export class Person {
     b.updateMatrixWorld(true);
   }
 
+  /**
+   * A man bends at the hips, his back nearly straight; a rig bent only along its spine gets a
+   * hump. So of a forward bend past a slight stoop most is given to the hips, and the rest is
+   * spread evenly along the spine. The upper body leans as far as it was asked to. The legs stay
+   * under him: the feet where they are, the hips a little back, so that he keeps his balance.
+   */
+  private fromHips(turns: [string, number, number?, number?][], up: number): [string, number, number?, number?][] {
+    const bend = turns.reduce((s, [n, x]) => s + (SPINE.includes(n) ? x : 0), 0);
+    const hip = Math.max(0, bend - STOOP) * AT_HIPS;
+    const { Hips: hips, LeftUpLeg: lt, RightUpLeg: rt, LeftFoot: lf, RightFoot: rf } = this.bones;
+    if (!hips?.parent || !lt || !rt || !lf || !rf) return turns;
+    // as the clip has them, without last frame's bend
+    for (const b of [hips, lt, rt, lf, rf]) this.undo(b);
+    const a = hip * up;
+    if (a < 0.001) return turns;
+    this.root.updateMatrixWorld(true);
+    const legs = [lt, rt, lf, rf].map((b) => ({ b, q: b.getWorldQuaternion(new Quaternion()) }));
+    const mid = (p: Bone, q: Bone, out: Vector3) => p.getWorldPosition(out).add(q.getWorldPosition(_hm)).multiplyScalar(0.5);
+    const top = mid(lt, rt, new Vector3());
+    const leg = top.clone().sub(mid(lf, rf, new Vector3()));
+    // about his left-to-right line: forward for the hips, a little back for the legs, on the feet
+    const across = new Vector3(0, 0, -1).applyAxisAngle(_n.set(0, 1, 0), this.root.rotation.y);
+    const back = new Quaternion().setFromAxisAngle(across, -Math.sin(a) * 0.15);
+    const keep = (b: Bone, q: Quaternion) => {
+      const pre = b.quaternion.clone();
+      b.quaternion.copy(b.parent!.getWorldQuaternion(_pq).invert().multiply(q));
+      b.updateMatrixWorld(true);
+      this.armBase.set(b, { pre, post: b.quaternion.clone() });
+    };
+    keep(hips, new Quaternion().setFromAxisAngle(across, a).multiply(hips.getWorldQuaternion(new Quaternion())));
+    const pre = hips.position.clone();
+    top.add(leg.clone().applyQuaternion(back).sub(leg)).sub(mid(lt, rt, new Vector3())); // how far the hips have to move
+    hips.position.copy(hips.parent.worldToLocal(hips.getWorldPosition(new Vector3()).add(top)));
+    this.hipsAt = { pre, post: hips.position.clone() };
+    hips.updateMatrixWorld(true);
+    legs.forEach(({ b, q }, i) => keep(b, i < 2 ? back.clone().multiply(q) : q));
+    const each = (bend - hip) / SPINE.length;
+    return [
+      ...SPINE.map((n): [string, number, number?, number?] => {
+        const t = turns.find((o) => o[0] === n);
+        return [n, each, t?.[2], t?.[3]];
+      }),
+      ...turns.filter(([n]) => !SPINE.includes(n)),
+    ];
+  }
+  /** The hips' own place by the clip, and where the bend put them. */
+  private hipsAt: { pre: Vector3; post: Vector3 } | null = null;
+
   /** Turn bones on top of the clip's pose, by `up` (0..1) of each turn. */
-  private addTurns(turns: [string, number, number?, number?][], up: number): void {
-    for (const [n, x, y = 0, z = 0] of turns) this.changeBone(this.bones[n], (q) => q.multiply(_bq.setFromEuler(new Euler(x * up, y * up, z * up))));
+  private addTurns(asked: [string, number, number?, number?][], up: number): void {
+    for (const [n, x, y = 0, z = 0] of this.fromHips(asked, up)) this.changeBone(this.bones[n], (q) => q.multiply(_bq.setFromEuler(new Euler(x * up, y * up, z * up))));
   }
 
   /** Turn a bone from the clip's pose of this frame. */
@@ -1799,16 +1852,25 @@ export class Person {
     // The clip doesn't always write the arm again each frame (a paused, unchanged pose), so
     // undo last frame's turn when the bone still holds it; otherwise turns pile up and the
     // arm spins round. Then turn from the clip's own pose.
-    const k = this.armBase.get(b);
-    if (k && b.quaternion.equals(k.post)) b.quaternion.copy(k.pre);
+    this.undo(b);
     const pre = b.quaternion.clone();
     change(b.quaternion);
     this.armBase.set(b, { pre, post: b.quaternion.clone() });
   }
 
+  /** A bone back as the clip left it, if it still holds last frame's turn. */
+  private undo(b: Bone): void {
+    const k = this.armBase.get(b);
+    if (k && b.quaternion.equals(k.post)) b.quaternion.copy(k.pre);
+    this.armBase.delete(b);
+  }
+
   /** After the walk clip has run this frame: the raised arm goes on top of it. */
   afterAnimation(dt: number): void {
     this.moveMouth(dt);
+    const hips = this.bones.Hips;
+    if (this.hipsAt && hips?.position.equals(this.hipsAt.post)) hips.position.copy(this.hipsAt.pre);
+    this.hipsAt = null;
     if (!this.moving && !this.mixer) for (const [b, q] of this.legs) b.quaternion.copy(q);
     if (this.prone) {
       // whatever he was doing waits; what he held he sets down on the ground beside him
