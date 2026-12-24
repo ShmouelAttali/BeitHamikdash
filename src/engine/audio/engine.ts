@@ -254,7 +254,7 @@ export class AudioEngine {
       object, panner, gain,
       stop: () => {
         try { src.stop(); } catch { /* already stopped */ }
-        this.positional.splice(this.positional.indexOf(ps), 1);
+        this.positional = this.positional.filter((p) => p !== ps); // (may be stopped already)
       },
     };
     if (!o.loop) src.onended = () => ps.stop();
@@ -272,7 +272,7 @@ export class AudioEngine {
       object, panner, gain,
       stop: () => {
         gain.disconnect();
-        this.positional.splice(this.positional.indexOf(ps), 1);
+        this.positional = this.positional.filter((p) => p !== ps); // (may be stopped already)
       },
     };
     this.positional.push(ps);
