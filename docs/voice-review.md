@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 137 of 405 lines.
-- **Not heard yet:** 268. These were only checked by transcribing them.
+- **Approved by ear:** 137 of 410 lines.
+- **Not heard yet:** 273. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -279,3 +279,8 @@ change gets a new key, so it counts as not heard again.
 | 391 | `5e23ccd6314965be` | daniel-old | עוד אדם אחד מחכה עם קרבן. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלו. |  |
 | 392 | `6b38cd4592ca33b8` | daniel-old | עוד אנשים מחכים עם קרבנות. ללכת כבר לתמיד של בין הערביים? כהנים אחרים יקריבו את שלהם. |  |
 | 394 | `0aa6b67f74ab8920` | elazar | עלו בכבש הקטן אל הסובב, ולכו אל הקרן הדרומית-מזרחית. הביטו בה | hasovˈev |
+| 395 | `bd9663d3e4747253` | daniel | החלק המונף על כפות הבעלים, וידי הכהן מתחת לידיו |  |
+| 396 | `11d960d49111129d` | daniel | מוליך ומביא |  |
+| 397 | `36230a61534cbc09` | daniel | מעלה ומוריד |  |
+| 398 | `948d9999a7215c3e` | elazar | לכו אל ממזרח למזבח. הנזיר בדרך לשם |  |
+| 399 | `303ef018912e779c` | elazar | קחו משולחן השיש שבבית המטבחיים את החזה והשוק עם האימורים |  |

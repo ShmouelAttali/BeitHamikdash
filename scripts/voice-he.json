@@ -6925,5 +6925,88 @@
    }
   ],
   "listen": "hasovˈev"
+ },
+ "bd9663d3e4747253": {
+  "key": "bd9663d3e4747253",
+  "n": 395,
+  "text": "החלק המונף על כפות הבעלים, וידי הכהן מתחת לידיו",
+  "voice": "daniel",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "הַחֵלֶק הַמּוּנָף עַל כַּפּוֹת הַבְּעָלִים, וִידֵי הַכֹּהֵן מִתַּחַת לְיָדָיו.",
+    "ipa": "haχˈelek hamunˈaf ʔˈal kapˈot habeʔalˈim, vidˈei hakohˈen mitˈaχat lejadˈav.",
+    "seed": 8,
+    "cut": [
+     2.1,
+     2.4
+    ]
+   }
+  ]
+ },
+ "11d960d49111129d": {
+  "key": "11d960d49111129d",
+  "n": 396,
+  "text": "מוליך ומביא",
+  "voice": "daniel",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "מוֹלִיךְ וּמֵבִיא.",
+    "ipa": "molˈiχ umevˈi.",
+    "seed": 6
+   }
+  ]
+ },
+ "36230a61534cbc09": {
+  "key": "36230a61534cbc09",
+  "n": 397,
+  "text": "מעלה ומוריד",
+  "voice": "daniel",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "מַעֲלֶה וּמוֹרִיד.",
+    "ipa": "maʔalˈe umoʁˈid.",
+    "seed": 6
+   }
+  ]
+ },
+ "948d9999a7215c3e": {
+  "key": "948d9999a7215c3e",
+  "n": 398,
+  "text": "לכו אל ממזרח למזבח. הנזיר בדרך לשם",
+  "voice": "elazar",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "לְכוּ אֶל מִמִּזְרָח לַמִּזְבֵּחַ.",
+    "ipa": "leχˈu ʔˈel mimizʁˈaχ lamizbˈeaχ.",
+    "seed": 6
+   },
+   {
+    "text": "הַנָּזִיר בַּדֶּרֶךְ לְשָׁם.",
+    "ipa": "hanazˈiʁ badˈeʁeχ leʃˈam.",
+    "seed": 1
+   }
+  ]
+ },
+ "303ef018912e779c": {
+  "key": "303ef018912e779c",
+  "n": 399,
+  "text": "קחו משולחן השיש שבבית המטבחיים את החזה והשוק עם האימורים",
+  "voice": "elazar",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "קְחוּ מִשֻּׁלְחַן הַשַּׁיִשׁ שֶׁבְּבֵית הַמִּטְבָּחַיִם אֶת הֶחָזֶה וְהַשּׁוֹק עִם הָאֵימוּרִים.",
+    "ipa": "kχˈu miʃulχˈan haʃˈajiʃ ʃebevˈet hamitbaχˈajim ʔˈet heχazˈe vehaʃˈok ʔˈim haʔemuʁˈim.",
+    "seed": 3,
+    "cut": [
+     1.76,
+     1.9
+    ]
+   }
+  ]
  }
 }
