@@ -593,7 +593,7 @@ export function buildLishkot(L: Layout): Lishkot {
       f.userData.fx = { type: 'fire', width: 1.2, depth: 1.2, height: 1, smoke: 10 };
       g.add(f);
       // a nazir stirring his shelamim, another waiting with the ram's foreleg (Nazir 6:8)
-      worker(g, 'stir', p.x - 2.7, y, p.z, 0, 'yisrael');
+      worker(g, 'stir', p.x, y, p.z - 2.7, -90, 'yisrael'); // on the north: the player's nazir stands on the west (korbanot-day.ts)
       worker(g, 'offer', p.x + 1.5, y, p.z + 3.2, 110, 'yisrael');
     }
     {
