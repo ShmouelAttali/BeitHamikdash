@@ -253,7 +253,8 @@ export const VESSELS = {
   /** Lechem HaPanim: 12 loaves in two stacks of six; each 10 × 5 tefachim, 7 fingers high (Menachot 11:4). The 2 tefachim that stick out past the table at each end are folded up (Rambam, Temidin uMusafin 5:9), so it is 6 long as it lies. */
   loaf: { length: 6 / 6, width: 5 / 6, height: 7 / 24 },
   /** Mizbeach HaZahav: 1 × 1 × 2. (Shemot 30:2) */
-  mizbeachHaZahav: { size: 1, height: 2 },
+  /** ASSUMPTION: the size of its horns; `at` is from the middle of the top to the middle of a horn. */
+  mizbeachHaZahav: { size: 1, height: 2, keren: { at: 0.4, half: 0.08, height: 0.18 } },
   /** Even HaShetiya rose three fingerbreadths above the floor. (Yoma 5:2) */
   evenHaShetiyaHeight: 3 / 24,
 };

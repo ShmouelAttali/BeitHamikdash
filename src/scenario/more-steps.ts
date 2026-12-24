@@ -3,8 +3,8 @@ import { Box3, BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial,
 import { EYE_HEIGHT } from '../engine/controls';
 import type { Experience } from '../engine/experience';
 import type { Label } from '../engine/interact';
-import { MIZBEACH as M } from '../world/measurements';
-import { bloodMark, liquid } from './blood';
+import { MIZBEACH as M, VESSELS } from '../world/measurements';
+import { bloodMark, kerenSide, liquid, placeMark, type Side } from './blood';
 import { throwOnFire } from './throw';
 import { korbanotDay, type OwnerHook } from './korbanot-day';
 import { DOVE_FEET, doveModel } from '../world/dove';
@@ -230,7 +230,8 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   props.add(minchah);
 
   // the four karnot, for a chatat (Zevachim 5:3)
-  const kx = (M.base - 4) / 2 - 0.4;
+  const kx = (M.base - 4) / 2 - M.keren.size / 2;
+  const kerenMark = 0.55;
   const karnot = [
     { id: 'se', he: 'דרומית-מזרחית', en: 'south-east', x: 1, z: 1 },
     { id: 'ne', he: 'מזרחית-צפונית', en: 'north-east', x: 1, z: -1 },
@@ -238,9 +239,16 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     { id: 'sw', he: 'מערבית-דרומית', en: 'south-west', x: -1, z: 1 },
   ].map((h) => {
     const at = new Vector3(cx + h.x * kx, topY + 0.45, cz + h.z * kx);
-    const mark = bloodMark(at.clone().add(new Vector3(h.x * 0.42, 0, 0)), new Vector3(h.x, 0, 0), 0.55) as Mark;
+    const mark = bloodMark(at, new Vector3(h.x, 0, 0), kerenMark) as Mark;
     props.add(mark);
-    return { ...h, at, mark, stand: S(cx + h.x * (kx - 2), cz + h.z * (kx - 2), undefined, topY) };
+    const stand = S(cx + h.x * (kx - 2), cz + h.z * (kx - 2), undefined, topY);
+    /** The side facing whoever gives the blood (from where he should stand, when the step was skipped); the mark moves there. */
+    const side = (from: Vector3 = new Vector3(stand.x, topY, stand.z)): Side => {
+      const s = kerenSide(at, M.keren.size / 2, from, kerenMark);
+      placeMark(mark, s);
+      return s;
+    };
+    return { ...h, at, mark, stand, side };
   });
 
   // A dove (tor or ben yonah) for the bird offerings, standing on the floor (Kinnim; Zevachim 6:4–5)
@@ -272,15 +280,29 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   props.add(birdOlahMark, birdChatatMark);
   // the golden Mizbeach and the Parochet, for an inner chatat
   const hazahav = find('item:mizbeach-hazahav');
-  const hzBox = hazahav ? new Box3().setFromObject(hazahav) : null;
-  const hzTop = hzBox ? new Vector3((hzBox.min.x + hzBox.max.x) / 2, hzBox.max.y, (hzBox.min.z + hzBox.max.z) / 2) : new Vector3(P.hazahavSpot.x - 2, Lo.heichalFloor + 3, P.hazahavSpot.z);
-  const hzHalf = hzBox ? Math.max(0.3, (hzBox.max.x - hzBox.min.x) / 2 - 0.1) : 0.45;
+  // where it stands, and its height from the measurements (a box round the item would also hold the hit box a step puts on it)
+  const hzM = VESSELS.mizbeachHaZahav;
+  const hzTop = hazahav ? wp(hazahav) : new Vector3(P.hazahavSpot.x - 2, Lo.heichalFloor, P.hazahavSpot.z);
+  hzTop.y += hzM.height + hzM.keren.height;
   const innerKarnot = [
     { he: 'צפונית-מזרחית', en: 'north-east', x: 1, z: -1 },
     { he: 'צפונית-מערבית', en: 'north-west', x: -1, z: -1 },
     { he: 'מערבית-דרומית', en: 'south-west', x: -1, z: 1 },
     { he: 'דרומית-מזרחית', en: 'south-east', x: 1, z: 1 },
-  ].map((h) => ({ ...h, at: new Vector3(hzTop.x + h.x * hzHalf, hzTop.y - 0.05, hzTop.z + h.z * hzHalf) }));
+  ].map((h) => {
+    const kr = hzM.keren;
+    const at = new Vector3(hzTop.x + h.x * kr.at, hzTop.y - 0.05, hzTop.z + h.z * kr.at);
+    const middle = new Vector3(hzTop.x + h.x * kr.at, hzTop.y - kr.height / 2, hzTop.z + h.z * kr.at);
+    const mark = bloodMark(middle, new Vector3(h.x, 0, 0), kr.half * 2) as Mark;
+    props.add(mark);
+    /** As for the outer karnot; the horn is flared, so the mark stands clear of its widest part. */
+    const side = (from: Vector3): Side => {
+      const s = kerenSide(middle, kr.half, from, kr.half * 2);
+      placeMark(mark, s, 0.008);
+      return s;
+    };
+    return { ...h, at, mark, side };
+  });
   const parochetAt = new Vector3(Lo.hallWest + 0.3, Lo.heichalFloor + 2.5, Lo.C);
   const beforeParochet = S(Lo.hallWest + 4, Lo.C, -90, Lo.heichalFloor);
 
@@ -289,7 +311,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     newBread.visible = oldBread.visible = bakery.visible = levonah.visible = minchah.visible = false;
     mishmarot(false);
     bird.visible = todahBread.visible = false;
-    for (const h of karnot) h.mark.hide();
+    for (const h of [...karnot, ...innerKarnot]) h.mark.hide();
     for (const m of [westPool, birdOlahMark, birdChatatMark]) m.hide();
   };
 
@@ -726,7 +748,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         for (const h of karnot) {
           const s = c.spot(h.at.x, topY, h.at.z, [1.6, 2, 1.6]);
           await c.press(s, L(`מתן דם על הקרן ה${h.he}`, `Put blood on the ${h.en} keren`), L(`לכו אל הקרן ה${h.he}, הביטו בה ולחצו E`, `Go to the ${h.en} keren, look at it and press E`), { where: h.stand, range: 7, look: h.at });
-          await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.at, { color: 0x7a0b0d, count: 10, arc: 0.1, spread: 0.12, ms: 300 });
+          await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, { color: 0x7a0b0d, count: 10, arc: 0.1, spread: 0.12, ms: 300 });
           h.mark.show(300);
           c.chime(0.18, 'blood');
         }
@@ -740,7 +762,11 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.sleep(1200);
       },
       result: () => {
-        for (const h of karnot) if (!h.mark.visible) h.mark.show(1);
+        for (const h of karnot) {
+          if (h.mark.visible) continue;
+          h.side();
+          h.mark.show(1);
+        }
       },
     }),
     W({
@@ -798,6 +824,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await slaughter(c, north.at, L('הפר ממתין ליד הטבעות, בצפון', 'The bull waits by the rings, in the north'));
         const mizrak = holdMizrak(c);
         westPool.hide();
+        for (const h of innerKarnot) h.mark.hide();
         const s = c.spot(beforeParochet.x - 2, Lo.heichalFloor, Lo.C, [1, 5, 8]);
         for (let i = 1; i <= 7; i++) {
           await c.press(s, L(`הזאה ${i} מתוך 7`, `Sprinkle ${i} of 7`), L('היכנסו להיכל, עמדו מול הפרוכת ולחצו E כדי להזות', 'Go into the Heichal, stand facing the Parochet and press E to sprinkle'), { where: beforeParochet, range: 9, look: parochetAt });
@@ -809,7 +836,8 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         for (const h of innerKarnot) {
           const box = c.spot(h.at.x, h.at.y - 0.4, h.at.z, [0.6, 0.8, 0.6]);
           await c.press(box, L(`מתן דם על הקרן ה${h.he}`, `Blood on the ${h.en} keren`), L('לכו אל מזבח הזהב ותנו מהדם באצבע על קרנותיו', 'Go to the golden Mizbeach and put blood on its karnot with your finger'), { where: hzSpot, range: 6, look: h.at });
-          await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.at, { color: 0x7a0b0d, count: 6, arc: 0.05, spread: 0.05, ms: 250 });
+          await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, { color: 0x7a0b0d, count: 6, arc: 0.05, spread: 0.05, ms: 250 });
+          h.mark.show(250);
           c.chime(0.15, 'blood');
         }
         const west = S(cx - k.hs - 2, cz, 90, y0);
@@ -823,7 +851,14 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         c.say(L('🔥 האימורים עלו על המזבח, ושאר הפר, עם העור והפרש, נשרף מחוץ לירושלים, בבית הדשן', '🔥 The eimurim went up on the Mizbeach, and the rest of the bull, with its hide and dung, is burnt outside Yerushalayim, at the place of the ashes'), 'done');
         await c.sleep(1800);
       },
-      result: () => westPool.show(1),
+      result: () => {
+        westPool.show(1);
+        for (const h of innerKarnot) {
+          if (h.mark.visible) continue;
+          h.side(new Vector3(P.hazahavSpot.x, h.at.y, P.hazahavSpot.z));
+          h.mark.show(1);
+        }
+      },
     }),
     W({
       id: 'k-olat-haof',

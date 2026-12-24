@@ -117,6 +117,33 @@ export function bloodMark(at: Vector3, normal: Vector3, size: number, variant = 
   return m;
 }
 
+/** A place on a wall: a point on its face, and which way the face looks. */
+export type Side = { at: Vector3; normal: Vector3 };
+
+/**
+ * The side of a keren that is given the blood by someone standing at `from`: the face turned to him,
+ * where a straight line from him to the middle of the keren meets it. The keren is a square post,
+ * `half` amot from its middle to each face; the point keeps a mark `size` wide inside the face.
+ */
+export function kerenSide(middle: Vector3, half: number, from: Vector3, size: number): Side {
+  const dx = from.x - middle.x;
+  const dz = from.z - middle.z;
+  const onX = Math.abs(dx) >= Math.abs(dz);
+  const [out, along] = onX ? [dx, dz] : [dz, dx];
+  const s = out < 0 ? -1 : 1;
+  const room = Math.max(0, half - size / 2);
+  const slide = out === 0 ? 0 : Math.max(-room, Math.min(room, (along / Math.abs(out)) * half));
+  const normal = onX ? new Vector3(s, 0, 0) : new Vector3(0, 0, s);
+  const at = middle.clone().add(onX ? new Vector3(s * half, 0, slide) : new Vector3(slide, 0, s * half));
+  return { at, normal };
+}
+
+/** Move a blood mark to another wall, `off` amot out from it (see bloodMark). */
+export function placeMark(m: Mesh, side: Side, off = 0.06): void {
+  m.position.copy(side.at).addScaledVector(side.normal, off);
+  m.lookAt(m.position.clone().add(side.normal));
+}
+
 /** A flat pool of blood on a floor (the rest of the blood, poured on the yesod). */
 export function bloodPool(radius: number): Mesh & { show: (ms?: number) => void; hide: () => void } {
   const m = bloodMark(new Vector3(), new Vector3(0, 1, 0), radius * 2);
