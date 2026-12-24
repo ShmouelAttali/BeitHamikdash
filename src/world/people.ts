@@ -1129,7 +1129,7 @@ export class Person {
   /** For people made light: both models, and whether the full one is on now. */
   private detail: { light: ModelName; full: ModelName; near: boolean } | null = null;
   private bodies = new Map<ModelName, Object3D>();
-  /** Hands with fingers, on the full models only (see personHands). */
+  /** Hands with fingers, on the full models, and on the light copy of one who grips something (see personHands). */
   private handsOf = new Map<ModelName, PersonHands>();
   private fingers: PersonHands | null = null;
   private handPose: HandPose = 'relaxed';
@@ -1616,6 +1616,7 @@ export class Person {
     this.fingers?.turn(palm || under ? 'up' : flat ? 'down' : 'in', under ? 'up' : 'in');
     const cradle = this.heldBoth?.visible ? (this.heldBoth.userData.cradle as Cradle | undefined) : undefined;
     if (cradle) {
+      if (!this.fingers && (cradle.right?.closed || cradle.left?.closed)) this.giveHands();
       // a hand under the thing lies flat (curled fingers would go up through it); one at its side curls round it, or grips it
       const under = (g?: Grip): HandPose => (g?.closed ? 'grip' : g && g.palm[1] > 0.9 ? 'open' : 'relaxed');
       this.fingers?.setPose(under(cradle.right), under(cradle.left));
@@ -1629,6 +1630,16 @@ export class Person {
     if (on) this.play('Idle_Loop', 0.3);
     const f = 0.55 + reach * 0.5;
     this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns: [['RightArm', f, 0, 0.57], ['LeftArm', f, 0, -0.57], ['RightForeArm', 0.9 - reach * 0.5], ['LeftForeArm', 0.9 - reach * 0.5]] };
+  }
+
+  /** Give the body he wears hands with fingers, if it has none yet. */
+  private giveHands(): void {
+    if (this.handsOf.has(this.modelName)) return;
+    const own = this.bodies.get(this.modelName)?.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
+    if (!own) return;
+    const h = new PersonHands(own, this.modelName);
+    this.handsOf.set(this.modelName, h);
+    if (h.ok) this.fingers = h;
   }
 
   private leaning = false;
@@ -1766,8 +1777,34 @@ export class Person {
       _fingers.set(...g.fingers);
       _fingers.addScaledVector(_palm, -_fingers.dot(_palm)).normalize(); // at right angles to the palm
       this.reach(side, _t.set(...g.at).applyQuaternion(_thingQ).add(thing.position), _fingers.applyQuaternion(_thingQ), _palm.applyQuaternion(_thingQ));
+      if (g.closed) this.followArm(side, g, thing.position);
     }
     thing.quaternion.copy(_thingQ).multiply(_q.setFromAxisAngle(_n.set(0, 1, 0), -Math.PI / 2)); // its own +Z faces him
+  }
+  /**
+   * A fist can close round a tube from any side: turn it round the tube, and lean it a little along
+   * it, until the hand goes on from the forearm, so that the wrist isn't broken at the sleeve.
+   */
+  private followArm(side: 1 | -1, g: Grip, from: Vector3): void {
+    const fore = this.bones[side === 1 ? 'RightForeArm' : 'LeftForeArm'];
+    const hand = this.bones[side === 1 ? 'RightHand' : 'LeftHand'];
+    if (!fore || !hand) return;
+    const tube = new Vector3(1, 0, 0).applyQuaternion(_thingQ);
+    const spin = new Quaternion();
+    // (as the hand turns the elbow moves too: twice settles it)
+    for (let i = 0; i < 2; i++) {
+      const along = hand.getWorldPosition(new Vector3()).sub(fore.getWorldPosition(_b)).normalize();
+      const lean = Math.asin(Math.max(-1, Math.min(1, along.dot(tube))));
+      const across = along.addScaledVector(tube, -along.dot(tube));
+      if (across.lengthSq() < 0.01) return; // the arm lies along the tube: any side is as good
+      across.normalize();
+      _fingers.set(...g.fingers).applyQuaternion(_thingQ);
+      spin.setFromAxisAngle(tube, Math.atan2(_n.crossVectors(_fingers, across).dot(tube), _fingers.dot(across)));
+      _palm.set(...g.palm).applyQuaternion(_thingQ).applyQuaternion(spin);
+      const most = Math.max(-0.6, Math.min(0.6, lean));
+      _fingers.copy(across).multiplyScalar(Math.cos(most)).addScaledVector(tube, Math.sin(most));
+      this.reach(side, _t.set(...g.at).applyQuaternion(_thingQ).applyQuaternion(spin).add(from), _fingers, _palm);
+    }
   }
   /** 1: what he cradles is before his chest; 0: it follows his hands. */
   private cradled = 0;
