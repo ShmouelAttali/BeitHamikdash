@@ -18,6 +18,7 @@ import { seferTorah } from './sefer-torah';
 import { bloodMark, liquid } from './blood';
 import { bundleModel, eimurimModel, mizrakModel } from './models';
 import type { MoreKit } from './more-steps';
+import { layOnSide } from './shechita';
 import type { Ctx, Spot, StepDef } from './runner';
 import { WEST, crownOf, leanOn, semichahStand } from './semichah';
 import type { Line } from './talk';
@@ -71,7 +72,7 @@ export class Beast {
   readonly head: Vector3;
   /** The bones that turn its head to the side, each with its rest and the upright line in its parent's space. */
   private neck: { bone: Object3D; rest: Quaternion; up: Vector3 }[] = [];
-  private turned = 0;
+  turned = 0;
   private walk: { set(speed: number): void; stop(): void } | null = null;
   private target: { x: number; z: number; done: () => void } | null = null;
   speed = 2.2;
@@ -112,7 +113,7 @@ export class Beast {
   place(x: number, z: number, yaw: number): this {
     const y = this.ground(x, z);
     this.root.position.set(x, Number.isNaN(y) ? 0 : y, z);
-    this.root.rotation.y = (yaw * Math.PI) / 180;
+    this.root.rotation.set(0, (yaw * Math.PI) / 180, 0, 'XYZ'); // on its legs
     this.turnHead(0);
     this.root.visible = true;
     this.stop();
@@ -567,12 +568,24 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     cinema.stop();
   };
 
-  /** Kneel by an animal and slaughter it (no knife shown); it is gone after. */
+  /** Kneel by an animal and slaughter it; it stays lying there (shechita.ts). */
   const slaughter = async (c: Ctx, b: Beast, at: { x: number; z: number }, yaw: number, hint: Label, standYaw = 90) => {
     if (!b.root.visible) b.place(at.x, at.z, yaw);
     const where = S(b.root.position.x + 2.4, b.root.position.z, standYaw, y0);
     await c.press(b.root, L('שחיטה', 'Shechita'), hint, { where, range: 7, hit: [2.4, 2.4, 2.4] });
-    b.hide();
+    // its head, turned for the semichah, comes back in line with its body
+    const from = (b.turned * 180) / Math.PI;
+    for (let i = 1; from && i <= 12; i++) {
+      b.turnHead(from * (1 - i / 12));
+      await c.sleep(35);
+    }
+    await k.shechita.act(c, { animal: b.root, floor: b.root.position.y });
+  };
+  /** It lies slaughtered at (x, z), if it doesn't already (a step skipped, or picked up again). */
+  const lying = (b: Beast, x: number, z: number, yaw: number) => {
+    if (b.root.visible && Math.abs(b.root.rotation.x) > 1) return;
+    b.place(x, z, yaw);
+    layOnSide(b.root, b.root.position.y);
   };
 
   /** Semichah with both hands and a vidui, word for word (Rambam 4:1–2); then the people answer. */
@@ -876,6 +889,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         par.place(P.ring.x - 3.4, P.ring.z, 180);
         await slaughter(c, par, P.ring, 180, L('פר המוסף ממתין ליד הטבעות, בצפון. הביטו בו ולחצו E', 'The Musaf\'s par waits by the rings, in the north. Look at it and press E'));
         await twoThatAreFour(c);
+        par.hide();
+        await k.cutUp(c);
         await onFire(c, bundleModel(3), { what: L('לקחת את איברי הפר', 'Pick up the par\'s parts'), at: P.partsTable }, L('להעלות את איברי הפר על האש', 'Put the par\'s parts on the fire'));
         c.say(L('🐑 וכך גם שבעת הכבשים: שחיטה, זריקה והקטרה. מוסף הבוקר הושלם', '🐑 And so with the seven lambs: shechita, blood and fire. The morning Musaf is done'), 'done');
         await c.sleep(2000);
@@ -1021,7 +1036,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         c.say(L('🥣 הכהן ממרס את הדם, שלא יקרוש עד שתחזרו', '🥣 The Kohen stirs the blood so it doesn\'t set until you come back'), 'done');
         await c.sleep(1800);
       },
-      result: () => par.hide(),
+      // it lies there until its eimurim are taken out, after the blood of both (Rambam 4:2)
+      result: () => lying(par, parAt.x, parAt.z, -90),
     }),
     W({
       id: 'yk-ketoret2',
@@ -1185,7 +1201,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await c.sleep(1500);
       },
       result: () => {
-        seirA.hide();
+        lying(seirA, P.ring.x - 3.4, P.ring.z + 2, 180);
         kanim[1].mizrak.visible = true;
       },
     }),
@@ -1312,9 +1328,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       source: L('ויקרא טז, כה, כז; רמב"ם עבודת יום הכיפורים ד, ב; יומא ו, ז', 'Vayikra 16:25, 27; Rambam Avodat Yom HaKippurim 4:2; Yoma 6:7'),
       garments: WHITE,
       serve: async (c) => {
+        par.hide();
+        seirA.hide();
         k.tableParts.visible = true;
         // the Kohanim who will carry the par and the goat out are waiting by the table
-        const carriers = [0, 1].map((i) => person('kohen', P.partsTable.x + 2 + i * 1.4, P.partsTable.z - 2, 0, 490 + i));
+        const carriers = [0, 1].map((i) => person('kohen', P.partsTable.x + 2.2 + i * 1.4, P.partsTable.z - 0.3, 0, 490 + i));
         for (const p of carriers) p.faceTowards(P.partsTable.x, P.partsTable.z);
         c.onEnd(() => carriers.forEach((p) => p.remove()));
         await c.press(k.tableParts, L('להוציא את האימורים', 'Take out the eimurim'), L('לכו אל בית המטבחיים בצפון, הוציאו את האימורים של הפר והשעיר ותנו אותם בכלי', 'Go to the slaughter area in the north, take out the eimurim of the par and the goat and put them in a vessel'), { where: P.partsTable, range: 7, hit: [3, 3, 2] });
@@ -1335,6 +1353,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         c.chime(0.2, 'place');
         c.say(L('🔥 הכהנים מוציאים את הפר והשעיר לבית הדשן, מחוץ לירושלים, לשרוף אותם', '🔥 The Kohanim carry the par and the goat out to Beit HaDeshen, outside Yerushalayim, to burn them'), 'done');
         await c.sleep(2000);
+      },
+      result: () => {
+        par.hide();
+        seirA.hide();
+        k.tableParts.visible = false;
       },
     }),
     W({
@@ -1454,6 +1477,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
           await c.sleep(500);
         }
         c.drop();
+        seirA.hide();
+        await k.cutUp(c);
         await onFire(c, bundleModel(3), { what: L('לקחת את איברי שני האילים', 'Pick up the parts of the two rams'), at: P.partsTable }, L('להקטיר את האיל שלכם ואת איל העם', 'Put your ram and the people\'s ram on the fire'));
         const vessel = eimurimModel('cattle');
         const sp = c.spot(P.keveshParts.x, P.keveshParts.y, P.keveshParts.z, [4, 2, 4]);
