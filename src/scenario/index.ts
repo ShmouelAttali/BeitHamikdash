@@ -39,7 +39,7 @@ export function setupScenarios(
     /** The end screen shows (or went away): the player stands still and the mouse is free. */
     ended?: (on: boolean) => void;
   },
-): { update: (dt: number) => void; runner: ScenarioRunner; voice: Voice; play: (id: string, resume?: boolean, from?: string) => void; leave: () => void } {
+): { update: (dt: number) => void; runner: ScenarioRunner; voice: Voice; readonly playing: string | undefined; play: (id: string, resume?: boolean, from?: string) => void; leave: () => void } {
   const tamid = buildTamid(life, world);
   const runner = new ScenarioRunner(life, player, camera, tamid.steps, tamid.zones);
   runner.onSay = (text: Label, kind) => o.say(text[lang()], kind);
@@ -299,6 +299,10 @@ export function setupScenarios(
   return {
     runner,
     voice,
+    /** The id of the scenario being played. */
+    get playing() {
+      return current?.id;
+    },
     /** Leave the scenario for the start screen; it stays saved, so the start screen offers to continue it. */
     leave: () => {
       clearTimeout(endTimer);

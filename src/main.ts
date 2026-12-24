@@ -9,6 +9,7 @@ import * as peopleKit from './world/people';
 import { sampleHand } from './world/personHands';
 import { buildCrowds } from './world/crowds';
 import { murmurAt } from './world/murmur';
+import { momentOf, PassingWords } from './world/passing';
 import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
 import { XRMode, headsetBrowser } from './engine/xr';
@@ -298,7 +299,8 @@ const build = async () => {
   const workers = azaraWork ? buildWorkers([lishkot.group, temple.group, azaraWork.group], (x, z) => player.ground(x, z)) : null;
   if (workers) stage.scene.add(workers.group);
   if (crowds) life.murmur = (p) => murmurAt(temple.layout, p, daylight.elevation, crowds.full);
-  Object.assign(window, { crowds, trumpeters, peopleKit });
+  const passing = crowds ? new PassingWords(life.audio, crowds) : null;
+  Object.assign(window, { crowds, trumpeters, peopleKit, passing });
   // Things to do: tools, activities, the way into the Kodesh HaKodashim.
   const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });
   setupParochetPassage(life, player, guide, temple.layout);
@@ -414,6 +416,11 @@ const build = async () => {
     daylight.update(dt);
     eyes.update(dt, life.eye);
     tamid.update(dt);
+    passing?.update(dt, life.eye, {
+      moment: momentOf(tamid.playing, tamid.runner.state?.step.id),
+      hush: !!intro?.active || cinema.active || ended || life.reading || !!life.music?.isPlaying || tamid.runner.talk.open,
+      sun: daylight.elevation,
+    });
     if (!intro?.active && !cinema.active && !xr.presenting) explorer.update();
     if (xr.presenting) xr.update(fpsNow);
     stage.followSun(intro?.active ? intro.focus : player.position);
