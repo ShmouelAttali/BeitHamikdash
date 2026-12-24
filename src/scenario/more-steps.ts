@@ -262,10 +262,11 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   const westPool = bloodMark(new Vector3(cx - k.hs - 0.45, y0 + M.yesodHeight + 0.01, cz), new Vector3(0, 1, 0), 1.1) as Mark;
   props.add(westPool);
   // and a bird's blood squeezed out on the wall: above the red line for an olah, below for a chatat (Zevachim 6:4–5)
-  const seKeren = new Vector3(cx + k.hs, topY - 0.8, cz + k.hs);
-  const birdOlahMark = bloodMark(seKeren.clone().add(new Vector3(0, 0, 0.03)), new Vector3(0, 0, 1), 0.7) as Mark;
-  const swLow = new Vector3(cx - k.hs + 1, y0 + M.yesodHeight + 1.2, cz + k.hs);
-  const birdChatatMark = bloodMark(swLow.clone().add(new Vector3(0, 0, 0.03)), new Vector3(0, 0, 1), 0.8) as Mark;
+  const seKeren = new Vector3(cx + k.hs - 1.6, topY - 0.8, cz + k.hs - 1); // the top tier is an amah in from the wall below
+  const birdOlahMark = bloodMark(seKeren, new Vector3(0, 0, 1), 0.7) as Mark;
+  // clear of the Tamid's blood, which is already on this corner: else the sprinkling would not be seen
+  const swLow = new Vector3(cx - k.hs + 2.7, y0 + M.yesodHeight + 1.1, cz + k.hs);
+  const birdChatatMark = bloodMark(swLow, new Vector3(0, 0, 1), 0.8) as Mark;
   props.add(birdOlahMark, birdChatatMark);
   // the golden Mizbeach and the Parochet, for an inner chatat
   const hazahav = find('item:mizbeach-hazahav');

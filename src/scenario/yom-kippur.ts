@@ -455,7 +455,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   };
   // blood marks: in front of the Even HaShetiya, on the Parochet, on the golden Mizbeach
   const mark = (at: Vector3, n: Vector3, size: number, v = 0): Mark => {
-    const m = bloodMark(at, n, size, v) as Mark;
+    const m = bloodMark(at, n, size, v, 0.03) as Mark;
     props.add(m);
     return m;
   };
