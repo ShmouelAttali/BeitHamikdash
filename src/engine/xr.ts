@@ -27,6 +27,8 @@ import type { QualityTier } from './quality';
 import { cinema } from './cinema';
 import { handModel } from '../scenario/hands';
 import { lang } from '../ui/i18n';
+import { haptics } from './haptics';
+import { TrumpetGame } from './trumpet-game';
 
 /** One amah in metres: the world is built in amot, the headset measures in metres. */
 const AMAH = 0.48;
@@ -61,7 +63,7 @@ interface Hand {
  * as before. The picture itself is drawn from the rig's camera.
  *
  * The right controller points (a beam) at doors, vessels and steps of the avodah; the trigger
- * (or A) does what the label says, B puts a held tool back. A held tool sits in the right hand.
+ * (or A) does what the label says (with a trumpet in hand the trigger blows it), B puts a held tool back. A held tool sits in the right hand.
  */
 export class XRMode {
   readonly rig = new Group();
@@ -106,7 +108,12 @@ export class XRMode {
       hand.ray.addEventListener('connected', (e) => this.connect(hand, e.data as XRInputSource));
       hand.ray.addEventListener('disconnected', () => this.disconnect(hand));
       hand.ray.addEventListener('selectstart', () => {
-        if (hand === this.pointerHand()) this.use();
+        if (hand !== this.pointerHand()) return;
+        if (TrumpetGame.current && this.player.enabled) TrumpetGame.current.press();
+        else this.use();
+      });
+      hand.ray.addEventListener('selectend', () => {
+        if (hand === this.pointerHand()) TrumpetGame.current?.release();
       });
       this.rig.add(hand.ray);
       this.hands.push(hand);
@@ -192,6 +199,7 @@ export class XRMode {
     this.life.interactions.aim = (ray) => this.aim(ray);
     const right = this.pointerHand();
     this.life.tools.anchor = right?.ray ?? null;
+    haptics.pads = () => [this.pointerHand(), ...this.hands.filter((h) => h !== this.pointerHand())].map((h) => this.pad(h ?? undefined));
     this.player.poseJump = true; // face the way the player faced on the screen
     this.shotVersion = cinema.version;
     this.scaled.at = -1;
@@ -203,6 +211,8 @@ export class XRMode {
     this.label.visible = false;
     this.life.interactions.aim = null;
     this.life.tools.anchor = null;
+    TrumpetGame.current?.release(true);
+    haptics.pads = null;
     if (this.savedTier) this.stage.applyQuality(this.savedTier);
     this.savedTier = null;
     // back on the screen, the player keeps facing where the head faced
@@ -234,6 +244,7 @@ export class XRMode {
   }
 
   private disconnect(hand: Hand): void {
+    if (hand === this.pointerHand()) TrumpetGame.current?.release(true); // the trigger can no longer be let go
     hand.source = null;
     hand.model?.removeFromParent();
     hand.model = null;
@@ -396,7 +407,8 @@ export class XRMode {
     this.dot.position.set(0, 0, -metres);
     this.dot.visible = Number.isFinite(d);
     (this.beam.material as MeshBasicMaterial).color.setHex(it ? 0xffd36b : 0xffffff);
-    const text = it && this.player.enabled ? this.life.interactions.label(it)[lang()] : '';
+    const game = TrumpetGame.current;
+    const text = !this.player.enabled ? '' : game ? game.line : it ? this.life.interactions.label(it)[lang()] : '';
     if (text !== this.labelText) this.drawLabel(text);
     this.label.visible = !!text && !!h;
     if (this.label.visible && h) {

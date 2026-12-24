@@ -7,6 +7,7 @@ import type { Interactable, Label } from '../engine/interact';
 import { beaconModel, hitBox } from './models';
 import { role as roleInfo, type Role, type RoleInfo } from './roles';
 import { Talk, type Answer, type Line } from './talk';
+import { haptics, type FeelName } from '../engine/haptics';
 
 /**
  * A scenario is a list of steps. Each step is a small async script that waits
@@ -357,7 +358,8 @@ export class ScenarioRunner {
       drop: () => live() && c.drop(),
       say: (text, kind) => live() && c.say(text, kind),
       role: () => c.role(),
-      chime: (v, s) => live() && c.chime(v, s),
+      chime: (v, s, felt) => live() && c.chime(v, s, felt),
+      feel: (f) => live() && c.feel(f),
       onEnd: (f) => (alive(), c.onEnd(f)),
       talk: (lines) => later(() => c.talk(lines)),
       ask: (line, answers) => later(() => c.ask(line, answers)),
@@ -495,7 +497,12 @@ export class ScenarioRunner {
     drop: () => this.drop(),
     say: (text, kind = 'note') => this.onSay?.(text, kind),
     role: () => this.state?.role.id ?? 'kohen',
-    chime: (v = 0.3, s: ActionSound = 'step') => this.life.audio.play(s, v),
+    chime: (v = 0.3, s: ActionSound = 'step', felt = true) => {
+      this.life.audio.play(s, v);
+      // blood is felt as it is thrown (feel), not as it lands
+      if (felt && s !== 'step' && s !== 'complete' && s !== 'blood') haptics.play(s);
+    },
+    feel: (f) => haptics.play(f),
     onEnd: (f) => {
       this.cleanup.push(f);
     },
@@ -546,7 +553,10 @@ export interface Ctx {
   say(text: Label, kind?: 'done' | 'note'): void;
   role(): Role;
   /** A short sound for what was just done (default: a light "tok-tok" for a step done). */
-  chime(volume?: number, sound?: ActionSound): void;
+  /** `felt`: false when it was not done by the player's own hands (haptics.ts). */
+  chime(volume?: number, sound?: ActionSound, felt?: boolean): void;
+  /** The player's hands feel something, without a sound. */
+  feel(what: FeelName): void;
   /** Run `f` when this step ends (finished or skipped), e.g. to send helpers away. */
   onEnd(f: () => void): void;
   /** Someone says a line (or a few), in a speech bubble, read aloud. */

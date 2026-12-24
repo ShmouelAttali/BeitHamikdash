@@ -159,7 +159,7 @@ export class BirdInHands {
       }),
     ]);
     await c.sleep(350);
-    c.chime(0.05, 'place');
+    c.chime(0.05, 'place', false);
     await this.to(c, PRESSED, 650);
     const neck = this.neckInWorld();
     void liquid(this.life, neck, neck.clone().addScaledVector(UP, -0.5), { color: BLOOD, ms: 260, arc: 0, width: 0.006, hold: 250, drops: 3, splash: 0 });
@@ -197,6 +197,7 @@ export class BirdInHands {
     const flung: Hold = { ...h, at: [-0.02, -0.2, -0.95], turn: [0.1, 1.35, -0.35] };
     await this.to(c, drawn, 550);
     c.chime(0.2, 'blood');
+    c.feel('fling');
     const swing = this.to(c, flung, 260);
     await c.sleep(150);
     const from = this.neckInWorld();
@@ -249,7 +250,7 @@ export class BirdInHands {
       crop.position.y += 1.6 * 4 * k * (1 - k);
       crop.rotation.set(k * 9, k * 5, 0);
     });
-    c.chime(0.1, 'place');
+    c.chime(0.1, 'place', false);
   }
 
   /** What is thrown on the fire: the head, then the body, with its wings and feathers (Zevachim 6:5; Vayikra 1:17). */

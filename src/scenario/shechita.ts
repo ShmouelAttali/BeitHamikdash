@@ -239,7 +239,7 @@ export class Shechita {
     await c.sleep(250);
 
     // forward and back, without a pause and without pressing (Chullin 2:3)
-    c.chime(0.08, 'whoosh');
+    c.chime(0.08, 'whoosh', false);
     const STROKE = 0.17;
     await tween(1300, (k) => {
       const s = -Math.cos(k * Math.PI * 2) * 0.5 + 0.5; // 0 .. 1 .. 0
@@ -252,7 +252,7 @@ export class Shechita {
     const inBowl = bowlAt.clone().addScaledVector(UP, 0.12);
     const p1 = knife.position.clone();
     void tween(900, (k) => knife.position.lerpVectors(p1, away, ease(k))).then(() => (knife.visible = false), () => undefined);
-    c.chime(0.15, 'pour');
+    c.chime(0.15, 'pour', false);
     void liquid(life, from, inBowl, { color: 0x5a0709, ms: 260, arc: 0.07, width: stream, hold: 1700, drops: 5, splash: 5, normal: UP });
     await c.sleep(260);
     blood.visible = true;

@@ -45,6 +45,7 @@ import { Intro } from './ui/intro';
 import { buildIntroCrowd } from './ui/intro-crowd';
 import { addPauseMenu, setFrozen } from './ui/pause-menu';
 import { lang } from './ui/i18n';
+import { haptics } from './engine/haptics';
 import './ui/theme.css'; // the game's look, over all the other styles
 import './ui/phone.css'; // small touch screens, over that
 
@@ -129,6 +130,7 @@ let voiceCtl: { enabled: boolean; canSpeak: () => boolean; setPaused: (p: boolea
 const holdTalk = () => {
   const on = pause.mode() === 'pause' || (document.hidden && !xr.presenting);
   setFrozen(on);
+  haptics.setPaused(on);
   voiceCtl?.setPaused(on);
 };
 /** The pause menu (Esc, or ⏸ on phones): the game stands still behind it. */

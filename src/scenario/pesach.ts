@@ -550,7 +550,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
           pass(rows[0][i], rows[0][i - 1]);
           rows[0][i].held = mizrak(silver);
           life.scene.add(rows[0][i].held!);
-          c.chime(0.15, 'place');
+          c.chime(0.15, 'place', false);
           await c.sleep(650);
         }
         const last = rows[0][0];
@@ -560,7 +560,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
           normal: new Vector3(0, 0, -1),
           onLand: () => {
             moreBlood.forEach((m, i) => m.show(400 + i * 120));
-            c.chime(0.2, 'pour');
+            c.chime(0.2, 'pour', false);
           },
         });
         last.held!.getObjectByName('blood')!.visible = false;
@@ -622,12 +622,12 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         magis.getObjectByName('eimurim')!.visible = true;
         c.chime(0.2, 'place');
         await c.sleep(500);
-        c.chime(0.2, 'salt');
+        c.chime(0.2, 'salt', false);
         await c.talk(kohen(L('החלב, שתי הכליות, היותרת והאליה. מלחתי אותם, ואני מעלה אותם עכשיו על המזבח.', 'The fat, the two kidneys, the lobe and the tail. I have salted them, and now I take them up onto the Mizbeach.'), kohenM));
         // round the east side of the Mizbeach, to the foot of the kevesh
         void kohenM.walkTo(cx + M.base / 2 + 3, cz).then(() => kohenM.walkTo(cx + 4, cz + M.base / 2 + M.kevesh.length + 2));
         await c.sleep(2500);
-        c.chime(0.25, 'sizzle');
+        c.chime(0.25, 'sizzle', false);
         c.say(L('🔥 הכהן הקטיר את האימורים על המזבח', '🔥 The Kohen burned the eimurim on the Mizbeach'), 'done');
         await c.sleep(1200);
       },

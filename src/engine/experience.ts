@@ -11,6 +11,7 @@ import { FlameField, type FlameHandle } from './fx/flames';
 import { Interactions, type Label } from './interact';
 import { Tools } from './tools';
 import type { PhysicsWorld } from './physics/world';
+import { haptics } from './haptics';
 
 /**
  * Everything that makes the world feel alive, in one place: physics, effects,
@@ -105,8 +106,14 @@ export class Experience {
       true,
     );
     // each action has its own sound (a door its creak, a tool the rustle of being taken), no generic ding
-    this.tools.onTaken = () => this.audio.play('take', 0.35);
-    this.tools.onReturned = () => this.audio.play('place', 0.3);
+    this.tools.onTaken = () => {
+      this.audio.play('take', 0.35);
+      haptics.play('take');
+    };
+    this.tools.onReturned = () => {
+      this.audio.play('place', 0.3);
+      haptics.play('place');
+    };
   }
 
   /** Call from the Start click: browsers only allow sound after a user gesture. */
@@ -225,6 +232,7 @@ export class Experience {
           const pair = o.pair;
           const open = !door.isOpen;
           for (const d of pair ? this.doors.filter((x) => x.pair === pair) : [door]) d.set(open);
+          haptics.play(gate ? 'gate' : 'door');
         },
       });
     }
