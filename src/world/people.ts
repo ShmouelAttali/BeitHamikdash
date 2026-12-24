@@ -848,19 +848,17 @@ export function setPeopleGaze(f: () => Vector3): void {
   eyes = f;
 }
 
-/**
- * Semichah: bent over the animal, both hands pressed down on its head (Rambam, Ma'aseh
- * HaKorbanot 3:13). This one for a goat, its head at the height of his waist.
- */
+/** The arms of one who leans on an animal; the palms are then brought onto its head (Person.pressHands). */
+const PRESSING: [string, number, number?, number?][] = [['RightArm', 1.7, 0, 0.4], ['LeftArm', 1.7, 0, -0.4], ['RightForeArm', 0.15], ['LeftForeArm', 0.15]];
+
+/** Semichah on the parts of the Tamid: bent forward, both hands pressed down on them (Tamid 7:3). */
 const SEMICHAH: [string, number, number?, number?][] = [['Spine', 0.45], ['Spine01', 0.35], ['Spine02', 0.25], ['RightArm', 1.5, 0, 0.56], ['LeftArm', 1.5, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.6], ['LeftHand', -0.6]];
 
-/**
- * The same over a lamb, bent down much lower. Tuned for a lamb facing west with him standing at its left
- * side by the head, 0.72 amah west and 0.67 south of its middle, facing north (scenario/korbanot-day.ts).
- */
-export const SEMICHAH_LAMB: [string, number, number?, number?][] = [['Spine', 0.2], ['Spine01', 0.35], ['Spine02', 1], ['RightArm', 1.7, 0, 0.56], ['LeftArm', 1.7, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.6], ['LeftHand', -0.6]];
-
-/** The same over the par, whose head is as high as his shoulders: the arms held out over it. */
+/** Semichah on an animal's head (Rambam, Ma'aseh HaKorbanot 3:13), tuned for where scenario/semichah.ts stands him: over a lamb's back, */
+export const SEMICHAH_LAMB: [string, number, number?, number?][] = [['Spine', 0.2], ['Spine01', 0.35], ['Spine02', 1.2], ...PRESSING];
+/** beside a goat, */
+export const SEMICHAH_SEIR: [string, number, number?, number?][] = [['Spine', 0.2], ['Spine01', 0.25], ['Spine02', 0.6], ...PRESSING];
+/** and at the par's head, which is as high as his shoulders. */
 export const SEMICHAH_PAR: [string, number, number?, number?][] = [['Spine', 0.1], ['Spine01', 0.1], ['Spine02', 0.12], ['RightArm', 1.95, 0, 0.56], ['LeftArm', 1.8, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.3], ['LeftHand', -0.3]];
 
 /** The right arm holding a torch up, and carrying something level on the palm. */
@@ -1133,10 +1131,11 @@ export class Person {
     if (m) m.open.value = this.mouth;
   }
 
-  /** Standing near you, he turns his head to look at you (within what a neck can turn). */
+  /** Standing near you, he turns his head to look at you (within what a neck can turn); at semichah, to the animal's head. */
   private lookAtEyes(dt: number): void {
     const head = this.bones.Head;
-    const eye = eyes?.();
+    const crown = this.arm?.t ? this.crown : null;
+    const eye = crown ?? eyes?.();
     if (!head || !eye || !this.headFwd || !this.root.parent) return;
     this.root.updateMatrixWorld(true);
     head.getWorldPosition(_hp);
@@ -1146,12 +1145,13 @@ export class Person {
     // within a neck's turn of where his body faces
     const ahead = Math.atan2(-_d.z, _d.x) - yaw;
     const turn = Math.atan2(Math.sin(ahead), Math.cos(ahead));
-    const want = this.looksAtYou && !this.moving && !this.held && !this.prone && dist < 9 && dist > 0.8 && Math.abs(turn) < 1.6 ? 1 : 0;
+    const atYou = this.looksAtYou && !this.leaning && !this.held && dist < 9 && dist > 0.8 && Math.abs(turn) < 1.6;
+    const want = (crown || atYou) && !this.moving && !this.prone ? 1 : 0;
     this.gaze += (want - this.gaze) * Math.min(1, dt * 3);
     if (this.gaze < 0.01) return;
     // (speaking, he nods and sways a little with his voice)
     const t = Math.max(-1.1, Math.min(1.1, turn)) + this.lively * 0.07 * Math.sin(this.speechT * 1.7);
-    const pitch = Math.max(-0.5, Math.min(0.6, Math.atan2(_d.y, Math.hypot(_d.x, _d.z)))) + this.lively * 0.09 * Math.sin(this.speechT * 4.3);
+    const pitch = Math.max(crown ? -0.95 : -0.5, Math.min(0.6, Math.atan2(_d.y, Math.hypot(_d.x, _d.z)))) + this.lively * 0.09 * Math.sin(this.speechT * 4.3);
     _d.set(Math.cos(yaw + t) * Math.cos(pitch), Math.sin(pitch), -Math.sin(yaw + t) * Math.cos(pitch));
     head.getWorldQuaternion(_hq);
     _f.copy(this.headFwd).applyQuaternion(_hq).normalize();
@@ -1223,11 +1223,17 @@ export class Person {
     this.arm.t = up ? 1 : 0;
   }
 
-  /** Lean forward with both hands held out and down: semichah, the hands on the animal's head (Menachot 9:8). */
-  semichah(on = true, turns: [string, number, number?, number?][] = SEMICHAH): void {
+  /**
+   * Lean forward with both hands held out and down: semichah, the hands on the animal's head (Menachot 9:8).
+   * `crown` is the top of its head, between the horns (in the world): both palms are pressed on it,
+   * and his face is to it, not to you. He should stand facing west (Yoma 36a; scenario/semichah.ts).
+   */
+  semichah(on = true, turns: [string, number, number?, number?][] = SEMICHAH, crown: Vector3 | null = null): void {
+    this.leaning = on;
+    if (on) this.crown = crown?.clone() ?? null;
     this.hands(on ? 'open' : 'relaxed');
     if (on) this.play('Idle_Loop', 0.3); // from arms down at the sides, not folded
-    this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns };
+    this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns: on ? turns : (this.arm?.turns ?? turns) };
   }
 
   /**
@@ -1359,6 +1365,26 @@ export class Person {
     if (on) this.play('Idle_Loop', 0.3);
     const f = 0.55 + reach * 0.5;
     this.arm = { up: this.arm?.up ?? 0, t: on ? 1 : 0, turns: [['RightArm', f, 0, 0.57], ['LeftArm', f, 0, -0.57], ['RightForeArm', 0.9 - reach * 0.5], ['LeftForeArm', 0.9 - reach * 0.5]] };
+  }
+
+  private leaning = false;
+  private crown: Vector3 | null = null;
+  /** Both palms down on the animal's head, side by side, the fingers forward, as far as he has bent to it. */
+  private pressHands(up: number): void {
+    const yaw = this.root.rotation.y;
+    this.root.updateMatrixWorld(true);
+    for (const side of [-1, 1] as const) {
+      const hand = this.bones[side === 1 ? 'RightHand' : 'LeftHand'];
+      if (!hand) continue;
+      // (+X ahead of him, +Z to his right)
+      _t.set(0, 0, side * 0.09).applyAxisAngle(_n.set(0, 1, 0), yaw).add(this.crown!);
+      if (!this.fingers?.holds(_n, 'palm', side)) hand.getWorldPosition(_n);
+      _t.lerp(_n, 1 - up);
+      _fingers.set(0.95, -0.3, -side * 0.12).applyAxisAngle(_n.set(0, 1, 0), yaw).normalize();
+      _palm.set(-0.3, -0.95, -side * 0.15).applyAxisAngle(_n, yaw);
+      _palm.addScaledVector(_fingers, -_palm.dot(_fingers)).normalize();
+      this.reach(side, _t, _fingers, _palm);
+    }
   }
 
   /** Halfway between his hands, in the world. */
@@ -1552,6 +1578,10 @@ export class Person {
     this.closeHands();
     this.fingers?.update();
     this.lookAtEyes(dt);
+    if (this.crown && a) {
+      if (a.t || a.up > 0.02) this.pressHands(a.up);
+      else this.crown = null;
+    }
     const cradle = this.heldBoth?.userData.cradle as Cradle | undefined;
     if (this.heldBoth && cradle) {
       if (this.heldBoth.visible) this.cradle(this.heldBoth, cradle, dt);
