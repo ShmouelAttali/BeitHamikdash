@@ -11,8 +11,8 @@ import { envelope } from './voice';
  */
 const FILES = ['birkat-0', 'birkat-1', 'birkat-2'];
 /** When each pasuk begins, and how long it all is, in seconds (printed by the script). */
-export const PESUKIM = [0.3, 3.85, 7.48];
-export const BIRKAT_LENGTH = 11.87;
+export const PESUKIM = [0.45, 4.1, 7.83];
+export const BIRKAT_LENGTH = 12.32;
 const RATE = 60; // of the mouths, a second
 
 export type BirkatVoices = {
@@ -49,7 +49,7 @@ export function birkatVoices(life: Experience): BirkatVoices {
         const loud = envelope(b.getChannelData(0), b.sampleRate, RATE);
         // each mouth a moment after another's, as the voices are
         row[i].forEach((k, j) => k.speak(() => {
-          const t = audio.ctx.currentTime - begun - ((j * 0.37) % 1) * 0.1;
+          const t = audio.ctx.currentTime - begun - ((j * 0.37) % 1) * 0.2;
           return over || t > BIRKAT_LENGTH ? null : (loud[Math.max(0, Math.floor(t * RATE))] ?? 0);
         }));
       });

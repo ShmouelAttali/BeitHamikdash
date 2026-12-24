@@ -40,9 +40,10 @@ TAKES = {
     'david': [[1, 3, 5], [3, 11, 14], [1, 2, 7]],
 }
 HIGHER = [1.0, 0.94, 1.05]  # the three men of one voice
-LEAD = 0.3  # seconds before the first word
-BREATH = 0.5  # between the pesukim
-TAIL = 0.5
+LEAD = 0.45  # seconds before the first word of the leader (EARLY fits in it)
+EARLY = 0.4  # the most a man can be before or after him
+BREATH = 0.6  # between the pesukim
+TAIL = 0.6
 HOP = 0.01  # seconds, for laying one man's words along another's
 
 
@@ -124,9 +125,9 @@ def man(args):
         at = along(w, lead, sr)
         t = np.arange(len(at)) * HOP
         # begins a little before or after, and wanders a little on the way
-        late = np.clip(r.normal(0, .05), -.09, .11)
-        wander = np.interp(t, np.linspace(0, t[-1], 5), np.clip(r.normal(0, .035, 5), -.06, .06))
-        pad = np.arange(-.2, t[-1] + .25, HOP)  # room for being early or late
+        late = np.clip(r.normal(0, .11), -.2, .24)
+        wander = np.interp(t, np.linspace(0, t[-1], 5), np.clip(r.normal(0, .07, 5), -.12, .12))
+        pad = np.arange(-EARLY, t[-1] + EARLY, HOP)  # room for being early or late
         at = np.interp(pad - late - np.interp(pad, t, wander), t, at, left=-1, right=len(w) / sr + 1)
         out.append(follow(np.concatenate([w, np.zeros(sr)]), np.where(at < 0, len(w) / sr + .5, at), sr))
     return out
@@ -161,7 +162,7 @@ def main():
     for i, m in enumerate(said):
         loud = r.uniform(.65, 1)
         for w, s in zip(m, starts):
-            o = int((s - .2) * sr)
+            o = int((s - EARLY) * sr)
             w = w[:size - o]
             parts[i // 5, o:o + len(w)] += w * loud
     parts *= .1 / np.sqrt((parts.sum(0) ** 2).mean())
