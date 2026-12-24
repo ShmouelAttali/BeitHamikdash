@@ -18,7 +18,7 @@ import { bloodMark, liquid } from './blood';
 import { FRESH_LOGS, throwOnFire } from './throw';
 import { BIRKAT_LENGTH, PESUKIM, birkatVoices } from './birkat';
 import { blessingHands, payisHand, raiseIn } from './hands';
-import { ashBed, ashHeap, ashPuff, charcoal } from './ash';
+import { ashBed, ashHeap, ashMound, ashPuff, charcoal } from './ash';
 import { SHIR_SHEL_YOM, type Role } from './roles';
 import type { Ctx, Spot, StepDef, Zones } from './runner';
 import { moreSteps } from './more-steps';
@@ -151,7 +151,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
 
   // the terumat hadeshen on the floor: a small heap of ash with bits of charcoal and a few live coals
   const deshen = new Group();
-  deshen.add(ashBed(1.2, 1.1, 0.08), ashHeap(0.7, 0.4), charcoal(0.8, 0.75, 18, 7, 0.06));
+  deshen.add(ashMound(0.75, 0.36));
   deshen.position.set(deshenSpot.x, deshenSpot.y + 0.01, deshenSpot.z);
   props.add(deshen);
 
@@ -702,7 +702,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         ashPuff(life, new Vector3(deshenSpot.x, deshenSpot.y + 0.1, deshenSpot.z), 0.8);
         deshen.visible = true;
         deshen.scale.setScalar(0.2);
-        await c.until(() => (deshen.scale.x = Math.min(1, deshen.scale.x + 0.06)) >= 1);
+        // the whole heap grows, not only its width
+        await c.until(() => deshen.scale.setScalar(Math.min(1, deshen.scale.x + 0.06)).x >= 1);
         c.drop();
       },
       result: () => {
