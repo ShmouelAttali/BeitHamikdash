@@ -32,7 +32,7 @@ played straight through from its first step to its last; there is no free roam f
 
 A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Rambam (Korban Pesach 1); `PESACH` in scenarios.ts lists the 6 steps, `PESACH_SUN` the afternoon sky. It is a weekday: sitting on Har HaBayit until dark is only when the fourteenth is Shabbat (Rambam 1:17).
 
-- `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); the lamb then follows you (`follow` in `update`).
+- `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); you then carry it in your arms (`LambInArms`, lamb-hold.ts).
 - `p-tamid`: watch from Ezrat Nashim; the afternoon Tamid steps' results run (`ba-*`), early on erev Pesach (Pesachim 5:1), and the Pesach only after its ketoret and lamps (Rambam 1:4).
 - `p-kat`: in with the first group; `allowAzara(true)` lets a Yisrael into the Azara east of the Mizbeach's west side; Sha'ar Nikanor is shut; tekiah teruah tekiah. Two rows of Kohanim hold mizrakim without bases, one row silver and one gold.
 - `p-shechita`: you slaughter; the blood passes hand to hand along the row and is poured once opposite the yesod (Rambam: shefichah); the Levi'im play Hallel.
@@ -95,7 +95,7 @@ The Kohen Gadol, in `yom-kippur.ts`, in the Rambam's order (Avodat Yom HaKippuri
 
 A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Rambam (Korban Pesach 1); `PESACH` in scenarios.ts lists the 6 steps, `PESACH_SUN` the afternoon sky. It is a weekday: sitting on Har HaBayit until dark is only when the fourteenth is Shabbat (Rambam 1:17).
 
-- `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); the lamb then follows you (`follow` in `update`).
+- `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); you then carry it in your arms (`LambInArms`, lamb-hold.ts).
 - `p-tamid`: watch from Ezrat Nashim; the afternoon Tamid steps' results run (`ba-*`), early on erev Pesach (Pesachim 5:1), and the Pesach only after its ketoret and lamps (Rambam 1:4).
 - `p-kat`: in with the first group; `allowAzara(true)` lets a Yisrael into the Azara east of the Mizbeach's west side; Sha'ar Nikanor is shut; tekiah teruah tekiah. Two rows of Kohanim hold mizrakim without bases, one row silver and one gold.
 - `p-shechita`: you slaughter; the blood passes hand to hand along the row and is poured once opposite the yesod (Rambam: shefichah); the Levi'im play Hallel.
