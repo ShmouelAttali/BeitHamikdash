@@ -802,8 +802,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.go(lookout, L('עלו לראש המזבח, לצד המזרחי', 'Go up to the top of the Mizbeach, to the east side'), 4);
         const s = c.spot(lookout.x + 4, topY + 1, lookout.z, [1, 4, 10]);
         await c.press(s, L('להביט מזרחה', 'Look east'), L('הביטו מזרחה ולחצו E: האם האיר כל המזרח?', 'Look east and press E: is the whole east lit up?'), { where: lookout, range: 10 });
-        c.say(L('☀️ "ברקאי! האיר פני כל המזרח עד שבחברון!"', '☀️ "Barkai! The whole east is lit, all the way to Chevron!"'), 'done');
-        await c.sleep(2000);
+        // the one who sees it calls it out, and it is heard
+        await c.talk({ who: L('אתם, הכהן הרואה', 'You, the Kohen who sees it'), icon: '☀️', text: L('"ברקאי! האיר פני כל המזרח עד שבחברון!"', '"Barkai! The whole east is lit, all the way to Chevron!"') });
+        c.chime(0.35, 'step');
       },
       watchText: L('מישהו עולה למקום גבוה ומביט מזרחה… "ברקאי! האיר פני כל המזרח עד שבחברון!" הגיע זמן השחיטה.', 'Someone climbs up high and looks east… "Barkai! The whole east is lit, all the way to Chevron!" It\'s time.'),
       watch: ezratYisrael,
