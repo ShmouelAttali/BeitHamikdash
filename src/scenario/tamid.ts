@@ -9,13 +9,14 @@ import { trumpetersAt, trumpetersBlow } from '../world/trumpeters';
 import { smokeParticles } from '../engine/fx/particles';
 import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import type { Layout } from '../world/temple';
-import { lambModel } from '../world/animals';
+import { lambModel, ramModel } from '../world/animals';
 import { LambOnRope, LambPose } from './lamb-hold';
 import { ashPile, bundleModel, cupModel, jugModel, mizrakModel, tableMeatModel } from './models';
 import { Shechita } from './shechita';
 import { cinema } from '../engine/cinema';
 import { bloodMark, liquid } from './blood';
 import { FRESH_LOGS, throwOnFire } from './throw';
+import { BIRKAT_LENGTH, PESUKIM, birkatVoices } from './birkat';
 import { blessingHands, payisHand, raiseIn } from './hands';
 import { ashBed, ashHeap, ashPuff, charcoal } from './ash';
 import { SHIR_SHEL_YOM, type Role } from './roles';
@@ -227,12 +228,23 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     heap.scale.set(heapScale.x * 1.08, heapScale.y * 1.15, heapScale.z * 1.08);
   };
 
-  // the lamb, which the player pulls on a rope to the rings
-  const lamb = lambModel();
+  // the lamb, which the player pulls on a rope to the rings (for some korbanot a ram takes its place)
+  const lamb = new Group();
+  lamb.name = 'lamb';
+  const bodies = { lamb: lambModel(), ram: ramModel() };
+  lamb.add(bodies.lamb);
   lamb.visible = false;
   props.add(lamb);
-  const lambPose = new LambPose(lamb);
-  const onRope = new LambOnRope(life, lamb, lambPose, w.ground);
+  const poses = { lamb: new LambPose(bodies.lamb), ram: new LambPose(bodies.ram) };
+  let lambPose = poses.lamb;
+  const onRope = new LambOnRope(life, lamb, poses.lamb, w.ground);
+  const setAnimal = (kind: 'lamb' | 'ram') => {
+    if (bodies[kind].parent === lamb) return;
+    unbind();
+    lamb.clear(); // taken out, not hidden: aiming at it must not find the other
+    lamb.add(bodies[kind]);
+    lambPose = poses[kind];
+  };
   /**
    * At the rings the animal is bound (akeidah: a foreleg tied to a hindleg) and lies on its side,
    * its head to the south and its face to the west, its neck held in the ring, and the
@@ -1113,6 +1125,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       serve: async (c) => {
         // the Kohanim stand on the steps of the Ulam: you and the others who served inside to the
         // south of your brother Kohanim (Tamid 7:2), all facing the people
+        const voices = birkatVoices(life);
+        c.onEnd(() => voices.stop());
         const brothers: Person[] = [];
         const stand = (dx: number, dz: number, seed: number) => {
           // not the Kohen Gadol's face, on the men who stand beside him
@@ -1143,14 +1157,23 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const hands = blessingHands();
         c.carry(hands, { position: new Vector3(0, 0.3, -1.05) });
         raiseIn(life, hands, 0.5, 700);
-        for (const line of [
+        // the hands are up, and then all of them say it, almost together
+        await c.sleep(900);
+        const near = kgd.person && kgHere(c) ? [kgd.person] : [];
+        voices.say([brothers.slice(0, 4), [...near, ...brothers.slice(4, 13)], brothers.slice(13)]);
+        life.reading = true; // the people hush
+        c.onEnd(() => (life.reading = false));
+        await c.sleep(PESUKIM[0] * 1000);
+        const pesukim = [
           L('"יברכך ה׳ וישמרך"', '"May Hashem bless you and guard you"'),
           L('"יאר ה׳ פניו אליך ויחנך"', '"May Hashem shine His face upon you and be gracious to you"'),
           L('"ישא ה׳ פניו אליך וישם לך שלום"', '"May Hashem lift His face to you and give you peace"'),
-        ]) {
+        ];
+        for (const [i, line] of pesukim.entries()) {
           c.say(line, 'note');
-          await c.sleep(2600);
+          await c.sleep(((PESUKIM[i + 1] ?? BIRKAT_LENGTH) - PESUKIM[i]) * 1000);
         }
+        life.reading = false;
         c.drop();
         brothers.forEach((k) => k.bless(false));
         kgd.bless(false);
@@ -1505,7 +1528,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     life, w, L, S, wp, find, props, steps, mizbeach, menorah, fire, topY, y0, cx, cz, hs,
     spots: { ring, neStand, swStand, byFire, keveshHead, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between, deshenSpot, nikanor },
     resetMorning: () => reset(),
-    lamb, placeLamb, shechita, slaughterLamb, cutUp, setRingSide: (side: 'west' | 'east') => {
+    lamb, placeLamb, setAnimal, shechita, slaughterLamb, cutUp, setRingSide: (side: 'west' | 'east') => {
       ringSide = side;
       placeRing();
     }, tableParts, blood: { neCorner, swCorner, neMarks, swMarks, pool },

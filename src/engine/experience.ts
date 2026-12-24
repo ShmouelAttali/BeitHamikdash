@@ -68,6 +68,8 @@ export class Experience {
   music: LeviimMusic | null = null;
   /** A line is being read aloud: the people in the background hush. */
   reading = false;
+  /** Stop reading aloud (the scenario sets it): other voices are about to be heard. */
+  stopReading?: () => void;
   /** What is heard of the people where the camera is (main.ts sets it). */
   murmur: ((p: Vector3) => Murmur) | null = null;
   private updatables: Updatable[] = [];

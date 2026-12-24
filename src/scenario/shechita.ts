@@ -47,6 +47,24 @@ export function knifeModel(): Group {
   return g;
 }
 
+/** What is seen of an animal: not the hidden boxes put on it to aim at (runner.ts), which reach below the floor. */
+function skins(root: Object3D): Mesh[] {
+  const out: Mesh[] = [];
+  root.traverseVisible((o) => {
+    const m = o as Mesh;
+    if (m.isMesh) out.push(m);
+  });
+  return out;
+}
+
+/** The space it takes, by its vertices as its bones hold them. */
+function extent(root: Object3D): Box3 {
+  root.updateMatrixWorld(true);
+  const box = new Box3();
+  for (const m of skins(root)) box.expandByObject(m, true);
+  return box;
+}
+
 /**
  * A way to roll an animal (facing its own +X) onto its side, by `k` from 0 to 1; `side` = 1 puts its
  * legs toward its own +Z. It is measured once, lying, so it ends just on the floor.
@@ -61,7 +79,7 @@ function roller(root: Object3D, side: 1 | -1, floor: number): (k: number) => voi
     root.updateMatrixWorld(true);
   };
   roll(1);
-  rise = floor - new Box3().setFromObject(root, true).min.y;
+  rise = floor - extent(root).min.y;
   roll(0);
   return roll;
 }
@@ -147,12 +165,8 @@ export class Shechita {
     const edge = new Vector3().crossVectors(point, along).normalize();
     if (edge.y > 0) edge.negate();
     const back = edge.clone().negate();
-    const meshes: Mesh[] = [];
-    animal.traverse((m) => {
-      if (!(m as Mesh).isMesh || !m.visible) return;
-      (m as SkinnedMesh).computeBoundingSphere?.();
-      meshes.push(m as Mesh);
-    });
+    const meshes = skins(animal);
+    for (const m of meshes) (m as Partial<SkinnedMesh>).computeBoundingSphere?.();
     const ray = new Raycaster(T.clone().addScaledVector(back, 3), edge);
     const hit = ray.intersectObjects(meshes, false)[0];
     const skin = hit?.point ?? T.clone().addScaledVector(back, 0.12);
@@ -283,7 +297,7 @@ export class Shechita {
       if (along.dot(body) < 0.8) along.copy(body);
       return;
     }
-    const box = new Box3().setFromObject(animal, true);
+    const box = extent(animal);
     along.set(1, 0, 0).transformDirection(animal.matrixWorld).setY(0).normalize();
     const s = box.getSize(new Vector3());
     box.getCenter(at).addScaledVector(along, Math.max(s.x, s.z) * 0.28);

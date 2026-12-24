@@ -5,7 +5,7 @@ import { SEMICHAH_LAMB, SEMICHAH_PAR, SEMICHAH_SEIR, type Person } from '../worl
  * How one stands at semichah (Yoma 36a; Rambam, Ma'aseh HaKorbanot 3:13–14): the animal stands
  * with its face to the west, and he who leans stands to the east of it, his own face to the
  * west too, and puts both hands on its head between the horns: not on the neck, not on the sides.
- * So he is behind a lamb, bent over its back; a goat is too long to reach over, so he stands at its
+ * So he is behind a lamb, bent over its back; a ram or a goat is too long to reach over, so he stands at its
  * side, still to the east of its head. The Kohen Gadol's par on Yom Kippur stands across, its
  * head to the south and turned to face west, and he stands to the east of its head (Yoma 35b–36a).
  * ASSUMPTIONS: that he looks down at its head (only the way his face is turned is told); that
@@ -40,6 +40,7 @@ export function crownOf(animal: Object3D): Vector3 {
 /** Which animal: how far to the east of its head he stands, how far to the side (south), and how he bends. */
 const STANDS = {
   lamb: { east: 1.25, side: 0, bend: SEMICHAH_LAMB },
+  ayil: { east: 0.7, side: 0.85, bend: SEMICHAH_SEIR },
   seir: { east: 0.9, side: 0.62, bend: SEMICHAH_SEIR },
   par: { east: 1.15, side: 0, bend: SEMICHAH_PAR },
 };
