@@ -13,7 +13,7 @@ import { lambModel } from '../world/animals';
 import { walkCycle } from '../world/models';
 import { ashPile, bundleModel, cupModel, jugModel, mizrakModel } from './models';
 import { bloodMark, liquid } from './blood';
-import { throwOnFire } from './throw';
+import { FRESH_LOGS, throwOnFire } from './throw';
 import { blessingHands, payisHand, raiseIn } from './hands';
 import { ashBed, ashHeap, ashPuff, charcoal } from './ash';
 import { SHIR_SHEL_YOM, type Role } from './roles';
@@ -211,6 +211,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     return g;
   };
   const freshBig = freshLogs(6, 4.5, 0.26);
+  freshBig.name = FRESH_LOGS;
   freshBig.position.set(fire.x, topY + 2.1, fire.z);
   const freshSmall = freshLogs(4, 2, 0.16);
   freshSmall.position.set(second.x, topY + 1, second.z);

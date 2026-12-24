@@ -1,5 +1,23 @@
-import { type Group, type Object3D, Vector3 } from 'three';
+import { type Group, type Object3D, Raycaster, Vector3 } from 'three';
 import type { Experience } from '../engine/experience';
+
+/** The name of the fresh logs on the great ma'arachah (tamid.ts): what is thrown comes to rest on them too. */
+export const FRESH_LOGS = 'maarachah-fresh-logs';
+
+/** Where piece `i` of `n` comes to rest: on the wood, by its edge on the side of the one who throws, in sight. */
+function landing(life: Experience, fire: Vector3, i: number, n: number): Vector3 {
+  // the top row of logs lies along Z, 0.6 apart, to both sides of the middle (vessels.ts): one piece on each log
+  const at = new Vector3(fire.x + (i - Math.floor(n / 2) + 0.5) * 0.6, fire.y + 0.02, fire.z + 1.55 + (i % 2) * 0.35);
+  // the fresh logs are laid on that row a little differently each time: where one lies here, on top of it
+  const fresh = life.scene.getObjectByName(FRESH_LOGS);
+  if (fresh?.visible) {
+    fresh.updateWorldMatrix(true, true);
+    const down = new Raycaster(at.clone().setY(fire.y + 5), new Vector3(0, -1, 0));
+    const top = down.intersectObject(fresh, true)[0];
+    if (top) at.y = Math.max(at.y, top.point.y);
+  }
+  return at;
+}
 
 /**
  * The parts of a korban thrown from the top of the kevesh onto the ma'arachah. "The flesh and the
@@ -13,14 +31,15 @@ import type { Experience } from '../engine/experience';
 export async function throwOnFire(life: Experience, model: Object3D, fire: Vector3, seen = 6000): Promise<void> {
   model.updateWorldMatrix(true, true);
   const whole = !model.userData.pieces; // the bundle of limbs is thrown limb by limb
-  const pieces = (whole ? [model] : [...model.children]).map((o) => {
+  const thrown = whole ? [model] : [...model.children];
+  const pieces = thrown.map((o, i) => {
     const p = o.clone() as Group;
     o.matrixWorld.decompose(p.position, p.quaternion, p.scale);
     p.traverse((m) => (m.userData.collision = 'none'));
     p.getObjectByName('kli')?.removeFromParent();
     p.visible = false;
     life.scene.add(p);
-    return { p, from: p.position.clone(), turn: p.rotation.x };
+    return { p, from: p.position.clone(), turn: p.rotation.x, to: landing(life, fire, i, thrown.length) };
   });
   const FLY = 850;
   const GAP = 260;
@@ -29,11 +48,9 @@ export async function throwOnFire(life: Experience, model: Object3D, fire: Vecto
   await new Promise<void>((resolve) => {
     const frame = () => {
       const now = performance.now() - start;
-      pieces.forEach(({ p, from, turn }, i) => {
+      pieces.forEach(({ p, from, turn, to }, i) => {
         const t = Math.min(1, Math.max(0, (now - i * GAP) / FLY));
         p.visible = true;
-        // onto the top of the wood, on the side of the one who throws
-        const to = new Vector3(fire.x + (i - (n - 1) / 2) * 0.75, fire.y + 0.05, fire.z + 0.7);
         p.position.lerpVectors(from, to, t);
         p.position.y += 2.2 * 4 * t * (1 - t);
         p.rotation.x = turn * (1 - t) - Math.PI * 2 * t;
