@@ -68,6 +68,9 @@ replaced by a recording with `life.audio.loadSample(name, url)` (`fire`,
   (`public/sounds/talk.m4a` and `prayer.m4a`, made by `scripts/build_background_voices.py`). How much of
   each is heard depends on the place, the time of day and a full court (`src/world/murmur.ts`); they hush
   while a line is read aloud or the Levi'im sing.
+- Birkat Kohanim: fifteen Kohanim say it almost together (`public/sounds/birkat-*.m4a`, made by
+  `scripts/build_birkat.py`), heard from three parts of their row; their mouths move with it
+  (`src/scenario/birkat.ts`).
 - Footsteps: barefoot (no shoes on Har HaBayit, Berachot 9:5), per surface, faster when running.
 - Acoustics follow the space: open mount, walled courtyard, or a roofed hall (Ulam, Heichal).
 - Levi'im: the Shir shel Yom (see below).

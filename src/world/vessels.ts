@@ -914,7 +914,7 @@ export function buildVessels(L: Layout): Vessels {
   // Mizbeach HaZahav — in the middle, a little east
   {
     const g = item('mizbeach-hazahav');
-    const { size, height } = V.mizbeachHaZahav;
+    const { size, height, keren } = V.mizbeachHaZahav;
     const x = hallMidX + 6;
     const z = L.C;
     // Its top and walls overlaid with gold, a gold crown round about, horns at the four corners,
@@ -950,7 +950,7 @@ export function buildVessels(L: Layout): Vessels {
       }
       for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         // the horns: square below, drawn in and flaring again to the top
-        parts.push(at(sweepRect(0.08, 0.08, [[0, 0], [0.004, 0.02], [-0.018, 0.05], [-0.022, 0.09], [-0.008, 0.14], [0.004, 0.165], [-0.004, 0.18]]), dx * 0.4, height, dz * 0.4));
+        parts.push(at(sweepRect(keren.half, keren.half, [[0, 0], [0.004, 0.02], [-0.018, 0.05], [-0.022, 0.09], [-0.008, 0.14], [0.004, 0.165], [-0.004, keren.height]]), dx * keren.at, height, dz * keren.at));
         // the rings, on the north and south sides under the crown
         const [rx, rz] = [dx * (face - 0.05), dz * (face + 0.07)];
         parts.push(new TorusGeometry(0.055, 0.014, 8, 24).rotateY(Math.PI / 2).translate(rx, height - 0.4, rz));
