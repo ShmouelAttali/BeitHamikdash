@@ -89,10 +89,12 @@ const markMat = (variant: number) =>
 /**
  * A blood mark on a wall, `size` amot wide. It is created invisible
  * (opacity 0); `show()` fades it in. Face it with `normal`.
+ * It stands `off` amot from `at`: boxes are drawn up to 0.048 larger than their true size (world/builder.ts),
+ * so nearer than that it is inside the wall and cut off.
  */
-export function bloodMark(at: Vector3, normal: Vector3, size: number, variant = 0): Mesh & { show: (ms?: number) => void; hide: () => void } {
+export function bloodMark(at: Vector3, normal: Vector3, size: number, variant = 0, off = 0.06): Mesh & { show: (ms?: number) => void; hide: () => void } {
   const m = new Mesh(new PlaneGeometry(size, size), markMat(variant)) as unknown as Mesh & { show: (ms?: number) => void; hide: () => void };
-  m.position.copy(at).addScaledVector(normal, 0.03);
+  m.position.copy(at).addScaledVector(normal, off);
   m.lookAt(m.position.clone().add(normal));
   m.renderOrder = 2;
   m.userData.collision = 'none';
