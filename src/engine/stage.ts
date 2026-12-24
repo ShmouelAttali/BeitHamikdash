@@ -78,6 +78,12 @@ export class Stage {
   /** Shade in corners, glow and colour grade; null on the lower quality levels. */
   post: PostEffects | null = null;
   private resolutionScale = 1;
+  /** The exposure for the time of day (daylight.ts). */
+  exposure = EXPOSURE;
+  /** 1 in full daylight, 0 at night (daylight.ts). */
+  daytime = 1;
+  /** How much brighter the eyes see now than in the open, used to a dim place (eyes.ts). */
+  adaptation = 1;
   /** Colour of the sunlit ground as the environment map sees it (call setSun to rebuild). */
   groundBounce = new Color(0xf6e2c2);
   quality: QualitySettings;
@@ -348,6 +354,7 @@ export class Stage {
       this.resizeDue = false;
       this.resize();
     }
+    this.renderer.toneMappingExposure = this.exposure * this.adaptation;
     this.refreshShadows();
     if (this.xrCamera && this.renderer.xr.isPresenting) {
       this.xrRender?.(true);

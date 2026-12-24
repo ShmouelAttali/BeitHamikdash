@@ -27,6 +27,7 @@ import { addGuideUi, addHeldBadge } from './ui/activity-ui';
 import { setupActivities } from './engine/activities';
 import { setupParochetPassage } from './engine/passage';
 import { setupScenarios } from './scenario';
+import { Eyes } from './engine/eyes';
 import { Explorer } from './ui/explore';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
@@ -377,6 +378,7 @@ const build = async () => {
   loadDone();
   intro?.begin();
 
+  const eyes = new Eyes(stage, temple.layout);
   const timer = new Timer();
   let frames = 0;
   let acc = 0;
@@ -410,6 +412,7 @@ const build = async () => {
     body.afterAnimation();
     afterPeopleAnimation(dt);
     daylight.update(dt);
+    eyes.update(dt, life.eye);
     tamid.update(dt);
     if (!intro?.active && !cinema.active && !xr.presenting) explorer.update();
     if (xr.presenting) xr.update(fpsNow);

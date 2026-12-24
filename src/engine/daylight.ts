@@ -33,7 +33,7 @@ export class Daylight {
     this.from = this.to = [elevation, azimuth];
     this.hemi = (stage.scene.children.find((o) => (o as HemisphereLight).isHemisphereLight) as HemisphereLight | undefined) ?? null;
     this.base = {
-      exposure: stage.renderer.toneMappingExposure,
+      exposure: stage.exposure,
       sun: stage.sun.intensity,
       hemi: this.hemi?.intensity ?? 0,
       env: stage.scene.environmentIntensity,
@@ -96,7 +96,8 @@ export class Daylight {
     // the exposure is still high at dawn, so the low sun is weaker or it would burn the walls white
     s.sun.intensity = b.sun * lit * MathUtils.lerp(0.5, 1, MathUtils.smoothstep(e, 3, 24));
     s.sun.color.copy(b.sunColor).lerp(new Color(0xff9a52), warm * 0.8);
-    s.renderer.toneMappingExposure = MathUtils.lerp(NIGHT_EXPOSURE, b.exposure, day);
+    s.exposure = MathUtils.lerp(NIGHT_EXPOSURE, b.exposure, day);
+    s.daytime = day;
     if (this.hemi) {
       this.hemi.intensity = b.hemi * day + 1.1 * (1 - day); // moonlight and torches
       this.hemi.color.copy(new Color(0x8a9ccc)).lerp(b.hemiSky, day);
