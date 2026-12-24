@@ -97,6 +97,11 @@ export class LeviimMusic {
     }
   }
 
+  /** Is the chalil heard in the song that is sung now? (Not over a recording.) */
+  get pipesHeard(): boolean {
+    return !!this.score?.chalil.length;
+  }
+
   get withChalil(): boolean {
     return this.chalil ?? isChalilDay();
   }

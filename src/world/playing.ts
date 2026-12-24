@@ -1,5 +1,6 @@
 import { MathUtils, Matrix4, Quaternion, Vector3, type Bone, type Object3D } from 'three';
 import { CYMBAL_LEAD } from '../engine/audio/music';
+import type { Look } from './people';
 import { bonePlace, reachTo, turnBy } from './prostration';
 
 /**
@@ -10,13 +11,15 @@ import { bonePlace, reachTo, turnBy } from './prostration';
  *             left holds the lyre by its arm; it hangs from a strap round his neck, against his body
  *   nevel     a hand on each side of the strings, plucking by turns
  *   tziltzal  held apart; Ben Arza opens his arms, strikes them together and lets them ring
+ *   chalil    a reed pipe at the lips, the fingers of both hands rising and falling on it; held
+ *             before the chest in a pause
  *
  * Each has a resting pose too, for the pauses, when the trumpets blow and the people bow.
  * ASSUMPTION: the sources do not say how the hands moved; this is how lyres and harps are played.
  */
 
-export type Instrument = 'kinor' | 'nevel' | 'tziltzal';
-export const INSTRUMENTS: Instrument[] = ['kinor', 'nevel', 'tziltzal'];
+export type Instrument = 'kinor' | 'nevel' | 'tziltzal' | 'chalil';
+export const INSTRUMENTS: Instrument[] = ['kinor', 'nevel', 'tziltzal', 'chalil'];
 
 /** One pluck of the strings and back (s); two of them are one breath of the idle motion under it. */
 export const PLUCK_SECONDS = 1.25;
@@ -51,14 +54,35 @@ export function cymbalAt(side: 1 | -1, t: number, out = new Vector3()): Vector3 
   return out.set(0.78, 2.42 + raised(t), side * apart(t));
 }
 
+/** Where a pipe is: its mouthpiece and the way it points, at the lips (each man's own) or lowered. */
+export function pipeAt(look: Look, playing: boolean): { at: Vector3; dir: Vector3 } {
+  if (!playing) return { at: v(0.42, 2.72, 0), dir: v(0.42, -0.9, 0).normalize() };
+  return { at: look === 'kohen-young' ? v(0.295, 3.135, 0) : v(0.375, 3.18, 0), dir: v(0.66, -0.75, 0).normalize() };
+}
+
 /** Where the hands are, `t` seconds into the motion (null: resting on the instrument). */
-function handsAt(kind: Instrument, t: number | null): { left: HandAt; right: HandAt } {
+function handsAt(kind: Instrument, look: Look, t: number | null): { left: HandAt; right: HandAt } {
   if (kind === 'tziltzal') {
     const hand = (side: 1 | -1): HandAt => {
       // (aslant, so that the fingertips do not come through it), under the strap on its back
       const fingers = v(0.85, 0.3, side * 0.5).normalize();
       // the hand behind its cymbal, on the outer side
       return { at: cymbalAt(side, t ?? 0).addScaledVector(fingers, -0.2).add(v(0, -0.12, side * 0.23)), fingers, palm: v(0.3, 0, -side).normalize() };
+    };
+    return { left: hand(-1), right: hand(1) };
+  }
+  if (kind === 'chalil') {
+    const { at, dir } = pipeAt(look, t !== null);
+    const top = v(-dir.y, dir.x, 0); // the side of the pipe with the holes, away from him
+    const hand = (side: 1 | -1): HandAt => {
+      // the left hand above, the right below; each lifts its fingers in its own time
+      const lift = t === null ? 0 : Math.max(0, Math.sin((t / PLUCK_SECONDS) * Math.PI * (side < 0 ? 4 : 6) + (side < 0 ? 0 : 1)));
+      const fingers = v(0.3, 0.12, -side).addScaledVector(top, lift * 0.32).normalize();
+      return {
+        at: at.clone().addScaledVector(dir, side < 0 ? 0.26 : 0.52).addScaledVector(top, 0.05 + lift * 0.012).addScaledVector(fingers, -0.27),
+        fingers,
+        palm: top.clone().negate(),
+      };
     };
     return { left: hand(-1), right: hand(1) };
   }
@@ -108,8 +132,24 @@ function turnHand(fore: Bone, hand: Bone, own: { fingers: Vector3; palm: Vector3
   turnBy(hand, goal());
 }
 
-/** Bend a rig, standing with its arms down, to play: `t` seconds into the motion, or resting (null). */
-export function playingPose(root: Object3D, bones: Record<string, Bone>, kind: Instrument, t: number | null): void {
+/** Where a man's head is while he blows, taken from the first moment of it. */
+export type Steady = { at: Vector3; turn: Quaternion } | null;
+/** The breath sways him; bring his head back to where it was, so that his lips stay on the pipe. */
+function keepHead(bones: Record<string, Bone>, was: Steady): Steady {
+  const { Spine02: back, Head: head } = bones;
+  if (!back || !head) return null;
+  if (!was) return { at: bonePlace(head), turn: head.getWorldQuaternion(new Quaternion()) };
+  const from = bonePlace(back);
+  turnBy(back, new Quaternion().setFromUnitVectors(bonePlace(head).sub(from).normalize(), was.at.clone().sub(from).normalize()));
+  turnBy(head, was.turn.clone().multiply(head.getWorldQuaternion(new Quaternion()).invert()));
+  return was;
+}
+
+/**
+ * Bend a rig, standing with its arms down, to play: `t` seconds into the motion, or resting (null).
+ * Give back what it returns with the next moment of the same motion.
+ */
+export function playingPose(root: Object3D, bones: Record<string, Bone>, kind: Instrument, look: Look, t: number | null, steady: Steady = null): Steady {
   root.updateMatrixWorld(true);
   // which way the fingers and the palm are, in each hand's own space, from the arms hanging down
   const arms = ([['Left', -1], ['Right', 1]] as const).map(([s, side]) => {
@@ -121,19 +161,21 @@ export function playingPose(root: Object3D, bones: Record<string, Bone>, kind: I
     return { s, side, own: { fingers: fingers.applyQuaternion(inv), palm: palm.applyQuaternion(inv) } };
   });
   // he sways a little with the music, his head bent to the strings
-  const strings = kind !== 'tziltzal';
+  const strings = kind === 'kinor' || kind === 'nevel';
   const beat = strings && t !== null ? Math.sin((t / PLUCK_SECONDS) * Math.PI * 2) : 0;
   const slow = strings && t !== null ? Math.sin((t / PLUCK_SECONDS) * Math.PI) : 0;
   const q = new Quaternion();
   if (bones.Spine01) turnBy(bones.Spine01, q.setFromAxisAngle(X, slow * 0.035));
   if (bones.Head) turnBy(bones.Head, q.setFromAxisAngle(Z, strings ? -0.14 - beat * 0.05 : 0));
-  const to = handsAt(kind, t);
+  const head = kind === 'chalil' && t !== null ? keepHead(bones, steady) : null;
+  const to = handsAt(kind, look, t);
   for (const { s, side, own } of arms) {
     const want = side < 0 ? to.left : to.right;
     const [upper, fore, hand] = [bones[`${s}Arm`], bones[`${s}ForeArm`], bones[`${s}Hand`]];
     reachTo(upper, fore, hand, want.at.clone(), v(-0.35, -0.75, side * 0.6));
     turnHand(fore, hand, own, want);
   }
+  return head;
 }
 
 /** The bones it needs. */

@@ -69,7 +69,7 @@ moves them (when you look away) to the Ulam for the opening of the gate, and bef
 
 Three blasts when the gates open, and nine at each Tamid: the Shir is sung in three parts, and at the end of each the Kohanim blow tekiah, teruah, tekiah and the people bow (Sukkah 5:5 with Bartenura; Tamid 7:3). `song()` in tamid.ts waits for the music's three `bow` cues.
 
-The Levi'im on the Duchan hold their instruments while they play (`src/world/instruments.ts`: kinor, nevel and one pair of tziltzal, Arachin 2:3-5), in the `play` pose; `crowds.play(on)` follows the music's start and stop. How their hands move is in `src/world/playing.ts`: the kinor hangs from a strap round the neck, held by its arm in the left hand and swept across with the right; the nevel, on a strap too, is plucked with both by turns, and Ben Arza's cymbals meet at the moment they are heard (the music's `strike` event, `CYMBAL_LEAD` before the sound). While the trumpets blow the strings rest.
+The Levi'im on the Duchan hold their instruments while they play (`src/world/instruments.ts`: kinor, nevel and one pair of tziltzal, Arachin 2:3-5), in the `play` pose; `crowds.play(on)` follows the music's start and stop. How their hands move is in `src/world/playing.ts`: the kinor hangs from a strap round the neck, held by its arm in the left hand and swept across with the right; the nevel, on a strap too, is plucked with both by turns, and Ben Arza's cymbals meet at the moment they are heard (the music's `strike` event, `CYMBAL_LEAD` before the sound). While the trumpets blow the strings rest. Two more Levi'im take up reed pipes when the chalil is heard (Arachin 2:3): the Hallel at the Pesach, and a composed song on its 12 days.
 
 ## Shabbat (scenario 2)
 

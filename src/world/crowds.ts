@@ -32,8 +32,8 @@ export interface Crowds {
   bow(down: boolean): void;
   /** Bow down for a few seconds, then stand. */
   bowFor(seconds: number): void;
-  /** The Levi'im take up their instruments and play (or put them down). */
-  play(on: boolean): void;
+  /** The Levi'im take up their instruments and play (or put them down); with `pipes`, the chalilim too. */
+  play(on: boolean, pipes?: boolean): void;
   update(dt: number): void;
   /** Free spots the player should keep clear: none of the crowds stand there. */
   colliders: Box3[];
@@ -86,6 +86,12 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const leviim = new Crowd('leviim', lev, ['play'], 11);
   // their instruments, in their hands while they play (Arachin 2:3–5)
   const instruments = buildInstruments(lev, leviim);
+  // the two who play the chalil, on its days (never fewer than two: Arachin 2:3). They stand with the
+  // others every day, and take up their pipes only when it is heard. "Before the Mizbeach" is taken as the
+  // Duchan, where those who play stand (Rambam, Klei HaMikdash 3:3). ASSUMPTION: their place on it.
+  const pip = [13.75, 15.25].map((dz): Place => ({ ...at(top + 0.5, L.C + dz, 0, 'levi'), plays: 'chalil' }));
+  const pipers = new Crowd('chalilim', pip, ['play'], 12);
+  const chalilim = buildInstruments(pip, pipers);
   const benArza = lev.find((p) => p.plays === 'tziltzal')!;
 
   /**
@@ -249,11 +255,11 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   }
   const moked = new Crowd('beit-hamoked', mk, [], 6);
 
-  const all = [leviim, ezratYisrael, ezratNashim, moked];
+  const all = [leviim, pipers, ezratYisrael, ezratNashim, moked];
   const group = new Group();
   group.name = 'people';
   for (const c of all) group.add(c.group);
-  group.add(instruments.group);
+  group.add(instruments.group, chalilim.group);
   for (const l of lambs) {
     const m = lambModel();
     m.position.set(l.x, LEVELS.ezratNashim, l.z);
@@ -265,7 +271,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
 
   // people stand in the way: a small box round each standing person in the courts
   const colliders: Box3[] = [];
-  for (const p of [...ey, ...en, ...lev]) {
+  for (const p of [...ey, ...en, ...lev, ...pip]) {
     colliders.push(new Box3(new Vector3(p.x - 0.5, p.y, p.z - 0.5), new Vector3(p.x + 0.5, p.y + 3.6, p.z + 0.5)));
   }
 
@@ -343,13 +349,16 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
       // the Ma'amad's rows are inside the full court
       ezratYisrael.group.visible = !on;
     },
-    play(on) {
+    play(on, pipes = false) {
       leviim.setPose(on ? 'play' : null);
       instruments.group.visible = on;
+      pipers.setPose(on && pipes ? 'play' : null);
+      chalilim.group.visible = on && pipes;
       pluckStrings(true);
     },
     update(dt) {
       instruments.update();
+      chalilim.update();
       // while the people bow, the walkers stop where they are
       walkOn(dt, bowing > 0);
       if (bowing <= 0) return;

@@ -14,8 +14,8 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { strikeTime, VAT_FPS, type Look, type Place } from './people';
-import { cymbalAt, INSTRUMENTS, type Instrument } from './playing';
+import { playingNow, strikeTime, VAT_FPS, type Look, type Place } from './people';
+import { cymbalAt, INSTRUMENTS, pipeAt, type Instrument } from './playing';
 
 /**
  * The Levi'im's instruments, in their hands while they play (Arachin 2:3–5: at least two
@@ -24,6 +24,7 @@ import { cymbalAt, INSTRUMENTS, type Instrument } from './playing';
  *   kinor   a lyre: a sound box below, two arms and a yoke above, held up against the chest
  *   nevel   a bigger harp: a tall sound box, a neck, and longer strings
  *   tziltzal a pair of bronze cymbals, one in each hand
+ *   chalil  a pipe of reed, not of bronze, "because its sound is sweet" (Arachin 2:3)
  *
  * How the hands move on them: playing.ts.
  *
@@ -34,6 +35,8 @@ import { cymbalAt, INSTRUMENTS, type Instrument } from './playing';
 const WOOD = new MeshStandardMaterial({ color: 0x7a4a24, roughness: 0.55, metalness: 0.05 });
 const STRING = new MeshStandardMaterial({ color: 0xeee3c8, roughness: 0.4, metalness: 0.2 });
 const LEATHER = new MeshStandardMaterial({ color: 0x4a2c18, roughness: 0.8 });
+const REED = new MeshStandardMaterial({ color: 0xc2a05e, roughness: 0.6 });
+const HOLE = new MeshStandardMaterial({ color: 0x2a1d10, roughness: 1 });
 const BRONZE = new MeshStandardMaterial({ color: 0xb08a3e, roughness: 0.3, metalness: 0.85 });
 
 const at = (g: BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
@@ -91,6 +94,15 @@ function group(parts: BufferGeometry[]): BufferGeometry {
   return mergeGeometries(clean, true)!;
 }
 
+/** A pipe along +X from its mouthpiece at the origin, about 0.85 amah, its holes on the +Y side. */
+function chalil(): BufferGeometry {
+  const along = (g: BufferGeometry, x: number) => at(g, x, 0, 0, 0, 0, Math.PI / 2);
+  const reed: BufferGeometry[] = [along(new CylinderGeometry(0.027, 0.03, 0.78, 8), 0.46), along(new CylinderGeometry(0.02, 0.011, 0.1, 6), 0.04)];
+  for (const x of [0.09, 0.4, 0.66, 0.84]) reed.push(along(new CylinderGeometry(0.034, 0.034, 0.018, 8), x)); // the knots of the reed
+  const holes = [0.2, 0.26, 0.32, 0.46, 0.52, 0.58].map((x) => at(new CylinderGeometry(0.01, 0.01, 0.006, 6), x, 0.028, 0));
+  return group([mergeGeometries(reed)!, mergeGeometries(holes)!]);
+}
+
 /**
  * The strap that carries an instrument, in the figure's own space: from its two sides (`ends`, the
  * left and the right) up the chest and round the back of his neck. `drop`: how much lower his shoulders are.
@@ -101,8 +113,8 @@ function strap(ends: [Vector3, Vector3], drop: number): BufferGeometry {
   return new TubeGeometry(path, 72, 0.018, 5);
 }
 
-const MATS: Record<Instrument, MeshStandardMaterial[]> = { kinor: [WOOD, STRING, LEATHER], nevel: [WOOD, STRING, LEATHER], tziltzal: [BRONZE, LEATHER] };
-const BUILD: Record<Instrument, (look: Look) => BufferGeometry> = { kinor, nevel, tziltzal };
+const MATS: Record<Instrument, MeshStandardMaterial[]> = { kinor: [WOOD, STRING, LEATHER], nevel: [WOOD, STRING, LEATHER], tziltzal: [BRONZE, LEATHER], chalil: [REED, HOLE] };
+const BUILD: Record<Instrument, (look: Look) => BufferGeometry> = { kinor, nevel, tziltzal, chalil };
 
 /** Who holds what: one tziltzal, a few nevalim, and kinorot for the rest. */
 export function whoPlays(n: number): Instrument[] {
@@ -131,7 +143,7 @@ function strapFor(kind: 'kinor' | 'nevel', look: Look): BufferGeometry {
 
 export interface Instruments {
   group: Group;
-  /** Keep Ben Arza's cymbals in his hands (each frame, after the people's own update). */
+  /** Keep Ben Arza's cymbals in his hands, and the pipes between the lips and the chest (each frame, after the people's own update). */
   update(): void;
 }
 
@@ -148,7 +160,7 @@ export function buildInstruments(places: Place[], { scales, looks }: { scales: n
     const p = places[i];
     return new Matrix4().compose(new Vector3(p.x, p.y, p.z), new Quaternion().setFromAxisAngle(up, (p.yaw * Math.PI) / 180), new Vector3().setScalar(scales[i]));
   };
-  let update = () => {};
+  const updates: (() => void)[] = [];
   for (const [kind, look] of INSTRUMENTS.flatMap((k) => [...new Set(looks)].map((l) => [k, l] as const))) {
     const men = places.map((_, i) => i).filter((i) => places[i].plays === kind && looks[i] === look).map(standing);
     if (!men.length) continue;
@@ -160,7 +172,7 @@ export function buildInstruments(places: Place[], { scales, looks }: { scales: n
       const v = new Vector3();
       const w = new Vector3();
       let shown = -1;
-      update = () => {
+      updates.push(() => {
         const t = strikeTime();
         if (t === shown) return;
         shown = t;
@@ -174,12 +186,28 @@ export function buildInstruments(places: Place[], { scales, looks }: { scales: n
           }
         });
         mesh.instanceMatrix.needsUpdate = true;
-      };
-      update();
+      });
+    } else if (kind === 'chalil') {
+      const rest = pipeAt(look, false);
+      const play = pipeAt(look, true);
+      const m = new Matrix4();
+      const p = new Vector3();
+      const d = new Vector3();
+      let shown = -1;
+      updates.push(() => {
+        const w = playingNow();
+        if (w === shown) return;
+        shown = w;
+        p.lerpVectors(rest.at, play.at, w);
+        d.lerpVectors(rest.dir, play.dir, w);
+        men.forEach((man, i) => mesh.setMatrixAt(i, m.makeRotationZ(Math.atan2(d.y, d.x)).setPosition(p).premultiply(man)));
+        mesh.instanceMatrix.needsUpdate = true;
+      });
     } else men.forEach((man, i) => mesh.setMatrixAt(i, man.multiply(HELD[kind])));
+    for (const f of updates) f();
     mesh.computeBoundingSphere();
     mesh.boundingSphere!.radius += 0.6; // the cymbals open wider in a stroke
     g.add(mesh);
   }
-  return { group: g, update };
+  return { group: g, update: () => updates.forEach((f) => f()) };
 }

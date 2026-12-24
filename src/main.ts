@@ -271,7 +271,7 @@ const build = async () => {
       if (e.type === 'raise') peopleKit.pluckStrings(false);
       if (e.type === 'section' || e.type === 'verse') peopleKit.pluckStrings(true);
       if (e.type === 'bow') crowds.bowFor(6);
-      if (e.type === 'start') crowds.play(true);
+      if (e.type === 'start') crowds.play(true, life.music?.pipesHeard);
       // (those who are bowing get up in their own time: the song ends while they go down)
       if (e.type === 'stop') {
         crowds.play(false);

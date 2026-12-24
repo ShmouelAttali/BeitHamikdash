@@ -14,6 +14,7 @@ import {
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
+  MathUtils,
   Matrix4,
   MeshStandardMaterial,
   Object3D,
@@ -28,7 +29,7 @@ import { PersonHands } from './personHands';
 import { giveMouth, type Mouth } from './personMouth';
 import type { HandPose } from '../scenario/hands';
 import { BOW_SECONDS, BOW_TURN, prostrationPose } from './prostration';
-import { INSTRUMENTS, PLAYING_BONES, PLUCK_SECONDS, playingPose, STRIKE_SECONDS, type Instrument } from './playing';
+import { INSTRUMENTS, PLAYING_BONES, PLUCK_SECONDS, playingPose, STRIKE_SECONDS, type Instrument, type Steady } from './playing';
 import { gaitClip, gaitOf, GROUND_SPEED, LONG, SHORT, stepFor, type Gait } from './gait';
 import { hasModel, model, MODELS, modelClips, peopleClip, walkCycle, type ModelName } from './models';
 
@@ -205,6 +206,8 @@ export function strikeCymbals(): void {
   // (while they still ring: from where they are apart anyway, not from the start)
   strikeAt.value.set(1e-4, 1);
 }
+/** How much they play now: 0 = resting, 1 = playing (as vatShader mixes the two). */
+export const playingNow = (): number => MathUtils.smoothstep(pluckAt.value.y, 0, 1);
 /** How far into the stroke he is now. */
 export const strikeTime = (): number => strikeAt.value.x;
 function tickPlaying(dt: number): void {
@@ -425,6 +428,7 @@ export const POSE_TUNING: Record<Pose, Record<string, [number, number, number]>>
   kinor: {},
   nevel: {},
   tziltzal: {},
+  chalil: {},
 };
 for (const k of INSTRUMENTS) POSE_TUNING[k] = POSE_TUNING.play;
 
@@ -657,10 +661,11 @@ function bakePlaying(kind: Instrument, look: Look): BufferGeometry | null {
   const r = rig(look);
   if (!r || !PLAYING_BONES.every((b) => r.bones[b])) return null;
   const idle = peopleClip('Idle_Loop', r.name);
-  const strings = kind !== 'tziltzal';
+  const strings = kind !== 'tziltzal'; // (or the pipe, which rests when they do)
   // a stroke of the cymbals has a moment that must not fall between two frames
   const n = Math.round((strings ? PLUCK_SECONDS * 2 : STRIKE_SECONDS) * VAT_FPS);
   const frames: { pos: Float32Array; nor: Float32Array }[] = [];
+  let steady: Steady = null;
   for (const playing of [false, true]) {
     for (let f = 0; f < n; f++) {
       standPose(r);
@@ -668,7 +673,7 @@ function bakePlaying(kind: Instrument, look: Look): BufferGeometry | null {
         r.mixer.clipAction(idle).reset().play();
         r.mixer.setTime((f / n) * idle.duration);
       }
-      playingPose(r.root, r.bones, kind, playing ? f / VAT_FPS : null);
+      steady = playingPose(r.root, r.bones, kind, look, playing ? f / VAT_FPS : null, steady);
       frames.push(skin(r));
     }
   }
