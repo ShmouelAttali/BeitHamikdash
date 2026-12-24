@@ -1,7 +1,7 @@
 import { Box3, Group, Vector3, type Object3D } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Interactable, Label } from '../engine/interact';
-import { lambModel } from '../world/animals';
+import { lambModel, ramModel } from '../world/animals';
 import { LEVELS } from '../world/measurements';
 import { hasModel, walkCycle } from '../world/models';
 import { addPerson, Person, type Look } from '../world/people';
@@ -25,6 +25,8 @@ const L = (he: string, en: string): Label => ({ he, en });
 
 /** What the korban step asks of the person who brought it (more-steps.ts slaughter()). */
 export interface OwnerHook {
+  /** What he brought to be slaughtered. */
+  animal: 'lamb' | 'ram';
   /** Walk with the animal to where it is slaughtered. */
   comeTo(at: Spot): Promise<void>;
   /** Semichah and the confession (or the words of praise), if this korban has semichah. */
@@ -241,8 +243,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     if (a === 'none') return null;
     if (a === 'birds') return k.dove();
     if (a === 'flour') return k.flourBowl();
+    if (a === 'ram') return ramModel();
     const l = lambModel(); // a fresh copy each time
-    if (a === 'ram') l.scale.multiplyScalar(1.18);
     if (a === 'ewe') l.scale.multiplyScalar(0.95);
     return l;
   };
@@ -299,7 +301,10 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     h.thing.position.set(x, Number.isNaN(y) ? r.position.y : y, z);
   };
 
-  const gaitOf = (animal: Object3D) => (hasModel('lamb') ? walkCycle('lamb', animal, 1.2, { restWhenStill: true }) : null);
+  const gaitOf = (animal: Object3D) => {
+    const kind = animal.name === 'ayil' && hasModel('ayil') ? 'ayil' : 'lamb';
+    return hasModel(kind) ? walkCycle(kind, animal, kind === 'ayil' ? 1.5 : 1.2, { restWhenStill: true }) : null;
+  };
 
   const placeAll = () => {
     clear();
@@ -398,7 +403,11 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     return here.includes(h);
   };
 
+  /** Which animal is offered for this korban of his (the nazir has one for each). */
+  const broughtFor = (o: Owner, korban: string) => ((o.more?.find((m) => m.korban === korban)?.animal ?? o.animal) === 'ram' ? 'ram' : 'lamb');
+
   const hookFor = (h: Here, korban: string): OwnerHook => ({
+    animal: broughtFor(h.o, korban),
     comeTo: async (at) => {
       // the shared lamb stands in for his own once he gets there
       const shared = k.lamb;
@@ -436,10 +445,11 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       if (!Number.isNaN(ay) && Math.abs(ay - k.lamb.position.y) < 1) k.lamb.position.set(ax, ay, az);
       k.lamb.rotation.y = Math.PI;
       const crown = crownOf(k.lamb);
-      const stand = semichahStand(crown, 'lamb');
+      const kind = broughtFor(h.o, korban) === 'ram' ? 'ayil' : 'lamb';
+      const stand = semichahStand(crown, kind);
       // round behind it, not through it
       await walk(h.p, [[stand.x + 0.8, k.lamb.position.z + 1.3], [stand.x + 0.8, stand.z], [stand.x, stand.z]], 3);
-      leanOn(h.p, crown, 'lamb');
+      leanOn(h.p, crown, kind);
       c.sub({ hint: L('הבעלים סומך את ידיו על ראש הבהמה. הקשיבו למה שהוא אומר…', 'The owner leans his hands on the animal\'s head. Listen to what he says…') });
       c.say(L('🙌 הבעלים סומך את שתי ידיו בכל כוחו על ראש הבהמה', '🙌 The owner leans both hands with all his strength on the animal\'s head'), 'note');
       await c.talk({ who: h.o.name, by: h.p, icon: '🙌', text, say });

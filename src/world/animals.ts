@@ -30,6 +30,18 @@ function fleece(): BufferGeometry {
   return g;
 }
 
+/**
+ * A ram (ayil): a male sheep past its first year, from a month into its second (Parah 1:3; Rambam,
+ * Ma'aseh HaKorbanot 1:14). Heavier than a lamb, with curled horns and a broad fat tail.
+ * Without its file, the lamb made larger.
+ */
+export function ramModel(): Group {
+  const m = model('ayil') ?? lambModel();
+  if (m.name === 'lamb') m.scale.multiplyScalar(1.3);
+  m.name = 'ayil';
+  return m;
+}
+
 /** The generated lamb (public/models/lamb.glb) if it loaded, else the one built here from shapes. */
 export function lambModel(): Group {
   const glb = model('lamb');
