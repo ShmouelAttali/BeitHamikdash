@@ -50,6 +50,9 @@ const KG_BLESS: [string, number, number?, number?][] = [['RightArm', 1.6, 0.35, 
 
 /** He and the three pass this far south of the middle of the Ulam steps (the brothers leave the way open: tamid.ts). */
 const LANE = 2.3;
+/** Amot a second: a calm walk, and the slower one of going in to bow. */
+const CALM = 3.2;
+const PROCESSION = 2.7;
 
 /** Wait for a walk (or any promise) through the step, so that "Skip" ends the wait like any other. */
 const during = async (c: Ctx, p: Promise<unknown>): Promise<void> => {
@@ -138,7 +141,12 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       // other men than he, with other faces
       const looks = ['kohen-mid', 'kohen-young', 'kohen-mid'] as const;
       for (const [i, [dx, dz]] of offs(1).entries()) escorts.push(helpers.kohen(start.x + dx, start.z + dz, 180, 340 + i, false, looks[i]));
-      c.onEnd(() => escorts.splice(0).forEach((e) => e.remove()));
+      // slowly, as one goes in to bow
+      for (const p of [k, ...escorts]) p.speed = PROCESSION;
+      c.onEnd(() => {
+        escorts.splice(0).forEach((e) => e.remove());
+        k.speed = CALM;
+      });
       const move = (x: number, z: number, behind: 1 | -1) =>
         during(c, Promise.all([k.walkTo(x, z), ...escorts.map((e, i) => e.walkTo(x + offs(behind)[i][0], z + offs(behind)[i][1]))]));
       const inX = at.insideGate.x;
@@ -162,6 +170,7 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       ]));
       await move(at.ulamTop.x, at.ulamTop.z + LANE, -1);
       escorts.splice(0).forEach((e) => e.remove());
+      k.speed = CALM;
       await during(c, k.walkTo(standAt.x, standAt.z));
       k.face(0);
       return k;

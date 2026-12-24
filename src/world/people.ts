@@ -27,7 +27,8 @@ import { PersonHands } from './personHands';
 import { giveMouth, type Mouth } from './personMouth';
 import type { HandPose } from '../scenario/hands';
 import { BOW_SECONDS, BOW_TURN, prostrationPose } from './prostration';
-import { hasModel, model, modelClips, peopleClip, walkCycle, type ModelName } from './models';
+import { gaitClip, gaitOf, GROUND_SPEED, LONG, SHORT, stepFor, type Gait } from './gait';
+import { hasModel, model, MODELS, modelClips, peopleClip, walkCycle, type ModelName } from './models';
 
 /**
  * People in the Mikdash, all made from the one generated Kohen (public/models/kohen.glb).
@@ -944,8 +945,17 @@ export class Person {
   private modelName: ModelName = 'kohen';
   private mixer: AnimationMixer | null = null;
   private idle: AnimationAction | null = null;
-  private walking: AnimationAction | null = null;
+  /** His own walk, with short and with long steps, mixed by how fast he goes; made when he first walks. */
+  private walking: { short: AnimationAction; long: AnimationAction } | null = null;
   private walkW = 0;
+  private walkTime = 0;
+  private step = 1;
+  /** How he walks: no two people in step with each other. */
+  gait: Gait;
+  /** How fast he goes now (he sets off and stops little by little), and the way he turns to as he goes. */
+  private pace = 0;
+  private heading: number | null = null;
+  private walked = 0;
   /** How far he turns his head to look at you (0..1), and the head's forward axis in its own space. */
   private gaze = 0;
   /** Does he turn his head to look at you when you stand near him? */
@@ -959,6 +969,7 @@ export class Person {
   constructor(dress: Dress = 'kohen', seed = 1, lod = false, look?: Look) {
     this.root.name = `person:${dress}`;
     this.root.add(this.frame);
+    this.gait = gaitOf(seed);
     const rnd = seeded(seed * 7919 + 13);
     const choice = looksFor(dress);
     const okLook = look && [...choice, ...looksFor('woman')].includes(look);
@@ -1005,7 +1016,6 @@ export class Person {
   private wear(name: ModelName): void {
     const was = this.frame.children.find((o) => this.bodies.get(this.modelName) === o);
     const idleNow = this.idle ? { clip: this.idle.getClip().name, time: this.idle.time } : null;
-    const walkTime = this.walking?.time ?? 0;
     let m = this.bodies.get(name);
     if (!m) {
       m = model(name) ?? undefined;
@@ -1060,20 +1070,17 @@ export class Person {
     }
     // the people's motions: standing quietly (some with folded arms) and a calm walk
     const idle = peopleClip(idleNow?.clip ?? this.idleName, name) ?? peopleClip(this.idleName, name);
-    const walk = peopleClip('Walk_Formal_Loop', name);
-    if (idle && walk) {
+    this.walking = null;
+    if (idle && peopleClip('Walk_Formal_Loop', name)) {
       this.mixer = new AnimationMixer(m);
       this.idle = this.mixer.clipAction(idle);
       this.idle.time = idleNow ? idleNow.time : this.idleStart * idle.duration;
       this.idle.play();
-      this.walking = this.mixer.clipAction(walk);
-      this.walking.weight = this.walkW;
-      this.walking.time = walkTime;
-      this.walking.play();
-      this.idle.weight = 1 - this.walkW;
+      if (this.walkW > 0.01) this.makeWalk();
+      this.idle.weight = this.walking ? 1 - this.walkW : 1;
       return;
     }
-    this.mixer = this.idle = this.walking = null;
+    this.mixer = this.idle = null;
     this.walk = walkCycle(name, m, 2.9, { alwaysOn: true, restWhenStill: true });
     this.walk?.set(0);
     // standing still, the legs go back together (the clip's first frame is mid-stride)
@@ -1081,6 +1088,41 @@ export class Person {
       const b = this.bones[n];
       if (b) this.legs.push([b, b.quaternion.clone()]);
     }
+  }
+
+  /** His own walk for the body he wears now. */
+  private makeWalk(): void {
+    const make = (step: number): AnimationAction | null => {
+      const clip = gaitClip(this.gait, step, this.modelName, this.bones);
+      const a = clip && this.mixer!.clipAction(clip);
+      a?.play();
+      return a;
+    };
+    const short = make(SHORT);
+    const long = make(LONG);
+    this.walking = short && long ? { short, long } : null;
+  }
+
+  /** The walk this frame, at `speed` amot a second: as many steps as the ground he covers needs, so the feet don't slide. */
+  private stride(speed: number, dt: number): void {
+    if (this.moving && !this.walking) this.makeWalk();
+    const w = this.walking;
+    if (!w) return;
+    // each sets off on his own foot
+    if (this.moving && this.walkW < 0.02) this.walkTime = this.gait.phase;
+    this.walkW += ((this.moving ? 1 : 0) - this.walkW) * Math.min(1, dt * 6);
+    if (!this.moving && this.walkW < 0.005) this.walkW = 0;
+    const pace = speed / (GROUND_SPEED * MODELS[this.modelName].height * this.size);
+    if (this.moving) this.step += (stepFor(pace) * this.gait.stride - this.step) * Math.min(1, dt * 5);
+    const cycles = this.moving ? Math.max(0.35, pace / this.step) : 0.5 * this.walkW;
+    this.walkTime = (this.walkTime + (cycles * dt) / w.short.getClip().duration) % 1;
+    const long = Math.max(0, Math.min(1, (this.step - SHORT) / (LONG - SHORT)));
+    for (const [a, part] of [[w.short, 1 - long], [w.long, long]] as const) {
+      a.time = this.walkTime * a.getClip().duration;
+      a.timeScale = 0;
+      a.weight = this.walkW * part;
+    }
+    this.idle!.weight = 1 - this.walkW;
   }
 
   /** Light people far off, full ones near: swap when you cross about a dozen amot. */
@@ -1184,6 +1226,7 @@ export class Person {
   }
 
   place(x: number, y: number, z: number, yawDeg: number): this {
+    this.pace = 0;
     this.root.position.set(x, y, z);
     this.face(yawDeg);
     this.target = this.glideTo = null;
@@ -1195,6 +1238,7 @@ export class Person {
   /** Turn to face a direction (degrees, 0 = east, 90 = north). */
   face(yawDeg: number): void {
     this.yaw = (yawDeg * Math.PI) / 180;
+    this.heading = null;
     this.root.rotation.y = this.yaw;
   }
 
@@ -1260,6 +1304,7 @@ export class Person {
    */
   prostrate(down = true, yawDeg = 180, rate = 1): Promise<void> {
     if (!posed('bow', this.look) || !bowTracks.has(this.look)) return Promise.resolve();
+    this.heading = null;
     const was = this.prone;
     was?.done?.();
     if (!down && !was) return Promise.resolve();
@@ -1403,10 +1448,17 @@ export class Person {
         this.resolve = null;
         r?.();
       } else {
-        const step = Math.min(d, this.speed * dt);
         _v.multiplyScalar(1 / d);
+        this.heading = Math.atan2(-_v.z, _v.x);
+        // he sets off and stops little by little, waits for his body to turn round, and
+        // doesn't keep to one speed like a machine: a little quicker, a little slower
+        const facing = Math.max(0.1, Math.cos(this.heading - this.root.rotation.y));
+        this.walked += dt;
+        const own = 1 + 0.04 * Math.sin(this.walked * (0.9 + this.gait.ease * 0.6) + this.gait.phase * Math.PI * 2);
+        const want = this.speed * own * facing * Math.min(1, 0.45 + d);
+        this.pace += (want - this.pace) * Math.min(1, dt * this.gait.quick);
+        const step = Math.min(d, Math.max(0.3, this.pace) * dt);
         p.addScaledVector(_v, step);
-        this.root.rotation.y = Math.atan2(-_v.z, _v.x);
         speed = step / Math.max(dt, 1e-3);
       }
       if (this.ground) {
@@ -1414,14 +1466,17 @@ export class Person {
         if (!Number.isNaN(g)) p.y = g;
       }
     }
+    if (this.heading !== null && !this.prone) {
+      const turn = this.heading - this.root.rotation.y;
+      const left = Math.atan2(Math.sin(turn), Math.cos(turn));
+      this.root.rotation.y += left * Math.min(1, dt * 8);
+      if (!this.target && Math.abs(left) < 0.01) this.heading = null;
+    }
     this.moving = speed > 0.05;
+    if (!this.moving) this.pace *= Math.max(0, 1 - dt * 6);
     this.walk?.set(speed);
-    if (this.mixer && this.walking && this.idle) {
-      // cross over from standing to walking; the walk clip covers ~3 amot a cycle
-      this.walkW += ((this.moving ? 1 : 0) - this.walkW) * Math.min(1, dt * 6);
-      this.walking.weight = this.walkW;
-      this.idle.weight = 1 - this.walkW;
-      this.walking.timeScale = this.moving ? Math.max(0.5, speed / 2.3) : 1;
+    if (this.mixer && this.idle) {
+      this.stride(speed, dt);
       this.mixer.update(dt);
     }
   }
