@@ -1,11 +1,13 @@
 import { Box3, Group, Vector3, type Object3D } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Interactable, Label } from '../engine/interact';
-import { lambModel } from '../world/animals';
+import { lambModel, ramModel } from '../world/animals';
 import { LEVELS } from '../world/measurements';
-import { addPerson, Person, SEMICHAH_LAMB, type Look } from '../world/people';
+import { hasModel, walkCycle } from '../world/models';
+import { addPerson, Person, type Look } from '../world/people';
 import { hitBox } from './models';
 import { Skip, type Ctx, type Spot, type StepDef } from './runner';
+import { crownOf, leanOn, semichahStand } from './semichah';
 import type { TamidWorld } from './tamid';
 
 /**
@@ -23,6 +25,8 @@ const L = (he: string, en: string): Label => ({ he, en });
 
 /** What the korban step asks of the person who brought it (more-steps.ts slaughter()). */
 export interface OwnerHook {
+  /** What he brought to be slaughtered. */
+  animal: 'lamb' | 'ram';
   /** Walk with the animal to where it is slaughtered. */
   comeTo(at: Spot): Promise<void>;
   /** Semichah and the confession (or the words of praise), if this korban has semichah. */
@@ -37,6 +41,8 @@ interface Owner {
   steps: string[];
   name: Label;
   animal: Animal;
+  /** More animals he brought, each for its own korban step: they wait with a friend who helps him. */
+  more?: { korban: string; animal: Animal }[];
   /** What he says when you come to him. */
   hello: Label;
   /** Said with his hands on its head; none: no semichah (birds, minchah, bechor, ma'aser: Menachot 9:7). */
@@ -134,7 +140,8 @@ const OWNERS: Owner[] = [
     bye: L('תבשלו את השאר טוב, זה שלכם. שלום!', 'Cook the rest well, it is yours. Shalom!'),
   },
   {
-    id: 'nazir', steps: ['k-chatat', 'k-olah', 'k-shelamim', 'k-nazir'], animal: 'lamb', seed: 41,
+    id: 'nazir', steps: ['k-chatat', 'k-olah', 'k-shelamim', 'k-nazir'], animal: 'ewe', seed: 41, // (Bamidbar 6:14)
+    more: [{ korban: 'k-olah', animal: 'lamb' }, { korban: 'k-shelamim', animal: 'ram' }],
     name: L('שמשון הנזיר', 'Shimshon the nazir'),
     hello: L('שלושים יום הייתי נזיר: לא שתיתי יין ולא גילחתי את שערי. היום ימי נזירותי מלאו! הבאתי כבשה לחטאת, כבש לעולה ואיל לשלמים, וסל מצות.', 'For thirty days I was a nazir: I drank no wine and did not cut my hair. Today my days are complete! I brought a ewe for a chatat, a lamb for an olah, a ram for shelamim, and a basket of matzot.'),
     bye: L('תודה! עכשיו מותר לי שוב לשתות יין.', 'Thank you! Now I may drink wine again.'),
@@ -178,7 +185,7 @@ const done = new Set<string>((() => {
 })());
 const keep = () => localStorage.setItem(DONE, JSON.stringify([...done]));
 
-export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => void; update: () => void; newDay: () => void } {
+export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => void; update: (dt: number) => void; newDay: () => void } {
   const Lo = k.w.layout;
   const xY = Lo.xYisrael;
   /** The way along Ezrat Yisrael, between the Levi'im on the Duchan and the Ma'amad behind them. */
@@ -198,8 +205,23 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     p: Person;
     /** What he brought, beside him (and walking with him). */
     thing: Object3D | null;
+    /** The legs of the animal walking with him. */
+    gait: ReturnType<typeof walkCycle>;
     hit: Object3D;
     home: { x: number; z: number };
+    /** On which side of him his animal walks: 1 left, -1 right. */
+    side: 1 | -1;
+    /** His animal is still stepping up to his side. */
+    joining: boolean;
+    /** His other animals, in the order they are offered, and the friend who keeps them. */
+    waiting: Animal2[];
+    helper: Person | null;
+  }
+  interface Animal2 {
+    korban: string;
+    animal: Animal;
+    thing: Object3D;
+    gait: ReturnType<typeof walkCycle>;
   }
   let here: Here[] = [];
   let memuneh: { p: Person; hit: Object3D } | null = null;
@@ -221,8 +243,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     if (a === 'none') return null;
     if (a === 'birds') return k.dove();
     if (a === 'flour') return k.flourBowl();
+    if (a === 'ram') return ramModel();
     const l = lambModel(); // a fresh copy each time
-    if (a === 'ram') l.scale.multiplyScalar(1.18);
     if (a === 'ewe') l.scale.multiplyScalar(0.95);
     return l;
   };
@@ -249,7 +271,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     h.p.raiseHand(false);
   };
   /** Keep the animal at his side (it walks with him), its feet on the floor it stands on. */
-  const besideHim = (h: Here) => {
+  const besideHim = (h: Here, dt = 0) => {
     if (!h.thing) return;
     const r = h.p.root;
     const yaw = r.rotation.y;
@@ -257,11 +279,31 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     if (carried(h.o.animal)) return;
     // a little ahead and to his left
     const ahead = 0.3;
-    const side = 0.9;
-    const x = r.position.x + Math.cos(yaw) * ahead - Math.sin(yaw) * side;
-    const z = r.position.z - Math.sin(yaw) * ahead - Math.cos(yaw) * side;
+    const side = 0.9 * h.side;
+    let x = r.position.x + Math.cos(yaw) * ahead - Math.sin(yaw) * side;
+    let z = r.position.z - Math.sin(yaw) * ahead - Math.cos(yaw) * side;
+    if (h.joining && dt > 0) {
+      // it comes from where it waited, faster than he walks
+      const dx = x - h.thing.position.x;
+      const dz = z - h.thing.position.z;
+      const d = Math.hypot(dx, dz);
+      const s = 7 * dt;
+      if (d <= s) h.joining = false;
+      else {
+        x = h.thing.position.x + (dx / d) * s;
+        z = h.thing.position.z + (dz / d) * s;
+      }
+    }
     const y = ground(x, z);
+    // its legs step as fast as it goes (a jump to a new place isn't walking)
+    const speed = dt > 0 ? Math.hypot(x - h.thing.position.x, z - h.thing.position.z) / dt : 0;
+    h.gait?.set(speed > 15 ? 0 : speed);
     h.thing.position.set(x, Number.isNaN(y) ? r.position.y : y, z);
+  };
+
+  const gaitOf = (animal: Object3D) => {
+    const kind = animal.name === 'ayil' && hasModel('ayil') ? 'ayil' : 'lamb';
+    return hasModel(kind) ? walkCycle(kind, animal, kind === 'ayil' ? 1.5 : 1.2, { restWhenStill: true }) : null;
   };
 
   const placeAll = () => {
@@ -278,7 +320,20 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       let thing = thingFor(o.animal);
       if (thing && carried(o.animal)) thing = giveToHand(p, thing);
       if (thing) group.add(thing);
-      const h: Here = { o, p, thing, hit, home: { x, z } };
+      const legs = thing && !carried(o.animal);
+      const gait = legs ? gaitOf(thing!) : null;
+      const h: Here = { o, p, thing, gait, hit, home: { x, z }, side: o.more ? side : 1, joining: false, waiting: [], helper: null };
+      if (o.more) {
+        // all in one row, away from the people next to him: his first animal, the next one, the friend, the last one
+        h.helper = person('yisrael', x, z + side * 2.8, 180, 57, 'yisrael-young').p;
+        h.waiting = o.more.map(({ korban, animal }, n) => {
+          const w = thingFor(animal)!;
+          w.position.set(x - 0.3, ground(x, z), z + side * (n === 0 ? 1.8 : 3.8));
+          w.rotation.y = Math.PI;
+          group.add(w);
+          return { korban, animal, thing: w, gait: gaitOf(w) };
+        });
+      }
       besideHim(h);
       here.push(h);
     });
@@ -291,36 +346,85 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
   const clear = () => {
     for (const h of here) {
       h.p.remove();
-      h.thing?.removeFromParent();
+      offered(h);
+      h.helper?.remove();
+      for (const w of h.waiting) {
+        w.gait?.stop();
+        w.thing.removeFromParent();
+      }
     }
+    k.lamb.scale.setScalar(1);
     here = [];
     memuneh?.p.remove();
     memuneh = null;
   };
 
-  const follow = () => {
-    for (const h of here) besideHim(h);
+  const follow = (dt: number) => {
+    for (const h of here) besideHim(h, dt);
   };
 
-  /** Walk him along these points, one after the other. */
-  const walk = async (p: Person, pts: [number, number][], speed = 5) => {
+  /** Walk him along these points, one after the other; false if he was sent another way meanwhile. */
+  const trips = new WeakMap<Person, number>();
+  const walk = async (p: Person, pts: [number, number][], speed = 5): Promise<boolean> => {
+    const trip = (trips.get(p) ?? 0) + 1;
+    trips.set(p, trip);
     p.speed = speed;
-    for (const [x, z] of pts) await p.walkTo(x, z);
+    for (const [x, z] of pts) {
+      await p.walkTo(x, z);
+      if (trips.get(p) !== trip) return false;
+    }
+    return true;
   };
+
+  /** His animal was offered (or taken away): it is with him no more. */
+  const offered = (h: Here) => {
+    h.gait?.stop();
+    h.gait = null;
+    h.thing?.removeFromParent();
+    h.thing = null;
+  };
+  /** Back to his place in Ezrat Yisrael, where his friend keeps the other animals. */
+  const goHome = async (h: Here): Promise<boolean> => {
+    const ok = await walk(h.p, [[xY - 4, h.p.root.position.z], [xY - 4, h.home.z], [h.home.x, h.home.z]], 6);
+    if (ok) h.p.face(180);
+    return ok;
+  };
+  /** The animal for this korban, if it is waiting with his friend: he goes to fetch it. False if he was sent another way. */
+  const fetch = async (h: Here, korban: string): Promise<boolean> => {
+    const i = h.waiting.findIndex((w) => w.korban === korban);
+    if (i < 0) return true;
+    if (!(await goHome(h))) return false;
+    offered(h);
+    const [w] = h.waiting.splice(i, 1);
+    h.thing = w.thing;
+    h.gait = w.gait;
+    h.joining = true;
+    await new Promise((r) => window.setTimeout(r, 500)); // it steps up beside him
+    return here.includes(h);
+  };
+
+  /** Which animal is offered for this korban of his (the nazir has one for each). */
+  const broughtFor = (o: Owner, korban: string) => ((o.more?.find((m) => m.korban === korban)?.animal ?? o.animal) === 'ram' ? 'ram' : 'lamb');
 
   const hookFor = (h: Here, korban: string): OwnerHook => ({
+    animal: broughtFor(h.o, korban),
     comeTo: async (at) => {
       // the shared lamb stands in for his own once he gets there
       const shared = k.lamb;
       shared.visible = false;
-      await walk(h.p, [
+      if (!(await fetch(h, korban))) return;
+      const there = await walk(h.p, [
         [xY - 4, h.p.root.position.z],
         [xY - 4, at.z + 1.4],
         [at.x + 1.0, at.z + 1.4],
         [at.x + 1.0, at.z],
       ]);
+      if (!there) return; // this korban was skipped
       h.p.face(180);
-      h.thing && (h.thing.visible = false);
+      if (h.thing) {
+        shared.scale.copy(h.thing.scale); // a ram is bigger, a ewe smaller
+        h.thing.visible = false;
+      }
       shared.visible = true;
     },
     semichah: async (c) => {
@@ -331,8 +435,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
         korban === 'k-shelamim' && h.o.id !== 'shelamim' ? NAZIR_PRAISE
         : korban === 'k-olah' && h.o.id !== 'olah' ? NAZIR_OLAH_VIDUI
         : [h.o.words, h.o.wordsSay ?? h.o.words];
-      // in front of you, so you see it: the animal facing west, and he beside it, his hands
-      // between its horns (Rambam 3:14)
+      // in front of you, so you see it: the animal facing west, and he to the east of it, facing
+      // west too, his hands on its head between the horns (Yoma 36a; Rambam 3:14)
       const eye = k.life.eye;
       const fwd = k.life.tools.hands.getWorldDirection(new Vector3()).negate().setY(0).normalize();
       const ax = eye.x + fwd.x * 5;
@@ -340,16 +444,21 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       const ay = ground(ax, az);
       if (!Number.isNaN(ay) && Math.abs(ay - k.lamb.position.y) < 1) k.lamb.position.set(ax, ay, az);
       k.lamb.rotation.y = Math.PI;
-      // he stands at its left side by the head, bent over it, both hands on its head (tuned with
-      // Person.semichah's pose)
-      await walk(h.p, [[k.lamb.position.x + 0.3, k.lamb.position.z + 1.3], [k.lamb.position.x - 0.72, k.lamb.position.z + 0.67]], 3);
-      h.p.face(90);
-      h.p.semichah(true, SEMICHAH_LAMB);
+      const crown = crownOf(k.lamb);
+      const kind = broughtFor(h.o, korban) === 'ram' ? 'ayil' : 'lamb';
+      const stand = semichahStand(crown, kind);
+      // round behind it, not through it
+      await walk(h.p, [[stand.x + 0.8, k.lamb.position.z + 1.3], [stand.x + 0.8, stand.z], [stand.x, stand.z]], 3);
+      leanOn(h.p, crown, kind);
       c.sub({ hint: L('הבעלים סומך את ידיו על ראש הבהמה. הקשיבו למה שהוא אומר…', 'The owner leans his hands on the animal\'s head. Listen to what he says…') });
       c.say(L('🙌 הבעלים סומך את שתי ידיו בכל כוחו על ראש הבהמה', '🙌 The owner leans both hands with all his strength on the animal\'s head'), 'note');
       await c.talk({ who: h.o.name, by: h.p, icon: '🙌', text, say });
       h.p.semichah(false);
-      await walk(h.p, [[h.p.root.position.x, h.p.root.position.z + 1.5]], 3);
+      await walk(h.p, [[stand.x + 0.8, stand.z], [stand.x + 0.8, stand.z + 1.5]], 3);
+      if (h.waiting.length) {
+        offered(h);
+        void goHome(h); // for the next one, while you go on with this one
+      }
       c.say(L('🔪 "תכף לסמיכה שחיטה": מיד אחרי הסמיכה שוחטים', '🔪 "Right after semichah, shechita": the animal is slaughtered at once'), 'note');
     },
   });
@@ -359,7 +468,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     h.p.semichah(false);
     await c.talk({ who: h.o.name, by: h.p, icon: '😊', text: h.o.bye }).catch(() => {});
     here = here.filter((x) => x !== h);
-    h.thing?.removeFromParent();
+    offered(h);
     const p = h.p;
     if (h.o.id === 'nazir') {
       window.setTimeout(() => p.remove(), 1500);
@@ -447,9 +556,12 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
           const s = k.step(id);
           if (id === 'k-nazir') {
             // he goes ahead to the Lishkat HaNezirim, to shave
-            h.thing?.removeFromParent();
-            h.thing = null;
-            void walk(h.p, [[xY - 4, h.p.root.position.z], [aisle, h.p.root.position.z], [aisle, Lo.C], [Lo.AE + 8, Lo.C], [pot.x - 2.5, pot.z]], 6).then(() => h.p.faceTowards(pot.x, pot.z));
+            offered(h);
+            const friend = h.helper;
+            h.helper = null;
+            // his friend has nothing left to keep, and goes home
+            if (friend) void walk(friend, [[aisle, friend.root.position.z], [aisle, Lo.C], [Lo.AE + 6, Lo.C]], 4).then(() => friend.remove());
+            void walk(h.p, [[xY - 4, h.p.root.position.z], [aisle, h.p.root.position.z], [aisle, Lo.C], [Lo.AE + 8, Lo.C], [pot.x - 2.5, pot.z]], 6).then((ok) => ok && h.p.faceTowards(pot.x, pot.z));
           }
           c.part(s);
           k.setOwner(hookFor(h, id));
@@ -460,8 +572,10 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
             if (!(e instanceof Skip)) throw e;
             s.result?.();
             k.lamb.visible = false;
+            if (h.waiting.length) offered(h);
           }
           k.setOwner(null);
+          k.lamb.scale.setScalar(1);
           c.drop();
         }
         c.part(null);

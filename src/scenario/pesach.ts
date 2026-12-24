@@ -1,6 +1,7 @@
 import {
   Box3, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshStandardMaterial, SphereGeometry, Vector2, Vector3,
 } from 'three';
+import { LambInArms, LambPose } from './lamb-hold';
 import type { Label } from '../engine/interact';
 import { trumpetersAt } from '../world/trumpeters';
 import { leviimPlay } from '../world/crowds';
@@ -203,7 +204,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
   const lamb = new Beast('lamb', ground); // yours
   lamb.speed = 3.6;
   props.add(lamb.root);
-  const others = [0, 1].map(() => new Beast('lamb', ground)); // the chaburah's choice of two more
+  const others = [new Beast('lamb', ground), new Beast('ayil', ground)]; // the chaburah's choice of two more: a ewe and a ram
   for (const b of others) props.add(b.root);
   // the hanging lambs of the others, on the pillars' hooks
   const hung = Array.from({ length: 6 }, () => new Beast('lamb', ground));
@@ -276,14 +277,16 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
     });
   };
 
-  /** The lamb walks after you (a little behind). */
-  let follow = false;
-  let followT = 0;
-  const fwd = new Vector3();
-  const behindPlayer = (d: number) => {
-    const e = life.eye;
-    life.tools.hands.getWorldDirection(fwd).negate().setY(0).normalize();
-    return { x: e.x - fwd.x * d + fwd.z * 0.8, z: e.z - fwd.z * d - fwd.x * 0.8 };
+  /** You carry the lamb in your arms (people carried their Pesach: Pesachim 6:1). */
+  const lambBody = lamb.root.children[0];
+  const inArms = new LambInArms(life, lamb.root, new LambPose(lambBody));
+  /** Out of your arms and onto the floor before you; it walks the last steps to its place. */
+  const setDown = () => {
+    if (!inArms.held) return;
+    const p = lamb.root.position.clone();
+    const yaw = (lamb.root.rotation.y * 180) / Math.PI;
+    inArms.release();
+    lamb.place(p.x, p.z, yaw);
   };
 
   // ---------- the first group ----------
@@ -416,7 +419,6 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         // the male lamb, a ewe, and a big old ram
         const lambs = [lamb, ...others];
         lambs.forEach((b, i) => b.place(meet.x - 3.4 + i * 2.4, meet.z - 7, 200 + (i - 1) * 30));
-        others[1].root.scale.setScalar(1.35);
         await c.go(meet, L('לכו אל אנשי החבורה שלכם, ליד שערי חולדה', 'Go to the people of your chaburah, by the Chulda gates'), 4);
         chaburah[0].raiseHand(true);
         await c.talk([
@@ -438,14 +440,14 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         );
         await c.press(lamb.root, L('לקחת את הטלה', 'Take the lamb'), L('הביטו בטלה הזכר ולחצו E', 'Look at the male lamb and press E'), { where: meet, range: 9, hit: [1.6, 1.8, 1.6] });
         for (const b of others) b.hide();
-        follow = true;
+        inArms.lift();
         c.chime(0.2, 'take');
-        c.say(L('🐑 זה הפסח שלכם. הוא הולך אחריכם', '🐑 This is your Pesach. It follows you'), 'done');
+        c.say(L('🐑 זה הפסח שלכם. אתם נושאים אותו בידיים', '🐑 This is your Pesach. You carry it in your arms'), 'done');
         await c.sleep(1200);
       },
       result: () => {
         for (const b of others) b.hide();
-        follow = true;
+        if (!inArms.held) inArms.lift(true);
         trumpetersAt(blowers, true); // (far from here: there before you come)
       },
     }),
@@ -458,7 +460,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
       ),
       source: L('פסחים ה, א; רמב"ם קרבן פסח א, ד', 'Pesachim 5:1; Rambam Korban Pesach 1:4'),
       yisrael: async (c) => {
-        follow = true;
+        if (!inArms.held) inArms.lift(true);
         await c.go(nikanorWatch, L('עלו עם החבורה לעזרת הנשים, אל מול שער ניקנור', 'Go up with the chaburah to Ezrat Nashim, before Sha\'ar Nikanor'), 4);
         dropPeople(chaburah); // the head of the chaburah walks with you now (guide-kohen.ts)
         await c.talk(head(L('מכאן רואים את המזבח. קודם מקריבים את התמיד של בין הערביים, ורק אחריו את הפסחים.', 'From here you can see the Mizbeach. First the afternoon Tamid is offered, and only after it the Pesachim.')));
@@ -478,7 +480,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
       ),
       source: L('פסחים ה, ה; רמב"ם קרבן פסח א, ט, יא–יג', 'Pesachim 5:5; Rambam Korban Pesach 1:9, 11–13'),
       yisrael: async (c) => {
-        follow = true;
+        if (!inArms.held) inArms.lift(true);
         k.allowAzara(true);
         lockAzara(false);
         // the people of the first group go in with you
@@ -491,7 +493,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         }
         showRows(true);
         await c.go(shSpot, L('היכנסו עם הכת הראשונה דרך שער ניקנור אל העזרה, אל המקום שליד שורת הכהנים, צפונית־מזרחית למזבח', 'Go in with the first group through Sha\'ar Nikanor into the Azara, to the place by the row of Kohanim, north-east of the Mizbeach'), 3);
-        follow = false;
+        setDown();
         lamb.walkTo(lambAt.x, lambAt.z);
         showKat(true);
         await c.sleep(800);
@@ -502,7 +504,10 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         await c.talk(kohen(L('תקיעה, תרועה, תקיעה! מי ששוחט, אני מקבל את הדם במזרק. אין לו שוליים, כדי שלא נניח אותו והדם לא יקרוש.', 'Tekiah, teruah, tekiah! Whoever slaughters, I receive the blood in the mizrak. It has no base, so we never put it down and the blood does not set.'), rows[0][ROW - 1]));
       },
       result: () => {
-        follow = false;
+        if (inArms.held) {
+          inArms.release();
+          lamb.hide(); // (lambReady puts it in its place)
+        }
         k.allowAzara(true);
         showRows(true);
         showKat(true);
@@ -666,7 +671,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
   ];
 
   const reset = () => {
-    follow = false;
+    inArms.release();
     for (const b of allBeasts) {
       b.hide();
       flay(b, false);
@@ -691,15 +696,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
     reset,
     update: (dt) => {
       for (const b of allBeasts) b.update(dt);
-      followT -= dt;
-      if (follow && followT <= 0) {
-        followT = 0.4;
-        const to = behindPlayer(2.2);
-        const p = lamb.root.position;
-        const d = Math.hypot(to.x - p.x, to.z - p.z);
-        if (!lamb.root.visible || d > 18 || Math.abs(floorAt(to.x, to.z, p.y) - p.y) > 3) lamb.place(to.x, to.z, 0);
-        else if (d > 1.2) void lamb.walkTo(to.x, to.z);
-      }
+      inArms.update(dt);
     },
   };
 }

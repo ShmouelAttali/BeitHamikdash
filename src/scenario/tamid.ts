@@ -9,8 +9,8 @@ import { trumpetersAt, trumpetersBlow } from '../world/trumpeters';
 import { smokeParticles } from '../engine/fx/particles';
 import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import type { Layout } from '../world/temple';
-import { lambModel } from '../world/animals';
-import { walkCycle } from '../world/models';
+import { lambModel, ramModel } from '../world/animals';
+import { LambOnRope, LambPose } from './lamb-hold';
 import { ashPile, bundleModel, cupModel, jugModel, mizrakModel } from './models';
 import { bloodMark, liquid } from './blood';
 import { FRESH_LOGS, throwOnFire } from './throw';
@@ -49,7 +49,7 @@ export interface Tamid {
   zones: Zones;
   /** Put the world back as it was before dawn. */
   reset: () => void;
-  /** Every frame (the lamb follows you). */
+  /** Every frame (the lamb comes after you on its rope). */
   update: (dt: number) => void;
 }
 
@@ -223,14 +223,23 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     heap.scale.set(heapScale.x * 1.08, heapScale.y * 1.15, heapScale.z * 1.08);
   };
 
-  // the lamb, which can follow the player on a lead
-  const lamb = lambModel();
+  // the lamb, which the player pulls on a rope to the rings (for some korbanot a ram takes its place)
+  const lamb = new Group();
+  lamb.name = 'lamb';
+  const bodies = { lamb: lambModel(), ram: ramModel() };
+  lamb.add(bodies.lamb);
   lamb.visible = false;
   props.add(lamb);
-  const lambWalk = walkCycle('lamb', lamb, 1.2);
-  let lambFollows = false;
-  // a place the lamb walks to by itself (to the rings, when the player gets there)
-  let lambTarget: { x: number; z: number; yaw: number } | null = null;
+  const poses = { lamb: new LambPose(bodies.lamb), ram: new LambPose(bodies.ram) };
+  let lambPose = poses.lamb;
+  const onRope = new LambOnRope(life, lamb, poses.lamb, w.ground);
+  const setAnimal = (kind: 'lamb' | 'ram') => {
+    if (bodies[kind].parent === lamb) return;
+    unbind();
+    lamb.clear(); // taken out, not hidden: aiming at it must not find the other
+    lamb.add(bodies[kind]);
+    lambPose = poses[kind];
+  };
   /**
    * At the rings the animal is bound (akeidah: a foreleg tied to a hindleg) and lies on its side,
    * its head to the south and its face to the west, its neck held in the ring, and the
@@ -241,30 +250,29 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   let lie = 0; // 0 standing .. 1 lying bound
   let tabaat: Object3D | null = null;
   const ringNeck = new Vector3();
-  const neckBone = (() => {
-    let n: Object3D | undefined;
-    lamb.traverse((o) => {
-      if (!n && /^neck_?0?4$|^neck2$/.test(o.name)) n = o;
-    });
-    return n;
-  })();
+  /** The ring's hinge in the floor: its northern edge (as built in world/vessels.ts). */
+  const RING_R = SLAUGHTER.ringR;
   const setTabaat = (k: number) => {
     if (!tabaat) return;
-    // hinged at its edge in the floor, it swings up round the neck
-    tabaat.rotation.x = -k * (Math.PI / 2);
-    tabaat.position.set(ringNeck.x, y0 + 0.06 + k * 0.29, ringNeck.z);
+    // it lies flat in the floor, and swings up on its hinge round the neck
+    const a = k * (Math.PI / 2);
+    tabaat.rotation.x = -a;
+    tabaat.position.set(ringNeck.x, y0 + 0.06 + Math.sin(a) * RING_R, ringNeck.z - RING_R + Math.cos(a) * RING_R);
   };
   const poseBound = (k: number) => {
+    lambPose.stretch(k);
     lamb.rotation.order = 'YXZ';
-    lamb.rotation.y = -Math.PI / 2; // head to the south
-    lamb.rotation.x = k * (Math.PI / 2); // lying on its side, legs to the east (face west)
-    lamb.position.set(ringNeck.x, y0, ringNeck.z);
+    lamb.position.set(ringNeck.x, y0 + k * lambPose.halfWidth, ringNeck.z);
+    lamb.rotation.set(k * (Math.PI / 2), -Math.PI / 2, 0); // lying on its side, head to the south, legs to the east (face west)
     lamb.updateMatrixWorld(true);
-    // move it so its neck lies in the ring
-    const n = neckBone ? neckBone.getWorldPosition(new Vector3()) : lamb.position.clone().add(new Vector3(0, 0, 0.5));
-    lamb.position.x += ringNeck.x - n.x;
-    lamb.position.z += ringNeck.z - n.z + 0.25; // the ring sits behind the head, round the middle of the neck
-    lamb.position.y = y0 + k * 0.08;
+    // the neck still rises a little from the back: turn the lamb so it goes straight through the ring
+    const { dir } = lambPose.neck();
+    lamb.rotation.y -= Math.atan2(dir.x, dir.z) * k;
+    lamb.updateMatrixWorld(true);
+    // and move it so the middle of the neck is in the middle of the ring
+    const { at } = lambPose.neck();
+    lamb.position.x += ringNeck.x - at.x;
+    lamb.position.z += ringNeck.z - RING_R - at.z;
     setTabaat(k);
   };
   const bind = (now = false, side = ringSide) => {
@@ -272,8 +280,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     ringNeck.set(r.x, y0, r.z);
     tabaat = find(`tabaat-tamid-${side}`) ?? null;
     bound = true;
-    lambTarget = null;
-    lambFollows = false;
+    onRope.release();
     lie = now ? 1 : 0;
     poseBound(lie);
   };
@@ -282,30 +289,20 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     bound = false;
     lie = 0;
     setTabaat(0);
-    lamb.rotation.x = 0;
-    lamb.rotation.order = 'XYZ';
+    lambPose.rest();
+    lamb.rotation.set(0, lamb.rotation.y, 0, 'XYZ');
   };
   const atRing = (s: Spot, yaw: number): { s: Spot; yaw: number; ring: boolean } => {
     if (s !== ring) return { s, yaw, ring: false };
     placeRing();
     const r = ringAt(ringSide);
-    // walks up to the ring from the north, head to the south
+    // from the north, head to the south
     return { s: { x: r.x, z: r.z - 0.9, y: r.y }, yaw: -Math.PI / 2, ring: true };
-  };
-  let bindOnArrival: 'west' | 'east' | null = null; // the ring it was sent to
-  const walkLambTo = (s0: Spot, yaw0 = 0) => {
-    unbind();
-    const { s, yaw, ring: r } = atRing(s0, yaw0);
-    lambFollows = false;
-    lambTarget = { x: s.x, z: s.z, yaw };
-    bindOnArrival = r ? ringSide : null;
   };
   const placeLamb = (s0: Spot, yaw0 = 0) => {
     unbind();
     const { s, yaw, ring: r } = atRing(s0, yaw0);
-    lambFollows = false;
-    lambTarget = null;
-    bindOnArrival = null;
+    onRope.release();
     lamb.visible = true;
     lamb.position.set(s.x, s.y, s.z);
     lamb.rotation.y = yaw;
@@ -583,57 +580,17 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     c.drop();
   };
 
-  const lambFollow = new Vector3();
   const update = (dt: number) => {
     helpers.update();
     if (!lamb.visible) {
       unbind();
       return;
     }
-    if (bound && lambFollows) unbind();
-    if (bound) {
-      lambWalk?.set(0);
-      if (lie < 1) {
-        lie = Math.min(1, lie + dt / 0.9);
-        poseBound(lie * lie * (3 - 2 * lie));
-      }
-      return;
+    if (bound && lie < 1) {
+      lie = Math.min(1, lie + dt / 0.9);
+      poseBound(lie * lie * (3 - 2 * lie));
     }
-    const p = life.eye;
-    // where the lamb is going: after the player on its lead, or to its own place
-    let goal: { x: number; z: number; stop: number } | null = null;
-    if (lambFollows) goal = { x: p.x, z: p.z, stop: 1.8 };
-    else if (lambTarget) goal = { x: lambTarget.x, z: lambTarget.z, stop: 0.05 };
-    let speed = 0;
-    if (goal) {
-      const to = lambFollow.set(goal.x - lamb.position.x, 0, goal.z - lamb.position.z);
-      const d = to.length();
-      if (d > goal.stop) {
-        const dir = to.normalize();
-        const pace = lambFollows ? Math.max(2.5, d * 1.5) : 2.2;
-        const step = Math.min(d - goal.stop, dt * pace);
-        speed = step / Math.max(dt, 1e-3);
-        lamb.position.addScaledVector(dir, step);
-        turnLamb(Math.atan2(-dir.z, dir.x), dt);
-        const legs = lamb.children.filter((o) => o.name === 'leg');
-        legs.forEach((l, i) => (l.rotation.z = Math.sin(performance.now() / 90 + i * Math.PI) * 0.35));
-      } else if (lambTarget) {
-        // arrived: turn to stand the way it should, then stay
-        turnLamb(lambTarget.yaw, dt);
-        if (Math.abs(angleDiff(lambTarget.yaw, lamb.rotation.y)) < 0.02) {
-          lambTarget = null;
-          if (bindOnArrival) bind(false, bindOnArrival);
-        }
-      }
-    }
-    lambWalk?.set(speed); // the generated lamb's walking clip; at 0 it eases back to standing
-    const g = w.ground(lamb.position.x, lamb.position.z);
-    if (!Number.isNaN(g)) lamb.position.y = g;
-  };
-  const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-  /** Turn smoothly instead of snapping round. */
-  const turnLamb = (yaw: number, dt: number) => {
-    lamb.rotation.y += angleDiff(yaw, lamb.rotation.y) * Math.min(1, dt * 5);
+    onRope.update(dt);
   };
 
   /** Three trumpet blasts every morning when the gates open (Sukkah 5:5). */
@@ -802,8 +759,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.go(lookout, L('עלו לראש המזבח, לצד המזרחי', 'Go up to the top of the Mizbeach, to the east side'), 4);
         const s = c.spot(lookout.x + 4, topY + 1, lookout.z, [1, 4, 10]);
         await c.press(s, L('להביט מזרחה', 'Look east'), L('הביטו מזרחה ולחצו E: האם האיר כל המזרח?', 'Look east and press E: is the whole east lit up?'), { where: lookout, range: 10 });
-        c.say(L('☀️ "ברקאי! האיר פני כל המזרח עד שבחברון!"', '☀️ "Barkai! The whole east is lit, all the way to Chevron!"'), 'done');
-        await c.sleep(2000);
+        // the one who sees it calls it out, and it is heard
+        await c.talk({ who: L('אתם, הכהן הרואה', 'You, the Kohen who sees it'), icon: '☀️', text: L('"ברקאי! האיר פני כל המזרח עד שבחברון!"', '"Barkai! The whole east is lit, all the way to Chevron!"') });
+        c.chime(0.35, 'step');
       },
       watchText: L('מישהו עולה למקום גבוה ומביט מזרחה… "ברקאי! האיר פני כל המזרח עד שבחברון!" הגיע זמן השחיטה.', 'Someone climbs up high and looks east… "Barkai! The whole east is lit, all the way to Chevron!" It\'s time.'),
       watch: ezratYisrael,
@@ -815,7 +773,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         'מביאים טלה מלשכת הטלאים, בפינה של בית המוקד. בודקים לאור האבוקות שאין בו מום, ומשקים אותו בכוס של זהב.',
         'A lamb is brought from the lamb room, in the corner of the Beit HaMoked. They check it by torchlight for any blemish, and give it water from a gold cup.',
       ),
-      source: L('תמיד ג, ג–ד', 'Tamid 3:3–4'),
+      source: L('תמיד ג, ג–ה', 'Tamid 3:3–5'),
       serve: (c) => bringLamb(c, true),
       result: () => placeLamb(ring, 0),
       watch: ezratYisrael,
@@ -999,7 +957,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       },
       result: () => {
         lamb.visible = false;
-        lambFollows = false;
+        onRope.release();
         tableParts.visible = true;
         for (const m of bloodMarks) if (!m.visible) m.show(1);
       },
@@ -1288,7 +1246,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await song(c);
         const s = c.spot(Lo.xYisrael + 2, ezratYisrael.y, ezratYisrael.z, [1, 8, 6]);
         await c.press(s, L('להשתחוות', 'Bow down'), L('בכל תקיעה העם משתחווה. הביטו אל המזבח ולחצו E', 'At every blast the people bow. Face the Mizbeach and press E'), { where: ezratYisrael, range: 12 });
-        bowDown(4.5); // and all the people around you with you
+        bowDown(6); // and all the people around you with you
         c.say(L('🙇 השתחוויתם עם כל העם', '🙇 You bowed down with all the people'), 'done');
         await c.sleep(1500);
       },
@@ -1303,7 +1261,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
 
   /**
    * Bring a lamb from Lishkat HaTla'im: check it (by torchlight before dawn, Tamid 3:4), give it
-   * water from the gold cup, and lead it to the rings. The Shabbat Musaf lambs come the same way.
+   * water from the gold cup, and pull it on a rope to the rings (Tamid 3:5). The Shabbat Musaf lambs come the same way.
    */
   async function bringLamb(c: Ctx, torch: boolean) {
     placeLamb(lambRoom, Math.PI / 2);
@@ -1324,10 +1282,19 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     await c.press(lamb, L('להשקות בכוס הזהב', 'Give it water from the gold cup'), L('השקו את הטלה בכוס הזהב', 'Give the lamb water from the gold cup'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
     c.drop();
     c.chime(0.2, 'pour');
-    await c.press(lamb, L('להוביל את הטלה', 'Lead the lamb'), L('הובילו את הטלה אל בית המטבחיים', 'Lead the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
-    lambFollows = true;
+    await c.press(lamb, L('למשוך את הטלה בחבל', 'Pull the lamb by the rope'), L('הובילו את הטלה אל בית המטבחיים', 'Bring the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
+    unbind();
+    onRope.take();
+    c.chime(0.2, 'take');
+    c.say(L('🐑 "מי שזכה בתמיד, מושכו והולך לבית המטבחיים"', '🐑 "Whoever won the Tamid pulls it and goes to Beit HaMitbachayim"'), 'note');
     await c.go(ring, L('לכו עם הטלה אל הטבעות, מצפון למזבח', 'Walk with the lamb to the rings, north of the Mizbeach'), 3.5);
-    walkLambTo(ring, 0); // it walks the last steps to the rings by itself
+    // it walks the last steps into its place by itself, and lies down bound in the ring
+    const r = ringAt(ringSide);
+    let there = false;
+    void onRope.sendTo(r.x, r.z - 0.9, -Math.PI / 2).then(() => (there = true));
+    await c.until(() => there);
+    bind();
+    await c.until(() => lie >= 1);
   }
 
   /** Pour the wine of a nesech, held in `jug`, into the eastern silver cup at the south-west corner (Sukkah 4:9). */
@@ -1438,7 +1405,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.sleep(4000);
         trumpets();
         await c.sleep(TRUMPET_LEAD * 1000);
-        bowDown(4.5);
+        bowDown(6);
         c.say(perek(n), 'note');
         await c.sleep(3500);
       }
@@ -1452,7 +1419,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       c.sub({ hint: L(`הלויים שרים: פרק ${n} מתוך ${PERAKIM}. בסוף הפרק תוקעים, וכל העם משתחווה`, `The Levi'im sing: part ${n} of ${PERAKIM}. At its end the trumpets blow and all the people bow`) });
       const ok = await Promise.race([m.until('bow'), c.sleep(150000).then(() => false)]);
       if (!ok) break; // the music was stopped
-      bowDown(4.5); // (main.ts also bows them on the music's own cue; doing it here too is harmless)
+      bowDown(6); // (main.ts also bows them on the music's own cue; doing it here too is harmless)
       c.say(perek(n), 'note');
     }
     await c.sleep(2500);
@@ -1478,8 +1445,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     if (tapuachAsh && tapuachScale) tapuachAsh.scale.copy(tapuachScale);
     heap.scale.copy(heapScale);
     freshBig.visible = freshSmall.visible = false;
+    onRope.release();
     lamb.visible = false;
-    lambFollows = false;
     parts.visible = false;
     tableParts.visible = false;
     machtaStand.stand.visible = false;
@@ -1525,7 +1492,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     life, w, L, S, wp, find, props, steps, mizbeach, menorah, fire, topY, y0, cx, cz, hs,
     spots: { ring, neStand, swStand, byFire, keveshHead, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between, deshenSpot, nikanor },
     resetMorning: () => reset(),
-    lamb, placeLamb, setRingSide: (side: 'west' | 'east') => {
+    lamb, placeLamb, setAnimal, setRingSide: (side: 'west' | 'east') => {
       ringSide = side;
       placeRing();
     }, tableParts, blood: { neCorner, swCorner, neMarks, swMarks, pool },

@@ -11,6 +11,7 @@ Anchors it uses from the world model (placeholders if missing): `anchor:payis-ci
 
 
 - `throw.ts`: the parts of a korban fly from the end of the kevesh (`spots.keveshHead`), over the gap, onto the great ma'arachah (Rambam, Beit HaBechirah 2:13; Ma'aseh HaKorbanot 6:4). Flour and a kometz are put on from beside the fire (`onFire(…, 'put')`).
+- `melikah.ts`: a bird korban is held in the player's hands (`BirdInHands`, with `PosableDove` of world/dove.ts) from the start of its step. Its melikah, haza'ah and mitzui are seen from close by, and the blood stays on the wall (`WallBlood`). A chatat: on the west wall by the south-west corner, over the yesod. An olah: from the sovev at the south-east corner, and from there its head and body, with the feathers, are thrown on the fire (Zevachim 6:4–5).
 
 ## Scenarios (they replaced the quest log)
 
@@ -32,13 +33,15 @@ played straight through from its first step to its last; there is no free roam f
 
 A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Rambam (Korban Pesach 1); `PESACH` in scenarios.ts lists the 6 steps, `PESACH_SUN` the afternoon sky. It is a weekday: sitting on Har HaBayit until dark is only when the fourteenth is Shabbat (Rambam 1:17).
 
-- `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); the lamb then follows you (`follow` in `update`).
+- `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); you then carry it in your arms (`LambInArms`, lamb-hold.ts).
 - `p-tamid`: watch from Ezrat Nashim; the afternoon Tamid steps' results run (`ba-*`), early on erev Pesach (Pesachim 5:1), and the Pesach only after its ketoret and lamps (Rambam 1:4).
 - `p-kat`: in with the first group; `allowAzara(true)` lets a Yisrael into the Azara east of the Mizbeach's west side; Sha'ar Nikanor is shut; tekiah teruah tekiah. Two rows of Kohanim hold mizrakim without bases, one row silver and one gold.
 - `p-shechita`: you slaughter; the blood passes hand to hand along the row and is poured once opposite the yesod (Rambam: shefichah); the Levi'im play Hallel.
 - `p-hafshatah`: the hooks on the pillars are taken (other lambs hang there), so you hang it on a pole with a friend (Pesachim 5:9), flay it (the hide is the lamb model flattened), and the eimurim go into a magis; a Kohen salts them and takes them to the Mizbeach.
 - `p-yetziah`: the doors open; out with the Pesach in its hide over the shoulder, to the Chulda gate.
 - The walking guide (`guide-kohen.ts`) is the head of the chaburah for a Yisrael (not in the first and last steps, where the chaburah stands with you).
+- The Tamid's lamb is pulled on a rope (`LambOnRope`, lamb-hold.ts; Tamid 3:5, the rope is an ASSUMPTION); the Pesach is carried.
+- The nazir brings three animals (`more` in korbanot-day.ts): one goes with him to each shechita, the others wait with a friend.
 - `Beast` (yom-kippur.ts) is shared and walks a lamb too.
 - ASSUMPTIONS: where this chaburah slaughters and where the rows stand, which pillars' hooks are taken, the meeting place by the Chulda gates.
 
@@ -46,7 +49,7 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 
 - `talk.ts`: the speech bubble. `ctx.talk(line)` says a line (read aloud, goes on by itself or at a click / Enter), `ctx.ask(line, answers)` asks and waits for a button (or 1, 2, 3; Esc picks the last). While it asks, the mouse is let go (`.talk.ask` in free-cursor.ts). `line.by` is the `Person` (or several) before you who says it: his mouth moves with the loudness of the recording (`Voice.level`), or with about as many syllables when it isn't read aloud. Give it on every line said by someone who stands there; leave it out for what the player says and for narration.
 - `onKarnot` (more-steps.ts): a chatat's blood on the four outer karnot, from the sovev (Zevachim 5:3): up the small kevesh, then SE, NE, NW, SW. `kerenSide` (blood.ts) puts the mark on the side facing whoever gives it.
-- `korbanot-day.ts`: eleven people wait in Ezrat Yisrael, one for each kind of korban of one person (olah, chatat, asham, shelamim, todah, bechor, ma'aser, olat ha'of, oleh veyored, minchah, and a nazir with his three). Talk to one and his korban steps (`k-*` in more-steps.ts) are played inside `lm-korbanot` (`ctx.part(step)`; the card shows the korban, Skip skips only it). He walks his animal to where it is slaughtered, leans his hands on its head and says the vidui or words of praise (Rambam, Ma'aseh HaKorbanot 3:14–15); no semichah for birds, a minchah, a bechor or ma'aser (Menachot 9:7). Then he thanks you and goes home. Who is done is kept in `localStorage['day-korbanot']` until the next `lm-wake`. The memuneh sends you on to Bein HaArbayim.
+- `korbanot-day.ts`: eleven people wait in Ezrat Yisrael, one for each kind of korban of one person (olah, chatat, asham, shelamim, todah, bechor, ma'aser, olat ha'of, oleh veyored, minchah, and a nazir with his three). Talk to one and his korban steps (`k-*` in more-steps.ts) are played inside `lm-korbanot` (`ctx.part(step)`; the card shows the korban, Skip skips only it). He walks his animal to where it is slaughtered, leans his hands on its head and says the vidui or words of praise (Rambam, Ma'aseh HaKorbanot 3:14–15); no semichah for birds, a minchah, a bechor or ma'aser (Menachot 9:7). How one stands at semichah is in `semichah.ts`, for the Kohen Gadol on Yom Kippur too: the animal's face to the west, he to the east of its head facing west, both palms on its crown and his eyes on it, not on the player (Yoma 36a; Rambam 3:14); the par stands across with its head turned west (`Beast.turnHead`). Then he thanks you and goes home. Who is done is kept in `localStorage['day-korbanot']` until the next `lm-wake`. The memuneh sends you on to Bein HaArbayim. The ram of the asham, and of the nazir's shelamim, is its own model (`ramModel` in `world/animals.ts`), not a larger lamb: a male past its first year (Parah 1:3; Rambam, Ma'aseh HaKorbanot 1:14).
 - `guide-kohen.ts`: Elazar, an older Kohen, goes with you and helps (on erev Pesach, Yehudah the head of the chaburah).
   - He walks ahead to the next place, waits (and beckons) when you fall behind, and stands beside it. He moves with the player's own physics, so he goes round corners and up steps. Where there is no straight way he stays with you and points. He never stands where someone else does.
   - Ask him: look at him and press E, or H, or the button on the step card. "Where" (he points and leads), "what now" (the hint), "why" (the step's `about`, with its source).
@@ -67,7 +70,7 @@ moves them (when you look away) to the Ulam for the opening of the gate, and bef
 
 Three blasts when the gates open, and nine at each Tamid: the Shir is sung in three parts, and at the end of each the Kohanim blow tekiah, teruah, tekiah and the people bow (Sukkah 5:5 with Bartenura; Tamid 7:3). `song()` in tamid.ts waits for the music's three `bow` cues.
 
-The Levi'im on the Duchan hold their instruments while they play (`src/world/instruments.ts`: kinor, nevel and one pair of tziltzal, Arachin 2:3-5), in the `play` pose; `crowds.play(on)` follows the music's start and stop.
+The Levi'im on the Duchan hold their instruments while they play (`src/world/instruments.ts`: kinor, nevel and one pair of tziltzal, Arachin 2:3-5), in the `play` pose; `crowds.play(on)` follows the music's start and stop. How their hands move is in `src/world/playing.ts`: the kinor hangs from a strap round the neck, held by its arm in the left hand and swept across with the right; the nevel, on a strap too, is plucked with both by turns, and Ben Arza's cymbals meet at the moment they are heard (the music's `strike` event, `CYMBAL_LEAD` before the sound). While the trumpets blow the strings rest.
 
 ## Shabbat (scenario 2)
 
@@ -96,7 +99,7 @@ The Kohen Gadol, in `yom-kippur.ts`, in the Rambam's order (Avodat Yom HaKippuri
 
 A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Rambam (Korban Pesach 1); `PESACH` in scenarios.ts lists the 6 steps, `PESACH_SUN` the afternoon sky. It is a weekday: sitting on Har HaBayit until dark is only when the fourteenth is Shabbat (Rambam 1:17).
 
-- `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); the lamb then follows you (`follow` in `update`).
+- `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); you then carry it in your arms (`LambInArms`, lamb-hold.ts).
 - `p-tamid`: watch from Ezrat Nashim; the afternoon Tamid steps' results run (`ba-*`), early on erev Pesach (Pesachim 5:1), and the Pesach only after its ketoret and lamps (Rambam 1:4).
 - `p-kat`: in with the first group; `allowAzara(true)` lets a Yisrael into the Azara east of the Mizbeach's west side; Sha'ar Nikanor is shut; tekiah teruah tekiah. Two rows of Kohanim hold mizrakim without bases, one row silver and one gold.
 - `p-shechita`: you slaughter; the blood passes hand to hand along the row and is poured once opposite the yesod (Rambam: shefichah); the Levi'im play Hallel.
@@ -125,10 +128,13 @@ clip for each person's own rest pose. Crowds bake their motions (idle, talking, 
 sitting, sitting and talking) into vertex animation textures, so a crowd stays one InstancedMesh
 per person and pose and each person loops his own motion from his own moment.
 
+- `src/world/people.ts`, `Person.fromHips`: a forward bend asked of the spine bones (semichah, the work in the lishkot) is made mostly at the hips, the back nearly straight and the feet in place. Ask for the whole bend on `Spine`/`Spine01`/`Spine02`; do not turn `Hips` yourself.
 - `src/world/people.ts`: `Crowd` bakes the rig into fixed poses (stand, bow, sit, sleep, hand)
   and draws each crowd as one InstancedMesh per pose. Non-Kohanim get the white robe recoloured
   per person and the avnet turned into a plain sash (shader on the model's own texture).
   `Person` is one rigged person who can walk to a spot, turn, raise a hand, and hold a torch.
+- `src/world/prostration.ts`: the motion of bowing down (hishtachava'ah), as keys for the hips, feet
+  and hands; the limbs are bent to reach them. Baked for the crowds, and followed by `Person.prostrate`.
 - `src/world/crowds.ts`: where they stand. Levi'im on the Duchan; the Ma'amad and the people in
   Ezrat Yisrael (rows deep enough to lie down); people in Ezrat Nashim; Kohanim along the walls
   of Ezrat Kohanim; the Beit HaMoked with elders on the ledges and young Kohanim asleep on the

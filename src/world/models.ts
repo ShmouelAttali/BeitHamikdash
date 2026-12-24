@@ -12,6 +12,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
  */
 export const MODELS = {
   lamb: { height: 1.5, yaw: Math.PI }, // a yearling lamb: ~1 amah at the back, ~1.5 to the top of the head (~72 cm)
+  ayil: { height: 2.1, yaw: (Math.PI * 3) / 4 }, // a grown ram in its second year or older, fat-tailed with curled horns, ~80 cm at the back (rigged; stands at 45 degrees in the file, its neck set straight by scripts/straighten.mjs)
   firewood: { height: 0.5, yaw: 0 }, // one split log; the ma'arachah sizes each with modelBox
   lechem: { height: 7 / 24, yaw: Math.PI / 2 }, // one loaf of the Lechem HaPanim, its folded-up ends at -z and +z (scripts/lechem.py; sized with modelBox)
   machta: { height: 0.2, yaw: Math.PI }, // the silver fire pan (sized by length in tool-models)
