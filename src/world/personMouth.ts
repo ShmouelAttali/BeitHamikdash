@@ -1,4 +1,4 @@
-import { BufferAttribute, Matrix4, type SkinnedMesh, Vector3, type MeshStandardMaterial } from 'three';
+import { BufferAttribute, Matrix4, Ray, type SkinnedMesh, Vector3, type MeshStandardMaterial } from 'three';
 import type { ModelName } from './models';
 
 /**
@@ -78,6 +78,37 @@ function measure(body: SkinnedMesh, root: { matrixWorld: Matrix4 }, lips: Lips):
   }
   const inv = toFigure.invert();
   return new Vector3(0, -1, 0).applyMatrix4(inv).sub(new Vector3().applyMatrix4(inv));
+}
+
+const lipsIn = new Map<ModelName, Vector3 | null>();
+/**
+ * Where the lips meet, in the head bone's own space, so that something at the mouth (a trumpet) goes
+ * with the head. For the light copies too. `root` as in giveMouth. Null if this model has none measured.
+ */
+export function lipsOnHead(body: SkinnedMesh, root: { matrixWorld: Matrix4 }, name: ModelName): Vector3 | null {
+  if (lipsIn.has(name)) return lipsIn.get(name)!;
+  const lips = LIPS[name.replace(/-lod$/, '') as ModelName];
+  const sk = body.skeleton;
+  const head = sk.bones.findIndex((b) => b.name === 'Head');
+  let out: Vector3 | null = null;
+  if (lips && head >= 0) {
+    // straight at the mouth from before him: the first skin it meets
+    const toFigure = new Matrix4().copy(root.matrixWorld).invert().multiply(sk.bones[head].matrixWorld);
+    const toHead = new Matrix4().multiplyMatrices(sk.boneInverses[head], body.bindMatrix);
+    const pos = body.geometry.attributes.position;
+    const at = Array.from({ length: pos.count }, (_, i) => new Vector3().fromBufferAttribute(pos, i).applyMatrix4(toHead).applyMatrix4(toFigure));
+    const ray = new Ray(new Vector3(5, lips.y, lips.z), new Vector3(-1, 0, 0));
+    const index = body.geometry.index;
+    const hit = new Vector3();
+    const n = index ? index.count : pos.count;
+    for (let i = 0; i < n; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => at[index ? index.getX(i + k) : i + k]);
+      if (ray.intersectTriangle(a, b, c, false, hit) && (!out || hit.x > out.x)) out = hit.clone();
+    }
+    out?.applyMatrix4(toFigure.invert());
+  }
+  lipsIn.set(name, out);
+  return out;
 }
 
 /** The mouth of one body: set `open` (0..1) each frame. */
