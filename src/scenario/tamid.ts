@@ -10,7 +10,7 @@ import { smokeParticles } from '../engine/fx/particles';
 import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import type { Layout } from '../world/temple';
 import { lambModel } from '../world/animals';
-import { LambInArms, LambPose } from './lamb-hold';
+import { LambOnRope, LambPose } from './lamb-hold';
 import { ashPile, bundleModel, cupModel, jugModel, mizrakModel } from './models';
 import { bloodMark, liquid } from './blood';
 import { FRESH_LOGS, throwOnFire } from './throw';
@@ -49,7 +49,7 @@ export interface Tamid {
   zones: Zones;
   /** Put the world back as it was before dawn. */
   reset: () => void;
-  /** Every frame (the lamb in your arms). */
+  /** Every frame (the lamb comes after you on its rope). */
   update: (dt: number) => void;
 }
 
@@ -223,12 +223,12 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     heap.scale.set(heapScale.x * 1.08, heapScale.y * 1.15, heapScale.z * 1.08);
   };
 
-  // the lamb, which the player lifts and carries to the rings
+  // the lamb, which the player pulls on a rope to the rings
   const lamb = lambModel();
   lamb.visible = false;
   props.add(lamb);
   const lambPose = new LambPose(lamb);
-  const inArms = new LambInArms(life, lamb, lambPose);
+  const onRope = new LambOnRope(life, lamb, lambPose, w.ground);
   /**
    * At the rings the animal is bound (akeidah: a foreleg tied to a hindleg) and lies on its side,
    * its head to the south and its face to the west, its neck held in the ring, and the
@@ -269,7 +269,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     ringNeck.set(r.x, y0, r.z);
     tabaat = find(`tabaat-tamid-${side}`) ?? null;
     bound = true;
-    inArms.release();
+    onRope.release();
     lie = now ? 1 : 0;
     poseBound(lie);
   };
@@ -291,7 +291,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const placeLamb = (s0: Spot, yaw0 = 0) => {
     unbind();
     const { s, yaw, ring: r } = atRing(s0, yaw0);
-    inArms.release();
+    onRope.release();
     lamb.visible = true;
     lamb.position.set(s.x, s.y, s.z);
     lamb.rotation.y = yaw;
@@ -579,7 +579,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       lie = Math.min(1, lie + dt / 0.9);
       poseBound(lie * lie * (3 - 2 * lie));
     }
-    inArms.update(dt);
+    onRope.update(dt);
   };
 
   /** Three trumpet blasts every morning when the gates open (Sukkah 5:5). */
@@ -762,7 +762,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         'מביאים טלה מלשכת הטלאים, בפינה של בית המוקד. בודקים לאור האבוקות שאין בו מום, ומשקים אותו בכוס של זהב.',
         'A lamb is brought from the lamb room, in the corner of the Beit HaMoked. They check it by torchlight for any blemish, and give it water from a gold cup.',
       ),
-      source: L('תמיד ג, ג–ד', 'Tamid 3:3–4'),
+      source: L('תמיד ג, ג–ה', 'Tamid 3:3–5'),
       serve: (c) => bringLamb(c, true),
       result: () => placeLamb(ring, 0),
       watch: ezratYisrael,
@@ -946,7 +946,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       },
       result: () => {
         lamb.visible = false;
-        inArms.release();
+        onRope.release();
         tableParts.visible = true;
         for (const m of bloodMarks) if (!m.visible) m.show(1);
       },
@@ -1250,7 +1250,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
 
   /**
    * Bring a lamb from Lishkat HaTla'im: check it (by torchlight before dawn, Tamid 3:4), give it
-   * water from the gold cup, and carry it to the rings. The Shabbat Musaf lambs come the same way.
+   * water from the gold cup, and pull it on a rope to the rings (Tamid 3:5). The Shabbat Musaf lambs come the same way.
    */
   async function bringLamb(c: Ctx, torch: boolean) {
     placeLamb(lambRoom, Math.PI / 2);
@@ -1271,12 +1271,19 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     await c.press(lamb, L('להשקות בכוס הזהב', 'Give it water from the gold cup'), L('השקו את הטלה בכוס הזהב', 'Give the lamb water from the gold cup'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
     c.drop();
     c.chime(0.2, 'pour');
-    await c.press(lamb, L('להרים את הטלה', 'Lift the lamb'), L('הובילו את הטלה אל בית המטבחיים', 'Bring the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
+    await c.press(lamb, L('למשוך את הטלה בחבל', 'Pull the lamb by the rope'), L('הובילו את הטלה אל בית המטבחיים', 'Bring the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
     unbind();
-    inArms.lift();
+    onRope.take();
     c.chime(0.2, 'take');
+    c.say(L('🐑 "מי שזכה בתמיד, מושכו והולך לבית המטבחיים"', '🐑 "Whoever won the Tamid pulls it and goes to Beit HaMitbachayim"'), 'note');
     await c.go(ring, L('לכו עם הטלה אל הטבעות, מצפון למזבח', 'Walk with the lamb to the rings, north of the Mizbeach'), 3.5);
-    bind(); // out of your arms, and down on its side in the ring
+    // it walks the last steps into its place by itself, and lies down bound in the ring
+    const r = ringAt(ringSide);
+    let there = false;
+    void onRope.sendTo(r.x, r.z - 0.9, -Math.PI / 2).then(() => (there = true));
+    await c.until(() => there);
+    bind();
+    await c.until(() => lie >= 1);
   }
 
   /** Pour the wine of a nesech, held in `jug`, into the eastern silver cup at the south-west corner (Sukkah 4:9). */
@@ -1427,7 +1434,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     if (tapuachAsh && tapuachScale) tapuachAsh.scale.copy(tapuachScale);
     heap.scale.copy(heapScale);
     freshBig.visible = freshSmall.visible = false;
-    inArms.release();
+    onRope.release();
     lamb.visible = false;
     parts.visible = false;
     tableParts.visible = false;

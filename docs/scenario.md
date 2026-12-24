@@ -40,6 +40,8 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 - `p-hafshatah`: the hooks on the pillars are taken (other lambs hang there), so you hang it on a pole with a friend (Pesachim 5:9), flay it (the hide is the lamb model flattened), and the eimurim go into a magis; a Kohen salts them and takes them to the Mizbeach.
 - `p-yetziah`: the doors open; out with the Pesach in its hide over the shoulder, to the Chulda gate.
 - The walking guide (`guide-kohen.ts`) is the head of the chaburah for a Yisrael (not in the first and last steps, where the chaburah stands with you).
+- The Tamid's lamb is pulled on a rope (`LambOnRope`, lamb-hold.ts; Tamid 3:5, the rope is an ASSUMPTION); the Pesach is carried.
+- The nazir brings three animals (`more` in korbanot-day.ts): one goes with him to each shechita, the others wait with a friend.
 - `Beast` (yom-kippur.ts) is shared and walks a lamb too.
 - ASSUMPTIONS: where this chaburah slaughters and where the rows stand, which pillars' hooks are taken, the meeting place by the Chulda gates.
 
