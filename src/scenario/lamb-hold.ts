@@ -1,5 +1,6 @@
-import { Box3, Group, Quaternion, Vector3, type Object3D } from 'three';
+import { Box3, CatmullRomCurve3, Group, Mesh, MeshStandardMaterial, Quaternion, TorusGeometry, TubeGeometry, Vector3, type Object3D } from 'three';
 import type { Experience } from '../engine/experience';
+import { walkCycle } from '../world/models';
 import { handModel } from './hands';
 
 /**
@@ -146,5 +147,170 @@ export class LambInArms {
     const q = new Quaternion().setFromAxisAngle(up, this.yaw + Math.PI - 0.15);
     this.lamb.quaternion.slerpQuaternions(this.from.q, q, k);
     this.pose.fold(k);
+  }
+}
+
+/**
+ * The lamb pulled after you on a rope: "whoever won the Tamid pulls it and goes to Beit
+ * HaMitbachayim" (Tamid 3:5). ASSUMPTION: the rope and its loop round the neck; the Mishnah only
+ * says that he pulls it. It walks where you walked, so it comes through the doors behind you.
+ */
+export class LambOnRope {
+  held = false;
+  private static readonly LENGTH = 2.6; // how far behind you it comes, in amot
+  private gait: ReturnType<typeof walkCycle>;
+  /** Where you walked, the oldest first. */
+  private trail: Vector3[] = [];
+  private goal: { at: Vector3; yaw: number; done: () => void } | null = null;
+  private things = new Group();
+  private hand = handModel(1, 'grip', 0.7);
+  private rope: Mesh;
+  private loop: Mesh;
+  private yaw = 0;
+
+  constructor(private life: Experience, private lamb: Object3D, private pose: LambPose, private ground: (x: number, z: number) => number) {
+    this.gait = walkCycle('lamb', lamb, 1.2, { restWhenStill: true });
+    const hemp = new MeshStandardMaterial({ color: 0xa98a5a, roughness: 1 });
+    this.rope = new Mesh(new TubeGeometry(new CatmullRomCurve3([new Vector3(), new Vector3(0, 0, 1)]), 2, 0.022, 6), hemp);
+    this.loop = new Mesh(new TorusGeometry(0.25, 0.03, 8, 28), hemp);
+    this.rope.frustumCulled = false;
+    this.rope.castShadow = this.loop.castShadow = true;
+    this.hand.rotation.order = 'YXZ';
+    this.things.add(this.rope, this.loop, this.hand);
+    this.things.traverse((o) => (o.userData.collision = 'none'));
+    this.things.name = 'lamb-rope';
+    this.things.visible = false;
+    life.scene.add(this.things);
+  }
+
+  /** Take the rope: from now it comes after you. */
+  take(): void {
+    this.held = true;
+    this.goal = null;
+    this.trail = [this.feet()];
+    this.lamb.visible = true;
+    this.lamb.rotation.set(0, this.lamb.rotation.y, 0, 'XYZ');
+    this.update(0);
+  }
+
+  /** Let go of the rope; it stays where it stands. */
+  release(): void {
+    this.held = false;
+    this.things.visible = false;
+    this.gait?.set(0);
+    this.goal?.done();
+    this.goal = null;
+  }
+
+  /** Let go, and it walks the last steps to (x, z) by itself and stands facing `yaw` (radians). */
+  sendTo(x: number, z: number, yaw: number): Promise<void> {
+    this.release();
+    return new Promise((done) => (this.goal = { at: new Vector3(x, 0, z), yaw, done }));
+  }
+
+  private feet(): Vector3 {
+    const e = this.life.eye;
+    return e.setY(e.y - 3.35);
+  }
+
+  /** Move it toward a point; true when it is there. */
+  private step(to: Vector3, pace: number, dt: number): boolean {
+    const p = this.lamb.position;
+    const dx = to.x - p.x;
+    const dz = to.z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.02) return true;
+    const s = Math.min(d, pace * dt);
+    p.x += (dx / d) * s;
+    p.z += (dz / d) * s;
+    this.turn(Math.atan2(-dz, dx), dt);
+    return s >= d;
+  }
+
+  private turn(yaw: number, dt: number): number {
+    const a = yaw - this.lamb.rotation.y;
+    const off = Math.atan2(Math.sin(a), Math.cos(a));
+    this.lamb.rotation.y += off * Math.min(1, dt * 7);
+    return Math.abs(off);
+  }
+
+  /** Every frame, after the player has moved. */
+  update(dt: number): void {
+    if (!this.held && !this.goal) return;
+    const p = this.lamb.position;
+    const was = p.clone();
+    if (this.goal) {
+      if (this.step(this.goal.at, 2.4, dt) && this.turn(this.goal.yaw, dt) < 0.05) {
+        const { done } = this.goal;
+        this.goal = null;
+        done();
+      }
+    } else this.follow(dt);
+    const y = this.ground(p.x, p.z);
+    // (the ground under a doorway or a floor above can be another one: only a step up or down)
+    if (!Number.isNaN(y) && (this.goal || Math.abs(y - this.feet().y) < 3)) p.y = y;
+    this.gait?.set(dt > 0 ? Math.min(6, Math.hypot(p.x - was.x, p.z - was.z) / dt) : 0);
+    if (this.held) this.drawRope(dt);
+  }
+
+  private follow(dt: number): void {
+    const me = this.feet();
+    const last = this.trail[this.trail.length - 1];
+    const gap = Math.hypot(me.x - last.x, me.z - last.z);
+    if (gap > 8) {
+      // you were taken to a new place: it stands there behind you
+      const g = this.life.gaze;
+      const n = Math.hypot(g.x, g.z) || 1;
+      this.trail = [me];
+      this.lamb.position.set(me.x - (g.x / n) * LambOnRope.LENGTH, me.y, me.z - (g.z / n) * LambOnRope.LENGTH);
+      this.lamb.rotation.y = Math.atan2(-g.z, g.x);
+      return;
+    }
+    if (gap > 0.3) this.trail.push(me);
+    // how much rope is out, along the way you went
+    let out = Math.hypot(me.x - last.x, me.z - last.z);
+    let from = this.lamb.position;
+    for (const t of this.trail) {
+      out += Math.hypot(t.x - from.x, t.z - from.z);
+      from = t;
+    }
+    let go = Math.min(out - LambOnRope.LENGTH, dt * Math.max(2.5, (out - LambOnRope.LENGTH) * 6));
+    while (go > 1e-4) {
+      const to = this.trail[0] ?? me;
+      const d = Math.hypot(to.x - this.lamb.position.x, to.z - this.lamb.position.z);
+      this.step(to, Math.min(go, d) / Math.max(dt, 1e-3), dt);
+      go -= d;
+      if (go > -1e-4 && this.trail.length > 1) this.trail.shift();
+      else break;
+    }
+  }
+
+  /** From your right hand, sagging a little, to the loop round its neck. */
+  private drawRope(dt: number): void {
+    this.things.visible = true;
+    const up = new Vector3(0, 1, 0);
+    const g = this.life.gaze;
+    if (Math.hypot(g.x, g.z) > 0.05) {
+      const t = Math.atan2(-g.x, -g.z) - this.yaw;
+      this.yaw += Math.atan2(Math.sin(t), Math.cos(t)) * (dt ? 1 - Math.exp(-dt * 14) : 1);
+    }
+    this.hand.position.set(0.42, -0.58, -0.95).applyAxisAngle(up, this.yaw).add(this.life.eye);
+    this.hand.rotation.set(0.35, this.yaw + 0.25, Math.PI / 2);
+    this.lamb.updateMatrixWorld(true);
+    const { at, dir } = this.pose.neck();
+    this.loop.position.copy(at);
+    this.loop.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), dir);
+    // held in the closed fist, past your side, to the top of the loop
+    const fist = new Vector3(0, -0.05, -0.2).applyQuaternion(this.hand.quaternion).add(this.hand.position);
+    const side = new Vector3(0.62, -1.25, 0).applyAxisAngle(up, this.yaw).add(this.life.eye);
+    const end = at.clone().addScaledVector(up, 0.24);
+    const toLamb = Math.abs(Math.atan2(Math.sin(Math.atan2(-(end.x - fist.x), -(end.z - fist.z)) - this.yaw), Math.cos(Math.atan2(-(end.x - fist.x), -(end.z - fist.z)) - this.yaw)));
+    const mid = end.clone().add(toLamb > 1.6 ? side : fist).multiplyScalar(0.5);
+    mid.y -= 0.18;
+    // the loose end hangs from the fist, on its far side
+    const loose = new Vector3(-0.09, -0.3, -0.12).applyAxisAngle(up, this.yaw).add(fist);
+    const pts = toLamb > 1.6 ? [loose, fist, side, mid, end] : [loose, fist, mid, end];
+    this.rope.geometry.dispose();
+    this.rope.geometry = new TubeGeometry(new CatmullRomCurve3(pts), 24, 0.022, 6);
   }
 }
