@@ -9,12 +9,13 @@ import { COPYRIGHT, MADE_BY } from './about';
 
 /**
  * The opening: as soon as the world is built, the camera flies in from far off over
- * Har HaZeitim, comes down over the Ezrat Nashim and in through Nikanor's open gate as the
- * trumpets sound, to the two Kohanim blowing them; then it rises, drawing back over the bowing
- * people, into a slow circle round the Mikdash behind the title.
- * It is one unhurried movement: slowing all the way in, and never turning sharply. Music: public/music/overture.m4a
+ * Har HaZeitim, comes down over the Ezrat Nashim and in through Nikanor's open gate, and rises
+ * to where the two Kohanim with the trumpets and the people in Ezrat Yisrael are seen together,
+ * a second before they blow; once the people bow it rises on, turning to the Heichal, into a slow
+ * circle round the Mikdash behind the title.
+ * It is one unhurried movement, never turning sharply. Music: public/music/overture.m4a
  * (scripts/build_overture.py); the flight follows the music's clock so it
- * reaches the gate with the trumpets.
+ * is in its place when the trumpets sound.
  *
  * Any click or key skips straight to the title; on the title, a click opens the
  * scenario cards (the Hud's overlay). The circle keeps turning behind the cards
@@ -43,7 +44,7 @@ const CAPTIONS: { from: number; to: number; text: Label; src: Label }[] = [
     src: { he: 'שמות כה, ח', en: 'Exodus 25:8' },
   },
   {
-    from: 27, to: 33,
+    from: 34, to: 40.5, // as the Heichal comes into view
     text: { he: 'מי שלא ראה בית המקדש בבנינו — לא ראה בנין מפואר מעולם', en: 'Whoever has not seen the Beit HaMikdash standing has never seen a magnificent building' },
     src: { he: 'סוכה נא ע״ב', en: 'Sukkah 51b' },
   },
@@ -67,19 +68,20 @@ const NEAR = { r: 105, y: 25, over: 9 };
 
 /** The flight: [time, camera position, where it looks]. +X is east, -Z north, 1 unit = 1 amah. */
 const KEYS: FlightKey[] = [
-  [0, [760, 250, 90], [-60, 40, AXIS_Z]], // far off over Har HaZeitim, the Mikdash small in the dawn
-  [7, [530, 175, 20], [-60, 40, AXIS_Z]],
-  [14, [300, 104, -50], [-60, 38, AXIS_Z]], // down toward the Shushan gate
-  [19, [156, 58, -80], [-60, 36, AXIS_Z]], // over Har HaBayit
-  [22.4, [76, 33, -87], [-60, 27, AXIS_Z]], // down over the Ezrat Nashim, toward Nikanor's gate
-  [24.6, [35, 24.5, AXIS_Z], [-60, 24, -89]],
-  [26.9, [5, 21.6, -87.6], [-20, 18.6, -89.5]], // in through the gate as the trumpets sound
-  [28.2, [-2.2, 20.4, -87.8], [-13, 16.6, -91.6]], // between its open doors
-  [29.6, [-6.4, 19.7, -88.8], [-13, 16.5, -93.6]], // to the two Kohanim blowing them on the Duchan, as the people bow at the last teki'ah
-  [31, [-7.3, 21.6, -90.2], [-15, 16, -97]],
-  [33.4, [-7.5, 33, -95.5], [-24, 14, -118]], // rising, the rows of people in Ezrat Yisrael on their faces below
-  [36, [-5, 53, -101], [-50, 29, -121]],
-  [37.8, [4, 67, -103], [-70, 42, -103]], // over the top of the wall, drawing back
+  [0, [565, 187, 30], [-60, 40, AXIS_Z]], // over Har HaZeitim, the Mikdash small in the dawn
+  [7, [316, 109, -46], [-60, 38, AXIS_Z]], // down toward the Shushan gate
+  [12.3, [163, 60, -79], [-60, 36, AXIS_Z]], // over Har HaBayit
+  [15.8, [80, 34, -87], [-60, 27, AXIS_Z]], // down over the Ezrat Nashim, toward Nikanor's gate
+  [18, [38, 25, AXIS_Z], [-60, 24, -88]],
+  [20.2, [7, 21.7, -87.6], [-20, 18.8, -88.6]], // in through the gate
+  [21.4, [-2.5, 21.8, -87.2], [-17, 18.5, -89.8]], // between its open doors
+  [22.8, [-8.8, 23, -86.4], [-24.6, 16.5, -98.7]], // rising, and turning to the right
+  [24, [-11.4, 25, -84.8], [-21.6, 16.3, -102]],
+  [25.3, [-12.8, 26.8, -83.6], [-19.6, 17, -102.4]], // a second before the trumpets: the two Kohanim blowing them, and beyond them the people
+  [29.6, [-13.2, 28.6, -83], [-20.4, 16.8, -105.9]], // hardly moving, until the people bow at the last teki'ah
+  [32.4, [-12.6, 33, -82.6], [-23.7, 17.5, -108.3]], // rising again, and turning toward the Heichal
+  [35, [-8, 46.5, -82], [-46, 24, -114.5]],
+  [37.8, [4, 66, -84], [-70, 40, -94.4]], // over the top of the wall, drawing back
 ];
 
 function orbitAt(t: number, pos: Vector3, look: Vector3): void {

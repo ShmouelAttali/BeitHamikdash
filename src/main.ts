@@ -358,9 +358,11 @@ const build = async () => {
     // and Ezrat Yisrael full of people, as on a festival (the game itself shows a weekday)
     many = crowds ? buildIntroCrowd(temple.layout) : null;
     if (many) stage.scene.add(many.group);
+    if (crowds) crowds.maamad.group.visible = false; // the full rows stand in their places too
     intro.onEnd = () => {
       if (pillar) pillar.visible = false;
       many?.group.removeFromParent();
+      if (crowds) crowds.maamad.group.visible = !crowds.full;
     };
     intro.onTrumpets = trumpetersBlow;
     intro.onBow = () => {
