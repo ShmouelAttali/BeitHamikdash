@@ -387,7 +387,7 @@ export function gateSound(ctx: BaseAudioContext, seconds = 3.5, heavy = true): A
 }
 
 /**
- * The magrefah thrown down on the stone floor (Tamid 5:6): an iron shovel
+ * The magrefah thrown down on the stone floor (Tamid 5:6): a metal shovel
  * clanging and bouncing, then echoing round the courtyard. "No one in
  * Yerushalayim could hear his friend for the sound of the magrefah" (Tamid 3:8).
  */

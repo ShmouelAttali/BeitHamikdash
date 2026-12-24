@@ -6,6 +6,7 @@ import { liquid } from './blood';
 import type { Helpers } from './helpers';
 import { kohenGadolFigure } from './kohen-gadol';
 import type { Ctx, Spot } from './runner';
+import { throwOnFire } from './throw';
 
 /**
  * The Kohen Gadol on an ordinary day and on Shabbat, in his eight golden garments.
@@ -32,6 +33,8 @@ export interface KgDayPlaces {
   keveshFoot: Vector3;
   keveshMid: Vector3;
   byFire: Vector3;
+  /** The end of the kevesh, from where the parts are thrown over the gap onto the fire. */
+  keveshHead: Vector3;
   fire: Vector3;
   /** The silver cup at the south-west corner, and where the one who pours stands. */
   sefel: Vector3;
@@ -201,24 +204,24 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
     /** He takes the parts, leans his hands on them and throws them onto the fire. */
     async offerParts(c: Ctx, parts: Group) {
       const k = kg!;
-      await walkBoth(c, at.byFire.x, at.byFire.z);
+      await walkBoth(c, at.keveshHead.x, at.keveshHead.z);
       k.faceTowards(at.fire.x, at.fire.z);
       k.semichah(true);
       await c.sleep(900);
       k.semichah(false);
-      parts.position.copy(at.fire).add(new Vector3(0.4, -0.6, 0.3));
-      parts.visible = true;
+      k.handsMid(parts.position);
+      await during(c, throwOnFire(life, parts, at.fire));
       c.chime(0.3, 'wood');
       c.say(L('🔥 הכהן הגדול סמך על האיברים וזרקם על האש', '🔥 The Kohen Gadol leaned his hands on the parts and threw them onto the fire'), 'note');
       await c.sleep(1500);
-      parts.visible = false;
     },
     /** Half the chavitin, brought up by a Kohen from the kevesh, onto the fire. */
     async offerChavitin(c: Ctx, evening: boolean) {
       if (!kg || !kg.root.visible) this.waitAtKevesh();
       const k = kg!;
       if (k.root.position.distanceTo(at.byFire) > 2) {
-        if (k.root.position.distanceTo(at.keveshMid) > 2) await walkBoth(c, at.keveshMid.x, at.keveshMid.z);
+        // (up through the middle of the kevesh, unless he is already at its top)
+        if (k.root.position.distanceTo(at.keveshMid) > 2 && k.root.position.distanceTo(at.keveshHead) > 2) await walkBoth(c, at.keveshMid.x, at.keveshMid.z);
         await walkBoth(c, at.byFire.x, at.byFire.z);
       }
       // the Kohen who brought the chavitin from Lishkat Osei Chavitin waits with them at the kevesh

@@ -275,10 +275,18 @@ export const ITEMS: Record<string, InfoEntry> = {
   magrefah: {
     name: { he: 'המגרפה', en: 'The Magrefah' },
     text: {
-      he: 'מגרפה גדולה שהייתה מונחת בין האולם ולמזבח. כשזרקו אותה, קולה נשמע עד יריחו, והכהנים והלויים ידעו שהגיע זמנם לעבודה.',
-      en: 'A large rake that lay between the Ulam and the Mizbeach. When it was thrown down, its sound was heard as far as Yericho, and the kohanim and levi\'im knew it was time for their service.',
+      he: 'מגרפה גדולה של זהב שהייתה מונחת בין האולם ולמזבח. כשזרקו אותה, קולה נשמע עד יריחו, והכהנים והלויים ידעו שהגיע זמנם לעבודה.',
+      en: 'A large golden rake that lay between the Ulam and the Mizbeach. When it was thrown down, its sound was heard as far as Yericho, and the kohanim and levi\'im knew it was time for their service.',
     },
-    source: 'תמיד ה, ו; ג, ח',
+    source: 'תמיד ה, ו; ג, ח; רמב"ם בית הבחירה א, יח-יט',
+  },
+  pispasin: {
+    name: { he: 'הגבול: עד כאן לישראל', en: 'The Boundary: Up to Here for Yisrael' },
+    text: {
+      he: 'שורה של ראשי אבנים שמסמנת את הגבול בין עזרת ישראל לעזרת הכהנים. עד כאן נכנסים ישראל, ומכאן והלאה נכנסים הכהנים. ישראל נכנס לעזרת הכהנים רק לצורך הקרבן שלו: לסמוך עליו את ידיו, לשחוט אותו או להניף אותו. לא נאמר לנו בדיוק איך נראו הסימנים.',
+      en: 'A row of stone heads that marks the border between Ezrat Yisrael and Ezrat Kohanim. Yisrael may come up to here, and from here on only Kohanim go in. A Yisrael goes into Ezrat Kohanim only for his own korban: to lean his hands on it, slaughter it or wave it. We are not told exactly what the markers looked like.',
+    },
+    source: 'מידות ב, ו; רמב"ם בית הבחירה א, ז; כלים א, ח',
   },
   'even-hashetiya': {
     name: { he: 'אבן השתייה', en: 'The Even HaShetiya (Foundation Stone)' },

@@ -38,6 +38,7 @@ const shade = <T extends Group | Mesh>(o: T): T => {
  */
 export function bundleModel(count = 3): Group {
   const g = new Group();
+  g.userData.pieces = true; // thrown one by one (throw.ts)
   const order: PartName[] = count === 1 ? ['tail'] : ['head', 'leg', 'side', 'tail', 'foreleg', 'side', 'chest', 'innards', 'leg', 'foreleg'];
   const n = count === 1 ? 1 : Math.min(order.length, count <= 5 ? count + 1 : count);
   for (let i = 0; i < n; i++) {
@@ -70,6 +71,7 @@ function part(name: PartName): Group {
     const silver = new MeshPhysicalMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.25 });
     const bowl = new Mesh(new LatheGeometry([[0, 0], [0.14, 0], [0.22, 0.06], [0.25, 0.14], [0.23, 0.14], [0.2, 0.07], [0, 0.02]].map(([r, h]) => new Vector2(r, h)), 24), silver);
     bowl.material.side = DoubleSide;
+    bowl.name = 'kli';
     g.add(bowl);
     const gut = new MeshStandardMaterial({ color: 0xc98c80, roughness: 0.45 });
     for (let k = 0; k < 5; k++) {
@@ -117,6 +119,7 @@ export function eimurimModel(beast: Beast = 'sheep', vessel = true): Group {
     const silver = new MeshPhysicalMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.25 });
     const bowl = new Mesh(new LatheGeometry([[0, 0], [0.2, 0], [0.32, 0.05], [0.36, 0.12], [0.34, 0.12], [0.3, 0.06], [0, 0.02]].map(([r, h]) => new Vector2(r * k, h)), 28), silver);
     bowl.material.side = DoubleSide;
+    bowl.name = 'kli'; // stays in the hand when the eimurim are thrown (throw.ts)
     g.add(bowl);
   }
   const on = new Group();

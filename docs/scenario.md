@@ -10,6 +10,8 @@ Code: `src/scenario` (its own module; it only reads from `src/world` and `src/en
 Anchors it uses from the world model (placeholders if missing): `anchor:payis-circle`, `anchor:lamb-room`, `anchor:deshen-spot`, `anchor:taba'ot`, `anchor:ulam-steps-top`, `anchor:duchan`, `item:tapuach`, `item:magrefah`, and door leaves with `fx.pair = 'heichal'`.
 
 
+- `throw.ts`: the parts of a korban fly from the end of the kevesh (`spots.keveshHead`), over the gap, onto the great ma'arachah (Rambam, Beit HaBechirah 2:13; Ma'aseh HaKorbanot 6:4). Flour and a kometz are put on from beside the fire (`onFire(…, 'put')`).
+
 ## Scenarios (they replaced the quest log)
 
 The start screen says "בחרו תרחיש" (choose a scenario). A scenario is one whole stretch of time,
