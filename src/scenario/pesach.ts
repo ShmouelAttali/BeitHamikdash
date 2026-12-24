@@ -166,14 +166,35 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
     g.traverse((o) => (o.userData.collision = 'none'));
     return g;
   };
-  // the blood poured opposite the yesod: a mark on the wall and the yesod below it
-  const marks = ([0, 1] as const).map((row) => {
-    const at = pourAt(row);
-    const wall = bloodMark(new Vector3(at.x, yesodTop + 0.35, mzN + 1), new Vector3(0, 0, -1), 0.5, row);
-    const pool = bloodMark(new Vector3(at.x, yesodTop + 0.01, mzN + 0.5), new Vector3(0, 1, 0), 0.6, row + 1);
-    props.add(wall, pool);
-    return [wall, pool];
-  }).flat();
+  // The blood poured opposite the yesod. A great many korbanot are poured here one after another, so
+  // it is a great deal of blood: on the wall, over the whole width of the yesod, and running down its side.
+  // ASSUMPTION: how far it spreads (about 6 amot, along the two rows' places) and how high (about 2).
+  const pouredBlood = (n: number, seed: number) => {
+    const west = cx + 8.8;
+    const east = cx + M.base / 2 - 1; // the end of the wall above the yesod
+    const at = (i: number, size: number) => west + size / 2 + ((i + 0.5) / n) * (east - west - size);
+    const out: ReturnType<typeof bloodMark>[] = [];
+    for (let i = 0; i < n; i++) {
+      const v = i * 3 + seed;
+      const wall = 1.5 + (v % 4) * 0.3;
+      const pool = 1.05;
+      const side = 0.95;
+      const along = 2; // on the yesod it runs together, lengthwise
+      const [onWall, onYesod, onSide] = [
+        bloodMark(new Vector3(at(i, wall), yesodTop + wall * 0.42, mzN + 1), new Vector3(0, 0, -1), wall, v % 5),
+        bloodMark(new Vector3(at(i, pool * along), yesodTop + 0.01, mzN + 0.5), new Vector3(0, 1, 0), pool, (v + 1) % 5),
+        bloodMark(new Vector3(at(i, side * along), yesodTop - side / 2, mzN), new Vector3(0, 0, -1), side, (v + 2) % 5),
+      ];
+      onYesod.scale.x = onSide.scale.x = along;
+      (onYesod.material as MeshStandardMaterial).roughness = 0.8; // in full sun a wet shine turns it pink
+      out.push(onWall, onYesod, onSide);
+    }
+    props.add(...out);
+    return out;
+  };
+  const othersBlood = pouredBlood(5, 0); // from those who poured before you
+  const moreBlood = pouredBlood(7, 1); // yours, and those who go on after it
+  const marks = [...othersBlood, ...moreBlood];
 
   // ---------- the lambs ----------
   const lamb = new Beast('lamb', ground); // yours
@@ -489,6 +510,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         hallel(true);
         c.onEnd(() => hallel(false));
         c.talk(leviim(L('"הללויה! הללו עבדי ה׳, הללו את שם ה׳"', '"Halleluyah! Praise, servants of Hashem, praise the Name of Hashem"'))).catch(() => undefined); // said while you go on
+        othersBlood.forEach((m, i) => m.show(1500 + i * 500)); // the others' korbanot are being poured already
         const receiver = rows[0][ROW - 1];
         await c.press(lamb.root, L('שחיטה', 'Shechita'), L('הביטו בפסח שלכם ולחצו E כדי לשחוט אותו', 'Look at your Pesach and press E to slaughter it'), { where: shSpot, range: 6, hit: [1.6, 1.8, 1.6] });
         layDown(lamb); // it lies on its side
@@ -515,16 +537,12 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
           color: 0x5a0709, ms: 420, arc: 0.15, width: 0.035, hold: 900, drops: 8, splash: 14,
           normal: new Vector3(0, 0, -1),
           onLand: () => {
-            marks[0].show(300);
-            marks[1].show(1200);
+            moreBlood.forEach((m, i) => m.show(400 + i * 120));
             c.chime(0.2, 'pour');
           },
         });
         last.held!.getObjectByName('blood')!.visible = false;
         c.say(L('🩸 הדם נשפך שפיכה אחת כנגד היסוד', '🩸 The blood was poured once, opposite the yesod'), 'done');
-        // the other row too, for the people beside you
-        marks[2].show(600);
-        marks[3].show(1500);
         await c.sleep(800);
         k.trumpets();
         await c.talk([
