@@ -1288,7 +1288,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await song(c);
         const s = c.spot(Lo.xYisrael + 2, ezratYisrael.y, ezratYisrael.z, [1, 8, 6]);
         await c.press(s, L('להשתחוות', 'Bow down'), L('בכל תקיעה העם משתחווה. הביטו אל המזבח ולחצו E', 'At every blast the people bow. Face the Mizbeach and press E'), { where: ezratYisrael, range: 12 });
-        bowDown(4.5); // and all the people around you with you
+        bowDown(6); // and all the people around you with you
         c.say(L('🙇 השתחוויתם עם כל העם', '🙇 You bowed down with all the people'), 'done');
         await c.sleep(1500);
       },
@@ -1438,7 +1438,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.sleep(4000);
         trumpets();
         await c.sleep(TRUMPET_LEAD * 1000);
-        bowDown(4.5);
+        bowDown(6);
         c.say(perek(n), 'note');
         await c.sleep(3500);
       }
@@ -1452,7 +1452,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       c.sub({ hint: L(`הלויים שרים: פרק ${n} מתוך ${PERAKIM}. בסוף הפרק תוקעים, וכל העם משתחווה`, `The Levi'im sing: part ${n} of ${PERAKIM}. At its end the trumpets blow and all the people bow`) });
       const ok = await Promise.race([m.until('bow'), c.sleep(150000).then(() => false)]);
       if (!ok) break; // the music was stopped
-      bowDown(4.5); // (main.ts also bows them on the music's own cue; doing it here too is harmless)
+      bowDown(6); // (main.ts also bows them on the music's own cue; doing it here too is harmless)
       c.say(perek(n), 'note');
     }
     await c.sleep(2500);

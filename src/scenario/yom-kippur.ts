@@ -234,7 +234,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const people = (text: Label): Line => ({ who: L('הכהנים והעם בעזרה', 'The Kohanim and the people in the Azara'), icon: '🙇', text });
   /** The people answer the Name with "Baruch Shem" and fall on their faces (Yoma 6:2; Rambam 2:7). */
   const baruchShem = async (c: Ctx) => {
-    bowDown(5);
+    bowDown(7);
     await c.talk(people(L('"בָּרוּךְ שֵׁם כְּבוֹד מַלְכוּתוֹ לְעוֹלָם וָעֶד!"', '"Blessed is the Name of His glorious kingdom forever and ever!"')));
   };
 
