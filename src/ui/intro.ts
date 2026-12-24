@@ -1,18 +1,21 @@
-import { CatmullRomCurve3, MathUtils, Vector3, type PerspectiveCamera } from 'three';
+import { Vector3, type PerspectiveCamera } from 'three';
 import type { AudioEngine } from '../engine/audio/engine';
 import type { Daylight } from '../engine/daylight';
 import { lang, onLangChange } from './i18n';
 import './intro.css';
+import { FlightPath, type FlightKey } from './flight-path';
 import { TRUMPET_LEAD } from '../engine/audio/music';
 import { COPYRIGHT, MADE_BY } from './about';
 
 /**
  * The opening: as soon as the world is built, the camera flies in from far off over
- * Har HaZeitim, sweeps low over the Ezrat Nashim and the Nikanor gate ("whoosh"), and
- * rises up the face of the Ulam as the trumpets sound; then it settles into a slow
- * circle round the Mikdash behind the title. Music: public/music/overture.m4a
- * (scripts/build_overture.py); the flight follows the music's clock so the reveal
- * lands on the trumpets.
+ * Har HaZeitim, comes down over the Ezrat Nashim and in through Nikanor's open gate, and rises
+ * to where the two Kohanim with the trumpets and the people in Ezrat Yisrael are seen together,
+ * a second before they blow; once the people bow it rises on, turning to the Heichal, into a slow
+ * circle round the Mikdash behind the title.
+ * It is one unhurried movement, never turning sharply. Music: public/music/overture.m4a
+ * (scripts/build_overture.py); the flight follows the music's clock so it
+ * is in its place when the trumpets sound.
  *
  * Any click or key skips straight to the title; on the title, a click opens the
  * scenario cards (the Hud's overlay). The circle keeps turning behind the cards
@@ -25,7 +28,7 @@ import { COPYRIGHT, MADE_BY } from './about';
 /** Times (s) in the music, set in scripts/build_overture.py. */
 /** trumpets, trumpetsEnd: from the first of the trumpets' blasts to the end of the last.
  * bow: the last teki'ah of their teki'ah-teru'ah-teki'ah (Tamid 7:3: at each teki'ah, a bow). */
-const T = { whoosh: 24.6, reveal: 26, trumpets: 26.3, bow: 29.6, trumpetsEnd: 32.1, end: 37.5, loopIn: 40 } as const;
+const T = { trumpets: 26.3, bow: 29.6, trumpetsEnd: 32.1, end: 41.5, loopIn: 40 } as const;
 
 type Label = { he: string; en: string };
 
@@ -41,7 +44,7 @@ const CAPTIONS: { from: number; to: number; text: Label; src: Label }[] = [
     src: { he: 'שמות כה, ח', en: 'Exodus 25:8' },
   },
   {
-    from: 27, to: 33,
+    from: 34, to: 40.5, // as the Heichal comes into view
     text: { he: 'מי שלא ראה בית המקדש בבנינו — לא ראה בנין מפואר מעולם', en: 'Whoever has not seen the Beit HaMikdash standing has never seen a magnificent building' },
     src: { he: 'סוכה נא ע״ב', en: 'Sukkah 51b' },
   },
@@ -59,28 +62,43 @@ const U = {
 
 /** The Mikdash's centre line (z) and the point the camera circles: the Heichal. */
 const AXIS_Z = -87.5;
-const ORBIT = { cx: -95, cz: AXIS_Z, r: 255, y: 105, lookY: 48, speed: (Math.PI * 2) / 160, a0: 0.42 };
+const ORBIT = { cx: -95, cz: AXIS_Z, r: 255, y: 105, lookY: 48, speed: (Math.PI * 2) / 160, a0: 0.12 };
+/** The circle begins this much nearer and lower, and widens slowly (over some `over` seconds). */
+const NEAR = { r: 105, y: 25, over: 9 };
 
 /** The flight: [time, camera position, where it looks]. +X is east, -Z north, 1 unit = 1 amah. */
-const KEYS: [number, [number, number, number], [number, number, number]][] = [
-  [0, [980, 300, 140], [-60, 40, AXIS_Z]], // far off over Har HaZeitim, the Mikdash small in the dawn
-  [7, [760, 220, 70], [-60, 40, AXIS_Z]],
-  [14, [520, 130, 10], [-60, 35, AXIS_Z]],
-  [19, [330, 76, -60], [-40, 40, AXIS_Z]], // down toward the Shushan gate
-  [22.4, [175, 62, -84], [-40, 45, AXIS_Z]], // over Har HaBayit and the Ezrat Nashim
-  [24.6, [22, 72, AXIS_Z], [-70, 52, AXIS_Z]], // whoosh: low over the Nikanor gate
-  [26, [-14, 62, AXIS_Z], [-79, 86, AXIS_Z]], // over the Mizbeach as the trumpets sound
-  [27.9, [-9.4, 19, -90.9], [-12.2, 16.2, -95]], // down before Nikanor's gate, to the two Kohanim blowing the trumpets on the Duchan
-  [29.8, [-9.4, 18.8, -92], [-12.4, 16.2, -95.2]], // slowly nearer, until the people bow at the last teki'ah
-  [31.4, [-10.4, 22.6, -99], [-9, 13, -126]], // over their heads, to the rows of people in Ezrat Yisrael
-  [33.2, [-7.5, 24, -117], [-9, 13, -145]], // gliding along the rows as they lie on their faces
-  [35.8, [-30, 110, -160], [-70, 40, AXIS_Z]], // up over the north wall as they rise, then into the slow circle
+const KEYS: FlightKey[] = [
+  [0, [565, 187, 30], [-60, 40, AXIS_Z]], // over Har HaZeitim, the Mikdash small in the dawn
+  [7, [316, 109, -46], [-60, 38, AXIS_Z]], // down toward the Shushan gate
+  [12.3, [163, 60, -79], [-60, 36, AXIS_Z]], // over Har HaBayit
+  [15.8, [80, 34, -87], [-60, 27, AXIS_Z]], // down over the Ezrat Nashim, toward Nikanor's gate
+  [18, [38, 25, AXIS_Z], [-60, 24, -88]],
+  [20.2, [7, 21.7, -87.6], [-20, 18.8, -88.6]], // in through the gate
+  [21.4, [-2.5, 21.8, -87.2], [-17, 18.5, -89.8]], // between its open doors
+  [22.8, [-8.8, 23, -86.4], [-24.6, 16.5, -98.7]], // rising, and turning to the right
+  [24, [-11.4, 25, -84.8], [-21.6, 16.3, -102]],
+  [25.3, [-12.8, 26.8, -83.6], [-19.6, 17, -102.4]], // a second before the trumpets: the two Kohanim blowing them, and beyond them the people
+  [29.6, [-13.2, 28.6, -83], [-20.4, 16.8, -105.9]], // hardly moving, until the people bow at the last teki'ah
+  [32.4, [-12.6, 33, -82.6], [-23.7, 17.5, -108.3]], // rising again, and turning toward the Heichal
+  [35, [-8, 46.5, -82], [-46, 24, -114.5]],
+  [37.8, [4, 66, -84], [-70, 40, -94.4]], // over the top of the wall, drawing back
 ];
 
 function orbitAt(t: number, pos: Vector3, look: Vector3): void {
   const a = ORBIT.a0 + ORBIT.speed * (t - T.end);
-  pos.set(ORBIT.cx + Math.cos(a) * ORBIT.r, ORBIT.y, ORBIT.cz - Math.sin(a) * ORBIT.r);
+  const near = Math.exp(-Math.max(0, t - T.end) / NEAR.over);
+  const r = ORBIT.r - NEAR.r * near;
+  pos.set(ORBIT.cx + Math.cos(a) * r, ORBIT.y - NEAR.y * near, ORBIT.cz - Math.sin(a) * r);
   look.set(ORBIT.cx, ORBIT.lookY, ORBIT.cz);
+}
+
+/** The keys, and on into the circle, at the circle's own pace. */
+function flightPath(): FlightPath {
+  const [pos, look, pos2, look2] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  const step = 0.05;
+  orbitAt(T.end, pos, look);
+  orbitAt(T.end + step, pos2, look2);
+  return new FlightPath([...KEYS, [T.end, pos.toArray(), look.toArray()]], { pos: pos2, look: look2, step });
 }
 
 type Phase = 'off' | 'fly' | 'title' | 'menu';
@@ -91,8 +109,7 @@ export class Intro {
   readonly focus = new Vector3(-60, 20, AXIS_Z);
   private t = 0;
   private freeze: number | null;
-  private posCurve: CatmullRomCurve3;
-  private lookCurve: CatmullRomCurve3;
+  private readonly path = flightPath();
   private overture: AudioBuffer | null = null;
   private loop: AudioBuffer | null = null;
   private bus: GainNode;
@@ -118,8 +135,6 @@ export class Intro {
   private readonly touch: boolean;
   private readonly _p = new Vector3();
   private readonly _l = new Vector3();
-  private readonly _op = new Vector3();
-  private readonly _ol = new Vector3();
 
   constructor(
     private camera: PerspectiveCamera,
@@ -130,8 +145,6 @@ export class Intro {
     this.touch = o.touch;
     const q = new URLSearchParams(location.search);
     this.freeze = q.has('intro') ? Number(q.get('intro')) || 0 : null;
-    this.posCurve = new CatmullRomCurve3(KEYS.map((k) => new Vector3(...k[1])), false, 'centripetal');
-    this.lookCurve = new CatmullRomCurve3(KEYS.map((k) => new Vector3(...k[2])), false, 'centripetal');
     this.bus = audio.ctx.createGain();
     this.bus.connect(audio.master);
 
@@ -197,6 +210,7 @@ export class Intro {
     window.addEventListener('keydown', this.onKey, true);
     window.addEventListener('click', this.onClick, true);
     if (reduced && this.freeze === null) {
+      this.t = T.end; // no flight at all: straight to the circle
       this.toTitle(false);
       return;
     }
@@ -345,8 +359,13 @@ export class Intro {
   update(dt: number): void {
     if (this.phase === 'off') return;
     if (this.freeze !== null && this.phase === 'fly') this.t = this.freeze;
-    else if (this.music && this.phase === 'fly') this.t = this.audio.ctx.currentTime - this.zero; // follow the music
-    else this.t += Math.min(dt, 0.1);
+    else this.t += Math.min(dt, this.music ? 0.5 : 0.1);
+    if (this.music && this.phase === 'fly' && this.freeze === null) {
+      // Follow the music, but gently: its clock moves in uneven steps, and taking the time straight
+      // from it made the picture shake.
+      const behind = this.audio.ctx.currentTime - this.zero - this.t;
+      this.t += Math.abs(behind) > 1 ? behind : behind * Math.min(1, dt * 0.8);
+    }
     const t = this.t;
     if (this.phase === 'fly' && t >= T.end) this.toTitle(false);
     this.pose(t, this._p, this._l);
@@ -364,31 +383,10 @@ export class Intro {
     }
   }
 
-  /** The camera at time t: the flight, blended into the circle at its end. */
+  /** The camera at time t: the flight, and from its end the circle. */
   private pose(t: number, pos: Vector3, look: Vector3): void {
-    const last = KEYS[KEYS.length - 1][0];
-    orbitAt(t, this._op, this._ol);
-    if (t >= T.end) {
-      pos.copy(this._op);
-      look.copy(this._ol);
-      return;
-    }
-    const tc = Math.min(t, last);
-    let i = 0;
-    while (i < KEYS.length - 2 && tc > KEYS[i + 1][0]) i++;
-    const [t0] = KEYS[i];
-    const [t1] = KEYS[i + 1];
-    let f = MathUtils.clamp((tc - t0) / (t1 - t0), 0, 1);
-    if (i === 0) f = f * f * (3 - 2 * f) * 0.5 + f * 0.5; // ease out of the first hold
-    const u = (i + f) / (KEYS.length - 1);
-    this.posCurve.getPoint(u, pos);
-    this.lookCurve.getPoint(u, look);
-    // from the last key on, glide into the circle
-    const k = MathUtils.smoothstep(t, last - 1.5, T.end);
-    if (k > 0) {
-      pos.lerp(this._op, k);
-      look.lerp(this._ol, k);
-    }
+    if (t >= T.end) orbitAt(t, pos, look);
+    else this.path.at(t, pos, look);
   }
 
   private captions(t: number): void {
