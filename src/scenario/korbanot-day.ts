@@ -3,6 +3,7 @@ import type { Experience } from '../engine/experience';
 import type { Interactable, Label } from '../engine/interact';
 import { lambModel } from '../world/animals';
 import { LEVELS } from '../world/measurements';
+import { hasModel, walkCycle } from '../world/models';
 import { addPerson, Person, SEMICHAH_LAMB, type Look } from '../world/people';
 import { hitBox } from './models';
 import { Skip, type Ctx, type Spot, type StepDef } from './runner';
@@ -178,7 +179,7 @@ const done = new Set<string>((() => {
 })());
 const keep = () => localStorage.setItem(DONE, JSON.stringify([...done]));
 
-export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => void; update: () => void; newDay: () => void } {
+export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => void; update: (dt: number) => void; newDay: () => void } {
   const Lo = k.w.layout;
   const xY = Lo.xYisrael;
   /** The way along Ezrat Yisrael, between the Levi'im on the Duchan and the Ma'amad behind them. */
@@ -198,6 +199,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     p: Person;
     /** What he brought, beside him (and walking with him). */
     thing: Object3D | null;
+    /** The legs of the animal walking with him. */
+    gait: ReturnType<typeof walkCycle>;
     hit: Object3D;
     home: { x: number; z: number };
   }
@@ -249,7 +252,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     h.p.raiseHand(false);
   };
   /** Keep the animal at his side (it walks with him), its feet on the floor it stands on. */
-  const besideHim = (h: Here) => {
+  const besideHim = (h: Here, dt = 0) => {
     if (!h.thing) return;
     const r = h.p.root;
     const yaw = r.rotation.y;
@@ -261,6 +264,9 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     const x = r.position.x + Math.cos(yaw) * ahead - Math.sin(yaw) * side;
     const z = r.position.z - Math.sin(yaw) * ahead - Math.cos(yaw) * side;
     const y = ground(x, z);
+    // its legs step as fast as it goes (a jump to a new place isn't walking)
+    const speed = dt > 0 ? Math.hypot(x - h.thing.position.x, z - h.thing.position.z) / dt : 0;
+    h.gait?.set(speed > 15 ? 0 : speed);
     h.thing.position.set(x, Number.isNaN(y) ? r.position.y : y, z);
   };
 
@@ -278,7 +284,9 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       let thing = thingFor(o.animal);
       if (thing && carried(o.animal)) thing = giveToHand(p, thing);
       if (thing) group.add(thing);
-      const h: Here = { o, p, thing, hit, home: { x, z } };
+      const legs = thing && !carried(o.animal) && hasModel('lamb');
+      const gait = legs ? walkCycle('lamb', thing!, 1.2, { restWhenStill: true }) : null;
+      const h: Here = { o, p, thing, gait, hit, home: { x, z } };
       besideHim(h);
       here.push(h);
     });
@@ -291,6 +299,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
   const clear = () => {
     for (const h of here) {
       h.p.remove();
+      h.gait?.stop();
       h.thing?.removeFromParent();
     }
     here = [];
@@ -298,8 +307,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     memuneh = null;
   };
 
-  const follow = () => {
-    for (const h of here) besideHim(h);
+  const follow = (dt: number) => {
+    for (const h of here) besideHim(h, dt);
   };
 
   /** Walk him along these points, one after the other. */
@@ -359,6 +368,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     h.p.semichah(false);
     await c.talk({ who: h.o.name, by: h.p, icon: '😊', text: h.o.bye }).catch(() => {});
     here = here.filter((x) => x !== h);
+    h.gait?.stop();
     h.thing?.removeFromParent();
     const p = h.p;
     if (h.o.id === 'nazir') {
