@@ -31,6 +31,7 @@ import { Explorer } from './ui/explore';
 import { buildSite } from './world/site';
 import { buildTemple } from './world/temple';
 import { buildVessels } from './world/vessels';
+import { setTrumpeters, Trumpeters, trumpetersBlow } from './world/trumpeters';
 import { buildWorkers } from './world/workers';
 import { buildAzaraWork } from './world/azaraWork';
 import { buildLishkot } from './world/lishkot';
@@ -264,27 +265,35 @@ const build = async () => {
     stage.scene.add(crowds.group);
     // at every pause in the Shir shel Yom the trumpets blow and all the people bow (Tamid 7:3)
     life.music?.on((e) => {
+      if (e.type === 'raise') trumpetersBlow(e.seconds);
       if (e.type === 'bow') crowds.bowFor(4.5);
       if (e.type === 'start') crowds.play(true);
       if (e.type === 'stop') {
         crowds.bow(false);
         crowds.play(false);
+        trumpetersBlow(0);
       }
     });
     // the trumpet mini-game: at each blast the people bow
     window.addEventListener('mikdash:bow', () => crowds.bowFor(4.5));
+  }
+  // the two Kohanim who blow the trumpets when the player doesn't, by Ben Arza
+  const trumpeters = crowds ? new Trumpeters(temple.layout, (x, z) => player.ground(x, z), crowds.benArza) : null;
+  if (trumpeters) {
+    stage.scene.add(trumpeters.group);
+    setTrumpeters(trumpeters);
   }
   // people at work in the lishkot (see world/workers.ts)
   // and in the open Azara (world/azaraWork.ts)
   const azaraWork = crowds ? buildAzaraWork(temple.layout, (x, z) => player.ground(x, z), stage.tier === 'low') : null;
   if (azaraWork) {
     stage.scene.add(azaraWork.group);
-    player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders, ...crowds!.colliders, ...azaraWork.colliders];
+    player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders, ...crowds!.colliders, ...trumpeters!.colliders, ...azaraWork.colliders];
   }
   const workers = azaraWork ? buildWorkers([lishkot.group, temple.group, azaraWork.group], (x, z) => player.ground(x, z)) : null;
   if (workers) stage.scene.add(workers.group);
   if (crowds) life.murmur = (p) => murmurAt(temple.layout, p, daylight.elevation, crowds.full);
-  Object.assign(window, { crowds, peopleKit });
+  Object.assign(window, { crowds, trumpeters, peopleKit });
   // Things to do: tools, activities, the way into the Kodesh HaKodashim.
   const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });
   setupParochetPassage(life, player, guide, temple.layout);
@@ -344,6 +353,7 @@ const build = async () => {
       if (pillar) pillar.visible = false;
       many?.group.removeFromParent();
     };
+    intro.onTrumpets = trumpetersBlow;
     intro.onBow = () => {
       crowds?.bowFor(5.5);
       many?.setPose('bow');
@@ -384,6 +394,7 @@ const build = async () => {
     life.update(dt);
     body.root.visible = body.available && bodyShown() && !intro?.active && !cinema.active && !xr.presenting;
     if (body.root.visible) body.update(dt, player.position, stage.camera);
+    trumpeters?.update(dt, stage.camera);
     updatePeople(dt);
     crowds?.update(dt);
     if (many && manyUp > 0 && peopleKit.motionClock.time.value >= manyUp) {

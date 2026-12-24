@@ -281,13 +281,13 @@ export function buildVessels(L: Layout): Vessels {
         b.colliders.push(boxCollider(tx - 1, tx + 1, y0, y0 + 1.35, z - 0.75, z + 0.75));
       }
     }
-    // The two silver trumpets have a stand of their own at the north end of the Duchan, away from
+    // The two silver trumpets have a stand of their own just north of the row of the Levi'im, away from
     // the Mizbeach and beside the Levi'im, whose song they joined (Tamid 7:3).
     // ASSUMPTION: where they were kept between uses is not given.
     {
       const silver = new MeshStandardMaterial({ color: 0xd9dde2, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
       const sx = L.xYisrael - 3.5;
-      const sz = L.ZN + 14;
+      const sz = L.C - 22;
       const stand = joined([
         sweepRect(0.84, 0.54, [[-0.08, 1.2], [0, 1.22], [0.04, 1.26], [0.06, 1.3], [0.05, 1.35]]),
         sweepRect(0.5, 0.35, [[0.1, 0], [0.1, 0.05], [0.04, 0.08], [0, 0.12]]),

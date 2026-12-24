@@ -58,6 +58,10 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 
 ## The Shir and the trumpets
 
+Two Kohanim (`src/world/trumpeters.ts`) are seen blowing whenever the trumpets sound and the player is not the one blowing: they lift
+the trumpets `TRUMPET_LEAD` seconds before the sound. They stand on the Duchan at the two sides of Ben Arza (Tamid 7:3); `trumpetersAt`
+moves them (when you look away) to the Ulam for the opening of the gate, and before the player on Erev Pesach.
+
 Three blasts when the gates open, and nine at each Tamid: the Shir is sung in three parts, and at the end of each the Kohanim blow tekiah, teruah, tekiah and the people bow (Sukkah 5:5 with Bartenura; Tamid 7:3). `song()` in tamid.ts waits for the music's three `bow` cues.
 
 The Levi'im on the Duchan hold their instruments while they play (`src/world/instruments.ts`: kinor, nevel and one pair of tziltzal, Arachin 2:3-5), in the `play` pose; `crowds.play(on)` follows the music's start and stop.

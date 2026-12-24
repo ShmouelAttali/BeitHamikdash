@@ -26,6 +26,8 @@ export interface Crowds {
   /** The people of Ezrat Yisrael and Ezrat Nashim (they bow down together; the Levi'im go on singing). */
   people: Crowd[];
   leviim: Crowd;
+  /** The Levi with the cymbal, Ben Arza (Tamid 7:3). */
+  benArza: { x: number; z: number };
   /** Everybody in the courts bows down (hishtachava'ah) or stands again. */
   bow(down: boolean): void;
   /** Bow down for a few seconds, then stand. */
@@ -77,11 +79,14 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   for (let i = 0; i < 12; i++) {
     const z = L.C - 16 + i * 2.9 + (i >= 6 ? 3 : 0); // a gap in the middle, at the music
     lev.push(at(L.xYisrael + 0.75, z, 0, 'levi'));
-    if (i % 2 === 0) lev.push(at(top + 0.5, z + 1.4, 0, 'levi'));
+    // (two of them stand further off, to leave the two Kohanim with the trumpets, beside Ben Arza, in sight)
+    if (i % 2 === 0) lev.push(at(top + 0.5, z + (i === 2 ? -1.5 : i === 4 ? 11.7 : 1.4), 0, 'levi'));
   }
   const leviim = new Crowd('leviim', lev, ['play'], 11);
   // their instruments, in their hands while they play (Arachin 2:3–5)
-  const instruments = buildInstruments(lev, whoPlays(lev.length));
+  const playing = whoPlays(lev.length);
+  const instruments = buildInstruments(lev, playing);
+  const benArza = lev[playing.indexOf('tziltzal')];
 
   /**
    * People standing together in small groups, talking, each facing the middle of his group, with
@@ -311,6 +316,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     all,
     people,
     leviim,
+    benArza,
     colliders,
     bow(down) {
       bowing = 0;

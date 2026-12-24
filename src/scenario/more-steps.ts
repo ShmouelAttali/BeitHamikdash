@@ -1,3 +1,4 @@
+import { TRUMPET_LEAD } from '../engine/audio/music';
 import { Box3, BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import { EYE_HEIGHT } from '../engine/controls';
 import type { Experience } from '../engine/experience';
@@ -583,6 +584,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.sleep(4200);
         leviimPlay(false);
         k.trumpets();
+        await c.sleep(TRUMPET_LEAD * 1000);
         bowDown(4.5);
         c.say(L('🎺 תקיעה, תרועה, תקיעה! וכל העם משתחווים', '🎺 Tekiah, teruah, tekiah! And all the people bow down'), 'done');
         await c.sleep(2500);

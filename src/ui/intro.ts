@@ -3,6 +3,7 @@ import type { AudioEngine } from '../engine/audio/engine';
 import type { Daylight } from '../engine/daylight';
 import { lang, onLangChange } from './i18n';
 import './intro.css';
+import { TRUMPET_LEAD } from '../engine/audio/music';
 import { COPYRIGHT, MADE_BY } from './about';
 
 /**
@@ -22,8 +23,9 @@ import { COPYRIGHT, MADE_BY } from './about';
  */
 
 /** Times (s) in the music, set in scripts/build_overture.py. */
-/** bow: the last teki'ah of the trumpets' teki'ah-teru'ah-teki'ah (Tamid 7:3: at each teki'ah, a bow). */
-const T = { whoosh: 24.6, reveal: 26, bow: 29.6, end: 37.5, loopIn: 40 } as const;
+/** trumpets, trumpetsEnd: from the first of the trumpets' blasts to the end of the last.
+ * bow: the last teki'ah of their teki'ah-teru'ah-teki'ah (Tamid 7:3: at each teki'ah, a bow). */
+const T = { whoosh: 24.6, reveal: 26, trumpets: 26.3, bow: 29.6, trumpetsEnd: 32.1, end: 37.5, loopIn: 40 } as const;
 
 type Label = { he: string; en: string };
 
@@ -68,8 +70,10 @@ const KEYS: [number, [number, number, number], [number, number, number]][] = [
   [22.4, [175, 62, -84], [-40, 45, AXIS_Z]], // over Har HaBayit and the Ezrat Nashim
   [24.6, [22, 72, AXIS_Z], [-70, 52, AXIS_Z]], // whoosh: low over the Nikanor gate
   [26, [-14, 62, AXIS_Z], [-79, 86, AXIS_Z]], // over the Mizbeach as the trumpets sound
-  [29.2, [-6, 25, -156], [-9, 13, -128]], // down into Ezrat Yisrael, a few amot over the people as they bow at the last teki'ah
-  [33, [-5, 24, -130], [-9, 13, -102]], // gliding along their rows as they go down on their faces
+  [27.9, [-9.4, 19, -90.9], [-12.2, 16.2, -95]], // down before Nikanor's gate, to the two Kohanim blowing the trumpets on the Duchan
+  [29.8, [-9.4, 18.8, -92], [-12.4, 16.2, -95.2]], // slowly nearer, until the people bow at the last teki'ah
+  [31.4, [-10.4, 22.6, -99], [-9, 13, -126]], // over their heads, to the rows of people in Ezrat Yisrael
+  [33.2, [-7.5, 24, -117], [-9, 13, -145]], // gliding along the rows as they lie on their faces
   [35.8, [-30, 110, -160], [-70, 40, AXIS_Z]], // up over the north wall as they rise, then into the slow circle
 ];
 
@@ -104,6 +108,9 @@ export class Intro {
   private veil: HTMLDivElement;
   private shown = -1;
   private revealed = false;
+  private called = false;
+  /** Called once, just before the trumpets sound, with how long they do: the two Kohanim blow them. */
+  onTrumpets: ((seconds: number) => void) | null = null;
   /** Called once at the trumpets' last teki'ah: the people in the Azara bow. */
   onBow: (() => void) | null = null;
   /** Called when a scenario starts and the opening is over. */
@@ -347,6 +354,10 @@ export class Intro {
     this.camera.lookAt(this._l);
     this.focus.set(this._l.x, 20, this._l.z);
     if (this.phase === 'fly') this.captions(t);
+    if (this.phase === 'fly' && !this.called && t >= T.trumpets - TRUMPET_LEAD && t < T.trumpetsEnd) {
+      this.called = true;
+      this.onTrumpets?.(T.trumpetsEnd - Math.max(t, T.trumpets));
+    }
     if (this.phase === 'fly' && !this.revealed && t >= T.bow && t < T.bow + 3) {
       this.revealed = true;
       this.onBow?.();
