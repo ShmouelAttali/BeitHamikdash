@@ -11,6 +11,7 @@ Anchors it uses from the world model (placeholders if missing): `anchor:payis-ci
 
 
 - `throw.ts`: the parts of a korban fly from the end of the kevesh (`spots.keveshHead`), over the gap, onto the great ma'arachah (Rambam, Beit HaBechirah 2:13; Ma'aseh HaKorbanot 6:4). Flour and a kometz are put on from beside the fire (`onFire(…, 'put')`).
+- `melikah.ts`: a bird korban is held in the player's hands (`BirdInHands`, with `PosableDove` of world/dove.ts) from the start of its step. Its melikah, haza'ah and mitzui are seen from close by, and the blood stays on the wall (`WallBlood`). A chatat: on the west wall by the south-west corner, over the yesod. An olah: from the sovev at the south-east corner, and from there its head and body, with the feathers, are thrown on the fire (Zevachim 6:4–5).
 
 ## Scenarios (they replaced the quest log)
 
