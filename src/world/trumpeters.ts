@@ -52,6 +52,8 @@ export class Trumpeters {
   /** 0: lowered, 1: at the lips; and for how long they still blow. */
   private up = 0;
   private left = 0;
+  /** How long the trumpets have been at the lips. */
+  private blown = 0;
   private now: TrumpeterSpot[] = [];
   private next: TrumpeterSpot[] | null = null;
 
@@ -128,10 +130,14 @@ export class Trumpeters {
     this.left = Math.max(0, this.left - dt);
     this.up = MathUtils.clamp(this.up + (this.left > 0 ? dt : -dt) / TRUMPET_LEAD, 0, 1);
     const k = MathUtils.smoothstep(this.up, 0, 1);
+    this.blown = this.up < 1 ? 0 : this.blown + dt;
     this.cradles.forEach((c, i) => {
       const { at, tilt } = LOOKS[i].lips;
       for (const a of [0, 1, 2] as const) c.at[a] = MathUtils.lerp(REST.at[a], at[a], k);
-      c.tilt = MathUtils.lerp(REST.tilt, tilt, k);
+      // blowing: the bell rises with the breath and trembles a little, each man in his own time
+      const t = this.blown;
+      const breath = (1 - Math.cos(t * 2.1 + i * 0.5 * Math.min(1, t))) * 0.03 + Math.sin(t * 23 + i * 2) * 0.004 * Math.min(1, t);
+      c.tilt = MathUtils.lerp(REST.tilt, tilt, k) - breath;
     });
   }
 }

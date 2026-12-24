@@ -19,6 +19,7 @@ import {
   Object3D,
   Quaternion,
   SkinnedMesh,
+  Vector2,
   Vector3,
   type AnimationClip,
   type Material,
@@ -27,6 +28,7 @@ import { PersonHands } from './personHands';
 import { giveMouth, type Mouth } from './personMouth';
 import type { HandPose } from '../scenario/hands';
 import { BOW_SECONDS, BOW_TURN, prostrationPose } from './prostration';
+import { INSTRUMENTS, PLAYING_BONES, PLUCK_SECONDS, playingPose, STRIKE_SECONDS, type Instrument } from './playing';
 import { hasModel, model, modelClips, peopleClip, walkCycle, type ModelName } from './models';
 
 /**
@@ -44,7 +46,8 @@ import { hasModel, model, modelClips, peopleClip, walkCycle, type ModelName } fr
  */
 
 export type Dress = 'kohen' | 'levi' | 'yisrael';
-export type Pose = 'stand' | 'bow' | 'sit' | 'sleep' | 'hand' | 'play';
+/** 'play': each with his own instrument (Place.plays). */
+export type Pose = 'stand' | 'bow' | 'sit' | 'sleep' | 'hand' | 'play' | Instrument;
 
 /** Muted dyes: undyed wool, linen, madder, walnut, indigo, olive, grey. */
 const CLOTH: Record<Exclude<Dress, 'kohen'>, number[]> = {
@@ -143,7 +146,7 @@ const MOTIONS: Partial<Record<Pose, string[]>> = {
   stand: ['Idle_Loop', 'Idle_Talking_Loop', 'Idle_FoldArms_Loop'],
   sit: ['Sitting_Idle_Loop', 'Sitting_Talking_Loop'],
 };
-const VAT_FPS = 12;
+export const VAT_FPS = 12;
 const VAT_W = 2048;
 interface Motion {
   id: number;
@@ -156,17 +159,47 @@ interface Motion {
   from?: Motion;
   /** Played once (bowing down), from `bowAt`, not looped. */
   once?: boolean;
+  /** Playing an instrument: over its first clip (resting) another, at the time x and as much as y (0..1). */
+  act?: { row: number; frames: number; at: { value: Vector2 } };
 }
 const vatTime = { value: 0 };
 /** When the crowds started to bow down (x, game seconds) or to stand up again (y); -1 = not. */
 const bowAt = { value: new Vector3(-1, -1, 0) };
 /** Crowds getting up from bowing, and when they are up. */
 const risers = new Map<{ stoodUp(): void }, number>();
+
+/** The strings: their time, and how much they are played now (0 = the hands rest on them). */
+const pluckAt = { value: new Vector2(0, 1) };
+/** Ben Arza's cymbals: how far into a stroke he is (0 = ready). */
+const strikeAt = { value: new Vector2(0, 0) };
+let plucking = true;
+/** The Levi'im play their strings, or rest their hands on them in a pause. */
+export function pluckStrings(on: boolean): void {
+  plucking = on;
+}
+/** Ben Arza strikes the cymbals: they meet CYMBAL_LEAD (audio/music.ts) seconds from now. */
+export function strikeCymbals(): void {
+  // (while they still ring: from where they are apart anyway, not from the start)
+  strikeAt.value.set(1e-4, 1);
+}
+/** How far into the stroke he is now. */
+export const strikeTime = (): number => strikeAt.value.x;
+function tickPlaying(dt: number): void {
+  const p = pluckAt.value;
+  p.x = (p.x + dt) % (PLUCK_SECONDS * 2);
+  p.y = Math.min(1, Math.max(0, p.y + (plucking ? dt : -dt) / 0.5));
+  const s = strikeAt.value;
+  if (s.x > 0) s.x += dt;
+  if (s.x >= STRIKE_SECONDS) s.set(0, 0);
+}
 /** Advance the crowds' motions (once a frame). */
 /** For looking at a moment of the motions in the console: freeze the clock and set it. */
-export const motionClock = { time: vatTime, bowAt, frozen: false };
+export const motionClock = { time: vatTime, bowAt, pluckAt, strikeAt, frozen: false };
 function tickMotion(dt: number): void {
-  if (!motionClock.frozen) vatTime.value += dt;
+  if (!motionClock.frozen) {
+    vatTime.value += dt;
+    tickPlaying(dt);
+  }
   for (const [c, at] of risers) {
     if (vatTime.value < at) continue;
     risers.delete(c);
@@ -180,6 +213,7 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
   s.uniforms.uVatNor = { value: m.nor };
   s.uniforms.uVatTime = vatTime;
   s.uniforms.uBowAt = bowAt;
+  if (m.act) s.uniforms.uAct = m.act.at;
   const from = m.from;
   if (from) {
     s.uniforms.uFromPos = { value: from.pos };
@@ -189,7 +223,7 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
     .replace(
       '#include <common>',
       `#include <common>
-      uniform sampler2D uVatPos; uniform sampler2D uVatNor; uniform float uVatTime; uniform vec3 uBowAt;
+      uniform sampler2D uVatPos; uniform sampler2D uVatNor; uniform float uVatTime; uniform vec3 uBowAt; uniform vec2 uAct;
       attribute float aVid; attribute vec3 aAnim; // first row, frames, phase (s)
       ${from ? 'uniform sampler2D uFromPos; uniform sampler2D uFromNor; attribute vec4 aFrom; // the same of what he did before, and how far he turns (radians)' : ''}
       // whole-number maths: a float mod() can come out as the divisor itself on some phones, which
@@ -220,6 +254,18 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
       }
       vec3 vatP = mix(vatAt(uVatPos, vat0), vatAt(uVatPos, vat1), vatK);
       ${normals ? 'vec3 vatNo = mix(vatAt(uVatNor, vat0), vatAt(uVatNor, vat1), vatK);' : ''}
+      ${
+        m.act
+          ? `// playing, over the resting pose, each a moment after his neighbour
+      float acF = max(0.0, uAct.x + fract(aAnim.z) * ${m.act.at === pluckAt ? '0.22' : '0.0'}) * ${VAT_FPS}.0;
+      int acI = int(floor(acF)) % ${m.act.frames};
+      int ac0 = ${m.act.row} + acI;
+      int ac1 = ${m.act.row} + (acI + 1) % ${m.act.frames};
+      float acW = smoothstep(0.0, 1.0, uAct.y);
+      vatP = mix(vatP, mix(vatAt(uVatPos, ac0), vatAt(uVatPos, ac1), fract(acF)), acW);
+      ${normals ? 'vatNo = mix(vatNo, mix(vatAt(uVatNor, ac0), vatAt(uVatNor, ac1), fract(acF)), acW);' : ''}`
+          : ''
+      }
       ${
         from
           ? `// out of (and back into) what he was doing, turning toward the Heichal as he starts
@@ -351,9 +397,13 @@ export const POSE_TUNING: Record<Pose, Record<string, [number, number, number]>>
   sleep: { LeftUpLeg: [-0.2, 0, 0], RightUpLeg: [-0.2, 0, 0], LeftLeg: [0.35, 0, 0], RightLeg: [0.35, 0, 0] },
   // one hand held out (the payis finger)
   hand: { RightArm: [1.3, 0, 0], RightForeArm: [0.5, 0, 0] },
-  // a Levi playing: both forearms up in front of the chest, holding the instrument (src/world/instruments.ts)
+  // a Levi playing is a motion (playing.ts); these only for a model without the bones for it
   play: { LeftArm: [0.55, 0, 0], LeftForeArm: [1.35, 0, 0], RightArm: [0.45, 0, 0], RightForeArm: [1.45, 0, 0] },
+  kinor: {},
+  nevel: {},
+  tziltzal: {},
 };
+for (const k of INSTRUMENTS) POSE_TUNING[k] = POSE_TUNING.play;
 
 /** Where the hands are in a standing pose, in the baked figure's own space (it faces +X). */
 const handsAt = new Map<string, { left: Vector3; right: Vector3 }>();
@@ -435,6 +485,10 @@ function bake(pose: Pose, look: Look): BufferGeometry | null {
   if (!r) return null;
   const moving = MOTIONS[pose] && bakeMotion(pose, look);
   if (moving) return moving;
+  if (INSTRUMENTS.includes(pose as Instrument)) {
+    const playing = bakePlaying(pose as Instrument, look);
+    if (playing) return playing;
+  }
   if (pose === 'bow') {
     const down = bakeProstration(look);
     if (down) return down;
@@ -575,6 +629,35 @@ function bakeProstration(look: Look): BufferGeometry | null {
   return vatGeometry(r, look, 'bow', frames, [{ row: 0, frames: n, talk: false }], null, 0, true);
 }
 
+/** A Levi with his instrument (playing.ts): resting with it, and playing it, over the idle motion's breath. */
+function bakePlaying(kind: Instrument, look: Look): BufferGeometry | null {
+  const r = rig(look);
+  if (!r || !PLAYING_BONES.every((b) => r.bones[b])) return null;
+  const idle = peopleClip('Idle_Loop', r.name);
+  const strings = kind !== 'tziltzal';
+  // a stroke of the cymbals has a moment that must not fall between two frames
+  const n = Math.round((strings ? PLUCK_SECONDS * 2 : STRIKE_SECONDS) * VAT_FPS);
+  const frames: { pos: Float32Array; nor: Float32Array }[] = [];
+  for (const playing of [false, true]) {
+    for (let f = 0; f < n; f++) {
+      standPose(r);
+      if (idle && r.mixer) {
+        r.mixer.clipAction(idle).reset().play();
+        r.mixer.setTime((f / n) * idle.duration);
+      }
+      playingPose(r.root, r.bones, kind, playing ? f / VAT_FPS : null);
+      frames.push(skin(r));
+    }
+  }
+  standPose(r);
+  let minY = Infinity;
+  const p0 = frames[0].pos;
+  for (let i = 1; i < p0.length; i += 3) minY = Math.min(minY, p0[i]);
+  const g = vatGeometry(r, look, kind, frames, [{ row: 0, frames: n, talk: false }], null, minY);
+  motionOf.get(g)!.act = { row: n, frames: n, at: strings ? pluckAt : strikeAt };
+  return g;
+}
+
 const baked = new Map<string, BufferGeometry | null>();
 function posed(pose: Pose, look: Look): BufferGeometry | null {
   const k = `${look}:${pose}`;
@@ -649,6 +732,8 @@ export interface Place {
   scale?: number;
   /** Which of the generated people (else one of the dress's, at random). */
   look?: Look;
+  /** The instrument he has in the 'play' pose. */
+  plays?: Instrument;
 }
 
 /** A deterministic random for repeatable crowds. */
@@ -676,6 +761,10 @@ export class Crowd {
   /** Everyone in one pose, shown instead by setPose. */
   private shared = new Map<Pose, InstancedMesh[]>();
   private places: Place[];
+  /** How big each of them is. */
+  readonly scales: number[];
+  /** Which of the generated people each of them is. */
+  readonly looks: Look[];
 
   constructor(name: string, places: Place[], extraPoses: Pose[] = [], seed = 7) {
     this.group.name = `people:${name}`;
@@ -690,6 +779,8 @@ export class Crowd {
         scale: (p.scale ?? 1) * (0.95 + rnd() * 0.09),
       };
     });
+    this.scales = looks.map((l) => l.scale);
+    this.looks = looks.map((l) => l.look);
     const mats = new Map<string, MeshStandardMaterial>();
     const matFor = (look: Look, d: Dress, mo: Motion | null) => {
       const k = `${look}:${d}:${mo?.id ?? 0}`;
@@ -769,12 +860,12 @@ export class Crowd {
       const list: InstancedMesh[] = [];
       const kinds = new Map<string, number[]>();
       places.forEach((p, i) => {
-        const k = `${looks[i].look}:${p.dress}`;
+        const k = `${looks[i].look}:${p.dress}:${pose === 'play' ? (p.plays ?? pose) : pose}`;
         kinds.set(k, [...(kinds.get(k) ?? []), i]);
       });
       for (const [k, idx] of kinds) {
-        const [look, dress] = k.split(':') as [Look, Dress];
-        const m = build(idx, pose, look, dress, `${k}:${pose}:all`);
+        const [look, dress, own] = k.split(':') as [Look, Dress, Pose];
+        const m = build(idx, own, look, dress, `${k}:all`);
         if (m) {
           m.visible = false;
           list.push(m);

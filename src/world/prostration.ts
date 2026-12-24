@@ -92,9 +92,10 @@ const _q = new Quaternion();
 const _pq = new Quaternion();
 const _wq = new Quaternion();
 const at = (b: Bone) => b.getWorldPosition(new Vector3());
+export const bonePlace = at;
 
 /** Turn a bone by a turn given in the world. */
-function turnBy(b: Bone, q: Quaternion): void {
+export function turnBy(b: Bone, q: Quaternion): void {
   b.getWorldQuaternion(_wq).premultiply(q);
   b.quaternion.copy(b.parent!.getWorldQuaternion(_pq).invert().multiply(_wq));
   b.updateMatrixWorld(true);
@@ -102,7 +103,7 @@ function turnBy(b: Bone, q: Quaternion): void {
 const swing = (b: Bone, from: Vector3, to: Vector3) => turnBy(b, _q.setFromUnitVectors(from.normalize(), to.normalize()));
 
 /** Bend a limb of two bones so that its end comes to `to` (or as near as it reaches), its middle joint toward `pole`. */
-function reachTo(a: Bone, b: Bone, end: Bone, to: Vector3, pole: Vector3): void {
+export function reachTo(a: Bone, b: Bone, end: Bone, to: Vector3, pole: Vector3): void {
   const pa = at(a);
   const l1 = pa.distanceTo(at(b));
   const l2 = at(b).distanceTo(at(end));
