@@ -854,7 +854,10 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           await c.until(() => inHall() || life.eye.z > Lo.cell.z1 + 1);
           await friend.walkTo(inCell.x, inCell.z);
           await c.until(inHall);
-          await friend.walkTo(inCell.x, hallZ + 1.5);
+          await friend.walkTo(inCell.x, hallZ + 0.5);
+          // round behind you to his own leaf: not between you and the gate, and clear of your leaf as it swings
+          await friend.walkTo(insideGate.x - 3.8, insideGate.z - 1.5);
+          await friend.walkTo(insideGate.x - 3.8, insideGate.z + 2);
           await friend.walkTo(insideGate.x + 0.5, insideGate.z + 4);
           friend.faceTowards(Lo.hallEast, Lo.C + 2);
         })();
