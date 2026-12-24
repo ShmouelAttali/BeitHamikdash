@@ -77,6 +77,8 @@ export interface MoreKit {
   /** Put the world back as it is before dawn (for a new day). */
   resetMorning: () => void;
   lamb: Object3D;
+  /** Which animal the shared one is now: a lamb, or a ram. */
+  setAnimal: (kind: 'lamb' | 'ram') => void;
   placeLamb: (s: Spot, yaw?: number) => void;
   /** Which of the two Tamid rings the lamb goes to: the morning's (west) or the afternoon's (east). */
   setRingSide: (side: 'west' | 'east') => void;
@@ -314,9 +316,11 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   });
 
   /** Slaughter an animal at a spot (no knife shown). Its owner, if he is here, comes with it and leans his hands on it first. */
-  const slaughter = async (c: Ctx, at: Spot, hint: Label) => {
-    k.placeLamb(at, 0);
+  const slaughter = async (c: Ctx, at: Spot, hint: Label, animal: 'lamb' | 'ram' = 'lamb') => {
     const o = owner;
+    k.setAnimal(o?.animal ?? animal);
+    c.onEnd(() => k.setAnimal('lamb'));
+    k.placeLamb(at, 0);
     let here = !o;
     void o?.comeTo(at).then(() => (here = true));
     await c.go(at, hint, 3.5);
@@ -766,7 +770,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
       source: L('זבחים ה, ה', 'Zevachim 5:5'),
       serve: async (c) => {
-        await slaughter(c, north.at, L('האיל של האשם ממתין ליד הטבעות, בצפון', 'The ram of the asham waits by the rings, in the north'));
+        await slaughter(c, north.at, L('האיל של האשם ממתין ליד הטבעות, בצפון', 'The ram of the asham waits by the rings, in the north'), 'ram');
         await twoThatAreFour(c);
         await onFire(c, eimurimModel('sheep', false), takeEimurim, L('להקטיר את האימורים', 'Burn the eimurim'));
         c.say(L('🍖 את הבשר אוכלים הכהנים, בתוך העזרה', '🍖 The Kohanim eat the meat, inside the Azara'), 'done');

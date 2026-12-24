@@ -9,7 +9,7 @@ import { trumpetersAt, trumpetersBlow } from '../world/trumpeters';
 import { smokeParticles } from '../engine/fx/particles';
 import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import type { Layout } from '../world/temple';
-import { lambModel } from '../world/animals';
+import { lambModel, ramModel } from '../world/animals';
 import { LambOnRope, LambPose } from './lamb-hold';
 import { ashPile, bundleModel, cupModel, jugModel, mizrakModel } from './models';
 import { bloodMark, liquid } from './blood';
@@ -223,12 +223,23 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     heap.scale.set(heapScale.x * 1.08, heapScale.y * 1.15, heapScale.z * 1.08);
   };
 
-  // the lamb, which the player pulls on a rope to the rings
-  const lamb = lambModel();
+  // the lamb, which the player pulls on a rope to the rings (for some korbanot a ram takes its place)
+  const lamb = new Group();
+  lamb.name = 'lamb';
+  const bodies = { lamb: lambModel(), ram: ramModel() };
+  lamb.add(bodies.lamb);
   lamb.visible = false;
   props.add(lamb);
-  const lambPose = new LambPose(lamb);
-  const onRope = new LambOnRope(life, lamb, lambPose, w.ground);
+  const poses = { lamb: new LambPose(bodies.lamb), ram: new LambPose(bodies.ram) };
+  let lambPose = poses.lamb;
+  const onRope = new LambOnRope(life, lamb, poses.lamb, w.ground);
+  const setAnimal = (kind: 'lamb' | 'ram') => {
+    if (bodies[kind].parent === lamb) return;
+    unbind();
+    lamb.clear(); // taken out, not hidden: aiming at it must not find the other
+    lamb.add(bodies[kind]);
+    lambPose = poses[kind];
+  };
   /**
    * At the rings the animal is bound (akeidah: a foreleg tied to a hindleg) and lies on its side,
    * its head to the south and its face to the west, its neck held in the ring, and the
@@ -1481,7 +1492,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     life, w, L, S, wp, find, props, steps, mizbeach, menorah, fire, topY, y0, cx, cz, hs,
     spots: { ring, neStand, swStand, byFire, keveshHead, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between, deshenSpot, nikanor },
     resetMorning: () => reset(),
-    lamb, placeLamb, setRingSide: (side: 'west' | 'east') => {
+    lamb, placeLamb, setAnimal, setRingSide: (side: 'west' | 'east') => {
       ringSide = side;
       placeRing();
     }, tableParts, blood: { neCorner, swCorner, neMarks, swMarks, pool },

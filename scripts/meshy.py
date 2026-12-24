@@ -11,7 +11,7 @@ scripts/.meshy/<name>-raw.glb and the web version to public/models/<name>.glb
 (meshopt geometry, WebP textures at most --texture-size px).
 Each run spends Meshy credits (one preview + one refine).
 """
-import argparse, json, os, subprocess, sys, time, urllib.request
+import argparse, json, os, shutil, subprocess, sys, time, urllib.request
 
 API = 'https://api.meshy.ai/openapi/v2/text-to-3d'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,7 +43,7 @@ RIG = 'https://api.meshy.ai/openapi/v1/rigging'
 
 
 def optimize(raw, out, texture_size):
-    subprocess.run(['npx', '--yes', '@gltf-transform/cli@4', 'optimize', raw, out,
+    subprocess.run([shutil.which('npx') or 'npx', '--yes', '@gltf-transform/cli@4', 'optimize', raw, out,
                     '--compress', 'meshopt', '--texture-compress', 'webp',
                     '--texture-size', str(texture_size), '--simplify', 'false'], check=True)
     print('wrote', out, os.path.getsize(out) // 1024, 'KB')
