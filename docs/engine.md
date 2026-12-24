@@ -30,7 +30,7 @@ Found automatically by name:
 
 | Name | Effect |
 | --- | --- |
-| `anchor:mizbeach-fire` | fire, embers, the smoke pillar that rose straight up (Avot 5:5), flickering light, crackling sound |
+| `anchor:mizbeach-fire` | fire, embers, the smoke pillar that rose straight up (Avot 5:5), flickering light, crackling sound. No one can walk into a fire: every one made with `addFire` blocks walking |
 | `anchor:menorah-flame-0..6` | a lamp flame each; flames that share a parent share one flickering light |
 | `anchor:ketoret-smoke` | a thin wisp of incense smoke |
 | `anchor:duchan` | where the Levi'im's music comes from |

@@ -153,15 +153,18 @@ export class PhysicsWorld {
   /** Plain world-space boxes (used by the original site code). Replaces earlier legacy boxes. */
   setBoxes(boxes: Box3[]): void {
     for (const e of this.legacy) this.removeEntry(e);
-    this.legacy = boxes.map((b) => {
-      const e: Entry = {
-        kind: 'box', object: new Object3D(), instance: -1, geometry: new BufferGeometry(),
-        local: b.clone(), mat: new Matrix4(), inv: new Matrix4(), scale: 1, world: b.clone(),
-        dynamic: false, surface: this.baseSurface, stamp: 0,
-      };
-      this.insert(e);
-      return e;
-    });
+    this.legacy = boxes.map((b) => this.addBox(b));
+  }
+
+  /** One plain world-space box that blocks walking and stays, whatever setBoxes replaces. */
+  addBox(b: Box3): Entry {
+    const e: Entry = {
+      kind: 'box', object: new Object3D(), instance: -1, geometry: new BufferGeometry(),
+      local: b.clone(), mat: new Matrix4(), inv: new Matrix4(), scale: 1, world: b.clone(),
+      dynamic: false, surface: this.baseSurface, stamp: 0,
+    };
+    this.insert(e);
+    return e;
   }
 
   /**

@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Mesh, MeshBasicMaterial, Object3D, Raycaster, Vector3, type Camera, type Scene } from 'three';
+import { Box3, BoxGeometry, BufferGeometry, Mesh, MeshBasicMaterial, Object3D, Raycaster, Vector3, type Camera, type Scene } from 'three';
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
 import { AudioEngine, type PositionalSound, type Space } from './audio/engine';
 import { Ambience, type Murmur } from './audio/ambience';
@@ -170,8 +170,20 @@ export class Experience {
     at.add(fire);
     this.fires.push(fire);
     this.updatables.push(fire);
+    this.blockFire(fire);
     if (this.started) this.startFireSound(fire);
     return fire;
+  }
+
+  /**
+   * Nobody walks into a fire: an unseen box round it, a little wider than the flames (the wood and
+   * the rim of the pit stand out past them), from under the wood to well above a step's height.
+   */
+  private blockFire(fire: FireEffect): void {
+    const p = fire.getWorldPosition(new Vector3());
+    const hx = fire.width / 2 + 0.7;
+    const hz = fire.depth / 2 + 0.7;
+    this.physics.addBox(new Box3(new Vector3(p.x - hx, p.y - 2.5, p.z - hz), new Vector3(p.x + hx, p.y + 3, p.z + hz)));
   }
 
   private startFireSound(fire: FireEffect): void {
