@@ -11,7 +11,9 @@ import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import type { Layout } from '../world/temple';
 import { lambModel, ramModel } from '../world/animals';
 import { LambOnRope, LambPose } from './lamb-hold';
-import { ashPile, bundleModel, cupModel, jugModel, mizrakModel } from './models';
+import { ashPile, bundleModel, cupModel, jugModel, mizrakModel, tableMeatModel } from './models';
+import { Shechita } from './shechita';
+import { cinema } from '../engine/cinema';
 import { bloodMark, liquid } from './blood';
 import { FRESH_LOGS, throwOnFire } from './throw';
 import { BIRKAT_LENGTH, PESUKIM, birkatVoices } from './birkat';
@@ -28,8 +30,8 @@ import { setupSources } from './sources';
 
 /**
  * The morning Tamid, step by step, following Mishnah Tamid and the Rambam
- * (Hilchot Temidin u'Musafin). Kid-friendly: no butchering is shown, the
- * parts of the korban come wrapped in white linen.
+ * (Hilchot Temidin u'Musafin). Kid-friendly: the shechita is shown
+ * with restraint (shechita.ts), and the flaying and cutting are not shown, only the parts after.
  *
  * Optional anchors from the world model (placeholders are used until they exist):
  *   anchor:payis-circle, anchor:lamb-room, anchor:deshen-spot, anchor:taba'ot,
@@ -125,7 +127,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   // aim at the lamps, not the middle of the Menorah and its steps
   const midLamp = find('anchor:menorah-flame-3');
   const lampsAt = midLamp ? wp(midLamp).add(new Vector3(0, -0.8, 0)) : undefined;
-  const partsTable = S(cx - 6, ringsZ0 - 3, 0, y0);
+  // the third of the marble tables north of the rings (vessels.ts), and where you stand before it, on its south
+  const tableTop = new Vector3(cx - 6, y0 + 1.41, ringsZ0 - SLAUGHTER.rings - SLAUGHTER.tablesDepth / 2);
+  const partsTable = S(tableTop.x, tableTop.z + 2.2, 0, y0);
   const keveshParts = S(cx - 5, zSouth + 22, 0, keveshY(zSouth + 22));
   const between = S((Lo.xUlamFront + cx - M.base / 2) / 2, Lo.C - 6, 90, y0);
   const ulamTop = fromAnchor('anchor:ulam-steps-top', S(Lo.xUlamFront + 1.5, Lo.C, -90, Lo.heichalFloor));
@@ -300,14 +304,14 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     // from the north, head to the south
     return { s: { x: r.x, z: r.z - 0.9, y: r.y }, yaw: -Math.PI / 2, ring: true };
   };
-  const placeLamb = (s0: Spot, yaw0 = 0) => {
+  const placeLamb = (s0: Spot, yaw0 = 0, standing = false) => {
     unbind();
     const { s, yaw, ring: r } = atRing(s0, yaw0);
     onRope.release();
     lamb.visible = true;
     lamb.position.set(s.x, s.y, s.z);
-    lamb.rotation.y = yaw;
-    if (r) bind(true);
+    lamb.rotation.set(0, yaw, 0, 'XYZ'); // on its legs
+    if (r && !standing) bind(true);
   };
 
   // the parts, wrapped in linen, lying on the west side of the lower half of the kevesh (Tamid 4:3)
@@ -317,11 +321,30 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   parts.rotation.x = Math.atan2(topY - y0, keveshFootZ - zSouth) * -1;
   parts.visible = false;
   props.add(parts);
-  const tableParts = bundleModel(5);
+  const tableParts = tableMeatModel();
   tableParts.name = 'korban-parts-table';
-  tableParts.position.set(partsTable.x, partsTable.y + 0.9, partsTable.z);
+  tableParts.position.copy(tableTop);
   tableParts.visible = false;
   props.add(tableParts);
+
+  // the shechita itself (shechita.ts); the animal stays lying until its blood is thrown
+  const shechita = new Shechita(life);
+  const slaughterLamb = (c: Ctx) => shechita.act(c, { animal: lamb, bound, floor: w.ground(lamb.position.x, lamb.position.z) || y0 });
+  /** After the blood is thrown the Kohanim flay it and cut it up (Rambam, Ma'aseh HaKorbanot 5:18): its parts on the marble table. */
+  const cutUp = async (c: Ctx, onTable: Object3D[] = [tableParts]) => {
+    lamb.visible = false;
+    for (const o of onTable) o.visible = true;
+    c.say(L('🥩 "אין מפשיטין אותן עד שייזרק הדם": עכשיו הכהנים הפשיטו וניתחו, והנתחים מונחים על שולחן השיש בבית המטבחיים', '🥩 "They are not flayed until the blood is thrown": now the Kohanim have flayed and cut it up, and the pieces lie on the marble table in the slaughter area'), 'note');
+    // a short look at the tables, from the south
+    const mid = onTable.reduce((v, o) => v.add(o.position), new Vector3()).divideScalar(onTable.length);
+    c.onEnd(() => cinema.stop());
+    void cinema.play((t, cam) => {
+      const k = Math.min(1, t / 3);
+      cam.position.set(mid.x + 1.6 - k * 1.6, mid.y + 2.3, mid.z + 4.6 - k * 0.8);
+      cam.lookAt(mid.x - 0.4, mid.y, mid.z);
+    }, 3.2);
+    await c.sleep(3200);
+  };
 
   // The blood of the Tamid, an olah, is thrown below the chut hasikra on the north-east and
   // south-west corners, so each throw wets two sides ("two that are four"), and the rest is
@@ -898,7 +921,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         placeLamb(ring, 0);
         await c.go(ring, L('חזרו אל הטלה ליד הטבעות', 'Go back to the lamb by the rings'), 3.5);
         await c.press(lamb, L('שחיטה', 'Shechita'), L('הביטו בטלה ולחצו E', 'Look at the lamb and press E'), { where: ring, range: 6, hit: [1.8, 2.6, 1.8] });
-        lamb.visible = false;
+        await slaughterLamb(c);
         const mizrak = mizrakModel();
         const blood = mizrak.getObjectByName('blood')!;
         blood.visible = true;
@@ -955,6 +978,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         c.drop();
         c.say(L('🎯 "שתיים שהן ארבע": הדם הגיע לכל ארבעת צידי המזבח, ושאר הדם נשפך על היסוד', '🎯 "Two that are four": the blood reached all four sides of the Mizbeach, and the rest was poured on the yesod'), 'done');
         await c.sleep(1500);
+        await cutUp(c);
       },
       result: () => {
         lamb.visible = false;
@@ -1504,7 +1528,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     life, w, L, S, wp, find, props, steps, mizbeach, menorah, fire, topY, y0, cx, cz, hs,
     spots: { ring, neStand, swStand, byFire, keveshHead, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between, deshenSpot, nikanor },
     resetMorning: () => reset(),
-    lamb, placeLamb, setAnimal, setRingSide: (side: 'west' | 'east') => {
+    lamb, placeLamb, setAnimal, shechita, slaughterLamb, cutUp, setRingSide: (side: 'west' | 'east') => {
       ringSide = side;
       placeRing();
     }, tableParts, blood: { neCorner, swCorner, neMarks, swMarks, pool },
