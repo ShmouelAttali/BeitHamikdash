@@ -29,7 +29,8 @@ import { giveMouth, type Mouth } from './personMouth';
 import type { HandPose } from '../scenario/hands';
 import { BOW_SECONDS, BOW_TURN, prostrationPose } from './prostration';
 import { INSTRUMENTS, PLAYING_BONES, PLUCK_SECONDS, playingPose, STRIKE_SECONDS, type Instrument } from './playing';
-import { hasModel, model, modelClips, peopleClip, walkCycle, type ModelName } from './models';
+import { gaitClip, gaitOf, GROUND_SPEED, LONG, SHORT, stepFor, type Gait } from './gait';
+import { hasModel, model, MODELS, modelClips, peopleClip, walkCycle, type ModelName } from './models';
 
 /**
  * People in the Mikdash, all made from the one generated Kohen (public/models/kohen.glb).
@@ -132,6 +133,28 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
   };
   m.customProgramCacheKey = () => `dress-${dress}-${instanced}-${motion ? motion.id : 0}`;
   return m;
+}
+
+/**
+ * Between the shirt and the avnet of `kohen-mid` his model has bare skin, which showed when he moved
+ * his arms: it is painted as the linen of his ketonet. (Heights in the model's own units, -1..1.)
+ */
+function linenWaist(m: MeshStandardMaterial): void {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWaist;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaist = position.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWaist;').replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      {
+        vec3 c = pow(diffuseColor.rgb, vec3(1.0 / 2.2));
+        // brown: greener than it is blue, as the red of the avnet never is
+        float skin = smoothstep(0.03, 0.12, (c.g - c.b) / max(c.r, 1e-3)) * smoothstep(0.15, 0.3, (c.r - c.b) / max(c.r, 1e-3));
+        float waist = smoothstep(0.17, 0.2, vWaist) * (1.0 - smoothstep(0.36, 0.4, vWaist));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.55), skin * waist);
+      }`,
+    );
+  };
+  m.customProgramCacheKey = () => 'linen-waist';
 }
 
 // ---------------- motion (crowds that breathe, talk and fold their arms) ----------------
@@ -997,6 +1020,13 @@ export interface Cradle {
   rub?: { top: number; bottom: number; height: number };
 }
 
+/** One hand laid on another person: which of mine (1 right, -1 left), on which side of him, and where. */
+export interface HandOn {
+  mine: 1 | -1;
+  his: 1 | -1;
+  at: 'wrist' | 'shoulder';
+}
+
 /** A rigged person who can walk to a place, turn, and lift a hand. */
 export class Person {
   readonly root = new Group();
@@ -1033,8 +1063,17 @@ export class Person {
   private modelName: ModelName = 'kohen';
   private mixer: AnimationMixer | null = null;
   private idle: AnimationAction | null = null;
-  private walking: AnimationAction | null = null;
+  /** His own walk, with short and with long steps, mixed by how fast he goes; made when he first walks. */
+  private walking: { short: AnimationAction; long: AnimationAction } | null = null;
   private walkW = 0;
+  private walkTime = 0;
+  private step = 1;
+  /** How he walks: no two people in step with each other. */
+  gait: Gait;
+  /** How fast he goes now (he sets off and stops little by little), and the way he turns to as he goes. */
+  private pace = 0;
+  private heading: number | null = null;
+  private walked = 0;
   /** How far he turns his head to look at you (0..1), and the head's forward axis in its own space. */
   private gaze = 0;
   /** Does he turn his head to look at you when you stand near him? */
@@ -1048,6 +1087,7 @@ export class Person {
   constructor(dress: Dress = 'kohen', seed = 1, lod = false, look?: Look) {
     this.root.name = `person:${dress}`;
     this.root.add(this.frame);
+    this.gait = gaitOf(seed);
     const rnd = seeded(seed * 7919 + 13);
     const choice = looksFor(dress);
     const okLook = look && [...choice, ...looksFor('woman')].includes(look);
@@ -1094,7 +1134,6 @@ export class Person {
   private wear(name: ModelName): void {
     const was = this.frame.children.find((o) => this.bodies.get(this.modelName) === o);
     const idleNow = this.idle ? { clip: this.idle.getClip().name, time: this.idle.time } : null;
-    const walkTime = this.walking?.time ?? 0;
     let m = this.bodies.get(name);
     if (!m) {
       m = model(name) ?? undefined;
@@ -1102,6 +1141,7 @@ export class Person {
       if (!m || !base) return;
       const own = m.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
       const mat = dressMaterial(own?.material ? sharpen(own.material as MeshStandardMaterial, this.look) : base, this.dress, false, this.cloth, this.sash);
+      if (name === 'kohen-mid' && this.dress === 'kohen') linenWaist(mat);
       m.traverse((o) => {
         const mesh = o as SkinnedMesh;
         if (!mesh.isMesh) return;
@@ -1149,20 +1189,17 @@ export class Person {
     }
     // the people's motions: standing quietly (some with folded arms) and a calm walk
     const idle = peopleClip(idleNow?.clip ?? this.idleName, name) ?? peopleClip(this.idleName, name);
-    const walk = peopleClip('Walk_Formal_Loop', name);
-    if (idle && walk) {
+    this.walking = null;
+    if (idle && peopleClip('Walk_Formal_Loop', name)) {
       this.mixer = new AnimationMixer(m);
       this.idle = this.mixer.clipAction(idle);
       this.idle.time = idleNow ? idleNow.time : this.idleStart * idle.duration;
       this.idle.play();
-      this.walking = this.mixer.clipAction(walk);
-      this.walking.weight = this.walkW;
-      this.walking.time = walkTime;
-      this.walking.play();
-      this.idle.weight = 1 - this.walkW;
+      if (this.walkW > 0.01) this.makeWalk();
+      this.idle.weight = this.walking ? 1 - this.walkW : 1;
       return;
     }
-    this.mixer = this.idle = this.walking = null;
+    this.mixer = this.idle = null;
     this.walk = walkCycle(name, m, 2.9, { alwaysOn: true, restWhenStill: true });
     this.walk?.set(0);
     // standing still, the legs go back together (the clip's first frame is mid-stride)
@@ -1170,6 +1207,41 @@ export class Person {
       const b = this.bones[n];
       if (b) this.legs.push([b, b.quaternion.clone()]);
     }
+  }
+
+  /** His own walk for the body he wears now. */
+  private makeWalk(): void {
+    const make = (step: number): AnimationAction | null => {
+      const clip = gaitClip(this.gait, step, this.modelName, this.bones);
+      const a = clip && this.mixer!.clipAction(clip);
+      a?.play();
+      return a;
+    };
+    const short = make(SHORT);
+    const long = make(LONG);
+    this.walking = short && long ? { short, long } : null;
+  }
+
+  /** The walk this frame, at `speed` amot a second: as many steps as the ground he covers needs, so the feet don't slide. */
+  private stride(speed: number, dt: number): void {
+    if (this.moving && !this.walking) this.makeWalk();
+    const w = this.walking;
+    if (!w) return;
+    // each sets off on his own foot
+    if (this.moving && this.walkW < 0.02) this.walkTime = this.gait.phase;
+    this.walkW += ((this.moving ? 1 : 0) - this.walkW) * Math.min(1, dt * 6);
+    if (!this.moving && this.walkW < 0.005) this.walkW = 0;
+    const pace = speed / (GROUND_SPEED * MODELS[this.modelName].height * this.size);
+    if (this.moving) this.step += (stepFor(pace) * this.gait.stride - this.step) * Math.min(1, dt * 5);
+    const cycles = this.moving ? Math.max(0.35, pace / this.step) : 0.5 * this.walkW;
+    this.walkTime = (this.walkTime + (cycles * dt) / w.short.getClip().duration) % 1;
+    const long = Math.max(0, Math.min(1, (this.step - SHORT) / (LONG - SHORT)));
+    for (const [a, part] of [[w.short, 1 - long], [w.long, long]] as const) {
+      a.time = this.walkTime * a.getClip().duration;
+      a.timeScale = 0;
+      a.weight = this.walkW * part;
+    }
+    this.idle!.weight = 1 - this.walkW;
   }
 
   /** Light people far off, full ones near: swap when you cross about a dozen amot. */
@@ -1275,6 +1347,7 @@ export class Person {
   }
 
   place(x: number, y: number, z: number, yawDeg: number): this {
+    this.pace = 0;
     this.root.position.set(x, y, z);
     this.face(yawDeg);
     this.target = this.glideTo = null;
@@ -1286,6 +1359,7 @@ export class Person {
   /** Turn to face a direction (degrees, 0 = east, 90 = north). */
   face(yawDeg: number): void {
     this.yaw = (yawDeg * Math.PI) / 180;
+    this.heading = null;
     this.root.rotation.y = this.yaw;
   }
 
@@ -1357,6 +1431,7 @@ export class Person {
    */
   prostrate(down = true, yawDeg = 180, rate = 1): Promise<void> {
     if (!posed('bow', this.look) || !bowTracks.has(this.look)) return Promise.resolve();
+    this.heading = null;
     const was = this.prone;
     was?.done?.();
     if (!down && !was) return Promise.resolve();
@@ -1397,6 +1472,75 @@ export class Person {
   /** He is bowing down, lying on his face or getting up. */
   get isProne(): boolean {
     return !!this.prone;
+  }
+
+  /** Whom he holds and with which hands, and how far each hand has come to its place (0..1). */
+  private holding: { of: Person; on: boolean; hands: (HandOn & { w: number })[] } | null = null;
+  /** Hold another person (the three who hold the Kohen Gadol, Tamid 7:1), as long as he is within reach; null lets go. */
+  holdOn(of: Person | null, hands: HandOn[] = []): void {
+    if (of) this.holding = { of, on: true, hands: hands.map((h) => ({ ...h, w: 0 })) };
+    else if (this.holding) this.holding.on = false;
+  }
+
+  /** His hands on the one he holds, wherever that one's arms and shoulders are in this frame. */
+  private keepHold(dt: number): void {
+    const hold = this.holding!;
+    const { of } = hold;
+    of.root.updateMatrixWorld(true);
+    this.root.updateMatrixWorld(true);
+    let any = hold.on;
+    for (const h of hold.hands) {
+      const his = h.his === 1 ? 'Right' : 'Left';
+      const mine = h.mine === 1 ? 'Right' : 'Left';
+      const [hisArm, hisFore, hisHand, neck] = [of.bones[`${his}Arm`], of.bones[`${his}ForeArm`], of.bones[`${his}Hand`], of.bones.neck];
+      const [arm, fore, hand] = [this.bones[`${mine}Arm`], this.bones[`${mine}ForeArm`], this.bones[`${mine}Hand`]];
+      if (!hisArm || !hisFore || !hisHand || !neck || !arm || !fore || !hand) continue;
+      const yaw = of.root.rotation.y;
+      const out = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(h.his); // from his middle to that side
+      const ahead = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const at = new Vector3();
+      const fingers = new Vector3();
+      const palm = new Vector3();
+      if (h.at === 'wrist') {
+        // round his sleeve from outside, just above the hand
+        hisFore.getWorldPosition(_a);
+        hisHand.getWorldPosition(at);
+        fingers.subVectors(at, _a).normalize();
+        at.lerp(_a, 0.12).addScaledVector(out, 0.1);
+        palm.copy(out).negate();
+      } else {
+        // from behind, on the top of his shoulder, at the stone
+        neck.getWorldPosition(_a);
+        hisArm.getWorldPosition(at);
+        _a.y = at.y;
+        at.lerp(_a, 0.35).addScaledVector(ahead, -0.1);
+        at.y += 0.17;
+        fingers.copy(ahead).setY(-0.15).normalize();
+        palm.set(0, -1, 0).addScaledVector(ahead, 0.25);
+      }
+      arm.getWorldPosition(_a);
+      fore.getWorldPosition(_b);
+      hand.getWorldPosition(_c);
+      const arms = _a.distanceTo(_b) + _b.distanceTo(_c) + 0.15;
+      const near = hold.on && !of.prone && _a.distanceTo(at) < arms * 1.12;
+      h.w = Math.max(0, Math.min(1, h.w + (near ? dt : -dt) * 2.5));
+      if (h.w === 0) continue;
+      any = true;
+      const w = ease(h.w);
+      // from how his arm hangs of itself, to there and back
+      const along = _c.clone().sub(_b).normalize();
+      const now = this.fingers?.holds(new Vector3(), 'palm', h.mine) ?? along.clone().multiplyScalar(0.15).add(_c);
+      const mineYaw = this.root.rotation.y;
+      const inward = new Vector3(Math.sin(mineYaw), 0, Math.cos(mineYaw)).multiplyScalar(-h.mine);
+      at.lerpVectors(now, at, w);
+      fingers.lerpVectors(along, fingers, w).normalize();
+      palm.lerpVectors(inward, palm, w);
+      palm.addScaledVector(fingers, -palm.dot(fingers)).normalize();
+      for (const b of [arm, fore]) this.changeBone(b, () => undefined); // (the next frame starts from the clip's own pose)
+      this.root.updateMatrixWorld(true);
+      this.reach(h.mine, at, fingers, palm);
+    }
+    if (!any) this.holding = null;
   }
 
   /** One frame of the prostration, on top of the standing pose. */
@@ -1520,10 +1664,23 @@ export class Person {
         this.resolve = null;
         r?.();
       } else {
-        const step = Math.min(d, this.speed * dt);
         _v.multiplyScalar(1 / d);
+        this.heading = Math.atan2(-_v.z, _v.x);
+        // he sets off and stops little by little, waits for his body to turn round, and
+        // doesn't keep to one speed like a machine: a little quicker, a little slower
+        const facing = Math.max(0.1, Math.cos(this.heading - this.root.rotation.y));
+        this.walked += dt;
+        const own = 1 + 0.04 * Math.sin(this.walked * (0.9 + this.gait.ease * 0.6) + this.gait.phase * Math.PI * 2);
+        let want = this.speed * own * facing * Math.min(1, 0.45 + d);
+        // holding someone, he keeps level with him: as far from his own place as the other is from his
+        const led = this.holding?.on ? this.holding.of : null;
+        if (led?.target) {
+          const behind = d - Math.hypot(led.target.x - led.root.position.x, led.target.z - led.root.position.z);
+          want *= 1 + Math.max(-0.5, Math.min(0.5, behind * 2));
+        }
+        this.pace += (want - this.pace) * Math.min(1, dt * this.gait.quick);
+        const step = Math.min(d, Math.max(0.3, this.pace) * dt);
         p.addScaledVector(_v, step);
-        this.root.rotation.y = Math.atan2(-_v.z, _v.x);
         speed = step / Math.max(dt, 1e-3);
       }
       if (this.ground) {
@@ -1531,14 +1688,17 @@ export class Person {
         if (!Number.isNaN(g)) p.y = g;
       }
     }
+    if (this.heading !== null && !this.prone) {
+      const turn = this.heading - this.root.rotation.y;
+      const left = Math.atan2(Math.sin(turn), Math.cos(turn));
+      this.root.rotation.y += left * Math.min(1, dt * 8);
+      if (!this.target && Math.abs(left) < 0.01) this.heading = null;
+    }
     this.moving = speed > 0.05;
+    if (!this.moving) this.pace *= Math.max(0, 1 - dt * 6);
     this.walk?.set(speed);
-    if (this.mixer && this.walking && this.idle) {
-      // cross over from standing to walking; the walk clip covers ~3 amot a cycle
-      this.walkW += ((this.moving ? 1 : 0) - this.walkW) * Math.min(1, dt * 6);
-      this.walking.weight = this.walkW;
-      this.idle.weight = 1 - this.walkW;
-      this.walking.timeScale = this.moving ? Math.max(0.5, speed / 2.3) : 1;
+    if (this.mixer && this.idle) {
+      this.stride(speed, dt);
       this.mixer.update(dt);
     }
   }
@@ -1690,6 +1850,7 @@ export class Person {
     this.closeHands();
     this.fingers?.update();
     this.lookAtEyes(dt);
+    if (this.holding) this.keepHold(dt);
     if (this.crown && a) {
       if (a.t || a.up > 0.02) this.pressHands(a.up);
       else this.crown = null;
