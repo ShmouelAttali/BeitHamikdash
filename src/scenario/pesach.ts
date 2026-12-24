@@ -2,6 +2,7 @@ import {
   Box3, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshStandardMaterial, SphereGeometry, Vector2, Vector3,
 } from 'three';
 import type { Label } from '../engine/interact';
+import { trumpetersAt } from '../world/trumpeters';
 import { leviimPlay } from '../world/crowds';
 import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import { addPerson, Crowd, people, Person, type Dress, type Place } from '../world/people';
@@ -100,6 +101,8 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
   const first = rowAt(0, ROW - 1);
   const lambAt = { x: first.x + 1.4, z: first.z - 1.5 };
   const shSpot = S(lambAt.x + 3, lambAt.z - 0.4, 95, y0);
+  /** The two Kohanim with the trumpets, before you as you stand with your Pesach (ASSUMPTION: their place). */
+  const blowers = [-2, -4.2].map((dz) => ({ x: shSpot.x - 10, z: shSpot.z + dz, yaw: 10 }));
   // the pole: you and your friend, east of where you slaughtered
   const poleSpot = S(lambAt.x + 3.2, lambAt.z - 5, 90, y0);
   const friendAt = { x: poleSpot.x - 3.4, z: poleSpot.z };
@@ -410,6 +413,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
       result: () => {
         for (const b of others) b.hide();
         follow = true;
+        trumpetersAt(blowers, true); // (far from here: there before you come)
       },
     }),
     W({
@@ -535,6 +539,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
       },
       result: () => {
         hallel(false);
+        trumpetersAt(null);
         for (const m of marks) if (!m.visible) m.show(1);
         lamb.hide();
       },

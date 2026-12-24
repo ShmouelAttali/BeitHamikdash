@@ -1,14 +1,21 @@
 import type { Object3D } from 'three';
 import type { AudioEngine, PositionalSound } from './engine';
 import { cymbal, noise, pluck } from './synth';
-import { compose, isChalilDay, STYLES } from './shir/compose';
+import { compose, isChalilDay, STYLES, TRUMPET_CALL } from './shir/compose';
 import { HALLEL, PSALMS } from './shir/psalms-data';
 import { RECORDINGS, type Recording } from './shir/recordings';
 import type { Cue, Note, Score } from './shir/types';
 import { Choir, chalilNote, hz } from './shir/voices';
 
 export type { Cue, Score } from './shir/types';
-export type ShirEvent = Cue | { type: 'start' | 'stop' | 'loading'; t: number };
+export type ShirEvent =
+  | Cue
+  | { type: 'start' | 'stop' | 'loading'; t: number }
+  /** The trumpets are about to sound (TRUMPET_LEAD seconds before their cue), for `seconds`. */
+  | { type: 'raise'; t: number; seconds: number };
+
+/** Seconds the two Kohanim need to lift the trumpets to their lips before the sound. */
+export const TRUMPET_LEAD = 0.7;
 
 /**
  * The Shir shel Yom, sung by the Levi'im on the Duchan with the instruments
@@ -38,6 +45,8 @@ export class LeviimMusic {
   private cymbalI = 0;
   private trumpetI = 0;
   private cueI = 0;
+  /** Time of the last trumpets cue the Kohanim were called for. */
+  private raisedT = -1;
   private startAt = 0;
   private timer = 0;
   private playing = false;
@@ -144,6 +153,7 @@ export class LeviimMusic {
     this.startAt = at - (to + RECORDING_LEAD_IN);
     const now = to + RECORDING_LEAD_IN;
     this.cueI = sc.cues.findIndex((x) => x.t > now);
+    this.raisedT = now;
     if (this.cueI < 0) this.cueI = sc.cues.length;
     const close = sc.cues.find((x) => x.type === 'cymbal' && x.section === END_CYMBAL);
     if (close && this.cymbalBuf && this.cymbalGain && close.t > now) {
@@ -240,6 +250,7 @@ export class LeviimMusic {
         { notes: score.chalil, i: 0, play: (n, t) => this.breath && chalilNote(c, src.gain, n, t, this.breath) },
       ];
       this.cymbalI = this.trumpetI = this.cueI = 0;
+      this.raisedT = -1;
       this.emit({ type: 'start', t: 0 });
       this.timer = window.setInterval(() => this.tick(), 50);
       this.tick();
@@ -331,6 +342,7 @@ export class LeviimMusic {
         this.choirs = [];
         this.queues = [];
         this.cymbalI = this.trumpetI = this.cueI = 0;
+      this.raisedT = -1;
         this.emit({ type: 'start', t: 0 });
         this.timer = window.setInterval(() => this.tick(), 50);
         this.tick();
@@ -444,6 +456,13 @@ export class LeviimMusic {
     while (this.trumpetI < sc.trumpets.length && sc.trumpets[this.trumpetI] < ahead) {
       const t = sc.trumpets[this.trumpetI++];
       if (t >= now - 0.05) trumpetCall(c, src.gain, this.startAt + t);
+    }
+    const call = sc.cues.find((q) => q.type === 'trumpets' && q.t > this.raisedT);
+    if (call && call.t - TRUMPET_LEAD <= now) {
+      this.raisedT = call.t;
+      // until the call ends, or the song goes on
+      const next = sc.cues.find((q) => q.t > call.t && (q.type === 'cymbal' || q.type === 'section'));
+      this.emit({ type: 'raise', t: now, seconds: Math.min(TRUMPET_CALL, (next?.t ?? Infinity) - call.t) });
     }
     while (this.cueI < sc.cues.length && sc.cues[this.cueI].t <= now) {
       const cue = sc.cues[this.cueI++];

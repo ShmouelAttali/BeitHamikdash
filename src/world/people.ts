@@ -885,6 +885,8 @@ export interface Grip {
   at: [number, number, number];
   fingers: [number, number, number];
   palm: [number, number, number];
+  /** The fingers close round it (a trumpet's tube). */
+  closed?: boolean;
 }
 /**
  * How a thing is held in both hands, as `userData.cradle`. All as he sees it: +X ahead, +Y up,
@@ -942,6 +944,8 @@ export class Person {
   private walkW = 0;
   /** How far he turns his head to look at you (0..1), and the head's forward axis in its own space. */
   private gaze = 0;
+  /** Does he turn his head to look at you when you stand near him? */
+  looksAtYou = true;
   private headFwd: Vector3 | null = null;
 
   /**
@@ -1142,7 +1146,7 @@ export class Person {
     // within a neck's turn of where his body faces
     const ahead = Math.atan2(-_d.z, _d.x) - yaw;
     const turn = Math.atan2(Math.sin(ahead), Math.cos(ahead));
-    const want = !this.moving && !this.held && !this.prone && dist < 9 && dist > 0.8 && Math.abs(turn) < 1.6 ? 1 : 0;
+    const want = this.looksAtYou && !this.moving && !this.held && !this.prone && dist < 9 && dist > 0.8 && Math.abs(turn) < 1.6 ? 1 : 0;
     this.gaze += (want - this.gaze) * Math.min(1, dt * 3);
     if (this.gaze < 0.01) return;
     // (speaking, he nods and sways a little with his voice)
@@ -1342,8 +1346,8 @@ export class Person {
     this.fingers?.turn(palm || under ? 'up' : flat ? 'down' : 'in', under ? 'up' : 'in');
     const cradle = this.heldBoth?.visible ? (this.heldBoth.userData.cradle as Cradle | undefined) : undefined;
     if (cradle) {
-      // a hand under the thing lies flat (curled fingers would go up through it); one at its side curls round it
-      const under = (g?: Grip): HandPose => (g && g.palm[1] > 0.9 ? 'open' : 'relaxed');
+      // a hand under the thing lies flat (curled fingers would go up through it); one at its side curls round it, or grips it
+      const under = (g?: Grip): HandPose => (g?.closed ? 'grip' : g && g.palm[1] > 0.9 ? 'open' : 'relaxed');
       this.fingers?.setPose(under(cradle.right), under(cradle.left));
       return;
     }

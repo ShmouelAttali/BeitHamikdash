@@ -3,7 +3,9 @@ import type { Experience } from '../engine/experience';
 import type { Guide } from '../engine/activities';
 import type { Interactable, Label } from '../engine/interact';
 import { machtaModel, stand } from '../engine/tool-models';
-import { trumpetCall } from '../engine/audio/music';
+import { TRUMPET_LEAD, trumpetCall } from '../engine/audio/music';
+import { TRUMPET_CALL } from '../engine/audio/shir/compose';
+import { trumpetersAt, trumpetersBlow } from '../world/trumpeters';
 import { smokeParticles } from '../engine/fx/particles';
 import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import type { Layout } from '../world/temple';
@@ -477,13 +479,15 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   };
 
   const sound = (name: string, v = 1) => life.audio.play(name, v);
+  /** The two Kohanim blow: they lift the trumpets, and TRUMPET_LEAD seconds later the sound begins. */
   const trumpets = () => {
+    trumpetersBlow(TRUMPET_CALL);
     const a = life.audio;
     if (!a.isUnlocked) return;
     const out = a.ctx.createGain();
     out.gain.value = 0.9;
     out.connect(a.sfx);
-    const end = trumpetCall(a.ctx, out, a.ctx.currentTime + 0.05);
+    const end = trumpetCall(a.ctx, out, a.ctx.currentTime + TRUMPET_LEAD);
     window.setTimeout(() => out.disconnect(), (end - a.ctx.currentTime) * 1000 + 500);
   };
 
@@ -822,6 +826,10 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       serve: async (c) => {
         const doors = heichalDoors();
         const small = life.doors.find((d) => d.pair === 'pishpash');
+        // the two with the trumpets wait in the Ulam, one on each side of the great gate, so that
+        // whoever opens it from inside sees them (ASSUMPTION: where they stood for these blasts is not told)
+        trumpetersAt([1, -1].map((s) => ({ x: Lo.hallEast + 6 + 5, z: Lo.C + s * 3.6, yaw: s * 90 })));
+        c.onEnd(() => trumpetersAt(null));
         // the second Kohen waits by the small northern door, in the Ulam, with a lamp for the dark cell
         const friend = helpers.kohen(pishpashSpot.x + 1.5, pishpashSpot.z - 3, 180, 3);
         friend.holdUp();
@@ -1419,6 +1427,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         c.sub({ hint: L(`הלויים שרים: פרק ${n} מתוך ${PERAKIM}`, `The Levi'im sing: part ${n} of ${PERAKIM}`) });
         await c.sleep(4000);
         trumpets();
+        await c.sleep(TRUMPET_LEAD * 1000);
         bowDown(4.5);
         c.say(perek(n), 'note');
         await c.sleep(3500);
@@ -1449,6 +1458,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   }
 
   const reset = () => {
+    trumpetersBlow(0);
+    trumpetersAt(null, true);
     src.kuzAtOil();
     deshen.visible = false;
     if (tapuach) tapuach.scale.setScalar(1);
