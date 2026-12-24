@@ -40,6 +40,8 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 - `p-hafshatah`: the hooks on the pillars are taken (other lambs hang there), so you hang it on a pole with a friend (Pesachim 5:9), flay it (the hide is the lamb model flattened), and the eimurim go into a magis; a Kohen salts them and takes them to the Mizbeach.
 - `p-yetziah`: the doors open; out with the Pesach in its hide over the shoulder, to the Chulda gate.
 - The walking guide (`guide-kohen.ts`) is the head of the chaburah for a Yisrael (not in the first and last steps, where the chaburah stands with you).
+- The Tamid's lamb is pulled on a rope (`LambOnRope`, lamb-hold.ts; Tamid 3:5, the rope is an ASSUMPTION); the Pesach is carried.
+- The nazir brings three animals (`more` in korbanot-day.ts): one goes with him to each shechita, the others wait with a friend.
 - `Beast` (yom-kippur.ts) is shared and walks a lamb too.
 - ASSUMPTIONS: where this chaburah slaughters and where the rows stand, which pillars' hooks are taken, the meeting place by the Chulda gates.
 
@@ -67,7 +69,7 @@ moves them (when you look away) to the Ulam for the opening of the gate, and bef
 
 Three blasts when the gates open, and nine at each Tamid: the Shir is sung in three parts, and at the end of each the Kohanim blow tekiah, teruah, tekiah and the people bow (Sukkah 5:5 with Bartenura; Tamid 7:3). `song()` in tamid.ts waits for the music's three `bow` cues.
 
-The Levi'im on the Duchan hold their instruments while they play (`src/world/instruments.ts`: kinor, nevel and one pair of tziltzal, Arachin 2:3-5), in the `play` pose; `crowds.play(on)` follows the music's start and stop.
+The Levi'im on the Duchan hold their instruments while they play (`src/world/instruments.ts`: kinor, nevel and one pair of tziltzal, Arachin 2:3-5), in the `play` pose; `crowds.play(on)` follows the music's start and stop. How their hands move is in `src/world/playing.ts`: the kinor hangs from a strap round the neck, held by its arm in the left hand and swept across with the right; the nevel, on a strap too, is plucked with both by turns, and Ben Arza's cymbals meet at the moment they are heard (the music's `strike` event, `CYMBAL_LEAD` before the sound). While the trumpets blow the strings rest.
 
 ## Shabbat (scenario 2)
 

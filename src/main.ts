@@ -266,6 +266,10 @@ const build = async () => {
     // at every pause in the Shir shel Yom the trumpets blow and all the people bow (Tamid 7:3)
     life.music?.on((e) => {
       if (e.type === 'raise') trumpetersBlow(e.seconds);
+      if (e.type === 'strike') peopleKit.strikeCymbals();
+      // the strings rest while the trumpets blow, and go on with the song
+      if (e.type === 'raise') peopleKit.pluckStrings(false);
+      if (e.type === 'section' || e.type === 'verse') peopleKit.pluckStrings(true);
       if (e.type === 'bow') crowds.bowFor(6);
       if (e.type === 'start') crowds.play(true);
       // (those who are bowing get up in their own time: the song ends while they go down)
