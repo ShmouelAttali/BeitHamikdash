@@ -16,7 +16,7 @@ const DECEL = 14;
 const MAX_STEP_UP = 1.2; // can climb stairs up to this rise per step
 const MAX_DROP = 1.3; // won't walk off a higher edge (keeps kids on the Mizbeach and the steps)
 const STRIDE_WALK = 1.5; // amot between footsteps
-const STRIDE_RUN = 2.3;
+const RUN_CADENCE = 3; // footsteps per second at a run: going faster makes each step longer, not quicker
 
 const STICK_RADIUS = 60; // px
 const LOOK_STICK_RATE = 1.9; // radians per second at full tilt
@@ -66,7 +66,7 @@ export class PlayerController {
   private lookStick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   private euler = new Euler(0, 0, 0, 'YXZ');
   private eyeY = 0;
-  private strideAcc = 0;
+  private strideAcc = 0; // how much of the current step is done, 0..1
   private bobPhase = 0;
   private running = false;
   private vel = new Vector2();
@@ -430,17 +430,18 @@ export class PlayerController {
     this.keepSafe(dt, moved, Math.hypot(wantX, wantZ) * dt);
 
     // Footsteps and head bob follow the distance actually walked (not pushing into a wall).
-    const pace = Math.min(1.5, moved / Math.max(1e-4, dt) / WALK_SPEED); // 1 = normal walk
+    const speed = moved / Math.max(1e-4, dt);
+    const pace = Math.min(1.5, speed / WALK_SPEED); // 1 = normal walk
     if (moved > 0.001 && this.character.grounded) {
-      const stride = this.running ? STRIDE_RUN : STRIDE_WALK;
-      this.strideAcc += moved;
-      this.bobPhase += (moved / stride) * Math.PI;
-      if (this.strideAcc >= stride) {
-        this.strideAcc -= stride;
+      const step = moved / Math.max(STRIDE_WALK, speed / RUN_CADENCE);
+      this.strideAcc += step;
+      this.bobPhase += step * Math.PI;
+      if (this.strideAcc >= 1) {
+        this.strideAcc -= 1;
         this.onStep?.(this.character.surface, this.running);
       }
     } else {
-      this.strideAcc = Math.min(this.strideAcc, STRIDE_WALK * 0.6);
+      this.strideAcc = Math.min(this.strideAcc, 0.6);
     }
     this.bobWeight += (pace - this.bobWeight) * (1 - Math.exp(-dt * 5));
 

@@ -39,6 +39,8 @@ const tzitzMat = (): MeshStandardMaterial => {
  */
 export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: number, z: number, yawDeg: number, ground?: (x: number, z: number) => number): Person {
   const p = addPerson(new Person('kohen', 778, false, 'kohen-elder')); // the same man in every garment: the elder (778: standing, arms down)
+  // upright and unhurried, his arms almost still
+  p.gait = { phase: 0.56, stride: 0.97, ease: 0, arms: 0.55, lean: 0, quick: 4 };
   p.ground = ground ?? (() => y);
   p.place(x, y, z, yawDeg);
   life.scene.add(p.root);

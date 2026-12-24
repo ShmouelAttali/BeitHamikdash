@@ -224,8 +224,8 @@ export function todahFourModel(): Group {
   return shade(g);
 }
 
-/** On the nazir's palms: the cooked shoulder of his ram, and one loaf and one wafer of his matzot (Bamidbar 6:19). */
-export function nazirTenufahModel(): Group {
+/** Of the nazir: the cooked shoulder of his ram, and one loaf and one wafer of his matzot (Bamidbar 6:19). */
+export function cookedShoulderModel(): Group {
   const g = new Group();
   const shoulder = part('foreleg');
   shoulder.traverse((o) => {

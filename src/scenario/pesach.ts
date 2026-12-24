@@ -204,7 +204,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
   const lamb = new Beast('lamb', ground); // yours
   lamb.speed = 3.6;
   props.add(lamb.root);
-  const others = [0, 1].map(() => new Beast('lamb', ground)); // the chaburah's choice of two more
+  const others = [new Beast('lamb', ground), new Beast('ayil', ground)]; // the chaburah's choice of two more: a ewe and a ram
   for (const b of others) props.add(b.root);
   // the hanging lambs of the others, on the pillars' hooks
   const hung = Array.from({ length: 6 }, () => new Beast('lamb', ground));
@@ -419,7 +419,6 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         // the male lamb, a ewe, and a big old ram
         const lambs = [lamb, ...others];
         lambs.forEach((b, i) => b.place(meet.x - 3.4 + i * 2.4, meet.z - 7, 200 + (i - 1) * 30));
-        others[1].root.scale.setScalar(1.35);
         await c.go(meet, L('לכו אל אנשי החבורה שלכם, ליד שערי חולדה', 'Go to the people of your chaburah, by the Chulda gates'), 4);
         chaburah[0].raiseHand(true);
         await c.talk([

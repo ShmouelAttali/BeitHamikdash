@@ -19,6 +19,7 @@ import {
   Object3D,
   Quaternion,
   SkinnedMesh,
+  Vector2,
   Vector3,
   type AnimationClip,
   type Material,
@@ -27,7 +28,9 @@ import { PersonHands } from './personHands';
 import { giveMouth, type Mouth } from './personMouth';
 import type { HandPose } from '../scenario/hands';
 import { BOW_SECONDS, BOW_TURN, prostrationPose } from './prostration';
-import { hasModel, model, modelClips, peopleClip, walkCycle, type ModelName } from './models';
+import { INSTRUMENTS, PLAYING_BONES, PLUCK_SECONDS, playingPose, STRIKE_SECONDS, type Instrument } from './playing';
+import { gaitClip, gaitOf, GROUND_SPEED, LONG, SHORT, stepFor, type Gait } from './gait';
+import { hasModel, model, MODELS, modelClips, peopleClip, walkCycle, type ModelName } from './models';
 
 /**
  * People in the Mikdash, all made from the one generated Kohen (public/models/kohen.glb).
@@ -44,7 +47,8 @@ import { hasModel, model, modelClips, peopleClip, walkCycle, type ModelName } fr
  */
 
 export type Dress = 'kohen' | 'levi' | 'yisrael';
-export type Pose = 'stand' | 'bow' | 'sit' | 'sleep' | 'hand' | 'play';
+/** 'play': each with his own instrument (Place.plays). */
+export type Pose = 'stand' | 'bow' | 'sit' | 'sleep' | 'hand' | 'play' | Instrument;
 
 /** Muted dyes: undyed wool, linen, madder, walnut, indigo, olive, grey. */
 const CLOTH: Record<Exclude<Dress, 'kohen'>, number[]> = {
@@ -131,6 +135,28 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
   return m;
 }
 
+/**
+ * Between the shirt and the avnet of `kohen-mid` his model has bare skin, which showed when he moved
+ * his arms: it is painted as the linen of his ketonet. (Heights in the model's own units, -1..1.)
+ */
+function linenWaist(m: MeshStandardMaterial): void {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWaist;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaist = position.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWaist;').replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      {
+        vec3 c = pow(diffuseColor.rgb, vec3(1.0 / 2.2));
+        // brown: greener than it is blue, as the red of the avnet never is
+        float skin = smoothstep(0.03, 0.12, (c.g - c.b) / max(c.r, 1e-3)) * smoothstep(0.15, 0.3, (c.r - c.b) / max(c.r, 1e-3));
+        float waist = smoothstep(0.17, 0.2, vWaist) * (1.0 - smoothstep(0.36, 0.4, vWaist));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.55), skin * waist);
+      }`,
+    );
+  };
+  m.customProgramCacheKey = () => 'linen-waist';
+}
+
 // ---------------- motion (crowds that breathe, talk and fold their arms) ----------------
 
 /**
@@ -143,7 +169,7 @@ const MOTIONS: Partial<Record<Pose, string[]>> = {
   stand: ['Idle_Loop', 'Idle_Talking_Loop', 'Idle_FoldArms_Loop'],
   sit: ['Sitting_Idle_Loop', 'Sitting_Talking_Loop'],
 };
-const VAT_FPS = 12;
+export const VAT_FPS = 12;
 const VAT_W = 2048;
 interface Motion {
   id: number;
@@ -156,17 +182,47 @@ interface Motion {
   from?: Motion;
   /** Played once (bowing down), from `bowAt`, not looped. */
   once?: boolean;
+  /** Playing an instrument: over its first clip (resting) another, at the time x and as much as y (0..1). */
+  act?: { row: number; frames: number; at: { value: Vector2 } };
 }
 const vatTime = { value: 0 };
 /** When the crowds started to bow down (x, game seconds) or to stand up again (y); -1 = not. */
 const bowAt = { value: new Vector3(-1, -1, 0) };
 /** Crowds getting up from bowing, and when they are up. */
 const risers = new Map<{ stoodUp(): void }, number>();
+
+/** The strings: their time, and how much they are played now (0 = the hands rest on them). */
+const pluckAt = { value: new Vector2(0, 1) };
+/** Ben Arza's cymbals: how far into a stroke he is (0 = ready). */
+const strikeAt = { value: new Vector2(0, 0) };
+let plucking = true;
+/** The Levi'im play their strings, or rest their hands on them in a pause. */
+export function pluckStrings(on: boolean): void {
+  plucking = on;
+}
+/** Ben Arza strikes the cymbals: they meet CYMBAL_LEAD (audio/music.ts) seconds from now. */
+export function strikeCymbals(): void {
+  // (while they still ring: from where they are apart anyway, not from the start)
+  strikeAt.value.set(1e-4, 1);
+}
+/** How far into the stroke he is now. */
+export const strikeTime = (): number => strikeAt.value.x;
+function tickPlaying(dt: number): void {
+  const p = pluckAt.value;
+  p.x = (p.x + dt) % (PLUCK_SECONDS * 2);
+  p.y = Math.min(1, Math.max(0, p.y + (plucking ? dt : -dt) / 0.5));
+  const s = strikeAt.value;
+  if (s.x > 0) s.x += dt;
+  if (s.x >= STRIKE_SECONDS) s.set(0, 0);
+}
 /** Advance the crowds' motions (once a frame). */
 /** For looking at a moment of the motions in the console: freeze the clock and set it. */
-export const motionClock = { time: vatTime, bowAt, frozen: false };
+export const motionClock = { time: vatTime, bowAt, pluckAt, strikeAt, frozen: false };
 function tickMotion(dt: number): void {
-  if (!motionClock.frozen) vatTime.value += dt;
+  if (!motionClock.frozen) {
+    vatTime.value += dt;
+    tickPlaying(dt);
+  }
   for (const [c, at] of risers) {
     if (vatTime.value < at) continue;
     risers.delete(c);
@@ -180,6 +236,7 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
   s.uniforms.uVatNor = { value: m.nor };
   s.uniforms.uVatTime = vatTime;
   s.uniforms.uBowAt = bowAt;
+  if (m.act) s.uniforms.uAct = m.act.at;
   const from = m.from;
   if (from) {
     s.uniforms.uFromPos = { value: from.pos };
@@ -189,7 +246,7 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
     .replace(
       '#include <common>',
       `#include <common>
-      uniform sampler2D uVatPos; uniform sampler2D uVatNor; uniform float uVatTime; uniform vec3 uBowAt;
+      uniform sampler2D uVatPos; uniform sampler2D uVatNor; uniform float uVatTime; uniform vec3 uBowAt; uniform vec2 uAct;
       attribute float aVid; attribute vec3 aAnim; // first row, frames, phase (s)
       ${from ? 'uniform sampler2D uFromPos; uniform sampler2D uFromNor; attribute vec4 aFrom; // the same of what he did before, and how far he turns (radians)' : ''}
       // whole-number maths: a float mod() can come out as the divisor itself on some phones, which
@@ -220,6 +277,18 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
       }
       vec3 vatP = mix(vatAt(uVatPos, vat0), vatAt(uVatPos, vat1), vatK);
       ${normals ? 'vec3 vatNo = mix(vatAt(uVatNor, vat0), vatAt(uVatNor, vat1), vatK);' : ''}
+      ${
+        m.act
+          ? `// playing, over the resting pose, each a moment after his neighbour
+      float acF = max(0.0, uAct.x + fract(aAnim.z) * ${m.act.at === pluckAt ? '0.22' : '0.0'}) * ${VAT_FPS}.0;
+      int acI = int(floor(acF)) % ${m.act.frames};
+      int ac0 = ${m.act.row} + acI;
+      int ac1 = ${m.act.row} + (acI + 1) % ${m.act.frames};
+      float acW = smoothstep(0.0, 1.0, uAct.y);
+      vatP = mix(vatP, mix(vatAt(uVatPos, ac0), vatAt(uVatPos, ac1), fract(acF)), acW);
+      ${normals ? 'vatNo = mix(vatNo, mix(vatAt(uVatNor, ac0), vatAt(uVatNor, ac1), fract(acF)), acW);' : ''}`
+          : ''
+      }
       ${
         from
           ? `// out of (and back into) what he was doing, turning toward the Heichal as he starts
@@ -351,9 +420,13 @@ export const POSE_TUNING: Record<Pose, Record<string, [number, number, number]>>
   sleep: { LeftUpLeg: [-0.2, 0, 0], RightUpLeg: [-0.2, 0, 0], LeftLeg: [0.35, 0, 0], RightLeg: [0.35, 0, 0] },
   // one hand held out (the payis finger)
   hand: { RightArm: [1.3, 0, 0], RightForeArm: [0.5, 0, 0] },
-  // a Levi playing: both forearms up in front of the chest, holding the instrument (src/world/instruments.ts)
+  // a Levi playing is a motion (playing.ts); these only for a model without the bones for it
   play: { LeftArm: [0.55, 0, 0], LeftForeArm: [1.35, 0, 0], RightArm: [0.45, 0, 0], RightForeArm: [1.45, 0, 0] },
+  kinor: {},
+  nevel: {},
+  tziltzal: {},
 };
+for (const k of INSTRUMENTS) POSE_TUNING[k] = POSE_TUNING.play;
 
 /** Where the hands are in a standing pose, in the baked figure's own space (it faces +X). */
 const handsAt = new Map<string, { left: Vector3; right: Vector3 }>();
@@ -435,6 +508,10 @@ function bake(pose: Pose, look: Look): BufferGeometry | null {
   if (!r) return null;
   const moving = MOTIONS[pose] && bakeMotion(pose, look);
   if (moving) return moving;
+  if (INSTRUMENTS.includes(pose as Instrument)) {
+    const playing = bakePlaying(pose as Instrument, look);
+    if (playing) return playing;
+  }
   if (pose === 'bow') {
     const down = bakeProstration(look);
     if (down) return down;
@@ -575,6 +652,35 @@ function bakeProstration(look: Look): BufferGeometry | null {
   return vatGeometry(r, look, 'bow', frames, [{ row: 0, frames: n, talk: false }], null, 0, true);
 }
 
+/** A Levi with his instrument (playing.ts): resting with it, and playing it, over the idle motion's breath. */
+function bakePlaying(kind: Instrument, look: Look): BufferGeometry | null {
+  const r = rig(look);
+  if (!r || !PLAYING_BONES.every((b) => r.bones[b])) return null;
+  const idle = peopleClip('Idle_Loop', r.name);
+  const strings = kind !== 'tziltzal';
+  // a stroke of the cymbals has a moment that must not fall between two frames
+  const n = Math.round((strings ? PLUCK_SECONDS * 2 : STRIKE_SECONDS) * VAT_FPS);
+  const frames: { pos: Float32Array; nor: Float32Array }[] = [];
+  for (const playing of [false, true]) {
+    for (let f = 0; f < n; f++) {
+      standPose(r);
+      if (idle && r.mixer) {
+        r.mixer.clipAction(idle).reset().play();
+        r.mixer.setTime((f / n) * idle.duration);
+      }
+      playingPose(r.root, r.bones, kind, playing ? f / VAT_FPS : null);
+      frames.push(skin(r));
+    }
+  }
+  standPose(r);
+  let minY = Infinity;
+  const p0 = frames[0].pos;
+  for (let i = 1; i < p0.length; i += 3) minY = Math.min(minY, p0[i]);
+  const g = vatGeometry(r, look, kind, frames, [{ row: 0, frames: n, talk: false }], null, minY);
+  motionOf.get(g)!.act = { row: n, frames: n, at: strings ? pluckAt : strikeAt };
+  return g;
+}
+
 const baked = new Map<string, BufferGeometry | null>();
 function posed(pose: Pose, look: Look): BufferGeometry | null {
   const k = `${look}:${pose}`;
@@ -649,6 +755,8 @@ export interface Place {
   scale?: number;
   /** Which of the generated people (else one of the dress's, at random). */
   look?: Look;
+  /** The instrument he has in the 'play' pose. */
+  plays?: Instrument;
 }
 
 /** A deterministic random for repeatable crowds. */
@@ -676,6 +784,10 @@ export class Crowd {
   /** Everyone in one pose, shown instead by setPose. */
   private shared = new Map<Pose, InstancedMesh[]>();
   private places: Place[];
+  /** How big each of them is. */
+  readonly scales: number[];
+  /** Which of the generated people each of them is. */
+  readonly looks: Look[];
 
   constructor(name: string, places: Place[], extraPoses: Pose[] = [], seed = 7) {
     this.group.name = `people:${name}`;
@@ -690,6 +802,8 @@ export class Crowd {
         scale: (p.scale ?? 1) * (0.95 + rnd() * 0.09),
       };
     });
+    this.scales = looks.map((l) => l.scale);
+    this.looks = looks.map((l) => l.look);
     const mats = new Map<string, MeshStandardMaterial>();
     const matFor = (look: Look, d: Dress, mo: Motion | null) => {
       const k = `${look}:${d}:${mo?.id ?? 0}`;
@@ -769,12 +883,12 @@ export class Crowd {
       const list: InstancedMesh[] = [];
       const kinds = new Map<string, number[]>();
       places.forEach((p, i) => {
-        const k = `${looks[i].look}:${p.dress}`;
+        const k = `${looks[i].look}:${p.dress}:${pose === 'play' ? (p.plays ?? pose) : pose}`;
         kinds.set(k, [...(kinds.get(k) ?? []), i]);
       });
       for (const [k, idx] of kinds) {
-        const [look, dress] = k.split(':') as [Look, Dress];
-        const m = build(idx, pose, look, dress, `${k}:${pose}:all`);
+        const [look, dress, own] = k.split(':') as [Look, Dress, Pose];
+        const m = build(idx, own, look, dress, `${k}:all`);
         if (m) {
           m.visible = false;
           list.push(m);
@@ -855,13 +969,18 @@ export function setPeopleGaze(f: () => Vector3): void {
 /** The arms of one who leans on an animal; the palms are then brought onto its head (Person.pressHands). */
 const PRESSING: [string, number, number?, number?][] = [['RightArm', 1.7, 0, 0.4], ['LeftArm', 1.7, 0, -0.4], ['RightForeArm', 0.15], ['LeftForeArm', 0.15]];
 
+/** The spine from the waist up; how far (radians) one stoops with the back alone, and how much of a deeper bend is at the hips. */
+const SPINE = ['Spine02', 'Spine01', 'Spine'];
+const STOOP = 0.2;
+const AT_HIPS = 0.8;
+
 /** Semichah on the parts of the Tamid: bent forward, both hands pressed down on them (Tamid 7:3). */
 const SEMICHAH: [string, number, number?, number?][] = [['Spine', 0.45], ['Spine01', 0.35], ['Spine02', 0.25], ['RightArm', 1.5, 0, 0.56], ['LeftArm', 1.5, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.6], ['LeftHand', -0.6]];
 
 /** Semichah on an animal's head (Rambam, Ma'aseh HaKorbanot 3:13), tuned for where scenario/semichah.ts stands him: over a lamb's back, */
-export const SEMICHAH_LAMB: [string, number, number?, number?][] = [['Spine', 0.2], ['Spine01', 0.35], ['Spine02', 1.2], ...PRESSING];
+export const SEMICHAH_LAMB: [string, number, number?, number?][] = [['Spine', 0.45], ['Spine01', 0.45], ['Spine02', 0.45], ...PRESSING];
 /** beside a goat, */
-export const SEMICHAH_SEIR: [string, number, number?, number?][] = [['Spine', 0.2], ['Spine01', 0.25], ['Spine02', 0.6], ...PRESSING];
+export const SEMICHAH_SEIR: [string, number, number?, number?][] = [['Spine', 0.35], ['Spine01', 0.35], ['Spine02', 0.35], ...PRESSING];
 /** and at the par's head, which is as high as his shoulders. */
 export const SEMICHAH_PAR: [string, number, number?, number?][] = [['Spine', 0.1], ['Spine01', 0.1], ['Spine02', 0.12], ['RightArm', 1.95, 0, 0.56], ['LeftArm', 1.8, 0, -0.56], ['RightForeArm', 0.15], ['LeftForeArm', 0.15], ['RightHand', -0.3], ['LeftHand', -0.3]];
 
@@ -908,6 +1027,13 @@ export interface Cradle {
   rub?: { top: number; bottom: number; height: number };
 }
 
+/** One hand laid on another person: which of mine (1 right, -1 left), on which side of him, and where. */
+export interface HandOn {
+  mine: 1 | -1;
+  his: 1 | -1;
+  at: 'wrist' | 'shoulder';
+}
+
 /** A rigged person who can walk to a place, turn, and lift a hand. */
 export class Person {
   readonly root = new Group();
@@ -944,8 +1070,17 @@ export class Person {
   private modelName: ModelName = 'kohen';
   private mixer: AnimationMixer | null = null;
   private idle: AnimationAction | null = null;
-  private walking: AnimationAction | null = null;
+  /** His own walk, with short and with long steps, mixed by how fast he goes; made when he first walks. */
+  private walking: { short: AnimationAction; long: AnimationAction } | null = null;
   private walkW = 0;
+  private walkTime = 0;
+  private step = 1;
+  /** How he walks: no two people in step with each other. */
+  gait: Gait;
+  /** How fast he goes now (he sets off and stops little by little), and the way he turns to as he goes. */
+  private pace = 0;
+  private heading: number | null = null;
+  private walked = 0;
   /** How far he turns his head to look at you (0..1), and the head's forward axis in its own space. */
   private gaze = 0;
   /** Does he turn his head to look at you when you stand near him? */
@@ -959,6 +1094,7 @@ export class Person {
   constructor(dress: Dress = 'kohen', seed = 1, lod = false, look?: Look) {
     this.root.name = `person:${dress}`;
     this.root.add(this.frame);
+    this.gait = gaitOf(seed);
     const rnd = seeded(seed * 7919 + 13);
     const choice = looksFor(dress);
     const okLook = look && [...choice, ...looksFor('woman')].includes(look);
@@ -1005,7 +1141,6 @@ export class Person {
   private wear(name: ModelName): void {
     const was = this.frame.children.find((o) => this.bodies.get(this.modelName) === o);
     const idleNow = this.idle ? { clip: this.idle.getClip().name, time: this.idle.time } : null;
-    const walkTime = this.walking?.time ?? 0;
     let m = this.bodies.get(name);
     if (!m) {
       m = model(name) ?? undefined;
@@ -1013,6 +1148,7 @@ export class Person {
       if (!m || !base) return;
       const own = m.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
       const mat = dressMaterial(own?.material ? sharpen(own.material as MeshStandardMaterial, this.look) : base, this.dress, false, this.cloth, this.sash);
+      if (name === 'kohen-mid' && this.dress === 'kohen') linenWaist(mat);
       m.traverse((o) => {
         const mesh = o as SkinnedMesh;
         if (!mesh.isMesh) return;
@@ -1060,20 +1196,17 @@ export class Person {
     }
     // the people's motions: standing quietly (some with folded arms) and a calm walk
     const idle = peopleClip(idleNow?.clip ?? this.idleName, name) ?? peopleClip(this.idleName, name);
-    const walk = peopleClip('Walk_Formal_Loop', name);
-    if (idle && walk) {
+    this.walking = null;
+    if (idle && peopleClip('Walk_Formal_Loop', name)) {
       this.mixer = new AnimationMixer(m);
       this.idle = this.mixer.clipAction(idle);
       this.idle.time = idleNow ? idleNow.time : this.idleStart * idle.duration;
       this.idle.play();
-      this.walking = this.mixer.clipAction(walk);
-      this.walking.weight = this.walkW;
-      this.walking.time = walkTime;
-      this.walking.play();
-      this.idle.weight = 1 - this.walkW;
+      if (this.walkW > 0.01) this.makeWalk();
+      this.idle.weight = this.walking ? 1 - this.walkW : 1;
       return;
     }
-    this.mixer = this.idle = this.walking = null;
+    this.mixer = this.idle = null;
     this.walk = walkCycle(name, m, 2.9, { alwaysOn: true, restWhenStill: true });
     this.walk?.set(0);
     // standing still, the legs go back together (the clip's first frame is mid-stride)
@@ -1081,6 +1214,41 @@ export class Person {
       const b = this.bones[n];
       if (b) this.legs.push([b, b.quaternion.clone()]);
     }
+  }
+
+  /** His own walk for the body he wears now. */
+  private makeWalk(): void {
+    const make = (step: number): AnimationAction | null => {
+      const clip = gaitClip(this.gait, step, this.modelName, this.bones);
+      const a = clip && this.mixer!.clipAction(clip);
+      a?.play();
+      return a;
+    };
+    const short = make(SHORT);
+    const long = make(LONG);
+    this.walking = short && long ? { short, long } : null;
+  }
+
+  /** The walk this frame, at `speed` amot a second: as many steps as the ground he covers needs, so the feet don't slide. */
+  private stride(speed: number, dt: number): void {
+    if (this.moving && !this.walking) this.makeWalk();
+    const w = this.walking;
+    if (!w) return;
+    // each sets off on his own foot
+    if (this.moving && this.walkW < 0.02) this.walkTime = this.gait.phase;
+    this.walkW += ((this.moving ? 1 : 0) - this.walkW) * Math.min(1, dt * 6);
+    if (!this.moving && this.walkW < 0.005) this.walkW = 0;
+    const pace = speed / (GROUND_SPEED * MODELS[this.modelName].height * this.size);
+    if (this.moving) this.step += (stepFor(pace) * this.gait.stride - this.step) * Math.min(1, dt * 5);
+    const cycles = this.moving ? Math.max(0.35, pace / this.step) : 0.5 * this.walkW;
+    this.walkTime = (this.walkTime + (cycles * dt) / w.short.getClip().duration) % 1;
+    const long = Math.max(0, Math.min(1, (this.step - SHORT) / (LONG - SHORT)));
+    for (const [a, part] of [[w.short, 1 - long], [w.long, long]] as const) {
+      a.time = this.walkTime * a.getClip().duration;
+      a.timeScale = 0;
+      a.weight = this.walkW * part;
+    }
+    this.idle!.weight = 1 - this.walkW;
   }
 
   /** Light people far off, full ones near: swap when you cross about a dozen amot. */
@@ -1186,6 +1354,7 @@ export class Person {
   }
 
   place(x: number, y: number, z: number, yawDeg: number): this {
+    this.pace = 0;
     this.root.position.set(x, y, z);
     this.face(yawDeg);
     this.target = this.glideTo = null;
@@ -1197,6 +1366,7 @@ export class Person {
   /** Turn to face a direction (degrees, 0 = east, 90 = north). */
   face(yawDeg: number): void {
     this.yaw = (yawDeg * Math.PI) / 180;
+    this.heading = null;
     this.root.rotation.y = this.yaw;
   }
 
@@ -1268,6 +1438,7 @@ export class Person {
    */
   prostrate(down = true, yawDeg = 180, rate = 1): Promise<void> {
     if (!posed('bow', this.look) || !bowTracks.has(this.look)) return Promise.resolve();
+    this.heading = null;
     const was = this.prone;
     was?.done?.();
     if (!down && !was) return Promise.resolve();
@@ -1308,6 +1479,75 @@ export class Person {
   /** He is bowing down, lying on his face or getting up. */
   get isProne(): boolean {
     return !!this.prone;
+  }
+
+  /** Whom he holds and with which hands, and how far each hand has come to its place (0..1). */
+  private holding: { of: Person; on: boolean; hands: (HandOn & { w: number })[] } | null = null;
+  /** Hold another person (the three who hold the Kohen Gadol, Tamid 7:1), as long as he is within reach; null lets go. */
+  holdOn(of: Person | null, hands: HandOn[] = []): void {
+    if (of) this.holding = { of, on: true, hands: hands.map((h) => ({ ...h, w: 0 })) };
+    else if (this.holding) this.holding.on = false;
+  }
+
+  /** His hands on the one he holds, wherever that one's arms and shoulders are in this frame. */
+  private keepHold(dt: number): void {
+    const hold = this.holding!;
+    const { of } = hold;
+    of.root.updateMatrixWorld(true);
+    this.root.updateMatrixWorld(true);
+    let any = hold.on;
+    for (const h of hold.hands) {
+      const his = h.his === 1 ? 'Right' : 'Left';
+      const mine = h.mine === 1 ? 'Right' : 'Left';
+      const [hisArm, hisFore, hisHand, neck] = [of.bones[`${his}Arm`], of.bones[`${his}ForeArm`], of.bones[`${his}Hand`], of.bones.neck];
+      const [arm, fore, hand] = [this.bones[`${mine}Arm`], this.bones[`${mine}ForeArm`], this.bones[`${mine}Hand`]];
+      if (!hisArm || !hisFore || !hisHand || !neck || !arm || !fore || !hand) continue;
+      const yaw = of.root.rotation.y;
+      const out = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(h.his); // from his middle to that side
+      const ahead = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const at = new Vector3();
+      const fingers = new Vector3();
+      const palm = new Vector3();
+      if (h.at === 'wrist') {
+        // round his sleeve from outside, just above the hand
+        hisFore.getWorldPosition(_a);
+        hisHand.getWorldPosition(at);
+        fingers.subVectors(at, _a).normalize();
+        at.lerp(_a, 0.12).addScaledVector(out, 0.1);
+        palm.copy(out).negate();
+      } else {
+        // from behind, on the top of his shoulder, at the stone
+        neck.getWorldPosition(_a);
+        hisArm.getWorldPosition(at);
+        _a.y = at.y;
+        at.lerp(_a, 0.35).addScaledVector(ahead, -0.1);
+        at.y += 0.17;
+        fingers.copy(ahead).setY(-0.15).normalize();
+        palm.set(0, -1, 0).addScaledVector(ahead, 0.25);
+      }
+      arm.getWorldPosition(_a);
+      fore.getWorldPosition(_b);
+      hand.getWorldPosition(_c);
+      const arms = _a.distanceTo(_b) + _b.distanceTo(_c) + 0.15;
+      const near = hold.on && !of.prone && _a.distanceTo(at) < arms * 1.12;
+      h.w = Math.max(0, Math.min(1, h.w + (near ? dt : -dt) * 2.5));
+      if (h.w === 0) continue;
+      any = true;
+      const w = ease(h.w);
+      // from how his arm hangs of itself, to there and back
+      const along = _c.clone().sub(_b).normalize();
+      const now = this.fingers?.holds(new Vector3(), 'palm', h.mine) ?? along.clone().multiplyScalar(0.15).add(_c);
+      const mineYaw = this.root.rotation.y;
+      const inward = new Vector3(Math.sin(mineYaw), 0, Math.cos(mineYaw)).multiplyScalar(-h.mine);
+      at.lerpVectors(now, at, w);
+      fingers.lerpVectors(along, fingers, w).normalize();
+      palm.lerpVectors(inward, palm, w);
+      palm.addScaledVector(fingers, -palm.dot(fingers)).normalize();
+      for (const b of [arm, fore]) this.changeBone(b, () => undefined); // (the next frame starts from the clip's own pose)
+      this.root.updateMatrixWorld(true);
+      this.reach(h.mine, at, fingers, palm);
+    }
+    if (!any) this.holding = null;
   }
 
   /** One frame of the prostration, on top of the standing pose. */
@@ -1431,10 +1671,23 @@ export class Person {
         this.resolve = null;
         r?.();
       } else {
-        const step = Math.min(d, this.speed * dt);
         _v.multiplyScalar(1 / d);
+        this.heading = Math.atan2(-_v.z, _v.x);
+        // he sets off and stops little by little, waits for his body to turn round, and
+        // doesn't keep to one speed like a machine: a little quicker, a little slower
+        const facing = Math.max(0.1, Math.cos(this.heading - this.root.rotation.y));
+        this.walked += dt;
+        const own = 1 + 0.04 * Math.sin(this.walked * (0.9 + this.gait.ease * 0.6) + this.gait.phase * Math.PI * 2);
+        let want = this.speed * own * facing * Math.min(1, 0.45 + d);
+        // holding someone, he keeps level with him: as far from his own place as the other is from his
+        const led = this.holding?.on ? this.holding.of : null;
+        if (led?.target) {
+          const behind = d - Math.hypot(led.target.x - led.root.position.x, led.target.z - led.root.position.z);
+          want *= 1 + Math.max(-0.5, Math.min(0.5, behind * 2));
+        }
+        this.pace += (want - this.pace) * Math.min(1, dt * this.gait.quick);
+        const step = Math.min(d, Math.max(0.3, this.pace) * dt);
         p.addScaledVector(_v, step);
-        this.root.rotation.y = Math.atan2(-_v.z, _v.x);
         speed = step / Math.max(dt, 1e-3);
       }
       if (this.ground) {
@@ -1442,14 +1695,17 @@ export class Person {
         if (!Number.isNaN(g)) p.y = g;
       }
     }
+    if (this.heading !== null && !this.prone) {
+      const turn = this.heading - this.root.rotation.y;
+      const left = Math.atan2(Math.sin(turn), Math.cos(turn));
+      this.root.rotation.y += left * Math.min(1, dt * 8);
+      if (!this.target && Math.abs(left) < 0.01) this.heading = null;
+    }
     this.moving = speed > 0.05;
+    if (!this.moving) this.pace *= Math.max(0, 1 - dt * 6);
     this.walk?.set(speed);
-    if (this.mixer && this.walking && this.idle) {
-      // cross over from standing to walking; the walk clip covers ~3 amot a cycle
-      this.walkW += ((this.moving ? 1 : 0) - this.walkW) * Math.min(1, dt * 6);
-      this.walking.weight = this.walkW;
-      this.idle.weight = 1 - this.walkW;
-      this.walking.timeScale = this.moving ? Math.max(0.5, speed / 2.3) : 1;
+    if (this.mixer && this.idle) {
+      this.stride(speed, dt);
       this.mixer.update(dt);
     }
   }
@@ -1539,9 +1795,57 @@ export class Person {
     b.updateMatrixWorld(true);
   }
 
+  /**
+   * A man bends at the hips, his back nearly straight; a rig bent only along its spine gets a
+   * hump. So of a forward bend past a slight stoop most is given to the hips, and the rest is
+   * spread evenly along the spine. The upper body leans as far as it was asked to. The legs stay
+   * under him: the feet where they are, the hips a little back, so that he keeps his balance.
+   */
+  private fromHips(turns: [string, number, number?, number?][], up: number): [string, number, number?, number?][] {
+    const bend = turns.reduce((s, [n, x]) => s + (SPINE.includes(n) ? x : 0), 0);
+    const hip = Math.max(0, bend - STOOP) * AT_HIPS;
+    const { Hips: hips, LeftUpLeg: lt, RightUpLeg: rt, LeftFoot: lf, RightFoot: rf } = this.bones;
+    if (!hips?.parent || !lt || !rt || !lf || !rf) return turns;
+    // as the clip has them, without last frame's bend
+    for (const b of [hips, lt, rt, lf, rf]) this.undo(b);
+    const a = hip * up;
+    if (a < 0.001) return turns;
+    this.root.updateMatrixWorld(true);
+    const legs = [lt, rt, lf, rf].map((b) => ({ b, q: b.getWorldQuaternion(new Quaternion()) }));
+    const mid = (p: Bone, q: Bone, out: Vector3) => p.getWorldPosition(out).add(q.getWorldPosition(_hm)).multiplyScalar(0.5);
+    const top = mid(lt, rt, new Vector3());
+    const leg = top.clone().sub(mid(lf, rf, new Vector3()));
+    // about his left-to-right line: forward for the hips, a little back for the legs, on the feet
+    const across = new Vector3(0, 0, -1).applyAxisAngle(_n.set(0, 1, 0), this.root.rotation.y);
+    const back = new Quaternion().setFromAxisAngle(across, -Math.sin(a) * 0.15);
+    const keep = (b: Bone, q: Quaternion) => {
+      const pre = b.quaternion.clone();
+      b.quaternion.copy(b.parent!.getWorldQuaternion(_pq).invert().multiply(q));
+      b.updateMatrixWorld(true);
+      this.armBase.set(b, { pre, post: b.quaternion.clone() });
+    };
+    keep(hips, new Quaternion().setFromAxisAngle(across, a).multiply(hips.getWorldQuaternion(new Quaternion())));
+    const pre = hips.position.clone();
+    top.add(leg.clone().applyQuaternion(back).sub(leg)).sub(mid(lt, rt, new Vector3())); // how far the hips have to move
+    hips.position.copy(hips.parent.worldToLocal(hips.getWorldPosition(new Vector3()).add(top)));
+    this.hipsAt = { pre, post: hips.position.clone() };
+    hips.updateMatrixWorld(true);
+    legs.forEach(({ b, q }, i) => keep(b, i < 2 ? back.clone().multiply(q) : q));
+    const each = (bend - hip) / SPINE.length;
+    return [
+      ...SPINE.map((n): [string, number, number?, number?] => {
+        const t = turns.find((o) => o[0] === n);
+        return [n, each, t?.[2], t?.[3]];
+      }),
+      ...turns.filter(([n]) => !SPINE.includes(n)),
+    ];
+  }
+  /** The hips' own place by the clip, and where the bend put them. */
+  private hipsAt: { pre: Vector3; post: Vector3 } | null = null;
+
   /** Turn bones on top of the clip's pose, by `up` (0..1) of each turn. */
-  private addTurns(turns: [string, number, number?, number?][], up: number): void {
-    for (const [n, x, y = 0, z = 0] of turns) this.changeBone(this.bones[n], (q) => q.multiply(_bq.setFromEuler(new Euler(x * up, y * up, z * up))));
+  private addTurns(asked: [string, number, number?, number?][], up: number): void {
+    for (const [n, x, y = 0, z = 0] of this.fromHips(asked, up)) this.changeBone(this.bones[n], (q) => q.multiply(_bq.setFromEuler(new Euler(x * up, y * up, z * up))));
   }
 
   /** Turn a bone from the clip's pose of this frame. */
@@ -1550,16 +1854,25 @@ export class Person {
     // The clip doesn't always write the arm again each frame (a paused, unchanged pose), so
     // undo last frame's turn when the bone still holds it; otherwise turns pile up and the
     // arm spins round. Then turn from the clip's own pose.
-    const k = this.armBase.get(b);
-    if (k && b.quaternion.equals(k.post)) b.quaternion.copy(k.pre);
+    this.undo(b);
     const pre = b.quaternion.clone();
     change(b.quaternion);
     this.armBase.set(b, { pre, post: b.quaternion.clone() });
   }
 
+  /** A bone back as the clip left it, if it still holds last frame's turn. */
+  private undo(b: Bone): void {
+    const k = this.armBase.get(b);
+    if (k && b.quaternion.equals(k.post)) b.quaternion.copy(k.pre);
+    this.armBase.delete(b);
+  }
+
   /** After the walk clip has run this frame: the raised arm goes on top of it. */
   afterAnimation(dt: number): void {
     this.moveMouth(dt);
+    const hips = this.bones.Hips;
+    if (this.hipsAt && hips?.position.equals(this.hipsAt.post)) hips.position.copy(this.hipsAt.pre);
+    this.hipsAt = null;
     if (!this.moving && !this.mixer) for (const [b, q] of this.legs) b.quaternion.copy(q);
     if (this.prone) {
       // whatever he was doing waits; what he held he sets down on the ground beside him
@@ -1601,6 +1914,7 @@ export class Person {
     this.closeHands();
     this.fingers?.update();
     this.lookAtEyes(dt);
+    if (this.holding) this.keepHold(dt);
     if (this.crown && a) {
       if (a.t || a.up > 0.02) this.pressHands(a.up);
       else this.crown = null;

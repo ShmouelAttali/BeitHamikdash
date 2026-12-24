@@ -7,7 +7,7 @@ import { cinema, type Shot } from '../engine/cinema';
 import type { Label } from '../engine/interact';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
 import { bowDown, festivalCrowd } from '../world/crowds';
-import { lambModel } from '../world/animals';
+import { lambModel, ramModel } from '../world/animals';
 import { hasModel, model, walkCycle } from '../world/models';
 import { addPerson, Person, type Dress, type Look } from '../world/people';
 import { MIZBEACH as M } from '../world/measurements';
@@ -76,8 +76,8 @@ export class Beast {
   private target: { x: number; z: number; done: () => void } | null = null;
   speed = 2.2;
 
-  constructor(kind: 'par' | 'seir' | 'lamb', private ground: (x: number, z: number) => number) {
-    const m = kind === 'lamb' ? lambModel() : (model(kind) ?? built(kind));
+  constructor(kind: 'par' | 'seir' | 'lamb' | 'ayil', private ground: (x: number, z: number) => number) {
+    const m = kind === 'lamb' ? lambModel() : kind === 'ayil' ? ramModel() : (model(kind) ?? built(kind));
     this.root.add(m);
     this.root.name = `beast:${kind}`;
     if (m.userData.built !== true && hasModel(kind)) this.walk = walkCycle(kind, m, kind === 'par' ? 2.4 : kind === 'lamb' ? 1.2 : 1.5, { restWhenStill: true });
