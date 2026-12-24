@@ -6,35 +6,62 @@ import type { Stage } from './stage';
 
 /**
  * The eyes getting used to the light. Coming in from the sunlit Azara the Heichal is dim, and
- * within a few seconds the gold, the vessels and the Parochet come out of the dark; going back
- * out, the daylight dazzles for a moment.
+ * within a few seconds the gold, the vessels and the Parochet come out of the dark. Going back out
+ * through the Ulam, the daylight dazzles: the floor and the sky are nearly white, and settle over
+ * the first few seconds in the Azara.
  *
- * Only the exposure of the picture changes, never the lights. The first moment inside is as dim as the
- * light in there really is (exposure as in the courts), so getting used to it only ever makes
- * things clearer. At night it is as dark outside as in, and nothing changes.
+ * Only the exposure of the picture changes, never the lights. The first moment inside is about as
+ * dim as the light in there really is (exposure as in the courts), so getting used to it only ever
+ * makes things clearer. At night it is as dark outside as in, and nothing changes.
  * ASSUMPTION: how much brighter, and how long it takes (real eyes need many minutes).
  */
 const BRIGHTER: Partial<Record<AreaId, number>> = { ulam: 1.2, heichal: 1.9, kodeshHaKodashim: 1.9, cell: 1.9 };
-/** Seconds to get about two thirds of the way: to the dark, and a little quicker to the light. */
+/** Seconds to get about two thirds of the way, to the dark and to the light. */
 const TO_DARK = 1.8;
-const TO_LIGHT = 1.4;
+const TO_LIGHT = 2;
+/**
+ * On the way out the eyes stay used to the dark while still under the Ulam's roof, so the dazzle lasts
+ * until the open Azara: for this many seconds (about the walk through it), nearly unchanged. Someone who
+ * stops in the Ulam gets used to it after that.
+ */
+const HOLD = 6;
+const HELD = 25;
+/** Seconds for the dazzle to come up at the door, so it isn't a flash. */
+const DAZZLE = 0.5;
 /** A move longer than this (amot) in one frame is a jump or a cut to another shot: used to the light at once. */
 const JUMP = 6;
 
+/** `a` on its way to `b`: equal steps of brightness look equal when they multiply, so by the ratio. */
+const toward = (a: number, b: number, dt: number, seconds: number) => a * (b / a) ** (1 - Math.exp(-dt / seconds));
+
 export class Eyes {
   private readonly last = new Vector3(Infinity, 0, 0);
+  /** The brightness the eyes are used to, as in BRIGHTER. */
+  private used = 1;
+  /** How much brighter still it looks to eyes used to a darker place than this one. */
+  private dazzle = 1;
+  /** Seconds since coming into a lighter place. */
+  private since = 0;
 
   constructor(private stage: Stage, private layout: Layout) {}
 
   /** @param eye where the picture is seen from, in the world */
   update(dt: number, eye: Vector3): void {
-    const s = this.stage;
-    const want = MathUtils.lerp(1, this.brighterAt(eye), s.daytime);
-    const now = s.adaptation;
+    const want = this.brighterAt(eye);
     const jumped = eye.distanceToSquared(this.last) > JUMP * JUMP;
     this.last.copy(eye);
-    // equal steps of brightness look equal when they multiply, so this goes by the ratio
-    s.adaptation = jumped ? want : now * (want / now) ** (1 - Math.exp(-dt / (want > now ? TO_DARK : TO_LIGHT)));
+    if (jumped) {
+      this.used = want;
+      this.dazzle = 1;
+      this.since = 0;
+    } else {
+      const lighter = want < this.used;
+      this.since = lighter ? this.since + dt : 0;
+      const held = want > 1 && this.since < HOLD;
+      this.used = toward(this.used, want, dt, !lighter ? TO_DARK : held ? HELD : TO_LIGHT);
+      this.dazzle = toward(this.dazzle, Math.max(1, this.used / want), dt, DAZZLE);
+    }
+    this.stage.adaptation = MathUtils.lerp(1, this.used * this.dazzle, this.stage.daytime);
   }
 
   private brighterAt(p: Vector3): number {
