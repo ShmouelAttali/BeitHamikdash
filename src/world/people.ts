@@ -1021,6 +1021,8 @@ export interface Grip {
 export interface Cradle {
   /** Where its origin is before him, from the ground between his feet (for a man of the usual size). */
   at: [number, number, number];
+  /** Before him from the first frame (else it follows his hands for a moment and settles there). */
+  atOnce?: boolean;
   /** How far it leans toward him, in radians. */
   tilt?: number;
   /** A trumpet: how far its origin is from `at` to his lips (0..1). At them it goes with his head, wherever that moves. */
@@ -1744,7 +1746,7 @@ export class Person {
   private cradle(thing: Object3D, c: Cradle, dt: number): void {
     const w = this.labour;
     const stooping = !!w && !c.rub;
-    this.cradled += ((stooping ? 0 : 1) - this.cradled) * (c.rub ? 1 : Math.min(1, dt * 5));
+    this.cradled += ((stooping ? 0 : 1) - this.cradled) * (c.rub || c.atOnce ? 1 : Math.min(1, dt * 5));
     this.root.updateMatrixWorld(true);
     this.root.localToWorld(_t.set(...c.at).multiplyScalar(this.size));
     if (this.cradled < 0.999) _t.lerp(this.handsMid(_n), 1 - this.cradled);

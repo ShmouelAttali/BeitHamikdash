@@ -9,7 +9,7 @@ import { throwOnFire } from './throw';
 import { korbanotDay, type OwnerHook } from './korbanot-day';
 import { doveModel } from '../world/dove';
 import { BirdInHands, WallBlood, type View } from './melikah';
-import { bundleModel, chazehShokModel, cropModel, cupModel, eimurimModel, jugModel, mizrakModel, tableMeatModel } from './models';
+import { bundleModel, cookedShoulderModel, cropModel, cupModel, eimurimModel, jugModel, mizrakModel, tableMeatModel, tenufahModel, todahFourModel } from './models';
 import type { Shechita } from './shechita';
 import { modelBox } from '../world/models';
 import type { KohenGadolDay } from './kohen-gadol-day';
@@ -467,6 +467,37 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   eimurimTable.position.copy(k.tableParts.position);
   eimurimTable.visible = false;
   k.tableParts.parent?.add(eimurimTable);
+  /** What is waved is taken from the marble table, where the animal was cut up. */
+  const takeForWave = async (c: Ctx) => {
+    eimurimTable.visible = true;
+    await c.press(eimurimTable, L('לקחת חזה, שוק ואימורים', 'Take the chest, the thigh and the eimurim'), L('קחו משולחן השיש שבבית המטבחיים את החזה והשוק עם האימורים', 'Take the chest and the thigh, with the eimurim, from the marble table in the slaughter area'), { where: P.partsTable, range: 7, hit: [3, 3, 2] });
+    eimurimTable.visible = false;
+    c.chime(0.2, 'take');
+  };
+  /** The tenufah of shelamim, east of the Mizbeach, with the owner (Rambam, Ma'aseh HaKorbanot 9:6–8); `onTop`: a todah's loaves; `inHand`: what you carry until then. */
+  const wave = async (c: Ctx, onTop?: Object3D, inHand?: Object3D) => {
+    const load = tenufahModel(onTop);
+    const hold = { position: new Vector3(0, -0.55, -0.95) };
+    c.carry(inHand ?? load, hold);
+    const o = owner;
+    const at = S(cx + k.hs + 6.5, P.neStand.z, 180, y0);
+    const where = S(at.x - 2.6, at.z, 0, y0);
+    let here = !o;
+    void o?.comeToWave(at).then(() => (here = true));
+    if (inHand) {
+      // the nazir has a long way back from his chamber
+      c.say(L('חזרו לעזרה. הנזיר בא איתכם, ושם מניפים הכול יחד', 'Go back into the Azara. The nazir comes with you, and there everything is waved together'), 'note');
+      await takeForWave(c);
+      c.carry(load, hold);
+      c.sub({ hint: L('לכו אל ממזרח למזבח. הנזיר בדרך לשם', 'Go east of the Mizbeach. The nazir is on his way there'), where });
+      await c.until(() => here);
+    }
+    await c.press(c.spot(at.x, y0, at.z, [2, 4, 2]), L('תנופה', 'Wave them'), L('מניפים את החזה והשוק עם האימורים: מוליך ומביא, מעלה ומוריד. לחצו E', 'Wave the chest and thigh with the eimurim: forward and back, up and down. Press E'), { where, range: 6, enabled: () => here });
+    c.carry(load, hold);
+    if (o) await o.wave(c, load);
+    else c.chime(0.2, 'whoosh');
+    c.drop();
+  };
   const takeEimurim = { what: L('לקחת את האימורים', 'Pick up the eimurim'), at: P.partsTable, table: eimurimTable };
   // and the meat of a korban that is eaten, on the next table; it stays there when the eimurim go up
   const meatTable = tableMeatModel(true);
@@ -857,19 +888,14 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await slaughter(c, east, L('את השלמים שוחטים בכל מקום בעזרה. הבעלים מחכים ממזרח למזבח', 'Shelamim may be slaughtered anywhere in the Azara. The owner waits east of the Mizbeach'));
         await twoThatAreFour(c);
         await k.cutUp(c, EATEN);
-        await c.press(eimurimTable, L('לקחת חזה, שוק ואימורים', 'Take the chest, the thigh and the eimurim'), L('קחו משולחן השיש שבבית המטבחיים את החזה והשוק עם האימורים', 'Take the chest and the thigh, with the eimurim, from the marble table in the slaughter area'), { where: P.partsTable, range: 7, hit: [3, 3, 2] });
-        eimurimTable.visible = false;
-        c.chime(0.2, 'take');
+        if (owner?.wavesLater) {
+          c.say(L('🍲 האיל של הנזיר מתבשל בלשכת הנזירים. מניפים ומקטירים את האימורים רק אחרי שיתבשל', '🍲 The nazir\'s ram is cooked in the Lishkat HaNezirim. The waving, and the burning of the eimurim, come only after it is cooked'), 'note');
+          await c.sleep(1500);
+          return;
+        }
+        await takeForWave(c);
         // the chest and thigh with the eimurim (Vayikra 7:30; Menachot 5:6)
-        const wave = chazehShokModel();
-        const fats = eimurimModel('sheep', false);
-        fats.position.set(0, 0.2, 0);
-        wave.add(fats);
-        c.carry(wave, { position: new Vector3(0, -0.5, -0.9) });
-        const s = c.spot(P.neStand.x + 2, y0, P.neStand.z, [3, 3, 3]);
-        await c.press(s, L('תנופה', 'Wave them'), L('מניפים את החזה והשוק עם האימורים: מוליך ומביא, מעלה ומוריד. לחצו E', 'Wave the chest and thigh with the eimurim: forward and back, up and down. Press E'), { where: P.neStand, range: 8 });
-        c.chime(0.2, 'whoosh');
-        c.drop();
+        await wave(c);
         await onFire(c, eimurimModel('sheep'), null, L('להקטיר את האימורים', 'Burn the eimurim'));
         c.say(L('🎉 החזה והשוק לכהן, ואת השאר אוכלים הבעלים בשמחה בירושלים', '🎉 The chest and thigh go to the Kohen, and the owners eat the rest joyfully in Yerushalayim'), 'done');
         await c.sleep(1500);
@@ -1005,7 +1031,10 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await c.press(todahBread, L('להרים תרומה מהלחמים', 'Take the terumah from the loaves'), L('קחו לחם אחד מכל אחד מארבעת המינים. הביטו בלחמים ולחצו E', 'Take one loaf of each of the four kinds. Look at the loaves and press E'), { where: east, range: 7, hit: [3, 1.5, 1.5] });
         c.chime(0.2, 'take');
         todahBread.visible = false;
-        await onFire(c, eimurimModel('sheep', false), takeEimurim, L('להקטיר את האימורים', 'Burn the eimurim'));
+        // the four loaves are waved on top of the chest and thigh (Rambam, Ma'aseh HaKorbanot 9:7–8)
+        await takeForWave(c);
+        await wave(c, todahFourModel());
+        await onFire(c, eimurimModel('sheep'), null, L('להקטיר את האימורים', 'Burn the eimurim'));
         c.say(L('🙏 ארבעה לחמים לכהן, ואת השאר אוכלים הבעלים עם הבשר, עד חצות הלילה', '🙏 Four loaves for the Kohen, and the owner eats the rest with the meat, until midnight'), 'done');
         await c.sleep(1500);
       },
@@ -1229,6 +1258,8 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     ground: k.ground ?? k.w.ground,
     step,
     setOwner: (h: OwnerHook | null) => (owner = h),
+    waveNazir: (c: Ctx) => wave(c, cookedShoulderModel(), cookedShoulderModel()),
+    burnEimurim: (c: Ctx) => onFire(c, eimurimModel('sheep'), null, L('להקטיר את האימורים', 'Burn the eimurim')),
     lamb,
     spots: { ezratYisrael: P.ezratYisrael, nikanor: P.nikanor },
     find,

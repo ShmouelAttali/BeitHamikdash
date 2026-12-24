@@ -5,10 +5,11 @@ import { lambModel, ramModel } from '../world/animals';
 import { LEVELS } from '../world/measurements';
 import { hasModel, walkCycle } from '../world/models';
 import { addPerson, Person, type Look } from '../world/people';
-import { hitBox } from './models';
+import { cookedShoulderModel, hitBox } from './models';
 import { Skip, type Ctx, type Spot, type StepDef } from './runner';
 import { crownOf, leanOn, semichahStand } from './semichah';
 import type { TamidWorld } from './tamid';
+import { tenufah } from './tenufah';
 
 /**
  * The korbanot of one day: people who came with their korbanot wait in Ezrat Yisrael, one for
@@ -31,6 +32,12 @@ export interface OwnerHook {
   comeTo(at: Spot): Promise<void>;
   /** Semichah and the confession (or the words of praise), if this korban has semichah. */
   semichah(c: Ctx): Promise<void>;
+  /** The nazir: his shelamim are waved, and their eimurim burnt, only after he shaves and the ram is cooked (k-nazir). */
+  wavesLater: boolean;
+  /** Come to where the tenufah is done. */
+  comeToWave(at: Spot): Promise<void>;
+  /** The tenufah with him: `load`, in your hands, on his palms, and your hands under his. */
+  wave(c: Ctx, load: Group): Promise<void>;
 }
 
 type Animal = 'lamb' | 'ram' | 'ewe' | 'birds' | 'flour' | 'none';
@@ -164,6 +171,9 @@ export interface KorbanotKit {
   /** A step by id (the korban steps of more-steps.ts). */
   step: (id: string) => StepDef;
   setOwner: (h: OwnerHook | null) => void;
+  /** The nazir's tenufah in the Azara, all of it together; and the burning of the eimurim after it. */
+  waveNazir: (c: Ctx) => Promise<void>;
+  burnEimurim: (c: Ctx) => Promise<void>;
   /** The shared lamb that the korban steps slaughter. */
   lamb: Object3D;
   spots: { ezratYisrael: Spot; nikanor: Spot };
@@ -367,15 +377,14 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     if (Math.hypot(e.x - pot.x, e.z - pot.z) > 25) return;
     h.toPot = false;
     const { x, z } = h.p.root.position;
-    const off = Math.hypot(x - pot.x, z - pot.z);
+    const off = Math.hypot(x - nazirAt.x, z - nazirAt.z);
     if (off < 7) {
-      if (off < 2.6) h.p.faceTowards(e.x, e.z);
+      if (off < 0.2) h.p.faceTowards(e.x, e.z);
       return; // he is there, or just about
     }
-    const px = pot.x - 2.5;
-    const y = ground(px, pot.z);
-    h.p.place(px, Number.isNaN(y) ? Lo.azaraFloor : y, pot.z, 0);
-    void walk(h.p, [[px, pot.z]]).then(() => h.p.faceTowards(k.life.eye.x, k.life.eye.z)); // no longer on the way, and turned to you for the tenufah
+    const y = ground(nazirAt.x, nazirAt.z);
+    h.p.place(nazirAt.x, Number.isNaN(y) ? Lo.azaraFloor : y, nazirAt.z, 0);
+    void walk(h.p, [[nazirAt.x, nazirAt.z]]).then(() => h.p.faceTowards(k.life.eye.x, k.life.eye.z)); // no longer on the way, and turned to you
   };
 
   const follow = (dt: number) => {
@@ -483,19 +492,28 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       }
       c.say(L('🔪 "תכף לסמיכה שחיטה": מיד אחרי הסמיכה שוחטים', '🔪 "Right after semichah, shechita": the animal is slaughtered at once'), 'note');
     },
+    wavesLater: h.o.id === 'nazir',
+    comeToWave: async (at) => {
+      // from the Lishkat HaNezirim he comes back in through Sha'ar Nikanor, and round the Duchan on the north
+      const p = h.p.root.position;
+      const back: [number, number][] = p.x > Lo.AE ? [[Lo.AE + 8, Lo.C], [aisle, Lo.C], [aisle, Lo.C - 18], [xY - 4, Lo.C - 18]] : [[at.x, p.z]];
+      await walk(h.p, [...back, [at.x, at.z]], back.length > 1 ? 8 : 5);
+      h.p.face(at.yaw ?? 180);
+    },
+    wave: (c, load) => tenufah(k.life, c, h.p, load),
   });
+
+  /** The nazir is on his way to the Lishkat HaNezirim; ends when he is there. */
+  let nazirThere: Promise<void> = Promise.resolve();
 
   /** He thanks you and goes home through Sha'ar Nikanor. */
   const leave = async (h: Here, c: Ctx) => {
     h.p.semichah(false);
-    await c.talk({ who: h.o.name, by: h.p, icon: '😊', text: h.o.bye }).catch(() => {});
+    // (the nazir said it after his tenufah)
+    if (h.o.id !== 'nazir') await c.talk({ who: h.o.name, by: h.p, icon: '😊', text: h.o.bye }).catch(() => {});
     here = here.filter((x) => x !== h);
     offered(h);
     const p = h.p;
-    if (h.o.id === 'nazir') {
-      window.setTimeout(() => p.remove(), 1500);
-      return;
-    }
     void walk(p, [[xY - 4, p.root.position.z], [aisle, p.root.position.z], [aisle, Lo.C], [Lo.AE + 6, Lo.C]], 4).then(() => p.remove());
   };
 
@@ -584,7 +602,9 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
             h.helper = null;
             // his friend has nothing left to keep, and goes home
             if (friend) void walk(friend, [[aisle, friend.root.position.z], [aisle, Lo.C], [Lo.AE + 6, Lo.C]], 4).then(() => friend.remove());
-            void walk(h.p, [[xY - 4, h.p.root.position.z], [aisle, h.p.root.position.z], [aisle, Lo.C], [Lo.AE + 8, Lo.C], [pot.x - 2.5, pot.z]], 6).then((ok) => ok && h.p.faceTowards(pot.x, pot.z));
+            nazirThere = walk(h.p, [[xY - 4, h.p.root.position.z], [aisle, h.p.root.position.z], [aisle, Lo.C], [Lo.AE + 8, Lo.C], [nazirAt.x, nazirAt.z]], 6).then((ok) => {
+              if (ok) h.p.faceTowards(pot.x, pot.z);
+            });
           }
           c.part(s);
           k.setOwner(hookFor(h, id));
@@ -613,6 +633,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
   const nz = k.find('item:lishkat-hanezirim');
   const nzBox = nz ? new Box3().setFromObject(nz) : null;
   const pot = nzBox ? nzBox.getCenter(new Vector3()) : new Vector3(Lo.AE + 60, Lo.azaraFloor, Lo.C + 50);
+  /** Where the nazir stands: north of the pot, clear of those who cook there (world/lishkot.ts). */
+  const nazirAt = { x: pot.x - 1, z: pot.z - 5 };
   const nazirStep: StepDef = {
     id: 'k-nazir',
     title: L('גילוח הנזיר', 'The nazir shaves his hair'),
@@ -620,13 +642,24 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       'אחרי שלושת הקרבנות הנזיר מגלח את ראשו בלשכת הנזירים, בפינה הדרומית-מזרחית של עזרת הנשים, ומשליך את השיער לאש שמתחת לדוד שבו מתבשלים השלמים. אחר כך הכהן נותן על כפיו את הזרוע המבושלת, חלה אחת ורקיק אחד, ומניף אותם. מעכשיו הנזיר מותר ביין.',
       'After the three korbanot the nazir shaves his head in the Lishkat HaNezirim, in the south-east corner of Ezrat Nashim, and throws the hair into the fire under the pot where his shelamim cook. Then the Kohen puts the cooked shoulder, one loaf and one wafer on his palms and waves them. From now on the nazir may drink wine.',
     ),
-    source: L('נזיר ו, ח–ט; במדבר ו, יח–כ', 'Nazir 6:8–9; Bamidbar 6:18–20'),
+    source: L('נזיר ו, ח–ט; במדבר ו, יח–כ; רמב"ם מעשה הקרבנות ט, ט', 'Nazir 6:8–9; Bamidbar 6:18–20; Rambam, Ma\'aseh HaKorbanot 9:9'),
     serve: async (c) => {
-      const at: Spot = { x: pot.x - 4, z: pot.z, y: NaN, yaw: -90 };
+      const at: Spot = { x: nazirAt.x - 4, z: nazirAt.z, y: NaN, yaw: -90 };
       const s = c.spot(pot.x, nzBox?.min.y ?? Lo.azaraFloor, pot.z, [3, 3, 3]);
-      await c.press(s, L('תנופה על כפי הנזיר', 'Wave on the nazir\'s palms'), L('צאו דרך שער ניקנור אל לשכת הנזירים, בפינה הדרומית-מזרחית של עזרת הנשים. הנזיר כבר שם, מגלח את שערו', 'Go out through the Nikanor Gate to the Lishkat HaNezirim, in the south-east corner of Ezrat Nashim. The nazir is already there, shaving his hair'), { where: at, range: 9 });
-      c.chime(0.25, 'whoosh');
-      c.say(L('✂️ השיער נשרף תחת הדוד, והכהן הניף את הזרוע, החלה והרקיק על כפי הנזיר', '✂️ The hair burns under the pot, and the Kohen waved the shoulder, the loaf and the wafer on the nazir\'s palms'), 'done');
+      await c.press(s, L('לקחת את הזרוע המבושלת', 'Take the cooked shoulder'), L('צאו דרך שער ניקנור אל לשכת הנזירים, בפינה הדרומית-מזרחית של עזרת הנשים. הנזיר כבר שם, מגלח את שערו', 'Go out through the Nikanor Gate to the Lishkat HaNezirim, in the south-east corner of Ezrat Nashim. The nazir is already there, shaving his hair'), { where: at, range: 9 });
+      c.chime(0.2, 'take');
+      c.say(L('✂️ השיער נשרף תחת הדוד. לקחתם את הזרוע המבושלת, חלה אחת ורקיק אחד', '✂️ The hair burns under the pot. You took the cooked shoulder, one loaf and one wafer'), 'note');
+      c.carry(cookedShoulderModel(), { position: new Vector3(0, -0.5, -0.95) });
+      // one tenufah of everything together, after the cooking (Rambam, Ma'aseh HaKorbanot 9:9), "before
+      // Hashem" in the Azara: the eimurim never leave it. Then they go on the fire
+      let there = false;
+      void nazirThere.then(() => (there = true));
+      await c.until(() => there);
+      await k.waveNazir(c);
+      const me = here.find((h) => h.o.id === 'nazir');
+      if (me) await c.talk({ who: me.o.name, by: me.p, icon: '😊', text: me.o.bye });
+      await k.burnEimurim(c);
+      c.say(L('🎉 הזרוע, החזה והשוק לכהן, והאימורים עלו על המזבח', '🎉 The shoulder, the chest and the thigh go to the Kohen, and the eimurim went up on the Mizbeach'), 'done');
       await c.sleep(1800);
     },
   };

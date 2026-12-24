@@ -51,6 +51,8 @@ export class PlayerController {
   /** Gentle head bob while walking (0 turns it off). */
   bobAmount = 0.018;
   enabled = false;
+  /** Stand where you are, still free to look round (while you do something with someone who stands before you). */
+  standing = false;
   /** Touch sticks changed (for drawing them). */
   onSticks?: (s: { move: StickState; look: StickState }) => void;
 
@@ -384,7 +386,7 @@ export class PlayerController {
         turnY = curve(ly) * LOOK_STICK_RATE * 0.5;
       }
       this.running = speed > WALK_SPEED;
-      if (fwd || side) {
+      if ((fwd || side) && !this.standing) {
         const sin = Math.sin(this.yaw);
         const cos = Math.cos(this.yaw);
         wantX = (-sin * fwd + cos * side) * speed;
@@ -475,7 +477,7 @@ export class PlayerController {
       // the stick is analog: a small push walks slowly
       const speed = inp.run ? XR_RUN_SPEED : WALK_SPEED * Math.min(1, len);
       this.running = inp.run;
-      if (len > 0.01) {
+      if (len > 0.01 && !this.standing) {
         const fwd = inp.fwd / len;
         const side = inp.side / len;
         const sin = Math.sin(this.yaw);
@@ -499,6 +501,17 @@ export class PlayerController {
 
   /** Set by setPose (a jump to another place): VR turns the view to the new facing once. */
   poseJump = false;
+
+  /** Turn the eyes gently toward a point (a frame of it); the player can still look away. In VR the head decides. */
+  turnToward(at: Vector3, dt: number): void {
+    const dx = at.x - this.position.x;
+    const dz = at.z - this.position.z;
+    const yaw = Math.atan2(-dx, -dz) - this.yaw;
+    const pitch = Math.atan2(at.y - this.eyeY, Math.hypot(dx, dz));
+    const k = 1 - Math.exp(-dt * 4);
+    this.yaw += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * k;
+    this.pitch += (pitch - this.pitch) * k;
+  }
 
   forward(out = new Vector3()): Vector3 {
     return out.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
