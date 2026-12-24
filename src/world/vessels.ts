@@ -473,7 +473,7 @@ export function buildVessels(L: Layout): Vessels {
     // the middle of the rings, where the Tamid lamb was slaughtered (Middot 3:5; Tamid 4:1)
     g.add(anchor("taba'ot", cx, y0, ringsZ0 - 12));
     // rings: 4 rows of 6 in the floor
-    const ringGeo = new TorusGeometry(0.35, 0.06, 8, 24);
+    const ringGeo = new TorusGeometry(SLAUGHTER.ringR, 0.05, 10, 32);
     ringGeo.rotateX(Math.PI / 2);
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 6; c++) {
@@ -484,7 +484,7 @@ export function buildVessels(L: Layout): Vessels {
           sweepRect(0.16, 0.12, [[0, 0], [0, 0.03], [-0.02, 0.04]]),
           new TorusGeometry(0.09, 0.03, 6, 12, Math.PI).rotateY(Math.PI / 2).translate(0, 0.03, 0),
         ], bronze);
-        hold.position.set(ring.position.x + 0.35, y0 + 0.03, ring.position.z);
+        hold.position.set(ring.position.x, y0 + 0.03, ring.position.z - SLAUGHTER.ringR); // at its northern edge: the ring swings up on it, facing south
         g.add(hold);
         // the two Tamid rings are named (so they stay their own mesh): the scenario closes them over the neck
         if (r === 0 && (c === 1 || c === 4)) ring.name = `tabaat-tamid-${c === 1 ? 'west' : 'east'}`;
