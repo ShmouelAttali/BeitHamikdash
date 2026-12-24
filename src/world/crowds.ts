@@ -362,7 +362,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
 let current: Crowds | null = null;
 
 /** The people bow down (if there are crowds), e.g. at the trumpets in the Shir shel Yom (Tamid 7:3). */
-export function bowDown(seconds = 4): void {
+export function bowDown(seconds = 6): void {
   current?.bowFor(seconds);
 }
 

@@ -26,6 +26,7 @@ import {
 import { PersonHands } from './personHands';
 import { giveMouth, type Mouth } from './personMouth';
 import type { HandPose } from '../scenario/hands';
+import { BOW_SECONDS, BOW_TURN, prostrationPose } from './prostration';
 import { hasModel, model, modelClips, peopleClip, walkCycle, type ModelName } from './models';
 
 /**
@@ -151,6 +152,8 @@ interface Motion {
   /** First frame row and frame count of each clip. */
   clips: { row: number; frames: number; talk: boolean }[];
   verts: number;
+  /** What they did before it, that they come out of and go back to (bowing down). */
+  from?: Motion;
   /** Played once (bowing down), from `bowAt`, not looped. */
   once?: boolean;
 }
@@ -177,12 +180,18 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
   s.uniforms.uVatNor = { value: m.nor };
   s.uniforms.uVatTime = vatTime;
   s.uniforms.uBowAt = bowAt;
+  const from = m.from;
+  if (from) {
+    s.uniforms.uFromPos = { value: from.pos };
+    s.uniforms.uFromNor = { value: from.nor };
+  }
   s.vertexShader = s.vertexShader
     .replace(
       '#include <common>',
       `#include <common>
       uniform sampler2D uVatPos; uniform sampler2D uVatNor; uniform float uVatTime; uniform vec3 uBowAt;
       attribute float aVid; attribute vec3 aAnim; // first row, frames, phase (s)
+      ${from ? 'uniform sampler2D uFromPos; uniform sampler2D uFromNor; attribute vec4 aFrom; // the same of what he did before, and how far he turns (radians)' : ''}
       // whole-number maths: a float mod() can come out as the divisor itself on some phones, which
       // read one frame past the clip (empty) and shrank people into their feet for a moment
       vec3 vatAt(sampler2D t, int frame) {
@@ -196,9 +205,8 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
       ${
         m.once
           ? `// once through, each a moment after his neighbour (aAnim.z), and back up the same way
-      float vatF = uBowAt.y >= 0.0
-        ? float(vatN - 1) - max(0.0, uVatTime - uBowAt.y - aAnim.z) * ${(VAT_FPS * 1.2).toFixed(1)}
-        : max(0.0, uVatTime - uBowAt.x - aAnim.z) * ${VAT_FPS}.0;
+      float vatF = max(0.0, uVatTime - uBowAt.x - aAnim.z) * ${VAT_FPS}.0;
+      if (uBowAt.y >= 0.0) vatF = min(vatF, float(vatN - 1) - max(0.0, uVatTime - uBowAt.y - aAnim.z) * ${(VAT_FPS * 1.2).toFixed(1)});
       vatF = clamp(vatF, 0.0, float(vatN - 1));
       float vatK = fract(vatF);
       int vatI = int(floor(vatF));
@@ -211,7 +219,27 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
       int vat1 = int(aAnim.x + 0.5) + (vatI + 1) % vatN;`
       }
       vec3 vatP = mix(vatAt(uVatPos, vat0), vatAt(uVatPos, vat1), vatK);
-      ${normals ? 'vec3 objectNormal = normalize(mix(vatAt(uVatNor, vat0), vatAt(uVatNor, vat1), vatK));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif' : 'vec3 transformed = vatP;'}`,
+      ${normals ? 'vec3 vatNo = mix(vatAt(uVatNor, vat0), vatAt(uVatNor, vat1), vatK);' : ''}
+      ${
+        from
+          ? `// out of (and back into) what he was doing, turning toward the Heichal as he starts
+      float fromW = 1.0 - smoothstep(0.0, ${(0.4 * VAT_FPS).toFixed(1)}, vatF);
+      if (fromW > 0.0) {
+        int frN = max(1, int(aFrom.y + 0.5));
+        float frF = (uVatTime + aFrom.z) * ${VAT_FPS}.0;
+        int frI = int(floor(frF)) % frN;
+        int fr0 = int(aFrom.x + 0.5) + frI;
+        int fr1 = int(aFrom.x + 0.5) + (frI + 1) % frN;
+        vatP = mix(vatP, mix(vatAt(uFromPos, fr0), vatAt(uFromPos, fr1), fract(frF)), fromW);
+        ${normals ? 'vatNo = mix(vatNo, mix(vatAt(uFromNor, fr0), vatAt(uFromNor, fr1), fract(frF)), fromW);' : ''}
+      }
+      float frA = aFrom.w * (1.0 - smoothstep(0.0, ${(BOW_TURN * VAT_FPS).toFixed(1)}, vatF));
+      mat3 frR = mat3(cos(frA), 0.0, -sin(frA), 0.0, 1.0, 0.0, sin(frA), 0.0, cos(frA));
+      vatP = frR * vatP;
+      ${normals ? 'vatNo = frR * vatNo;' : ''}`
+          : ''
+      }
+      ${normals ? 'vec3 objectNormal = normalize(vatNo);\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif' : 'vec3 transformed = vatP;'}`,
     );
   if (normals) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vatP;');
   // (the recolouring above added its lines after begin_vertex; they stay)
@@ -314,8 +342,8 @@ function standPose(r: Rig): void {
  */
 export const POSE_TUNING: Record<Pose, Record<string, [number, number, number]>> = {
   stand: {},
-  // hishtachava'ah, "spreading out hands and feet until he lies on his face on the ground"
-  // (Rambam, Tefillah 5:13): baked standing with the arms up over the head, then laid face down
+  // hishtachava'ah: a motion (prostration.ts); this only for a model without the bones for it,
+  // baked standing with the arms up over the head, then laid face down
   bow: { LeftArm: [2.9, 0, 0], RightArm: [2.9, 0, 0] },
   // sitting on a bench: thighs forward, shins down, hands on the knees
   sit: { LeftUpLeg: [-1.5, 0, 0], RightUpLeg: [-1.5, 0, 0], LeftLeg: [1.5, 0, 0], RightLeg: [1.5, 0, 0], LeftArm: [0.5, 0, 0], RightArm: [0.5, 0, 0], LeftForeArm: [0.6, 0, 0], RightForeArm: [0.6, 0, 0] },
@@ -502,86 +530,44 @@ function vatGeometry(r: Rig, look: Look, pose: Pose, frames: { pos: Float32Array
 }
 
 /**
- * Hishtachava'ah as a motion, played once (and backwards to stand again): kneel, bow down on the
- * knees with the hands to the ground, then lie on the face with the hands and feet spread out
- * (Rambam, Tefillah 5:13-14; "kneeling is on the knees, prostration is spreading hands and feet").
- * Keyframes of bone turns (POSE_TUNING's axes) and of the whole body tipping forward (`tip`).
- */
-const BOW_KEYS: { t: number; tip: number; turns: Record<string, [number, number, number]> }[] = [
-  { t: 0, tip: 0, turns: {} },
-  // kneeling upright: the shins back along the ground, the hands coming forward
-  { t: 0.5, tip: 0, turns: { LeftLeg: [1.6, 0, 0], RightLeg: [1.6, 0, 0], LeftArm: [0.6, 0, 0], RightArm: [0.6, 0, 0] } },
-  // bowing on the knees, the hands down to the ground in front
-  { t: 0.95, tip: 0.35, turns: { LeftUpLeg: [-0.5, 0, 0], RightUpLeg: [-0.5, 0, 0], LeftLeg: [1.9, 0, 0], RightLeg: [1.9, 0, 0], Spine: [0.35, 0, 0], Spine01: [0.3, 0, 0], Spine02: [0.2, 0, 0], LeftArm: [1.3, 0, 0], RightArm: [1.3, 0, 0] } },
-  // on the face, the arms stretched out past the head and the legs apart
-  { t: 1.7, tip: Math.PI / 2, turns: { LeftUpLeg: [0, 0, -0.22], RightUpLeg: [0, 0, 0.22], LeftArm: [2.75, 0, 0.35], RightArm: [2.75, 0, -0.35] } },
-];
-export const BOW_SECONDS = BOW_KEYS[BOW_KEYS.length - 1].t;
-
-/**
- * How a body tips and settles on the way down, per frame of the baked motion (`ang` forward, `lift`
- * up and `back`, in the model's own size), so a rigged Person can do the same motion (see prostrate).
+ * Hishtachava'ah (prostration.ts), per frame of the baked motion: how each bone is turned (and
+ * where the hips are in the rig), and how the whole body tips (`ang` forward, moved by `x`, `y`, in the model's own
+ * size), so a rigged Person can do the same motion (see prostrate).
  */
 interface BowTrack {
-  frames: { ang: number; lift: number; back: number }[];
+  bones: string[];
+  hips: Vector3;
+  frames: { ang: number; x: number; y: number; bones: Quaternion[] }[];
 }
 const bowTracks = new Map<Look, BowTrack>();
+/** The bones it needs. */
+const BOW_BONES = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', ...['Left', 'Right'].flatMap((s) => ['UpLeg', 'Leg', 'Foot', 'ToeBase', 'Arm', 'ForeArm', 'Hand'].map((b) => s + b))];
 
 const ease = (k: number) => k * k * (3 - 2 * k);
-/** The bone turns and the tip of the body `t` seconds into the prostration. */
-function bowKeyAt(t: number): { ang: number; turns: Record<string, [number, number, number]> } {
-  let i = 0;
-  while (i < BOW_KEYS.length - 2 && t > BOW_KEYS[i + 1].t) i++;
-  const a = BOW_KEYS[i];
-  const b = BOW_KEYS[i + 1];
-  const k = ease(Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))));
-  const turns: Record<string, [number, number, number]> = {};
-  for (const name of BOW_BONES) {
-    const x = a.turns[name] ?? [0, 0, 0];
-    const y = b.turns[name] ?? [0, 0, 0];
-    turns[name] = [x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k];
-  }
-  return { ang: a.tip + (b.tip - a.tip) * k, turns };
-}
-const BOW_BONES = [...new Set(BOW_KEYS.flatMap((k) => Object.keys(k.turns)))];
 
 function bakeProstration(look: Look): BufferGeometry | null {
   const r = rig(look);
-  if (!r || !r.bones.Hips) return null;
+  if (!r || !BOW_BONES.every((b) => r.bones[b])) return null;
   const n = Math.round(BOW_SECONDS * VAT_FPS) + 1;
   const frames: { pos: Float32Array; nor: Float32Array }[] = [];
-  const track: BowTrack = { frames: [] };
+  standPose(r);
+  // (every bone, not only those that bend: a rigged Person standing idly sways and turns his hips a little)
+  const track: BowTrack = { bones: Object.keys(r.bones), hips: r.bones.Hips.position.clone(), frames: [] };
   const tip = new Matrix4();
+  const v = new Vector3();
   for (let f = 0; f < n; f++) {
-    const t = (f / (n - 1)) * BOW_SECONDS;
-    const { ang, turns } = bowKeyAt(t);
     standPose(r);
-    for (const [name, [x, y, z]] of Object.entries(turns)) turn(r.bones[name], x, y, z);
+    const { ang, x, y } = prostrationPose(r.root, r.bones, (f / (n - 1)) * BOW_SECONDS);
+    track.frames.push({ ang, x, y, bones: track.bones.map((b) => r.bones[b].quaternion.clone()) });
     const fr = skin(r);
-    // tip the whole body forward (it faces +X: about -Z), down onto the ground in front
-    tip.makeRotationZ(-ang);
-    const v = new Vector3();
+    tip.makeRotationZ(-ang).setPosition(x, y, 0);
     for (let j = 0; j < fr.pos.length; j += 3) {
-      v.fromArray(fr.pos, j).applyMatrix4(tip).toArray(fr.pos, j);
+      v.fromArray(fr.pos, j).applyMatrix4(tip);
+      v.y = Math.max(v.y, 0.012); // cloth that hangs down to the ground lies on it
+      v.toArray(fr.pos, j);
       v.fromArray(fr.nor, j).transformDirection(tip).toArray(fr.nor, j);
     }
-    // rest on the ground (knees, then the whole front), and slide back as he goes down so that,
-    // lying, he is centred on his place like the rows were spaced for
-    let lo = Infinity;
-    let x0 = Infinity;
-    let x1 = -Infinity;
-    for (let j = 0; j < fr.pos.length; j += 3) {
-      lo = Math.min(lo, fr.pos[j + 1]);
-      x0 = Math.min(x0, fr.pos[j]);
-      x1 = Math.max(x1, fr.pos[j]);
-    }
-    const back = (ang / (Math.PI / 2)) * ((x0 + x1) / 2);
-    for (let j = 0; j < fr.pos.length; j += 3) {
-      fr.pos[j] -= back;
-      fr.pos[j + 1] -= lo;
-    }
     frames.push(fr);
-    track.frames.push({ ang, lift: -lo, back });
   }
   standPose(r);
   bowTracks.set(look, track);
@@ -674,6 +660,11 @@ export function seeded(seed: number): () => number {
   };
 }
 
+/** The way the `i`th of a crowd bows down: toward the Heichal (west), not all quite alike. */
+const bowYaw = (i: number) => 180 + (((i * 37) % 21) - 10);
+/** How long after the first of them the last starts to bow down (s). */
+const BOW_SPREAD = 0.5;
+
 /**
  * A crowd: one InstancedMesh per dress and pose. `setPose` switches everybody between poses
  * that were baked for them (e.g. standing and bowing).
@@ -709,21 +700,32 @@ export class Crowd {
     const build = (idx: number[], pose: Pose, look: Look, dress: Dress, tag: string) => {
       const geo = posed(pose, look);
       const motion = geo ? (motionOf.get(geo) ?? null) : null;
+      const stood = motion?.once ? posed('stand', look) : null;
+      if (motion && stood) motion.from = motionOf.get(stood);
       const mat = matFor(look, dress, motion);
       if (!geo || !mat || !idx.length) return null;
       const mesh = new InstancedMesh(geo.clone(), mat, idx.length);
       if (motion) {
-        // each his own motion and moment in it: most stand quietly, some talk, some fold their arms
         const anim = new Float32Array(idx.length * 3);
-        idx.forEach((pi, i) => {
+        // each his own motion and moment in it: most stand quietly, some talk, some fold their arms
+        const pick = (pi: number, m: Motion): [number, number, number] => {
           const r = ((pi * 2654435761) >>> 0) / 4294967296;
           const r2 = ((pi * 40503 + 17) % 997) / 997;
-          const talkers = motion.clips.filter((c) => c.talk);
-          const quiet = motion.clips.filter((c) => !c.talk);
-          const pool = talkers.length && r < 0.35 ? talkers : quiet.length ? quiet : motion.clips;
+          const talkers = m.clips.filter((c) => c.talk);
+          const quiet = m.clips.filter((c) => !c.talk);
+          const pool = talkers.length && r < 0.35 ? talkers : quiet.length ? quiet : m.clips;
           const c = pool[Math.floor(r2 * pool.length) % pool.length];
-          anim.set([c.row, c.frames, motion.once ? r2 * 0.3 : r2 * 37], i * 3);
-        });
+          return [c.row, c.frames, m.once ? r2 * BOW_SPREAD : r2 * 37];
+        };
+        idx.forEach((pi, i) => anim.set(pick(pi, motion), i * 3));
+        if (motion.from) {
+          const from = new Float32Array(idx.length * 4);
+          idx.forEach((pi, i) => {
+            const by = ((places[pi].yaw - bowYaw(pi)) * Math.PI) / 180;
+            from.set([...pick(pi, motion.from!), Math.atan2(Math.sin(by), Math.cos(by))], i * 4); // the shorter way round
+          });
+          mesh.geometry.setAttribute('aFrom', new InstancedBufferAttribute(from, 4));
+        }
         mesh.geometry.setAttribute('aAnim', new InstancedBufferAttribute(anim, 3));
         mesh.customDepthMaterial = vatDepth(motion);
         mesh.userData.once = !!motion.once;
@@ -740,7 +742,7 @@ export class Crowd {
         const p = places[pi];
         const l = looks[pi];
         // everyone bows down toward the Heichal (west), whichever way he was standing
-        const yaw = pose === 'bow' ? 180 + (((pi * 37) % 21) - 10) : p.yaw;
+        const yaw = pose === 'bow' ? bowYaw(pi) : p.yaw;
         q.setFromAxisAngle(up, (yaw * Math.PI) / 180);
         m.compose(new Vector3(p.x, p.y, p.z), q, new Vector3(l.scale, l.scale, l.scale));
         mesh.setMatrixAt(i, m);
@@ -799,11 +801,12 @@ export class Crowd {
     if (pose === 'bow' && bowing) {
       risers.delete(this);
       // going down again while getting up: carry on from where they are
-      if (b.y >= 0) b.set(now - Math.max(0, BOW_SECONDS - (now - b.y) * 1.2), -1, 0);
-      else if (this.pose !== 'bow' && (b.x < 0 || now - b.x > BOW_SECONDS + 0.5)) b.x = now;
+      if (b.y > now) b.y = -1; // still going down
+      else if (b.y >= 0) b.set(now - Math.max(0, BOW_SECONDS - (now - b.y) * 1.2), -1, 0);
+      else if (this.pose !== 'bow' && (b.x < 0 || now - b.x > BOW_SECONDS + BOW_SPREAD)) b.x = now;
     } else if (pose === null && this.pose === 'bow' && bowing) {
-      if (b.y < 0) b.y = now;
-      risers.set(this, b.y + BOW_SECONDS / 1.2 + 0.4);
+      if (b.y < 0) b.y = Math.max(now, b.x + BOW_SECONDS + BOW_SPREAD); // (down to the ground first)
+      risers.set(this, b.y + BOW_SECONDS / 1.2 + BOW_SPREAD);
       this.pose = null;
       return;
     }
@@ -841,6 +844,7 @@ const _fingers = new Vector3();
 const _palm = new Vector3();
 const _thingQ = new Quaternion();
 const _hq = new Quaternion();
+const _bq = new Quaternion();
 
 /** Where the player's eyes are: people standing near turn their heads to look at you. */
 let eyes: (() => Vector3) | null = null;
@@ -1275,6 +1279,8 @@ export class Person {
     });
   }
   private bowYaw = 0;
+  /** Where in his hands he held a thing when he began to bow, from which he sets it down (and takes it up again). */
+  private setDown = new Map<Object3D, { at: Vector3; turn: Quaternion }>();
   /** Prepare the motion ahead of time, so he doesn't stop the game for a moment when he first bows. */
   readyToBow(): this {
     posed('bow', this.look);
@@ -1299,20 +1305,21 @@ export class Person {
   /** One frame of the prostration, on top of the standing pose. */
   private bowDown(dt: number): void {
     const p = this.prone!;
-    const track = bowTracks.get(this.look)!.frames;
+    const { bones, hips, frames: track } = bowTracks.get(this.look)!;
     p.t = Math.max(0, Math.min(BOW_SECONDS, p.t + (p.down ? dt : -dt * 1.2) * p.rate));
-    const { ang, turns } = bowKeyAt(p.t);
     // he turns to the west as he starts to kneel
-    const turned = ease(Math.min(1, p.t / 0.45));
+    const turned = ease(Math.min(1, p.t / BOW_TURN));
     this.root.rotation.y = p.yaw + (this.bowYaw - p.yaw) * turned;
-    this.addTurns(Object.entries(turns).map(([n, t]) => [n, ...t]), 1);
     const f = (p.t / BOW_SECONDS) * (track.length - 1);
     const a = track[Math.floor(f)];
     const b = track[Math.min(track.length - 1, Math.floor(f) + 1)];
     const k = f - Math.floor(f);
-    this.frame.rotation.z = -ang;
- 
-     this.frame.position.set(-(a.back + (b.back - a.back) * k) * this.size, (a.lift + (b.lift - a.lift) * k) * this.size, 0);
+    // out of the way he stands idly, and back into it
+    const w = ease(Math.min(1, p.t / 0.4));
+    bones.forEach((n, i) => this.changeBone(this.bones[n], (q) => q.slerp(_bq.slerpQuaternions(a.bones[i], b.bones[i], k), w)));
+    this.bones.Hips?.position.lerp(hips, w);
+    this.frame.rotation.z = -(a.ang + (b.ang - a.ang) * k);
+    this.frame.position.set((a.x + (b.x - a.x) * k) * this.size, (a.y + (b.y - a.y) * k) * this.size, 0);
     if (p.t === (p.down ? BOW_SECONDS : 0)) {
       const done = p.done;
       p.done = null;
@@ -1506,18 +1513,20 @@ export class Person {
 
   /** Turn bones on top of the clip's pose, by `up` (0..1) of each turn. */
   private addTurns(turns: [string, number, number?, number?][], up: number): void {
-    for (const [n, x, y = 0, z = 0] of turns) {
-      const b = this.bones[n];
-      if (!b) continue;
-      // The clip doesn't always write the arm again each frame (a paused, unchanged pose), so
-      // undo last frame's turn when the bone still holds it; otherwise turns pile up and the
-      // arm spins round. Then turn from the clip's own pose.
-      const k = this.armBase.get(b);
-      if (k && b.quaternion.equals(k.post)) b.quaternion.copy(k.pre);
-      const pre = b.quaternion.clone();
-      b.quaternion.multiply(new Quaternion().setFromEuler(new Euler(x * up, y * up, z * up)));
-      this.armBase.set(b, { pre, post: b.quaternion.clone() });
-    }
+    for (const [n, x, y = 0, z = 0] of turns) this.changeBone(this.bones[n], (q) => q.multiply(_bq.setFromEuler(new Euler(x * up, y * up, z * up))));
+  }
+
+  /** Turn a bone from the clip's pose of this frame. */
+  private changeBone(b: Bone | undefined, change: (q: Quaternion) => void): void {
+    if (!b) return;
+    // The clip doesn't always write the arm again each frame (a paused, unchanged pose), so
+    // undo last frame's turn when the bone still holds it; otherwise turns pile up and the
+    // arm spins round. Then turn from the clip's own pose.
+    const k = this.armBase.get(b);
+    if (k && b.quaternion.equals(k.post)) b.quaternion.copy(k.pre);
+    const pre = b.quaternion.clone();
+    change(b.quaternion);
+    this.armBase.set(b, { pre, post: b.quaternion.clone() });
   }
 
   /** After the walk clip has run this frame: the raised arm goes on top of it. */
@@ -1525,19 +1534,31 @@ export class Person {
     this.moveMouth(dt);
     if (!this.moving && !this.mixer) for (const [b, q] of this.legs) b.quaternion.copy(q);
     if (this.prone) {
-      // whatever he was doing waits; what he held lies on the ground beside him
+      // whatever he was doing waits; what he held he sets down on the ground beside him
+      const { t } = this.prone;
       this.bowDown(dt);
+      if (t > 0.8) {
+        // his hands are empty now
+        this.fingers?.turn('in');
+        this.fingers?.setPose('open');
+      } else this.closeHands();
       this.fingers?.update();
       const r = this.root;
+      const y = r.rotation.y;
+      const down = ease(Math.min(1, t / 1.2));
       for (const [o, side] of [[this.held, -1.35], [this.heldBoth, 1.35]] as const) {
         if (!o) continue;
-        const y = r.rotation.y;
-        o.position.set(r.position.x - Math.sin(y) * side, r.position.y + 0.12, r.position.z - Math.cos(y) * side);
-        if (o === this.held) o.rotation.set(0, y, Math.PI / 2);
-        else o.rotation.set(0, y - Math.PI / 2, 0);
+        let from = this.setDown.get(o);
+        if (!from) this.setDown.set(o, (from = { at: r.worldToLocal(o.position.clone()), turn: o.quaternion.clone() }));
+        _v.set(-Math.sin(y) * side, 0.12, -Math.cos(y) * side).add(r.position);
+        o.position.copy(r.localToWorld(_hm.copy(from.at))).lerp(_v, down);
+        if (o === this.held) _q.setFromEuler(new Euler(0, y, Math.PI / 2));
+        else _q.setFromEuler(new Euler(0, y - Math.PI / 2, 0));
+        o.quaternion.slerpQuaternions(from.turn, _q, down);
       }
       return;
     }
+    if (this.setDown.size) this.setDown.clear();
     const w = this.labour;
     if (w) {
       w.t += dt;

@@ -151,9 +151,9 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       const [right, left, back] = escorts;
       await during(c, Promise.all([right.walkTo(inX + 1.2, inZ - 2.1), left.walkTo(inX + 1.2, inZ + 2.1), back.walkTo(inX + 3.6, inZ)]));
       escorts.forEach((e) => e.face(180));
-      await during(c, k.prostrate(true, 180, 0.6));
+      await during(c, k.prostrate(true, 180, 0.8));
       await c.sleep(3500);
-      await during(c, k.prostrate(false, 180, 0.6));
+      await during(c, k.prostrate(false, 180, 0.8));
       // they take hold of him again for the way out, the third going round to his back
       await during(c, Promise.all([
         right.walkTo(inX, inZ - SIDE),
