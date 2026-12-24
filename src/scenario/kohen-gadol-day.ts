@@ -239,8 +239,8 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       await c.sleep(900);
       k.semichah(false);
       k.handsMid(parts.position);
-      await during(c, throwOnFire(life, parts, at.fire));
-      c.chime(0.3, 'wood');
+      await during(c, throwOnFire(life, parts, at.fire, { mine: false }));
+      c.chime(0.3, 'wood', false);
       c.say(L('🔥 הכהן הגדול סמך על האיברים וזרקם על האש', '🔥 The Kohen Gadol leaned his hands on the parts and threw them onto the fire'), 'note');
       await c.sleep(1500);
     },
@@ -264,13 +264,13 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       k.holdBoth(true);
       bearer.holdBoth(false);
       ch.holder = k;
-      c.chime(0.2, 'take');
+      c.chime(0.2, 'take', false);
       await c.sleep(900);
       k.faceTowards(at.fire.x, at.fire.z);
       await c.sleep(500);
       k.holdBoth(false);
       plate.visible = false;
-      c.chime(0.3, 'sizzle');
+      c.chime(0.3, 'sizzle', false);
       c.say(
         evening
           ? L('🫓 הכהן הגדול הקריב את מחצית החביתין של בין הערביים', '🫓 The Kohen Gadol offered the afternoon half of his chavitin')
@@ -290,7 +290,7 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
       k.holdBoth(true, 0.6);
       await c.sleep(700);
       const from = k.handsMid(new Vector3()).add(new Vector3(0, 0.1, 0));
-      c.chime(0.25, 'pour');
+      c.chime(0.25, 'pour', false);
       await during(c, liquid(life, from, at.sefel.clone().add(new Vector3(0, 0.1, 0)), { color: 0x5a0a1e, ms: 500, arc: 0.25, width: 0.04, hold: 1200, drops: 6, splash: 6 }));
       k.holdBoth(false);
       s.raiseHand(false);

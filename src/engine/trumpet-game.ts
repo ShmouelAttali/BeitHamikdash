@@ -4,11 +4,12 @@ import { blast } from './audio/music';
 import type { Label } from './interact';
 import { isTouchDevice } from './quality';
 import { lang } from '../ui/i18n';
+import { haptics } from './haptics';
 
 /**
  * The trumpet mini-game: blow tekiah (one long blast), teruah (nine short
  * blasts) and tekiah again (Rosh Hashanah 4:9; Tamid 7:3). Hold Space or E (or
- * the big button on a phone) to blow; the sound lasts as long as you hold.
+ * the big button on a phone, or the trigger in VR) to blow; the sound lasts as long as you hold.
  */
 
 const TEKIAH_MS = 1500; // a long blast: at least this long
@@ -23,6 +24,8 @@ const L = {
   holdTouch: { he: 'החזיקו את הכפתור לאורך כל הפס', en: 'Hold the button until the bar is full' },
   tapKey: { he: 'לחצו על הרווח 9 פעמים, קצר ומהר!', en: 'Tap SPACE 9 times, short and quick!' },
   tapTouch: { he: 'געו בכפתור 9 פעמים, קצר ומהר!', en: 'Tap the button 9 times, short and quick!' },
+  holdXr: { he: 'החזיקו את ההדק: קול אחד ארוך', en: 'Hold the trigger: one long sound' },
+  tapXr: { he: 'לחצו על ההדק 9 פעמים, קצר ומהר!', en: 'Tap the trigger 9 times, short and quick!' },
   tooShort: { he: 'עוד קצת! תקיעה היא קול ארוך', en: 'A bit longer! A tekiah is one long sound' },
   tooLong: { he: 'קצר יותר! תרועה היא קולות קצרים', en: 'Shorter! A teruah is short blasts' },
   great: { he: 'יפה מאוד!', en: 'Great!' },
@@ -33,6 +36,8 @@ const L = {
 type Step = 0 | 1 | 2 | 3; // 3 = finished
 
 export class TrumpetGame {
+  /** The game being played now, if any (the VR trigger blows it: xr.ts). */
+  static current: TrumpetGame | null = null;
   private el = document.createElement('div');
   private touch = isTouchDevice();
   private step: Step = 0;
@@ -58,6 +63,7 @@ export class TrumpetGame {
   start(): void {
     if (this.active) return;
     this.active = true;
+    TrumpetGame.current = this;
     this.step = 0;
     this.count = 0;
     this.msg = null;
@@ -71,6 +77,7 @@ export class TrumpetGame {
     if (!this.active) return;
     this.release(true);
     this.active = false;
+    if (TrumpetGame.current === this) TrumpetGame.current = null;
     this.el.hidden = true;
     cancelAnimationFrame(this.raf);
   }
@@ -99,11 +106,22 @@ export class TrumpetGame {
     this.release();
   };
 
-  private press(): void {
-    if (this.pressedAt || this.step === 3) return;
+  /** What to do now, in one line (in VR the page's own panel is not seen). */
+  get line(): string {
+    const t = (l: Label) => l[lang()];
+    const name = this.step === 1 ? L.teruah : L.tekiah;
+    if (this.pressedAt && this.step !== 1) return `${t(name)} ${Math.round(Math.min(1, (performance.now() - this.pressedAt) / TEKIAH_MS) * 10) * 10}%`;
+    if (this.step === 1 && this.count) return `${t(name)} ${this.count}/${TERUAH_COUNT}`;
+    if (this.msg && this.msg !== L.great) return t(this.msg);
+    return t(this.step === 1 ? L.tapXr : L.holdXr);
+  }
+
+  press(): void {
+    if (!this.active || this.pressedAt || this.step === 3) return;
     this.pressedAt = performance.now();
     this.msg = null;
     this.trumpet.position.y += 0.04; // lift to the lips
+    haptics.hold();
     if (this.audio.isUnlocked && !this.audio.isPaused) {
       const c = this.audio.ctx;
       const g = c.createGain();
@@ -120,11 +138,12 @@ export class TrumpetGame {
     tick();
   }
 
-  private release(cancel = false): void {
+  release(cancel = false): void {
     if (!this.pressedAt) return;
     const held = performance.now() - this.pressedAt;
     this.pressedAt = 0;
     this.trumpet.position.y -= 0.04;
+    haptics.release();
     cancelAnimationFrame(this.raf);
     const g = this.sound;
     this.sound = null;

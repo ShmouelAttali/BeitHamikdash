@@ -2,6 +2,8 @@ import type { Label } from '../engine/interact';
 import { icon, keycap } from './icons';
 import { lang, onLangChange } from './i18n';
 import { addAbout } from './about';
+import { haptics } from '../engine/haptics';
+import { headsetBrowser } from '../engine/xr';
 
 /**
  * The three screens: the start screen ('main', choosing a scenario), playing, and the pause
@@ -26,6 +28,8 @@ const U = {
   exitSub: { he: 'התרחיש נשמר, ואפשר להמשיך ממנו', en: 'The scenario is saved; you can continue it' },
   pause: { he: 'הפסקה', en: 'Pause' },
   voiceOn: { he: 'הקראה בקול: פועלת', en: 'Reading aloud: on' },
+  feelOn: { he: 'רטט במגע: פועל', en: 'Vibration: on' },
+  feelOff: { he: 'רטט במגע: כבוי', en: 'Vibration: off' },
   voiceOff: { he: 'הקראה בקול: כבויה', en: 'Reading aloud: off' },
 } as const;
 const t = (l: Label) => l[lang()];
@@ -65,10 +69,12 @@ export function addPauseMenu(o: {
   slot.className = 'pm-tools';
   const voiceBtn = document.createElement('button');
   voiceBtn.className = 'pm-voice';
+  const feelBtn = document.createElement('button');
+  feelBtn.className = 'pm-feel';
   const exitBtn = document.createElement('button');
   exitBtn.className = 'pm-exit';
   const about = addAbout();
-  panel.append(head, resumeBtn, slot, voiceBtn, about.button, exitBtn);
+  panel.append(head, resumeBtn, slot, voiceBtn, feelBtn, about.button, exitBtn);
   document.body.append(panel);
 
   // phones (and anyone with a free mouse): a small ⏸ button while playing
@@ -92,6 +98,8 @@ export function addPauseMenu(o: {
     const v = o.voice;
     voiceBtn.hidden = !v || !v.canSpeak();
     if (v) voiceBtn.innerHTML = `${icon('voice')}<span>${t(v.enabled ? U.voiceOn : U.voiceOff)}</span>`;
+    feelBtn.hidden = !haptics.available && !headsetBrowser;
+    feelBtn.innerHTML = `${icon('vibrate')}<span>${t(haptics.enabled ? U.feelOn : U.feelOff)}</span>`;
   };
   onLangChange(render);
   render();
@@ -132,6 +140,10 @@ export function addPauseMenu(o: {
   voiceBtn.addEventListener('click', () => {
     if (!o.voice) return;
     o.voice.enabled = !o.voice.enabled;
+    render();
+  });
+  feelBtn.addEventListener('click', () => {
+    haptics.enabled = !haptics.enabled;
     render();
   });
   // the toolbar may be filled after this runs (the map button comes with the world)

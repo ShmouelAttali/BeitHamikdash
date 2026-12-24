@@ -11,6 +11,7 @@ const P: Record<string, string> = {
   gem: '<path d="M6 4h12l3 5-9 11L3 9z"/><path d="M3 9h18M9 4l3 16 3-16"/>',
   lang: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M17.5 10h.5M7 14h10"/>',
+  vibrate: '<rect x="8" y="4" width="8" height="16" rx="1.5"/><path d="M4.5 8v8M1.5 10v4M19.5 8v8M22.5 10v4"/>',
   voice: '<path d="M5 4h11a3 3 0 0 1 0 6H8v10"/><path d="M5 4a3 3 0 0 0 0 6h3"/><path d="M12 14h6M12 17h4"/>',
   info: '<path d="M6 3h12v18l-6-4-6 4z"/><path d="M12 8v.01M12 11v4"/>',
   door: '<path d="M5 21V5a2 2 0 0 1 2-2h8v18"/><path d="M15 3l4 2v16h-4M12 12v1M3 21h18"/>',

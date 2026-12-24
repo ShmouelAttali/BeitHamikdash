@@ -729,6 +729,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       });
       if (counted) c.say(L(`"${COUNT[i]}"`, `"${COUNT_EN[i]}"`), 'note');
       // the flick
+      c.feel('flick');
       const flick = anim(c, 110, (t) => (hand.rotation.x = up ? -0.35 + 0.8 * t : 0.45 - 0.9 * t));
       const at = tip.getWorldPosition(new Vector3());
       await Promise.all([flick, liquid(life, at, to(i), { color: BLOOD, ms: 300, arc: up ? 0.5 : 0.15, width: 0.012, drops: 4, splash: 4 })]);
@@ -801,7 +802,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         ]);
         await c.sleep(1200);
         young[0].raiseHand(true);
-        c.chime(0.3, 'crunch');
+        c.chime(0.3, 'crunch', false);
         await c.talk({ who: L('פרחי כהונה', 'Young Kohanim'), by: young[0], icon: '🫰', text: L('*טק!* "אישי כהן גדול, עמוד והפג אחת על הרצפה!"', '*Snap!* "My master, Kohen Gadol, stand up and cool off once on the floor!"') });
         young[0].raiseHand(false);
         const floor = c.spot(eitzSpot.x - 1.5, eitzSpot.y, eitzSpot.z, [3, 0.4, 3]);
@@ -1262,6 +1263,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         for (const h of innerKarnot) {
           const b = c.spot(h.at.x, h.at.y - 0.4, h.at.z, [0.6, 0.8, 0.6]);
           await c.press(b, L(`על הקרן ה${h.he}`, `On the ${h.en} keren`), L('עמדו בין מזבח הזהב למנורה, והקיפו את המזבח מקרן לקרן. הביטו בקרן ולחצו E', 'Stand between the golden Mizbeach and the Menorah, and go round the Mizbeach keren by keren. Look at the keren and press E'), { where: hzStand, range: 6, look: h.at });
+          c.feel('flick');
           await liquid(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, { color: BLOOD, ms: 260, arc: 0.05, width: 0.025, drops: 3 });
           h.mark.show(250);
           c.chime(0.12, 'blood');

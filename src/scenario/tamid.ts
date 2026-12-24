@@ -27,6 +27,7 @@ import { Helpers } from './helpers';
 import { kohenGadolDay } from './kohen-gadol-day';
 import type { Person } from '../world/people';
 import { setupSources } from './sources';
+import { haptics } from '../engine/haptics';
 
 /**
  * The morning Tamid, step by step, following Mishnah Tamid and the Rambam
@@ -555,6 +556,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       const coals = t.model.getObjectByName('coals');
       if (coals) coals.visible = true;
       life.audio.play('coals', 0.4);
+      haptics.play('coals');
       if (guide.current) guide.set(guide.current.activity, L('הביאו את הגחלים אל ההיכל, אל מזבח הזהב', 'Bring the coals into the Heichal, to the golden Mizbeach'));
     },
   });
@@ -838,6 +840,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.press(door, L('לפתוח את הפשפש במפתח', 'Open the small door with the key'), L('הביטו בפשפש ולחצו E כדי לפתוח אותו במפתח', 'Look at the small door and press E to open it with the key'), { where: pishpashSpot, range: 7 });
         if (small) small.set(true);
         else sound('door', 0.8);
+        c.feel('door');
         // He comes in after you, a few steps behind, lighting the way: to the door, into the cell,
         // out into the Heichal. Each stretch waits until you are out of his way.
         const doorX = Lo.hallEast + 3;
@@ -880,6 +883,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const s = c.spot(Lo.AE + Lo.wallT / 2, w.ground(Lo.AE - 1, Lo.C), Lo.C, [Lo.wallT + 1, 8, 12]);
         await c.press(s, L('לפתוח את השער', 'Open the gate'), L('הביטו בשער ולחצו E', 'Look at the gate and press E'), { where: nikanor, range: 9 });
         sound('gate', 1);
+        c.feel('gate');
         openHeichal();
         c.say(L('🚪 פתחתם את השער, ובאותו רגע הכהנים פתחו את שער ההיכל. הקול נשמע עד יריחו!', '🚪 You opened the gate, and at that moment the Kohanim opened the gate of the Heichal. It was heard all the way to Yericho!'), 'done');
         await c.sleep(2500);
@@ -937,6 +941,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           level(left);
           // a flick of the wrist: the mizrak tips forward and back
           mizrak.rotation.x = -0.7;
+          c.feel('fling');
           window.setTimeout(() => (mizrak.rotation.x = 0), 350);
           await liquid(life, from, corner, {
             color: 0x5a0709,
@@ -1066,6 +1071,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const s = magrefah ?? c.spot(between.x - 2, between.y, between.z, [2, 3.5, 2]);
         await c.press(s, L('לזרוק את המגרפה', 'Throw the magrefah'), L('לכו בין האולם למזבח, הביטו ברצפה ולחצו E', 'Go between the Ulam and the Mizbeach, look at the floor and press E'), { where: mgSpot, range: 8, hit: magrefah ? [2, 3.5, 2] : undefined });
         sound('magrefah', 2);
+        c.feel('magrefah');
         c.say(L('💥 בום! בכל ירושלים לא שמעו איש את רעהו מקול המגרפה', '💥 BOOM! All over Yerushalayim no one could hear his friend over the magrefah'), 'done');
         await c.sleep(1500);
         }
@@ -1241,7 +1247,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const flying = throwOnFire(life, limbs, fire);
         c.drop();
         await flying;
-        c.chime(0.3, 'wood');
+        c.chime(0.3, 'wood', false);
         c.say(L('🔥 האיברים נזרקו מראש הכבש, מעל הרווח שבינו לבין המזבח, ונערכו על האש', '🔥 The parts were thrown from the top of the kevesh, over the gap between it and the Mizbeach, and arranged on the fire'), 'note');
         // toward evening the Kohen Gadol comes up for the other half of his chavitin
         if (kgHere(c) && kgEvening) {

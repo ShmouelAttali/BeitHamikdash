@@ -5,6 +5,7 @@ import { TrumpetGame } from './trumpet-game';
 import { fireParticles, emberParticles, smokeParticles } from './fx/particles';
 import { kafModel, kuzModel, machtaModel, stand, trumpetModel } from './tool-models';
 import type { Tool } from './tools';
+import { haptics } from './haptics';
 
 /**
  * Things to do in the Temple, built on take-and-use tools:
@@ -129,6 +130,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
         t.state.coals = true;
         coals.visible = true;
         life.audio.play('coals', 0.4);
+        haptics.play('coals');
         guide.set(A.ketoret, S.bringIn);
       },
     });
@@ -194,6 +196,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
         scene.add(cloud);
         const stop = life.addUpdatable(cloud);
         life.audio.play('sizzle', 0.45);
+        haptics.play('sizzle');
         tools.putBack();
         guide.done(S.ketoretDone);
         window.setTimeout(() => {
@@ -243,6 +246,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
           lamp.lit = true; // fresh oil, new wick, lit again
           busy = false;
           life.audio.play('flame', 0.3);
+          haptics.play('flame');
           if (n >= lamps().length) {
             life.tools.putBack();
             guide.done(S.lampsDone);

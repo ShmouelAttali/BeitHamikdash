@@ -1,5 +1,6 @@
 import { type Group, type Object3D, Raycaster, Vector3 } from 'three';
 import type { Experience } from '../engine/experience';
+import { haptics } from '../engine/haptics';
 
 /** The name of the fresh logs on the great ma'arachah (tamid.ts): what is thrown comes to rest on them too. */
 export const FRESH_LOGS = 'maarachah-fresh-logs';
@@ -27,8 +28,9 @@ function landing(life: Experience, fire: Vector3, i: number, n: number): Vector3
  *
  * `model` is what was in the hands (still there, or already placed in the scene). A silver vessel in it
  * (named 'kli') is not thrown. ASSUMPTION: how long the parts are seen on the fire.
+ * `mine`: the player throws, and feels each piece leave the hands.
  */
-export async function throwOnFire(life: Experience, model: Object3D, fire: Vector3, seen = 6000): Promise<void> {
+export async function throwOnFire(life: Experience, model: Object3D, fire: Vector3, { seen = 6000, mine = true } = {}): Promise<void> {
   model.updateWorldMatrix(true, true);
   const whole = !model.userData.pieces; // the bundle of limbs is thrown limb by limb
   const thrown = whole ? [model] : [...model.children];
@@ -45,9 +47,14 @@ export async function throwOnFire(life: Experience, model: Object3D, fire: Vecto
   const GAP = 260;
   const n = pieces.length;
   const start = performance.now();
+  let left = 0; // how many are out of the hands
   await new Promise<void>((resolve) => {
     const frame = () => {
       const now = performance.now() - start;
+      if (left < n && now >= left * GAP) {
+        left++;
+        if (mine) haptics.play('throw');
+      }
       pieces.forEach(({ p, from, turn, to }, i) => {
         const t = Math.min(1, Math.max(0, (now - i * GAP) / FLY));
         p.visible = true;
