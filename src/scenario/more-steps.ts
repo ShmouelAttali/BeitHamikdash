@@ -7,8 +7,9 @@ import { MIZBEACH as M } from '../world/measurements';
 import { bloodMark, liquid } from './blood';
 import { throwOnFire } from './throw';
 import { korbanotDay, type OwnerHook } from './korbanot-day';
-import { DOVE_FEET, doveModel } from '../world/dove';
-import { birdOlahModel, bundleModel, chazehShokModel, cupModel, eimurimModel, jugModel, mizrakModel } from './models';
+import { doveModel } from '../world/dove';
+import { BirdInHands, WallBlood, type View } from './melikah';
+import { bundleModel, chazehShokModel, cropModel, cupModel, eimurimModel, jugModel, mizrakModel } from './models';
 import { modelBox } from '../world/models';
 import type { KohenGadolDay } from './kohen-gadol-day';
 import type { Ctx, Spot, StepDef } from './runner';
@@ -243,14 +244,6 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     return { ...h, at, mark, stand: S(cx + h.x * (kx - 2), cz + h.z * (kx - 2), undefined, topY) };
   });
 
-  // A dove (tor or ben yonah) for the bird offerings, standing on the floor (Kinnim; Zevachim 6:4–5)
-  const bird = doveModel();
-  bird.visible = false;
-  props.add(bird);
-  const putBird = (s: Spot, h = DOVE_FEET) => {
-    bird.position.set(s.x, s.y + h, s.z);
-    bird.visible = true;
-  };
   // the forty loaves of a todah: four kinds, ten of each (Menachot 7:1)
   const todahBread = new Group();
   for (let i = 0; i < 4; i++) {
@@ -263,13 +256,32 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   // the rest of an inner chatat's blood goes on the western yesod (Zevachim 5:1)
   const westPool = bloodMark(new Vector3(cx - k.hs - 0.45, y0 + M.yesodHeight + 0.01, cz), new Vector3(0, 1, 0), 1.1) as Mark;
   props.add(westPool);
-  // and a bird's blood squeezed out on the wall: above the red line for an olah, below for a chatat (Zevachim 6:4–5)
-  const seKeren = new Vector3(cx + k.hs - 1.6, topY - 0.8, cz + k.hs - 1); // the top tier is an amah in from the wall below
-  const birdOlahMark = bloodMark(seKeren, new Vector3(0, 0, 1), 0.7) as Mark;
-  // clear of the Tamid's blood, which is already on this corner: else the sprinkling would not be seen
-  const swLow = new Vector3(cx - k.hs + 2.7, y0 + M.yesodHeight + 1.1, cz + k.hs);
-  const birdChatatMark = bloodMark(swLow, new Vector3(0, 0, 1), 0.8) as Mark;
-  props.add(birdOlahMark, birdChatatMark);
+  // A bird's blood on the wall. An olah's: above the red line at the south-east corner, by one who stands on the
+  // sovev (Zevachim 6:5). A chatat's: below it at the south-west corner, on the west side, where all the wall has
+  // the yesod under it, for the rest drains there; and clear of the Tamid's blood on that corner (Zevachim 6:4, 64b).
+  const sovevY = y0 + M.yesodHeight + M.sovevHeight;
+  const olahWall = cz + k.hs - 1; // the top tier is an amah in from the wall below
+  const olahBlood = new WallBlood(new Vector3(0, 0, 1), {
+    drain: [new Vector3(cx + k.hs - 2.2, topY - 0.45, olahWall), new Vector3(cx + k.hs - 1.75, topY - 0.5, olahWall)],
+    long: 1.5,
+  });
+  const olahStand = S(cx + k.hs - 2, olahWall + 0.6, 0, sovevY);
+  const olahView: View = { eye: new Vector3(cx + k.hs - 2, topY + 0.35, olahWall + 1.7), look: new Vector3(cx + k.hs - 2, topY - 0.8, olahWall) };
+  const yesodTop = y0 + M.yesodHeight;
+  const chatatZ = cz + k.hs - 3.4;
+  const chatatWall = cx - k.hs;
+  const chatatBlood = new WallBlood(new Vector3(-1, 0, 0), {
+    splash: new Vector3(chatatWall, yesodTop + 1.75, chatatZ - 0.35),
+    drain: [new Vector3(chatatWall, yesodTop + 1.05, chatatZ + 0.2)],
+    long: 1.05,
+    pool: new Vector3(chatatWall - 0.42, yesodTop + 0.01, chatatZ + 0.2),
+  });
+  const chatatStand = S(cx - M.base / 2 - 1.4, chatatZ, -90, y0);
+  const chatatView: View = { eye: new Vector3(chatatWall - 2.1, yesodTop + 2.3, chatatZ), look: new Vector3(chatatWall, yesodTop + 1.05, chatatZ) };
+  /** For the mitzui: near enough for the hands to reach the wall. */
+  const chatatNear: View = { eye: new Vector3(chatatWall - 1.25, yesodTop + 1.75, chatatZ), look: new Vector3(chatatWall, yesodTop + 0.8, chatatZ) };
+  const olahNear: View = { eye: new Vector3(cx + k.hs - 2, topY + 0.25, olahWall + 1.25), look: new Vector3(cx + k.hs - 2, topY - 0.7, olahWall) };
+  props.add(olahBlood.group, chatatBlood.group);
   // the golden Mizbeach and the Parochet, for an inner chatat
   const hazahav = find('item:mizbeach-hazahav');
   const hzBox = hazahav ? new Box3().setFromObject(hazahav) : null;
@@ -288,9 +300,11 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     for (const o of props.children) if (o.name === 'life:bread') o.visible = false;
     newBread.visible = oldBread.visible = bakery.visible = levonah.visible = minchah.visible = false;
     mishmarot(false);
-    bird.visible = todahBread.visible = false;
+    todahBread.visible = false;
     for (const h of karnot) h.mark.hide();
-    for (const m of [westPool, birdOlahMark, birdChatatMark]) m.hide();
+    westPool.hide();
+    olahBlood.hide();
+    chatatBlood.hide();
   };
 
   // ---------- shared bits ----------
@@ -364,7 +378,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
 
   /**
    * Carry something up the kevesh and offer it on the fire. Flesh is thrown, from the end of the kevesh
-   * (throw.ts), and so is a bird (Zevachim 6:5); flour and a kometz are put on the fire from beside it (`how`).
+   * (throw.ts); flour and a kometz are put on the fire from beside it (`how`).
    */
   const onFire = async (c: Ctx, model: Object3D, take: { what: Label; at: Spot; table?: Object3D } | null, label: Label, how: 'throw' | 'put' = 'throw') => {
     if (take) {
@@ -829,33 +843,36 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       id: 'k-olat-haof',
       title: L('עולת העוף', 'A bird olah'),
       about: L(
-        'עולת העוף נעשית למעלה, בראש המזבח, בקרן הדרומית-מזרחית. הכהן מולק בציפורן, מבדיל את הראש וממצה את הדם על קיר המזבח. את המוראה (הזפק) משליך לבית הדשן, ממזרח לכבש, ואת העוף מעלה על האש.',
-        'A bird olah is done up on top of the Mizbeach, at the south-east corner. The Kohen does melikah with his thumbnail, separates the head and squeezes the blood out on the Mizbeach wall. He throws the crop to the place of the ashes, east of the kevesh, and puts the bird on the fire.',
+        'עולת העוף נעשית למעלה: הכהן עומד על הסובב, בקרן הדרומית-מזרחית. הוא מולק בציפורן, מבדיל את הראש וממצה את הדם על קיר המזבח, מעל חוט הסיקרא. את המוראה (הזפק) משליך לבית הדשן, ממזרח לכבש, ואת העוף מעלה על האש.',
+        'A bird olah is done up high: the Kohen stands on the sovev, at the south-east corner. He does melikah with his thumbnail, separates the head and squeezes the blood out on the Mizbeach wall, above the red line. He throws the crop to the place of the ashes, east of the kevesh, and puts the bird on the fire.',
       ),
       source: L('זבחים ו, ה; ויקרא א, יד–יז', 'Zevachim 6:5; Vayikra 1:14–17'),
       serve: async (c) => {
-        birdOlahMark.hide();
-        const se = karnot[0];
-        putBird(se.stand);
-        bird.position.y = topY + 0.07 + DOVE_FEET; // on the sooty stone (vessels.ts)
-        await c.press(bird, L('מליקה', 'Melikah'), L('עלו לראש המזבח, אל הקרן הדרומית-מזרחית. הביטו בעוף ולחצו E', 'Go up to the top of the Mizbeach, to the south-east corner. Look at the bird and press E'), { where: se.stand, range: 6, hit: [0.8, 0.8, 0.8] });
-        c.chime(0.12, 'blood');
-        await c.press(bird, L('מיצוי הדם', 'Squeeze out the blood'), L('ממצים את הדם על קיר המזבח, למעלה, מעל החוט. לחצו E', 'Squeeze the blood out on the Mizbeach wall, high up, above the red line. Press E'), { where: se.stand, range: 6, hit: [0.8, 0.8, 0.8] });
-        await flyDrops(life, bird.getWorldPosition(new Vector3()), seKeren, { color: 0x7a0b0d, count: 14, arc: 0.1, spread: 0.2, ms: 400, stream: true });
-        birdOlahMark.show(400);
+        olahBlood.hide();
+        const bird = new BirdInHands(life);
+        bird.take(c);
+        // (looked at a little inside the wall: nearer than that to the stand, "take me there" would step back, off the sovev)
+        const corner = new Vector3(olahStand.x, topY - 0.9, olahWall - 1.2);
+        const wall = c.spot(corner.x, topY - 1.6, olahWall, [2.5, 2, 1]);
+        await c.press(wall, L('מליקה', 'Melikah'), L('העוף בידיים שלכם. עלו בכבש הקטן שממזרח לכבש אל הסובב, ולכו אל הקרן הדרומית-מזרחית. שם לחצו E', 'The bird is in your hands. Go up the small ramp east of the kevesh to the sovev, and on to the south-east corner. Press E there'), { where: olahStand, range: 5, look: corner });
+        await bird.melikah(c, true, olahView);
+        await c.press(wall, L('מיצוי הדם', 'Squeeze out the blood'), L('ממצים את דם הראש ואחר כך את דם הגוף על קיר המזבח, מעל החוט. לחצו E', 'Squeeze out the blood of the head and then of the body on the Mizbeach wall, above the red line. Press E'), { where: olahStand, range: 5, look: corner });
+        await bird.squeeze(c, olahBlood, olahNear);
         const ds = P.deshenSpot;
         const s = c.spot(ds.x, ds.y, ds.z, [3, 3, 3]);
-        await c.press(s, L('להשליך את המוראה', 'Throw down the crop'), L('השליכו את המוראה לבית הדשן, ממזרח לכבש', 'Throw the crop down to the place of the ashes, east of the kevesh'), { where: se.stand, range: 40, look: new Vector3(ds.x, ds.y, ds.z) });
-        c.chime(0.12, 'place');
-        bird.visible = false;
-        await onFire(c, birdOlahModel(), null, L('להעלות את העוף על האש', 'Put the bird on the fire'));
+        await c.press(s, L('להשליך את המוראה', 'Throw down the crop'), L('השליכו את המוראה לבית הדשן, ממזרח לכבש', 'Throw the crop down to the place of the ashes, east of the kevesh'), { where: olahStand, range: 40, look: new Vector3(ds.x, ds.y, ds.z) });
+        await bird.throwCrop(c, cropModel(), new Vector3(ds.x, ds.y + 0.05, ds.z));
+        // the Kohen on the sovev threw the head and then the body on the fires (Zevachim 6:5)
+        await c.press(mizbeach, L('להעלות את העוף על האש', 'Put the bird on the fire'), L('זרקו מכאן את הראש ואת הגוף אל האש שבראש המזבח. הביטו באש ולחצו E', 'Throw the head and the body from here to the fire on top of the Mizbeach. Look at the fire and press E'), { where: olahStand, range: 30, look: fire });
+        const thrown = bird.forFire();
+        c.drop();
+        c.chime(0.2, 'whoosh');
+        await throwOnFire(life, thrown, fire);
+        c.chime(0.3, 'sizzle');
         c.say(L('🕊️ עולת העוף עלתה על המזבח', '🕊️ The bird olah went up on the Mizbeach'), 'done');
         await c.sleep(1200);
       },
-      result: () => {
-        bird.visible = false;
-        birdOlahMark.show(1);
-      },
+      result: () => olahBlood.show(),
     }),
     W({
       id: 'k-chatat-haof',
@@ -866,24 +883,24 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       ),
       source: L('זבחים ו, ד; ויקרא ה, ח–ט', 'Zevachim 6:4; Vayikra 5:8–9'),
       serve: async (c) => {
-        birdChatatMark.hide();
-        const at = P.swStand;
-        putBird(at);
-        await c.press(bird, L('מליקה', 'Melikah'), L('לכו אל הקרן הדרומית-מערבית, למטה. הביטו בעוף ולחצו E', 'Go to the south-west corner, down below. Look at the bird and press E'), { where: at, range: 6, hit: [0.8, 0.8, 0.8] });
-        c.chime(0.12, 'blood');
-        await c.press(bird, L('הזאת הדם', 'Sprinkle the blood'), L('מזים מהדם על הקיר, מתחת לחוט הסיקרא. לחצו E', 'Sprinkle blood on the wall, below the red line. Press E'), { where: at, range: 6, hit: [0.8, 0.8, 0.8] });
-        await flyDrops(life, bird.getWorldPosition(new Vector3()), swLow, { color: 0x7a0b0d, count: 16, arc: 0.3, spread: 0.3, ms: 400 });
-        birdChatatMark.show(400);
-        await flyDrops(life, bird.getWorldPosition(new Vector3()), k.blood.pool.position, { color: 0x7a0b0d, count: 12, arc: 0.05, spread: 0.15, ms: 500, stream: true });
-        k.blood.pool.show(400);
-        bird.visible = false;
+        chatatBlood.hide();
+        const bird = new BirdInHands(life);
+        bird.take(c);
+        const at = chatatStand;
+        const corner = new Vector3(chatatWall, yesodTop + 1.4, chatatZ);
+        const wall = c.spot(corner.x, yesodTop, corner.z, [1, 3, 2.5]);
+        await c.press(wall, L('מליקה', 'Melikah'), L('העוף בידיים שלכם. לכו אל הקרן הדרומית-מערבית, למטה, בצד המערבי של המזבח. שם לחצו E', 'The bird is in your hands. Go to the south-west corner, down below, on the west side of the Mizbeach. Press E there'), { where: at, range: 6, look: corner });
+        await bird.melikah(c, false, chatatView);
+        await c.press(wall, L('הזאת הדם', 'Sprinkle the blood'), L('מזים מהדם על הקיר, מתחת לחוט הסיקרא. לחצו E', 'Sprinkle blood on the wall, below the red line. Press E'), { where: at, range: 6, look: corner });
+        await bird.sprinkle(c, chatatBlood, chatatView);
+        await c.press(wall, L('מיצוי הדם', 'Squeeze out the blood'), L('הצמידו את צוואר העוף לקיר, ושאר הדם יתמצה אל היסוד. לחצו E', 'Press the bird\'s neck to the wall, and the rest of the blood drains to the yesod. Press E'), { where: at, range: 6, look: corner });
+        await bird.squeeze(c, chatatBlood, chatatNear);
         c.say(L('🕊️ שאר הדם התמצה על היסוד, ואת חטאת העוף אוכלים הכהנים', '🕊️ The rest of the blood drained onto the yesod, and the Kohanim eat the bird chatat'), 'done');
-        await c.sleep(1500);
+        await c.sleep(900);
+        await bird.lower(c);
+        await c.sleep(600);
       },
-      result: () => {
-        bird.visible = false;
-        birdChatatMark.show(1);
-      },
+      result: () => chatatBlood.show(),
     }),
     W({
       id: 'k-todah',
