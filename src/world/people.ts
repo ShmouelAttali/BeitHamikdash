@@ -788,7 +788,7 @@ export class Crowd {
   private own: InstancedMesh[] = [];
   /** Everyone in one pose, shown instead by setPose. */
   private shared = new Map<Pose, InstancedMesh[]>();
-  private places: Place[];
+  readonly places: readonly Place[];
   /** How big each of them is. */
   readonly scales: number[];
   /** Which of the generated people each of them is. */

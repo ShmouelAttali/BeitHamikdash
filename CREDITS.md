@@ -38,7 +38,7 @@ The same list is shown in the simulator, in the pause menu under "אודות / �
 | --- | --- | --- |
 | three.js | https://threejs.org | MIT |
 | three-mesh-bvh | https://github.com/gkjohnson/three-mesh-bvh | MIT |
-| Hebrew narration (`public/voice/he/`) and the voices in the background (`public/sounds/talk.m4a`, `prayer.m4a`) and of Birkat Kohanim (`birkat-*.m4a`) | Recorded with [BlueTTS](https://github.com/maxmelichov/BlueTTS) (BlueV3) by Maxim Melichov; its vocoder is fine-tuned from [Supertonic-3](https://huggingface.co/Supertone/supertonic-3) by Supertone Inc. | MIT (code), OpenRAIL-M (vocoder) |
+| Hebrew narration (`public/voice/he/`) and the voices in the background (`public/sounds/talk.m4a`, `prayer.m4a`) of Birkat Kohanim (`birkat-*.m4a`) and of the people you pass (`words/`) | Recorded with [BlueTTS](https://github.com/maxmelichov/BlueTTS) (BlueV3) by Maxim Melichov; its vocoder is fine-tuned from [Supertonic-3](https://huggingface.co/Supertone/supertonic-3) by Supertone Inc. | MIT (code), OpenRAIL-M (vocoder) |
 | The Hebrew voices (and `scripts/voices/elazar.json`, made from one of them) | Made from reference recordings in [LibriTTS-R](https://www.openslr.org/141/) | CC BY 4.0 |
 | English narration (`public/voice/en/`) | Microsoft neural voice (en-US-Andrew), recorded with edge-tts | Microsoft's terms |
 | 3D people, animals and vessels (`public/models/*.glb`) | Made for this project with [Meshy](https://www.meshy.ai) | Under Meshy's terms of use |

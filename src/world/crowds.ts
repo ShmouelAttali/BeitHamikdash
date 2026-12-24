@@ -44,6 +44,12 @@ export interface Crowds {
   festival(on: boolean): void;
   /** Are the courts full now? */
   readonly full: boolean;
+  /** Are the people bowing down now? */
+  readonly bowing: boolean;
+  /** The people of Ezrat Nashim, the Ma'amad, and the Kohanim in the Beit HaMoked. */
+  readonly nashim: Crowd;
+  readonly maamad: Crowd;
+  readonly moked: Crowd;
 }
 
 export function buildCrowds(L: Layout, ground: (x: number, z: number) => number, o: { low?: boolean; avoid?: { x: number; z: number; r: number }[]; solid?: Box3[] } = {}): Crowds {
@@ -247,11 +253,12 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     mk.push({ x: x + (rnd() - 0.5), y: fl, z: mz0 + 4.2 + (i % 2) * 0.6, yaw: rnd() < 0.5 ? 0 : 180, dress: 'kohen', pose: 'sleep' });
   }
   const fireZ = L.ZN + 1.5 + 2;
-  for (const a of [200, 250, 300]) {
+  // (none of them an elder: they are on the ledges)
+  for (const [a, look] of [[200, 'kohen-young'], [250, 'kohen-mid'], [300, 'kohen-young']] as const) {
     const r = (a * Math.PI) / 180;
     const x = mcx + Math.cos(r) * 3.4;
     const z = fireZ - Math.sin(r) * 3.4;
-    mk.push({ x, y: fl, z, yaw: a + 180, dress: 'kohen' });
+    mk.push({ x, y: fl, z, yaw: a + 180, dress: 'kohen', look });
   }
   const moked = new Crowd('beit-hamoked', mk, [], 6);
 
@@ -322,6 +329,9 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     all,
     people,
     leviim,
+    nashim: ezratNashim,
+    maamad: ezratYisrael,
+    moked,
     benArza,
     colliders,
     bow(down) {
@@ -335,6 +345,9 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     },
     get full() {
       return full;
+    },
+    get bowing() {
+      return bowing > 0;
     },
     festival(on) {
       full = on;
