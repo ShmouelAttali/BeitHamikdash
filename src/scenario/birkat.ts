@@ -41,7 +41,8 @@ export function birkatVoices(life: Experience): BirkatVoices {
         const men = row[i];
         const from = new Object3D(); // at the height of their heads
         men[men.length >> 1].root.getWorldPosition(from.position).y += 3;
-        return audio.playAt(from, f, { volume: 1.1, refDistance: 30 }); // heard well from Ezrat Yisrael too
+        // straight to the master: under the open sky, with no echo
+        return audio.playAt(from, f, { volume: 1.1, refDistance: 30, bus: audio.master }); // heard well from Ezrat Yisrael too
       });
       FILES.forEach((f, i) => {
         const b = audio.buffer(f)!;
