@@ -231,6 +231,18 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
       m.everywhere = wasEverywhere;
     }
   };
+  /** The Levi'im reach the end of the Hallel ("Hodu") and begin it again (Pesachim 5:7), if they are singing. */
+  const hallelAgain = async (c: Ctx) => {
+    const m = life.music;
+    if (!m?.hallel || !m.isPlaying) return;
+    m.stop(true);
+    m.start(m.psalm().verses.length - 1);
+    const until = performance.now() + 14000; // no longer than this, even where there is no sound
+    await c.until(() => !m.isPlaying || performance.now() > until);
+    if (!m.hallel) return;
+    m.stop(true);
+    m.start();
+  };
   /** Lay a slaughtered lamb on its side on the floor. */
   const layDown = (b: Beast) => {
     const r = b.root;
@@ -549,10 +561,8 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         c.say(L('🩸 הדם נשפך שפיכה אחת כנגד היסוד', '🩸 The blood was poured once, opposite the yesod'), 'done');
         await c.sleep(800);
         k.trumpets();
-        await c.talk([
-          leviim(L('"הודו לה׳ כי טוב, כי לעולם חסדו!"', '"Give thanks to Hashem, for He is good, for His kindness is forever!"')),
-          head(L('הם כבר גמרו את ההלל ומתחילים שוב. כמה הרבה אנשים!', 'They have finished the Hallel and are starting again. So many people!')),
-        ]);
+        await hallelAgain(c); // the parchment shows the verse they sing
+        await c.talk(head(L('הם כבר גמרו את ההלל ומתחילים שוב. כמה הרבה אנשים!', 'They have finished the Hallel and are starting again. So many people!')));
         hallel(false);
       },
       result: () => {

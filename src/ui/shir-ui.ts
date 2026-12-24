@@ -68,6 +68,8 @@ export function addShirPanel(music: LeviimMusic, pause?: { addItem: (el: HTMLEle
     <div class="foot"><span class="pos"></span><span class="bar"><i></i></span><span class="key"></span></div>
     <div class="tune"></div>`;
   document.body.appendChild(el);
+  // on a phone on its side, messages come under it (phone.css)
+  new ResizeObserver(() => document.body.style.setProperty('--shir-b', `${Math.round(el.getBoundingClientRect().bottom)}px`)).observe(el);
   const $ = <E extends HTMLElement>(s: string) => el.querySelector(s) as E;
   const title = $('.ribbon');
   const status = $('.status');
