@@ -32,11 +32,9 @@ interface Hold {
   tilt: number;
 }
 const REST: Hold = { at: [0.4, 1.95, 0.1], tilt: 1.05 };
-/** At the lips; each man's mouth is where his own model has it. */
-const LOOKS: { look: 'kohen-mid' | 'kohen-young'; lips: Hold }[] = [
-  { look: 'kohen-mid', lips: { at: [0.36, 3.0, 0], tilt: 0.1 } },
-  { look: 'kohen-young', lips: { at: [0.36, 3.0, 0], tilt: 0.1 } },
-];
+/** On its way up; from there it comes to his lips, and stays on them as his head moves (see Cradle.lips). */
+const LIPS: Hold = { at: [0.42, 3.0, 0], tilt: 0.17 };
+const LOOKS = ['kohen-mid', 'kohen-young'] as const;
 
 const _frustum = new Frustum();
 const _m = new Matrix4();
@@ -60,7 +58,7 @@ export class Trumpeters {
   constructor(L: Layout, private ground: (x: number, z: number) => number, benArza: { x: number; z: number }) {
     this.group.name = 'trumpeters';
     this.home = [-1, 1].map((side) => ({ x: L.xYisrael + DUCHAN.steps * DUCHAN.depth + 0.5, z: benArza.z + side * 1.5, yaw: 0 }));
-    LOOKS.forEach(({ look }, i) => {
+    LOOKS.forEach((look, i) => {
       const p = addPerson(new Person('kohen', 71 + i, true, look));
       p.looksAtYou = false; // his eyes are on his trumpet
       const trumpet = new Group();
@@ -132,12 +130,15 @@ export class Trumpeters {
     const k = MathUtils.smoothstep(this.up, 0, 1);
     this.blown = this.up < 1 ? 0 : this.blown + dt;
     this.cradles.forEach((c, i) => {
-      const { at, tilt } = LOOKS[i].lips;
+      const { at, tilt } = LIPS;
       for (const a of [0, 1, 2] as const) c.at[a] = MathUtils.lerp(REST.at[a], at[a], k);
-      // blowing: the bell rises with the breath and trembles a little, each man in his own time
+      c.lips = MathUtils.smoothstep(this.up, 0.45, 1);
+      // blowing: his chest fills and presses the breath out, his head goes with it and the trumpet with
+      // his head; the bell trembles a little. Each man in his own time
       const t = this.blown;
-      const breath = (1 - Math.cos(t * 2.1 + i * 0.5 * Math.min(1, t))) * 0.03 + Math.sin(t * 23 + i * 2) * 0.004 * Math.min(1, t);
-      c.tilt = MathUtils.lerp(REST.tilt, tilt, k) - breath;
+      const breath = (1 - Math.cos(t * 2.1 + i * 0.5 * Math.min(1, t))) * 0.5 * k;
+      c.body = [['Spine02', -0.05 * breath], ['Spine01', -0.06 * breath], ['Head', -0.05 * breath, 0.04 * Math.sin(t * 0.9 + i) * Math.min(1, t) * k]];
+      c.tilt = MathUtils.lerp(REST.tilt, tilt, k) + Math.sin(t * 23 + i * 2) * 0.004 * Math.min(1, t);
     });
   }
 }

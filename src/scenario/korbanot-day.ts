@@ -226,6 +226,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     /** His other animals, in the order they are offered, and the friend who keeps them. */
     waiting: Animal2[];
     helper: Person | null;
+    /** The nazir is on his way to the pot in the Lishkat HaNezirim. */
+    toPot?: boolean;
   }
   interface Animal2 {
     korban: string;
@@ -369,8 +371,27 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     memuneh = null;
   };
 
+  /** You were told he is at the pot already: if you come there first ("Take me there"), he is there when you arrive. */
+  const beThere = (h: Here) => {
+    const e = k.life.eye;
+    if (Math.hypot(e.x - pot.x, e.z - pot.z) > 25) return;
+    h.toPot = false;
+    const { x, z } = h.p.root.position;
+    const off = Math.hypot(x - nazirAt.x, z - nazirAt.z);
+    if (off < 7) {
+      if (off < 0.2) h.p.faceTowards(e.x, e.z);
+      return; // he is there, or just about
+    }
+    const y = ground(nazirAt.x, nazirAt.z);
+    h.p.place(nazirAt.x, Number.isNaN(y) ? Lo.azaraFloor : y, nazirAt.z, 0);
+    void walk(h.p, [[nazirAt.x, nazirAt.z]]).then(() => h.p.faceTowards(k.life.eye.x, k.life.eye.z)); // no longer on the way, and turned to you
+  };
+
   const follow = (dt: number) => {
-    for (const h of here) besideHim(h, dt);
+    for (const h of here) {
+      besideHim(h, dt);
+      if (h.toPot) beThere(h);
+    }
   };
 
   /** Walk him along these points, one after the other; false if he was sent another way meanwhile. */
@@ -576,6 +597,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
           if (id === 'k-nazir') {
             // he goes ahead to the Lishkat HaNezirim, to shave
             offered(h);
+            h.toPot = true;
             const friend = h.helper;
             h.helper = null;
             // his friend has nothing left to keep, and goes home

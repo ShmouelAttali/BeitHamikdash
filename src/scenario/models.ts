@@ -52,6 +52,22 @@ export function bundleModel(count = 3): Group {
   return shade(g);
 }
 
+/**
+ * The parts laid out on one of the marble tables (2 amot square), in two rows, until they are
+ * carried to the kevesh; `eaten`: the meat of a korban that is eaten, once its eimurim are out.
+ */
+export function tableMeatModel(eaten = false): Group {
+  const g = new Group();
+  const names: PartName[] = eaten ? ['leg', 'side', 'foreleg', 'leg', 'side', 'foreleg'] : ['leg', 'side', 'head', 'foreleg', 'tail', 'innards'];
+  names.forEach((name, i) => {
+    const m = part(name);
+    m.position.set(((i % 3) - 1) * 0.62, 0, i < 3 ? -0.42 : 0.42);
+    m.rotation.y = ((i * 37) % 9 - 4) * 0.05;
+    g.add(m);
+  });
+  return shade(g);
+}
+
 type PartName = 'head' | 'leg' | 'foreleg' | 'side' | 'chest' | 'tail' | 'innards';
 /** Sizes in amot: length along X, height, width. */
 const PART_SIZE: Record<Exclude<PartName, 'innards'>, [MeatModel, number, number, number]> = {

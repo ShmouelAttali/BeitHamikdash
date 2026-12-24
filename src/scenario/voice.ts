@@ -37,8 +37,12 @@ const RATE = 60;
 async function loudness(url: string): Promise<Float32Array> {
   const bytes = await (await fetch(url)).arrayBuffer();
   const rate = 16000;
-  const wave = (await new OfflineAudioContext(1, 1, rate).decodeAudioData(bytes)).getChannelData(0);
-  const hop = rate / RATE;
+  return envelope((await new OfflineAudioContext(1, 1, rate).decodeAudioData(bytes)).getChannelData(0), rate, RATE);
+}
+
+/** How loud `wave` is (`rate` samples a second), `per` values a second, 0..1 of its own loud moments. */
+export function envelope(wave: Float32Array, rate: number, per: number): Float32Array {
+  const hop = rate / per;
   const out = new Float32Array(Math.ceil(wave.length / hop));
   for (let i = 0; i < out.length; i++) {
     const from = Math.floor(i * hop);

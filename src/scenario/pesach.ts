@@ -534,15 +534,16 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         othersBlood.forEach((m, i) => m.show(1500 + i * 500)); // the others' korbanot are being poured already
         const receiver = rows[0][ROW - 1];
         await c.press(lamb.root, L('שחיטה', 'Shechita'), L('הביטו בפסח שלכם ולחצו E כדי לשחוט אותו', 'Look at your Pesach and press E to slaughter it'), { where: shSpot, range: 6, hit: [1.6, 1.8, 1.6] });
-        layDown(lamb); // it lies on its side
-        c.chime(0.2, 'blood');
-        // the Kohen catches the blood
+        // you slaughter, and the Kohen holds his mizrak to the neck and receives the blood
         const bowl = receiver.held!;
-        const blood = bowl.getObjectByName('blood')!;
-        await liquid(life, lamb.root.position.clone().add(new Vector3(0, 0.3, 0)), bowl.getWorldPosition(new Vector3()).add(new Vector3(0, 0.15, 0)), {
-          color: 0x5a0709, ms: 400, arc: 0.2, width: 0.04, hold: 600, drops: 6, splash: 4,
-        });
-        blood.visible = true;
+        const caught = mizrak(silver);
+        bowl.visible = false;
+        try {
+          await k.shechita.act(c, { animal: lamb.root, floor: lamb.root.position.y, receiver: { bowl: caught, to: bowl.getWorldPosition(new Vector3()) } });
+        } finally {
+          bowl.visible = true;
+        }
+        bowl.getObjectByName('blood')!.visible = true;
         await c.talk(kohen(L('קיבלתי! עכשיו הוא עובר משורה לשורה.', 'Received! Now it passes along the row.'), receiver));
         // from hand to hand, up to the one by the Mizbeach; each gives his empty one back
         for (let i = ROW - 1; i > 0; i--) {
@@ -574,7 +575,9 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
         hallel(false);
         trumpetersAt(null);
         for (const m of marks) if (!m.visible) m.show(1);
-        lamb.hide();
+        // it lies where it was slaughtered until you hang it to flay it
+        lambReady();
+        if (Math.abs(lamb.root.rotation.x) < 1) layDown(lamb);
       },
     }),
     W({

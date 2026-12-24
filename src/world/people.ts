@@ -14,6 +14,7 @@ import {
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
+  MathUtils,
   Matrix4,
   MeshStandardMaterial,
   Object3D,
@@ -25,10 +26,10 @@ import {
   type Material,
 } from 'three';
 import { PersonHands } from './personHands';
-import { giveMouth, type Mouth } from './personMouth';
+import { giveMouth, lipsOnHead, type Mouth } from './personMouth';
 import type { HandPose } from '../scenario/hands';
 import { BOW_SECONDS, BOW_TURN, prostrationPose } from './prostration';
-import { INSTRUMENTS, PLAYING_BONES, PLUCK_SECONDS, playingPose, STRIKE_SECONDS, type Instrument } from './playing';
+import { INSTRUMENTS, PLAYING_BONES, PLUCK_SECONDS, playingPose, STRIKE_SECONDS, type Instrument, type Steady } from './playing';
 import { gaitClip, gaitOf, GROUND_SPEED, LONG, SHORT, stepFor, type Gait } from './gait';
 import { hasModel, model, MODELS, modelClips, peopleClip, walkCycle, type ModelName } from './models';
 
@@ -205,6 +206,8 @@ export function strikeCymbals(): void {
   // (while they still ring: from where they are apart anyway, not from the start)
   strikeAt.value.set(1e-4, 1);
 }
+/** How much they play now: 0 = resting, 1 = playing (as vatShader mixes the two). */
+export const playingNow = (): number => MathUtils.smoothstep(pluckAt.value.y, 0, 1);
 /** How far into the stroke he is now. */
 export const strikeTime = (): number => strikeAt.value.x;
 function tickPlaying(dt: number): void {
@@ -425,6 +428,7 @@ export const POSE_TUNING: Record<Pose, Record<string, [number, number, number]>>
   kinor: {},
   nevel: {},
   tziltzal: {},
+  chalil: {},
 };
 for (const k of INSTRUMENTS) POSE_TUNING[k] = POSE_TUNING.play;
 
@@ -657,10 +661,11 @@ function bakePlaying(kind: Instrument, look: Look): BufferGeometry | null {
   const r = rig(look);
   if (!r || !PLAYING_BONES.every((b) => r.bones[b])) return null;
   const idle = peopleClip('Idle_Loop', r.name);
-  const strings = kind !== 'tziltzal';
+  const strings = kind !== 'tziltzal'; // (or the pipe, which rests when they do)
   // a stroke of the cymbals has a moment that must not fall between two frames
   const n = Math.round((strings ? PLUCK_SECONDS * 2 : STRIKE_SECONDS) * VAT_FPS);
   const frames: { pos: Float32Array; nor: Float32Array }[] = [];
+  let steady: Steady = null;
   for (const playing of [false, true]) {
     for (let f = 0; f < n; f++) {
       standPose(r);
@@ -668,7 +673,7 @@ function bakePlaying(kind: Instrument, look: Look): BufferGeometry | null {
         r.mixer.clipAction(idle).reset().play();
         r.mixer.setTime((f / n) * idle.duration);
       }
-      playingPose(r.root, r.bones, kind, playing ? f / VAT_FPS : null);
+      steady = playingPose(r.root, r.bones, kind, look, playing ? f / VAT_FPS : null, steady);
       frames.push(skin(r));
     }
   }
@@ -1020,6 +1025,10 @@ export interface Cradle {
   atOnce?: boolean;
   /** How far it leans toward him, in radians. */
   tilt?: number;
+  /** A trumpet: how far its origin is from `at` to his lips (0..1). At them it goes with his head, wherever that moves. */
+  lips?: number;
+  /** Turns of his body while he holds it, on top of how he stands (the breath he blows with). */
+  body?: [string, number, number?, number?][];
   left: Grip;
   /** Left out when `rub` is set. */
   right?: Grip;
@@ -1128,6 +1137,10 @@ export class Person {
   private handPose: HandPose = 'relaxed';
   /** Mouths that open, on the full models only (see personMouth). */
   private mouths = new Map<ModelName, Mouth>();
+  /** Where the lips of each body are, on its head bone (see personMouth). */
+  private lipsOf = new Map<ModelName, Vector3 | null>();
+  /** How the head bone is turned at rest, as his own +X-facing figure sees it. */
+  private headRest = new Quaternion();
   /** How loud he speaks now (0..1; null = he has finished), while he speaks. */
   private speech: (() => number | null) | null = null;
   /** How open his mouth is, how lively he speaks (it moves his head), and for how long. */
@@ -1156,8 +1169,11 @@ export class Person {
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.frustumCulled = false; // skinned bounds don't follow the walk
       });
-      if (own && !name.endsWith('-lod')) {
+      if (own) {
         m.updateMatrixWorld(true);
+        this.lipsOf.set(name, lipsOnHead(own, m, name));
+      }
+      if (own && !name.endsWith('-lod')) {
         const mouth = giveMouth(mat, own, m, name);
         if (mouth) this.mouths.set(name, mouth);
       }
@@ -1190,6 +1206,7 @@ export class Person {
       this.frame.rotation.z = 0; // (set again by the next frame, if he is lying down)
       this.root.updateMatrixWorld(true);
       head.getWorldQuaternion(_hq);
+      this.headRest.copy(this.root.getWorldQuaternion(_q)).invert().multiply(_hq);
       this.headFwd = new Vector3(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(_q)).applyQuaternion(_hq.invert()).normalize();
       this.root.rotation.y = r;
       this.root.updateMatrixWorld(true);
@@ -1722,8 +1739,16 @@ export class Person {
     this.root.updateMatrixWorld(true);
     this.root.localToWorld(_t.set(...c.at).multiplyScalar(this.size));
     if (this.cradled < 0.999) _t.lerp(this.handsMid(_n), 1 - this.cradled);
+    _thingQ.copy(this.root.quaternion);
+    const lips = c.lips ? this.lipsOf.get(this.modelName) : null;
+    if (lips && this.bones.Head) {
+      _t.lerp(this.bones.Head.localToWorld(_n.copy(lips)), c.lips!);
+      // and it points where his face does
+      this.bones.Head.getWorldQuaternion(_hq).multiply(_q.copy(this.headRest).invert());
+      _thingQ.slerp(_hq, c.lips!);
+    }
     thing.position.copy(_t);
-    _thingQ.copy(this.root.quaternion).multiply(_q.setFromAxisAngle(_n.set(0, 0, 1), c.tilt ?? 0));
+    _thingQ.multiply(_q.setFromAxisAngle(_n.set(0, 0, 1), c.tilt ?? 0));
     let right = c.right;
     if (c.rub) {
       // the right palm goes round the side over the cloth, and a little up and down
@@ -1911,6 +1936,8 @@ export class Person {
       a.up += (a.t - a.up) * Math.min(1, dt * 6);
       this.addTurns(a.turns, a.up);
     }
+    const breath = (this.heldBoth?.userData.cradle as Cradle | undefined)?.body;
+    if (breath) this.addTurns(breath, 1);
     this.closeHands();
     this.fingers?.update();
     this.lookAtEyes(dt);
