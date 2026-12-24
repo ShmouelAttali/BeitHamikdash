@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry,
+  Box3, BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion,
   Raycaster, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3,
 } from 'three';
 import { EYE_HEIGHT } from '../engine/controls';
@@ -9,7 +9,7 @@ import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
 import { bowDown, festivalCrowd } from '../world/crowds';
 import { lambModel } from '../world/animals';
 import { hasModel, model, walkCycle } from '../world/models';
-import { addPerson, Person, SEMICHAH_PAR, type Dress, type Look } from '../world/people';
+import { addPerson, Person, type Dress, type Look } from '../world/people';
 import { MIZBEACH as M } from '../world/measurements';
 import { charcoal } from './ash';
 import { kohenGadolFigure, type KgGarb } from './kohen-gadol';
@@ -19,6 +19,7 @@ import { bloodMark, liquid } from './blood';
 import { bundleModel, eimurimModel, mizrakModel } from './models';
 import type { MoreKit } from './more-steps';
 import type { Ctx, Spot, StepDef } from './runner';
+import { WEST, crownOf, leanOn, semichahStand } from './semichah';
 import type { Line } from './talk';
 
 /**
@@ -68,6 +69,9 @@ export class Beast {
   readonly ribbon: Object3D;
   /** The top of the head, in the root's own space (facing +X). */
   readonly head: Vector3;
+  /** The bones that turn its head to the side, each with its rest and the upright line in its parent's space. */
+  private neck: { bone: Object3D; rest: Quaternion; up: Vector3 }[] = [];
+  private turned = 0;
   private walk: { set(speed: number): void; stop(): void } | null = null;
   private target: { x: number; z: number; done: () => void } | null = null;
   speed = 2.2;
@@ -80,6 +84,11 @@ export class Beast {
     this.walk?.set(0);
     m.updateWorldMatrix(true, true); // the model's own turn (facing +X) counts in the box
     const b = new Box3().setFromObject(m);
+    m.traverse((o) => {
+      if (!(o as { isBone?: boolean }).isBone || !['neck_01', 'neck1', 'head'].includes(o.name)) return;
+      const up = new Vector3(0, 1, 0).applyQuaternion(o.parent!.getWorldQuaternion(new Quaternion()).invert());
+      this.neck.push({ bone: o, rest: o.quaternion.clone(), up });
+    });
     const len = b.max.x - b.min.x;
     this.head = new Vector3(b.max.x - len * 0.12, b.max.y - (b.max.y - b.min.y) * 0.12, 0);
     // the lashon shel zehorit, the strip of red wool tied on the goat's head (Yoma 4:2)
@@ -104,9 +113,17 @@ export class Beast {
     const y = this.ground(x, z);
     this.root.position.set(x, Number.isNaN(y) ? 0 : y, z);
     this.root.rotation.y = (yaw * Math.PI) / 180;
+    this.turnHead(0);
     this.root.visible = true;
     this.stop();
     return this;
+  }
+
+  /** Turn its head to the side (degrees, + to its left), the body staying as it is. */
+  turnHead(deg: number): void {
+    this.turned = (deg * Math.PI) / 180;
+    const q = new Quaternion();
+    for (const n of this.neck) n.bone.quaternion.setFromAxisAngle(n.up, this.turned / this.neck.length).multiply(q.copy(n.rest));
   }
 
   hide(): void {
@@ -147,7 +164,7 @@ export class Beast {
     this.walk?.set(this.speed);
   }
 
-  /** The head, in the world (for semichah and the ribbon). */
+  /** The head, in the world (for the ribbon and the lots). */
   headAt(): Vector3 {
     return this.root.localToWorld(this.head.clone());
   }
@@ -234,7 +251,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const people = (text: Label): Line => ({ who: L('הכהנים והעם בעזרה', 'The Kohanim and the people in the Azara'), icon: '🙇', text });
   /** The people answer the Name with "Baruch Shem" and fall on their faces (Yoma 6:2; Rambam 2:7). */
   const baruchShem = async (c: Ctx) => {
-    bowDown(5);
+    bowDown(7);
     await c.talk(people(L('"בָּרוּךְ שֵׁם כְּבוֹד מַלְכוּתוֹ לְעוֹלָם וָעֶד!"', '"Blessed is the Name of His glorious kingdom forever and ever!"')));
   };
 
@@ -263,6 +280,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   // and the Kohen Gadol east of it, facing west (Rambam 4:1)
   const parAt = { x: P.between.x - 1, z: Lo.C - 3 };
   const parSpot = S(parAt.x + 2.8, parAt.z, 90, y0);
+  /** Its body to the south, its head turned to the west (Yoma 36a: "he bends its head"). */
+  const placePar = () => {
+    par.place(parAt.x, parAt.z, -90);
+    par.turnHead(-90);
+  };
   // the kalpi, east in the Azara and north of the Mizbeach (Yoma 4:1)
   const mzNorth = cz - M.base / 2;
   const kalpiAt = { x: cx + M.base / 2 + 4, z: mzNorth - 3 };
@@ -557,29 +579,23 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const vidui = async (c: Ctx, b: Beast, standAt: Spot, hint: Label, words: Label, garbNow: Garb = 'white') => {
     await c.press(b.root, L('סמיכה ווידוי', 'Semichah and vidui'), hint, { where: standAt, range: 6, hit: [2.4, 2.4, 2.4], look: b.headAt() });
     // semichah, seen from outside: both hands pressed on its head, and the vidui (Rambam 3:13; 4:1)
-    const head = b.headAt();
-    const y = life.eye.y - EYE_HEIGHT;
-    const me = yourPlace(y);
-    // he stands beside its head, on your side, close enough to lean his hands on it
-    const ux0 = head.x - b.root.position.x, uz0 = head.z - b.root.position.z, ul = Math.hypot(ux0, uz0) || 1;
-    const ux = ux0 / ul, uz = uz0 / ul; // along the body, toward the head
-    const pSign = (me.x - head.x) * -uz + (me.z - head.z) * ux > 0 ? 1 : -1;
-    const px = -uz * pSign, pz = ux * pSign; // across the body, toward where you stood
-    const tall = head.y - y > 2.2; // the par: arms out over its head, from a step further back
-    const back = tall ? 1.05 : 0.6;
-    const fx = head.x + px * back + ux * 0.15, fz = head.z + pz * back + uz * 0.15;
-    const fig = kohenGadol(garbNow, fx, y, fz, me.yaw);
-    fig.faceTowards(head.x, head.z);
-    fig.semichah(true, tall ? SEMICHAH_PAR : undefined);
+    // he stands to the east of its head, facing west, wherever you pressed from (semichah.ts)
+    const kind = b === par ? 'par' : 'seir';
+    const head = crownOf(b.root);
+    const at = semichahStand(head, kind);
+    const y = b.root.position.y;
+    const fig = kohenGadol(garbNow, at.x, y, at.z, WEST);
+    leanOn(fig, head, kind);
     const off = () => {
       fig.remove();
       cinema.stop();
     };
     c.onEnd(off);
-    const mid = new Vector3((fx + head.x) / 2, y + 1.9, (fz + head.z) / 2);
-    // from in front of its head, on the far side: his face over its head, and his hands on it
-    const ahead = Math.atan2(uz - pz * 0.7, ux - px * 0.7);
-    void cinema.play(orbit(mid, 4.8, 0.3, ahead + 0.25, ahead - 0.2, 6), Infinity);
+    const mid = new Vector3((at.x + head.x) / 2, y + 1.9, head.z);
+    // from the south-west: his face over its head, and his hands on it
+    // (closer for the goat: the people by the gate stand near it)
+    const ahead = kind === 'par' ? Math.atan2(0.8, -0.7) : Math.atan2(0.45, -0.9);
+    void cinema.play(orbit(mid, kind === 'par' ? 4.8 : 3.8, 0.3, ahead + 0.25, ahead - 0.2, 6), Infinity);
     c.chime(0.15, 'place');
     await c.talk(you(words));
     await baruchShem(c);
@@ -887,7 +903,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       source: L('רמב"ם עבודת יום הכיפורים ד, א; ב, ו–ז; יומא ג, ח', 'Rambam Avodat Yom HaKippurim 4:1; 2:6–7; Yoma 3:8'),
       garments: WHITE,
       serve: async (c) => {
-        par.place(parAt.x, parAt.z, -90);
+        placePar();
         await vidui(
           c,
           par,
@@ -898,7 +914,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         c.say(L('🙇 בכל וידוי מזכירים את השם שלוש פעמים, ובכל פעם העם משתחווה', '🙇 In each vidui the Name is said three times, and each time the people bow'), 'done');
         await c.sleep(1800);
       },
-      result: () => par.place(parAt.x, parAt.z, -90),
+      result: () => placePar(),
     }),
     W({
       id: 'yk-goralot',
@@ -982,7 +998,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         const stirrer = person('kohen', stirAt.x, stirAt.z, 0, 460);
         stirrer.faceTowards(parSpot.x, parSpot.z);
         c.onEnd(() => stirrer.remove());
-        par.place(parAt.x, parAt.z, -90);
+        placePar();
         await vidui(
           c,
           par,

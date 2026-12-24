@@ -4,9 +4,10 @@ import type { Interactable, Label } from '../engine/interact';
 import { lambModel } from '../world/animals';
 import { LEVELS } from '../world/measurements';
 import { hasModel, walkCycle } from '../world/models';
-import { addPerson, Person, SEMICHAH_LAMB, type Look } from '../world/people';
+import { addPerson, Person, type Look } from '../world/people';
 import { hitBox, nazirTenufahModel } from './models';
 import { Skip, type Ctx, type Spot, type StepDef } from './runner';
+import { crownOf, leanOn, semichahStand } from './semichah';
 import type { TamidWorld } from './tamid';
 import { tenufah } from './tenufah';
 
@@ -345,8 +346,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
         korban === 'k-shelamim' && h.o.id !== 'shelamim' ? NAZIR_PRAISE
         : korban === 'k-olah' && h.o.id !== 'olah' ? NAZIR_OLAH_VIDUI
         : [h.o.words, h.o.wordsSay ?? h.o.words];
-      // in front of you, so you see it: the animal facing west, and he beside it, his hands
-      // between its horns (Rambam 3:14)
+      // in front of you, so you see it: the animal facing west, and he to the east of it, facing
+      // west too, his hands on its head between the horns (Yoma 36a; Rambam 3:14)
       const eye = k.life.eye;
       const fwd = k.life.tools.hands.getWorldDirection(new Vector3()).negate().setY(0).normalize();
       const ax = eye.x + fwd.x * 5;
@@ -354,16 +355,16 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       const ay = ground(ax, az);
       if (!Number.isNaN(ay) && Math.abs(ay - k.lamb.position.y) < 1) k.lamb.position.set(ax, ay, az);
       k.lamb.rotation.y = Math.PI;
-      // he stands at its left side by the head, bent over it, both hands on its head (tuned with
-      // Person.semichah's pose)
-      await walk(h.p, [[k.lamb.position.x + 0.3, k.lamb.position.z + 1.3], [k.lamb.position.x - 0.72, k.lamb.position.z + 0.67]], 3);
-      h.p.face(90);
-      h.p.semichah(true, SEMICHAH_LAMB);
+      const crown = crownOf(k.lamb);
+      const stand = semichahStand(crown, 'lamb');
+      // round behind it, not through it
+      await walk(h.p, [[stand.x + 0.8, k.lamb.position.z + 1.3], [stand.x + 0.8, stand.z], [stand.x, stand.z]], 3);
+      leanOn(h.p, crown, 'lamb');
       c.sub({ hint: L('הבעלים סומך את ידיו על ראש הבהמה. הקשיבו למה שהוא אומר…', 'The owner leans his hands on the animal\'s head. Listen to what he says…') });
       c.say(L('🙌 הבעלים סומך את שתי ידיו בכל כוחו על ראש הבהמה', '🙌 The owner leans both hands with all his strength on the animal\'s head'), 'note');
       await c.talk({ who: h.o.name, by: h.p, icon: '🙌', text, say });
       h.p.semichah(false);
-      await walk(h.p, [[h.p.root.position.x, h.p.root.position.z + 1.5]], 3);
+      await walk(h.p, [[stand.x + 0.8, stand.z], [stand.x + 0.8, stand.z + 1.5]], 3);
       c.say(L('🔪 "תכף לסמיכה שחיטה": מיד אחרי הסמיכה שוחטים', '🔪 "Right after semichah, shechita": the animal is slaughtered at once'), 'note');
     },
     comeToWave: async (at) => {
@@ -472,7 +473,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
             // he goes ahead to the Lishkat HaNezirim, to shave
             h.thing?.removeFromParent();
             h.thing = null;
-            nazirThere = walk(h.p, [[xY - 4, h.p.root.position.z], [aisle, h.p.root.position.z], [aisle, Lo.C], [Lo.AE + 8, Lo.C], [pot.x - 2.5, pot.z]], 6).then(() => h.p.faceTowards(pot.x, pot.z));
+            nazirThere = walk(h.p, [[xY - 4, h.p.root.position.z], [aisle, h.p.root.position.z], [aisle, Lo.C], [Lo.AE + 8, Lo.C], [nazirAt.x, nazirAt.z]], 6).then(() => h.p.faceTowards(pot.x, pot.z));
           }
           c.part(s);
           k.setOwner(hookFor(h, id));
@@ -499,6 +500,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
   const nz = k.find('item:lishkat-hanezirim');
   const nzBox = nz ? new Box3().setFromObject(nz) : null;
   const pot = nzBox ? nzBox.getCenter(new Vector3()) : new Vector3(Lo.AE + 60, Lo.azaraFloor, Lo.C + 50);
+  /** Where the nazir stands: north of the pot, clear of those who cook there (world/lishkot.ts). */
+  const nazirAt = { x: pot.x - 1, z: pot.z - 5 };
   const nazirStep: StepDef = {
     id: 'k-nazir',
     title: L('גילוח הנזיר', 'The nazir shaves his hair'),
@@ -508,7 +511,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     ),
     source: L('נזיר ו, ח–ט; במדבר ו, יח–כ', 'Nazir 6:8–9; Bamidbar 6:18–20'),
     serve: async (c) => {
-      const at: Spot = { x: pot.x - 4, z: pot.z, y: NaN, yaw: -90 };
+      const at: Spot = { x: nazirAt.x - 4, z: nazirAt.z, y: NaN, yaw: -90 };
       const s = c.spot(pot.x, nzBox?.min.y ?? Lo.azaraFloor, pot.z, [3, 3, 3]);
       await c.press(s, L('תנופה על כפי הנזיר', 'Wave on the nazir\'s palms'), L('צאו דרך שער ניקנור אל לשכת הנזירים, בפינה הדרומית-מזרחית של עזרת הנשים. הנזיר כבר שם, מגלח את שערו', 'Go out through the Nikanor Gate to the Lishkat HaNezirim, in the south-east corner of Ezrat Nashim. The nazir is already there, shaving his hair'), { where: at, range: 9 });
       const nazir = here.find((h) => h.o.id === 'nazir')?.p;

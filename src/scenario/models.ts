@@ -246,27 +246,19 @@ export function nazirTenufahModel(): Group {
   return shade(g);
 }
 
-/**
- * A bird of an olah, ready for the fire: plucked (the crop and feathers went to Beit HaDeshen) and its
- * head off, laid beside it (Zevachim 6:5; Vayikra 1:15–17).
- */
-export function birdOlahModel(): Group {
+/** The crop of a bird olah with the feathers on it, that goes to the place of the ashes (Vayikra 1:16). */
+export function cropModel(): Group {
   const g = new Group();
-  const skin = new MeshStandardMaterial({ color: 0xe2b49a, roughness: 0.55 });
-  const body = new Mesh(new SphereGeometry(0.1, 14, 10), skin);
-  body.scale.set(1.4, 0.8, 0.95);
-  body.position.y = 0.08;
-  const head = new Mesh(new SphereGeometry(0.035, 10, 8), skin);
-  head.position.set(0.22, 0.04, 0.04);
-  const beak = new Mesh(new ConeGeometry(0.012, 0.03, 6), new MeshStandardMaterial({ color: 0x3a302a }));
-  beak.rotation.z = -Math.PI / 2;
-  beak.position.set(0.255, 0.04, 0.04);
-  g.add(body, head, beak);
-  for (const sd of [-1, 1]) {
-    const wing = new Mesh(new SphereGeometry(0.06, 10, 6), skin);
-    wing.scale.set(1.5, 0.35, 0.7);
-    wing.position.set(-0.02, 0.1, sd * 0.08);
-    g.add(wing);
+  const down = new MeshStandardMaterial({ color: 0xcfa9a3, roughness: 0.95 });
+  const middle = new Mesh(new SphereGeometry(0.045, 12, 8), down);
+  middle.scale.set(1.2, 0.7, 1);
+  g.add(middle);
+  for (let i = 0; i < 9; i++) {
+    const f = new Mesh(new SphereGeometry(0.03, 8, 4), down);
+    f.scale.set(1.3, 0.12, 0.45);
+    f.rotation.set(i * 1.3, i * 2.4, i * 0.8);
+    f.position.setFromSphericalCoords(0.045, i * 1.1, i * 2.4);
+    g.add(f);
   }
   return shade(g);
 }
