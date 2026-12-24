@@ -52,6 +52,8 @@ export interface YkKit {
   onFire: (c: Ctx, model: Object3D, take: { what: Label; at: Spot } | null, label: Label) => Promise<void>;
   twoThatAreFour: (c: Ctx) => Promise<void>;
   holdMizrak: (c: Ctx) => Object3D;
+  /** A chatat's blood on the four outer karnot, going round the sovev. */
+  onKarnot: (c: Ctx, mizrak: Object3D) => Promise<void>;
   /** `side` moves the mark to the side facing `from`, and tells where that is. */
   innerKarnot: { he: string; en: string; x: number; z: number; at: Vector3; mark: Mark; side: (from: Vector3) => Side }[];
   karnot: { he: string; en: string; x: number; z: number; at: Vector3; mark: Mark; stand: Spot; side: (from?: Vector3) => Side }[];
@@ -186,7 +188,7 @@ function built(kind: 'par' | 'seir'): Group {
 }
 
 export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; update: (dt: number) => void } {
-  const { k, step, onFire, twoThatAreFour, holdMizrak, innerKarnot, karnot, parochetAt, westPool, mikveh } = y;
+  const { k, step, onFire, twoThatAreFour, holdMizrak, onKarnot, innerKarnot, karnot, parochetAt, westPool, mikveh } = y;
   const { life, L, S, find, props, y0, cx, cz, spots: P } = k;
   const Lo = k.w.layout;
   const ground = k.ground ?? k.w.ground;
@@ -1430,17 +1432,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       serve: async (c) => {
         await slaughter(c, seirA, { x: P.ring.x - 3.4, z: P.ring.z }, 180, L('שעיר המוסף ממתין ליד הטבעות. הביטו בו ולחצו E', 'The Musaf\'s goat waits by the rings. Look at it and press E'));
         const mizrak = holdMizrak(c);
-        for (const h of karnot) h.mark.hide();
-        const se = karnot[0];
-        const s = c.spot(se.at.x, se.at.y - 0.5, se.at.z, [1.6, 1.6, 1.6]);
-        await c.press(s, L('מתן ארבע קרנות', 'Blood on the four karnot'), L('עלו לראש המזבח, אל הקרן הדרומית-מזרחית, ותנו מהדם באצבע על ארבע הקרנות', 'Go up to the top of the Mizbeach, to the south-east keren, and put blood with your finger on the four karnot'), { where: se.stand, range: 6, look: se.at });
-        for (const h of karnot) {
-          c.say(L(`קרן ${h.he}`, `The ${h.en} keren`), 'note');
-          await liquid(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, { color: BLOOD, ms: 300, arc: 0.1, width: 0.03, drops: 4 });
-          h.mark.show(300);
-          c.chime(0.12, 'blood');
-          await c.sleep(500);
-        }
+        await onKarnot(c, mizrak);
         c.drop();
         await onFire(c, bundleModel(3), { what: L('לקחת את איברי שני האילים', 'Pick up the parts of the two rams'), at: P.partsTable }, L('להקטיר את האיל שלכם ואת איל העם', 'Put your ram and the people\'s ram on the fire'));
         const vessel = eimurimModel('cattle');

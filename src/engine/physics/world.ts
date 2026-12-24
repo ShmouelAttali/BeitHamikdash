@@ -502,8 +502,10 @@ export class PhysicsWorld {
     };
     if (tryAt(pos.x + sx, pos.z + sz)) return;
     // Blocked by a ledge, a too-high step or the bounds: slide along one axis.
+    // Close along a ledge (round the corners of the sovev, an amah wide) that is blocked too: go on a
+    // little away from it. Only then the short axis, which may be next to no movement at all.
     if (Math.abs(sx) >= Math.abs(sz)) {
-      if (!tryAt(pos.x + sx, pos.z)) tryAt(pos.x, pos.z + sz);
-    } else if (!tryAt(pos.x, pos.z + sz)) tryAt(pos.x + sx, pos.z);
+      if (!tryAt(pos.x + sx, pos.z) && !tryAt(pos.x + sx, pos.z + sx) && !tryAt(pos.x + sx, pos.z - sx)) tryAt(pos.x, pos.z + sz);
+    } else if (!tryAt(pos.x, pos.z + sz) && !tryAt(pos.x + sz, pos.z + sz) && !tryAt(pos.x - sz, pos.z + sz)) tryAt(pos.x + sx, pos.z);
   }
 }

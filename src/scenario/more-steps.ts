@@ -232,6 +232,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   // the four karnot, for a chatat (Zevachim 5:3)
   const kx = (M.base - 4) / 2 - M.keren.size / 2;
   const kerenMark = 0.55;
+  const sovevY = topY - M.topHeight;
   const karnot = [
     { id: 'se', he: 'דרומית-מזרחית', en: 'south-east', x: 1, z: 1 },
     { id: 'ne', he: 'מזרחית-צפונית', en: 'north-east', x: 1, z: -1 },
@@ -241,7 +242,9 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     const at = new Vector3(cx + h.x * kx, topY + 0.45, cz + h.z * kx);
     const mark = bloodMark(at, new Vector3(h.x, 0, 0), kerenMark) as Mark;
     props.add(mark);
-    const stand = S(cx + h.x * (kx - 2), cz + h.z * (kx - 2), undefined, topY);
+    // on the sovev, at its corner: the Kohen goes up to the sovev and round it, keren by keren (Zevachim 5:3)
+    const onSovev = (M.base - 4) / 2 + 0.5;
+    const stand: Spot = { ...S(cx + h.x * onSovev, cz + h.z * onSovev, undefined, sovevY), exact: true };
     /** The side facing whoever gives the blood (from where he should stand, when the step was skipped); the mark moves there. */
     const side = (from: Vector3 = new Vector3(stand.x, topY, stand.z)): Side => {
       const s = kerenSide(at, M.keren.size / 2, from, kerenMark);
@@ -342,6 +345,29 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     mizrak.getObjectByName('blood')!.visible = true;
     c.carry(mizrak, { position: new Vector3(0.2, -0.45, -0.75) });
     return mizrak;
+  };
+
+  /**
+   * A chatat's blood on the four karnot, with the finger: up the small kevesh to the sovev, and round
+   * it from the south-east to the south-west (Zevachim 5:3).
+   */
+  const onKarnot = async (c: Ctx, mizrak: Object3D) => {
+    for (const h of karnot) h.mark.hide();
+    for (const [i, h] of karnot.entries()) {
+      const s = c.spot(h.at.x, topY, h.at.z, [1.6, 2, 1.6]);
+      const hint = i
+        ? L(`המשיכו על הסובב אל הקרן ה${h.he}, הביטו בה ולחצו E`, `Go on along the sovev to the ${h.en} keren, look at it and press E`)
+        : L('עלו בכבש הקטן אל הסובב, ולכו אל הקרן הדרומית-מזרחית. הביטו בה ולחצו E', 'Go up the small kevesh to the sovev, and on to the south-east keren. Look at it and press E');
+      await c.press(s, L(`מתן דם על הקרן ה${h.he}`, `Put blood on the ${h.en} keren`), hint, {
+        where: h.stand,
+        range: 7,
+        look: h.at,
+        enabled: () => Math.abs(life.eye.y - EYE_HEIGHT - sovevY) < 1.5, // from the sovev, not from the top
+      });
+      await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, { color: 0x7a0b0d, count: 10, arc: 0.1, spread: 0.12, ms: 300 });
+      h.mark.show(300);
+      c.chime(0.18, 'blood');
+    }
   };
 
   /** "Two that are four": the blood on the north-east and south-west corners, below the red line (Zevachim 5:4). */
@@ -737,21 +763,14 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       id: 'k-chatat',
       title: L('חטאת', 'A chatat'),
       about: L(
-        'חטאת נשחטת בצפון. הכהן עולה בכבש ונותן מהדם באצבע על ארבע הקרנות: דרומית-מזרחית, מזרחית-צפונית, צפונית-מערבית ומערבית-דרומית. שאר הדם נשפך על היסוד הדרומי. הבשר נאכל לכהנים זכרים, בתוך העזרה, ביום ובלילה.',
-        'A chatat is slaughtered in the north. The Kohen goes up the kevesh and puts blood with his finger on the four karnot: south-east, north-east, north-west and south-west. The rest is poured on the southern yesod. Male Kohanim eat the meat inside the Azara, that day and night.',
+        'חטאת נשחטת בצפון. הכהן עולה בכבש, פונה לסובב ונותן מהדם באצבע על ארבע הקרנות: דרומית-מזרחית, מזרחית-צפונית, צפונית-מערבית ומערבית-דרומית. שאר הדם נשפך על היסוד הדרומי. הבשר נאכל לכהנים זכרים, בתוך העזרה, ביום ובלילה.',
+        'A chatat is slaughtered in the north. The Kohen goes up the kevesh, turns to the sovev and puts blood with his finger on the four karnot: south-east, north-east, north-west and south-west. The rest is poured on the southern yesod. Male Kohanim eat the meat inside the Azara, that day and night.',
       ),
       source: L('זבחים ה, ג', 'Zevachim 5:3'),
       serve: async (c) => {
         await slaughter(c, north.at, north.hint);
         const mizrak = holdMizrak(c);
-        for (const h of karnot) h.mark.hide();
-        for (const h of karnot) {
-          const s = c.spot(h.at.x, topY, h.at.z, [1.6, 2, 1.6]);
-          await c.press(s, L(`מתן דם על הקרן ה${h.he}`, `Put blood on the ${h.en} keren`), L(`לכו אל הקרן ה${h.he}, הביטו בה ולחצו E`, `Go to the ${h.en} keren, look at it and press E`), { where: h.stand, range: 7, look: h.at });
-          await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, { color: 0x7a0b0d, count: 10, arc: 0.1, spread: 0.12, ms: 300 });
-          h.mark.show(300);
-          c.chime(0.18, 'blood');
-        }
+        await onKarnot(c, mizrak);
         await flyDrops(life, mizrak.getWorldPosition(new Vector3()), k.blood.pool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, spread: 0.3, ms: 600, stream: true });
         k.blood.pool.show(500);
         c.drop();
@@ -870,7 +889,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       source: L('זבחים ו, ה; ויקרא א, יד–יז', 'Zevachim 6:5; Vayikra 1:14–17'),
       serve: async (c) => {
         birdOlahMark.hide();
-        const se = karnot[0];
+        const se = { stand: S(cx + kx - 2, cz + kx - 2, undefined, topY) }; // up on the top
         putBird(se.stand);
         bird.position.y = topY + 0.07 + DOVE_FEET; // on the sooty stone (vessels.ts)
         await c.press(bird, L('מליקה', 'Melikah'), L('עלו לראש המזבח, אל הקרן הדרומית-מזרחית. הביטו בעוף ולחצו E', 'Go up to the top of the Mizbeach, to the south-east corner. Look at the bird and press E'), { where: se.stand, range: 6, hit: [0.8, 0.8, 0.8] });
@@ -1174,7 +1193,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   built.push(...korbanot, ...life2);
 
   // ---------- Yom Kippur (yom-kippur.ts) ----------
-  const yk = yomKippur({ k, step, onFire, twoThatAreFour, holdMizrak, innerKarnot, karnot, parochetAt, westPool, mikveh: toImmerse });
+  const yk = yomKippur({ k, step, onFire, twoThatAreFour, holdMizrak, onKarnot, innerKarnot, karnot, parochetAt, westPool, mikveh: toImmerse });
   // ---------- erev Pesach (pesach.ts) ----------
   const ps = pesach({ k, step });
 

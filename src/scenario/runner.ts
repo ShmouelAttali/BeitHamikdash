@@ -31,6 +31,8 @@ export interface Spot {
   yaw?: number;
   /** And how far up or down to look, in radians (else straight ahead, or at the thing to use). */
   pitch?: number;
+  /** Stand here even when the thing to look at is very near (a narrow ledge, with no room to step back). */
+  exact?: boolean;
 }
 
 export interface Sub {
@@ -259,7 +261,7 @@ export class ScenarioRunner {
     let z = s.z;
     let yaw = s.yaw ?? 0;
     if (look) {
-      if (Math.hypot(look.x - s.x, look.z - s.z) < 1.5) {
+      if (!s.exact && Math.hypot(look.x - s.x, look.z - s.z) < 1.5) {
         // the spot is the thing itself: stand a little way back, on our side
         const p = this.player.position;
         const dx = p.x - look.x;
