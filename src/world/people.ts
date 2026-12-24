@@ -763,6 +763,8 @@ export class Crowd {
   private places: Place[];
   /** How big each of them is. */
   readonly scales: number[];
+  /** Which of the generated people each of them is. */
+  readonly looks: Look[];
 
   constructor(name: string, places: Place[], extraPoses: Pose[] = [], seed = 7) {
     this.group.name = `people:${name}`;
@@ -778,6 +780,7 @@ export class Crowd {
       };
     });
     this.scales = looks.map((l) => l.scale);
+    this.looks = looks.map((l) => l.look);
     const mats = new Map<string, MeshStandardMaterial>();
     const matFor = (look: Look, d: Dress, mo: Motion | null) => {
       const k = `${look}:${d}:${mo?.id ?? 0}`;

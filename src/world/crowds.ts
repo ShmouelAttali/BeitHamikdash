@@ -85,7 +85,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   whoPlays(lev.length).forEach((kind, i) => (lev[i].plays = kind));
   const leviim = new Crowd('leviim', lev, ['play'], 11);
   // their instruments, in their hands while they play (Arachin 2:3–5)
-  const instruments = buildInstruments(lev, leviim.scales);
+  const instruments = buildInstruments(lev, leviim);
   const benArza = lev.find((p) => p.plays === 'tziltzal')!;
 
   /**

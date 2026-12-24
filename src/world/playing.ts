@@ -7,7 +7,7 @@ import { bonePlace, reachTo, turnBy } from './prostration';
  * own space: it faces +X, +Z is to its right, its feet are on y = 0.
  *
  *   kinor     the right hand sweeps across the strings from before them, and back more lightly; the
- *             left is behind them, its fingers touching one string and another
+ *             left holds the lyre by its arm; it hangs from a strap round his neck, against his body
  *   nevel     a hand on each side of the strings, plucking by turns
  *   tziltzal  held apart; Ben Arza opens his arms, strikes them together and lets them ring
  *
@@ -55,26 +55,25 @@ export function cymbalAt(side: 1 | -1, t: number, out = new Vector3()): Vector3 
 function handsAt(kind: Instrument, t: number | null): { left: HandAt; right: HandAt } {
   if (kind === 'tziltzal') {
     const hand = (side: 1 | -1): HandAt => {
-      const fingers = v(0.95, 0.3, side * 0.3).normalize();
+      // (aslant, so that the fingertips do not come through it), under the strap on its back
+      const fingers = v(0.85, 0.3, side * 0.5).normalize();
       // the hand behind its cymbal, on the outer side
-      return { at: cymbalAt(side, t ?? 0).addScaledVector(fingers, -0.2).add(v(0, -0.12, side * 0.13)), fingers, palm: v(0.3, 0, -side).normalize() };
+      return { at: cymbalAt(side, t ?? 0).addScaledVector(fingers, -0.2).add(v(0, -0.12, side * 0.23)), fingers, palm: v(0.3, 0, -side).normalize() };
     };
     return { left: hand(-1), right: hand(1) };
   }
   const k = t === null ? 0 : (t / PLUCK_SECONDS) % 1;
-  const on = t === null ? 0 : 1;
   if (kind === 'kinor') {
     // across the strings and down, away from them, and back the other way
     const across = t === null ? 0.3 : through(k, [[0, 0], [0.24, 1], [0.5, 0.85], [0.72, 0.1], [1, 0]]);
     const off = t === null ? 0 : through(k, [[0, 0], [0.24, 0], [0.38, 1], [0.52, 0.15], [0.72, 0.15], [0.86, 0.8], [1, 0]]);
-    const touch = on * Math.sin(k * Math.PI * 2);
     return {
       right: {
-        at: v(0.66 + off * 0.09, 2.5 - across * 0.14 + off * 0.05, 0.42 - across * 0.3),
+        at: v(0.6 + off * 0.09, 2.5 - across * 0.14 + off * 0.05, 0.42 - across * 0.3),
         fingers: v(-0.12, 0.1 - across * 0.3, -1).normalize(),
         palm: v(-1, -0.15, 0.1).normalize(),
       },
-      left: { at: v(0.4, 2.2 + touch * 0.035, -0.26 + touch * 0.03), fingers: v(0.12, 1, 0.3 + touch * 0.16).normalize(), palm: v(1, -0.1, 0.1).normalize() },
+      left: { at: v(0.3, 2.28, -0.38), fingers: v(0.85, 0.5, 0.1).normalize(), palm: v(0, 0, 1) },
     };
   }
   // the nevel: one hand draws its strings toward him while the other goes out to the next
