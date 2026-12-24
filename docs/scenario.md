@@ -128,6 +128,8 @@ per person and pose and each person loops his own motion from his own moment.
   and draws each crowd as one InstancedMesh per pose. Non-Kohanim get the white robe recoloured
   per person and the avnet turned into a plain sash (shader on the model's own texture).
   `Person` is one rigged person who can walk to a spot, turn, raise a hand, and hold a torch.
+- `src/world/prostration.ts`: the motion of bowing down (hishtachava'ah), as keys for the hips, feet
+  and hands; the limbs are bent to reach them. Baked for the crowds, and followed by `Person.prostrate`.
 - `src/world/crowds.ts`: where they stand. Levi'im on the Duchan; the Ma'amad and the people in
   Ezrat Yisrael (rows deep enough to lie down); people in Ezrat Nashim; Kohanim along the walls
   of Ezrat Kohanim; the Beit HaMoked with elders on the ledges and young Kohanim asleep on the

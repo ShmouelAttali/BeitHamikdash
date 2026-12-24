@@ -748,8 +748,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.go(lookout, L('עלו לראש המזבח, לצד המזרחי', 'Go up to the top of the Mizbeach, to the east side'), 4);
         const s = c.spot(lookout.x + 4, topY + 1, lookout.z, [1, 4, 10]);
         await c.press(s, L('להביט מזרחה', 'Look east'), L('הביטו מזרחה ולחצו E: האם האיר כל המזרח?', 'Look east and press E: is the whole east lit up?'), { where: lookout, range: 10 });
-        c.say(L('☀️ "ברקאי! האיר פני כל המזרח עד שבחברון!"', '☀️ "Barkai! The whole east is lit, all the way to Chevron!"'), 'done');
-        await c.sleep(2000);
+        // the one who sees it calls it out, and it is heard
+        await c.talk({ who: L('אתם, הכהן הרואה', 'You, the Kohen who sees it'), icon: '☀️', text: L('"ברקאי! האיר פני כל המזרח עד שבחברון!"', '"Barkai! The whole east is lit, all the way to Chevron!"') });
+        c.chime(0.35, 'step');
       },
       watchText: L('מישהו עולה למקום גבוה ומביט מזרחה… "ברקאי! האיר פני כל המזרח עד שבחברון!" הגיע זמן השחיטה.', 'Someone climbs up high and looks east… "Barkai! The whole east is lit, all the way to Chevron!" It\'s time.'),
       watch: ezratYisrael,
@@ -1234,7 +1235,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await song(c);
         const s = c.spot(Lo.xYisrael + 2, ezratYisrael.y, ezratYisrael.z, [1, 8, 6]);
         await c.press(s, L('להשתחוות', 'Bow down'), L('בכל תקיעה העם משתחווה. הביטו אל המזבח ולחצו E', 'At every blast the people bow. Face the Mizbeach and press E'), { where: ezratYisrael, range: 12 });
-        bowDown(4.5); // and all the people around you with you
+        bowDown(6); // and all the people around you with you
         c.say(L('🙇 השתחוויתם עם כל העם', '🙇 You bowed down with all the people'), 'done');
         await c.sleep(1500);
       },
@@ -1386,7 +1387,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.sleep(4000);
         trumpets();
         await c.sleep(TRUMPET_LEAD * 1000);
-        bowDown(4.5);
+        bowDown(6);
         c.say(perek(n), 'note');
         await c.sleep(3500);
       }
@@ -1400,7 +1401,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       c.sub({ hint: L(`הלויים שרים: פרק ${n} מתוך ${PERAKIM}. בסוף הפרק תוקעים, וכל העם משתחווה`, `The Levi'im sing: part ${n} of ${PERAKIM}. At its end the trumpets blow and all the people bow`) });
       const ok = await Promise.race([m.until('bow'), c.sleep(150000).then(() => false)]);
       if (!ok) break; // the music was stopped
-      bowDown(4.5); // (main.ts also bows them on the music's own cue; doing it here too is harmless)
+      bowDown(6); // (main.ts also bows them on the music's own cue; doing it here too is harmless)
       c.say(perek(n), 'note');
     }
     await c.sleep(2500);

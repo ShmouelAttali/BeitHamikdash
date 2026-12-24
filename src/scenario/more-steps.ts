@@ -593,7 +593,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         leviimPlay(false);
         k.trumpets();
         await c.sleep(TRUMPET_LEAD * 1000);
-        bowDown(4.5);
+        bowDown(6);
         c.say(L('🎺 תקיעה, תרועה, תקיעה! וכל העם משתחווים', '🎺 Tekiah, teruah, tekiah! And all the people bow down'), 'done');
         await c.sleep(2500);
       },
