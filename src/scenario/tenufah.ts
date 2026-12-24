@@ -4,6 +4,7 @@ import type { Label } from '../engine/interact';
 import type { Cradle, Person } from '../world/people';
 import { handModel } from './hands';
 import type { Ctx } from './runner';
+import type { Line } from './talk';
 
 /**
  * Tenufah: what is waved lies on the owner's palms, and the Kohen's hands are under his; they move it
@@ -16,6 +17,14 @@ const L = (he: string, en: string): Label => ({ he, en });
 const smooth = (t: number) => {
   const k = Math.min(1, Math.max(0, t));
   return k * k * (3 - 2 * k);
+};
+
+/** Said while it is done, and on the step card (on a phone only heard). */
+const said = (icon: string, text: Label): Line => ({ who: L('תנופה', 'Tenufah'), icon, text, echo: true });
+const WORDS = {
+  hands: said('👐', L('החלק המונף על כפות הבעלים, וידי הכהן מתחת לידיו', 'What is waved lies on the owner\'s palms, and the Kohen\'s hands are under his')),
+  out: said('↔️', L('מוליך ומביא', 'Away and back')),
+  up: said('↕️', L('מעלה ומוריד', 'Up and down')),
 };
 
 /** How far apart the two stand, and where the load is at rest: before the owner, and how high (amot). */
@@ -62,7 +71,14 @@ export async function tenufah(life: Experience, c: Ctx, owner: Person, load: Gro
     away.normalize();
     const look = new Vector3();
     stop = life.addUpdatable({ update: (dt) => life.turnToward(look.copy(owner.root.position).setY(owner.root.position.y + REST.high + 0.15), dt) });
-    c.sub({ hint: L('החלק המונף על כפות הבעלים, וידי הכהן מתחת לידיו', 'What is waved lies on the owner\'s palms, and the Kohen\'s hands are under his') });
+    /** The words and the motion go together: each waits for the other. */
+    const tell = (line: Line) => {
+      c.sub({ hint: line.text });
+      const done = c.talk(line);
+      done.catch(() => undefined); // (skipped before it is awaited below)
+      return done;
+    };
+    let telling = tell(WORDS.hands);
     owner.speed = 3;
     let here = false;
     void owner.walkTo(eye.x + away.x * APART, eye.z + away.z * APART).then(() => (here = true));
@@ -102,10 +118,10 @@ export async function tenufah(life: Experience, c: Ctx, owner: Person, load: Gro
     life.scene.add(hands);
 
     let t = 0;
-    let phase = 0;
+    let gate = T1; // the motion stops here until the words before it are said
     stop = life.addUpdatable({
       update: (dt) => {
-        t += dt;
+        t = Math.min(gate, t + dt);
         const k = smooth(t / LAY);
         const out = outAndBack(t - T1);
         const up = outAndBack(t - T2);
@@ -119,19 +135,20 @@ export async function tenufah(life: Experience, c: Ctx, owner: Person, load: Gro
         if (t < T1 || t > T2) life.turnToward(look.copy(load.position), dt);
       },
     });
-    await c.until(() => t >= T1);
-    for (const [at, words] of [
-      [T1, L('↔️ מוליך ומביא', '↔️ Away and back')],
-      [T2, L('↕️ מעלה ומוריד', '↕️ Up and down')],
+    for (const [at, next, line] of [
+      [T1, T2, WORDS.out],
+      [T2, END, WORDS.up],
     ] as const) {
       await c.until(() => t >= at);
-      c.sub({ hint: words });
+      await telling;
+      gate = next;
+      telling = tell(line);
       c.chime(0.22, 'whoosh');
-      phase++;
       await c.until(() => t >= at + STROKE * 0.55);
       c.chime(0.16, 'whoosh');
     }
-    await c.until(() => phase === 2 && t >= END);
+    await c.until(() => t >= END);
+    await telling;
   } finally {
     cleanup();
   }
