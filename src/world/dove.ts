@@ -1,6 +1,6 @@
 import {
   BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh,
-  MeshStandardMaterial, SphereGeometry, SRGBColorSpace, Vector3, CatmullRomCurve3,
+  BufferAttribute, DoubleSide, MeshStandardMaterial, Object3D, Quaternion, SphereGeometry, SRGBColorSpace, Vector3, CatmullRomCurve3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -243,6 +243,10 @@ function turned(g: BufferGeometry): BufferGeometry {
   return g;
 }
 
+/** The body's skin: how many rings along it, and points around each. */
+const ALONG = 64;
+const AROUND = 40;
+
 let parts: { geo: BufferGeometry; mat: MeshStandardMaterial }[] | null = null;
 function build(): { geo: BufferGeometry; mat: MeshStandardMaterial }[] {
   const plain = (color: number, roughness = 0.8) => new MeshStandardMaterial({ color, roughness });
@@ -284,8 +288,9 @@ function build(): { geo: BufferGeometry; mat: MeshStandardMaterial }[] {
     return all;
   });
 
+  // (posableDove below knows these by their order)
   return [
-    { geo: skin(BODY, 64, 40), mat: new MeshStandardMaterial({ map: painted(1024, 512, drawBody), roughness: 0.9 }) },
+    { geo: skin(BODY, ALONG, AROUND), mat: new MeshStandardMaterial({ map: painted(1024, 512, drawBody), roughness: 0.9 }) },
     { geo: wings, mat: new MeshStandardMaterial({ map: painted(1024, 512, drawWing), roughness: 0.85 }) },
     { geo: mergeGeometries(long), mat: plain(0x57504f) },
     { geo: mergeGeometries(tips), mat: plain(0xefebe6) },
@@ -308,4 +313,137 @@ export function doveModel(): Group {
   }
   g.traverse((o) => (o.userData.collision = 'none'));
   return g;
+}
+
+/** Where the neck leaves the body, the way it goes up to the head, and how long it is. */
+const NECK = new Vector3(0.105, 0.055, 0);
+const NECK_UP = new Vector3(0.606, 0.795, 0);
+const NECK_LONG = 0.115;
+/** The ring of the neck where the head is parted from the body (Vayikra 1:15). */
+const PART_RING = 43;
+
+/** How the neck is held: `bend` lifts the head (down: less than 0), `turn` looks to its left, `stretch` in amot. */
+export interface NeckPose {
+  bend: number;
+  turn: number;
+  stretch: number;
+}
+
+/**
+ * A tor held in the hands: its legs folded back, and a neck that bends. For an olah its head can be
+ * parted from it; the two ends are plain dark red, nothing more is modelled.
+ */
+export class PosableDove {
+  readonly root = new Group();
+  /** The body with all that is on it, and the head. */
+  readonly body = new Group();
+  readonly head = new Group();
+  parted = false;
+  private skins: { mesh: Mesh; rest: BufferGeometry }[] = [];
+  private bits = new Group();
+  private caps: Mesh[] = [];
+
+  constructor() {
+    parts ??= build();
+    const [skinPart, wings, tail, tips, beak, lid, iris, pupil, legs] = parts;
+    const add = (to: Object3D, { geo, mat }: { geo: BufferGeometry; mat: MeshStandardMaterial }) => {
+      const m = new Mesh(geo, mat);
+      m.castShadow = m.receiveShadow = true;
+      to.add(m);
+      return m;
+    };
+    for (const p of [wings, tail, tips]) add(this.body, p);
+    const l = add(this.body, legs);
+    // the legs folded back along the belly
+    l.rotation.z = -1.25;
+    l.position.set(0.03, -0.035, 0);
+    for (const p of [beak, lid, iris, pupil]) add(this.bits, p);
+    this.head.add(this.bits);
+    // the skin in two pieces, that meet at the ring where the head is parted
+    const all = Array.from(skinPart.geo.index!.array);
+    const cut = PART_RING * AROUND * 6;
+    for (const [to, idx] of [[this.body, all.slice(0, cut)], [this.head, all.slice(cut)]] as const) {
+      const rest = skinPart.geo.clone();
+      rest.setIndex([...idx]);
+      const mesh = add(to, { geo: rest.clone(), mat: skinPart.mat });
+      mesh.frustumCulled = false;
+      this.skins.push({ mesh, rest });
+    }
+    const red = new MeshStandardMaterial({ color: 0x5a0a0c, roughness: 0.5, side: DoubleSide });
+    for (const to of [this.body, this.head]) {
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(new Float32Array((AROUND + 1) * 3), 3));
+      g.setIndex(Array.from({ length: AROUND }, (_, j) => [0, 1 + j, 1 + ((j + 1) % AROUND)]).flat());
+      const m = new Mesh(g, red);
+      m.visible = false;
+      m.frustumCulled = false;
+      to.add(m);
+      this.caps.push(m);
+    }
+    this.root.add(this.body, this.head);
+    this.root.name = 'dove';
+    this.root.traverse((o) => (o.userData.collision = 'none'));
+    this.pose({ bend: 0, turn: 0, stretch: 0 });
+  }
+
+  private q = new Quaternion();
+  private q2 = new Quaternion();
+  private z = new Vector3(0, 0, 1);
+  /** How a point `w` of the way up the neck (0 the body .. 1 the head) is turned. */
+  private turnAt(w: number, n: NeckPose): Quaternion {
+    this.q.setFromAxisAngle(this.z, n.bend * w);
+    return this.q.multiply(this.q2.setFromAxisAngle(NECK_UP, n.turn * w));
+  }
+
+  pose(n: NeckPose): void {
+    const v = new Vector3();
+    const up = new Vector3();
+    for (const { mesh, rest } of this.skins) {
+      const p0 = rest.getAttribute('position');
+      const n0 = rest.getAttribute('normal');
+      const p = mesh.geometry.getAttribute('position');
+      const nor = mesh.geometry.getAttribute('normal');
+      for (let i = 0; i < p0.count; i++) {
+        v.fromBufferAttribute(p0, i).sub(NECK);
+        const s = Math.max(0, Math.min(1, v.dot(NECK_UP) / NECK_LONG));
+        if (s === 0) continue;
+        const w = s * s * (3 - 2 * s);
+        const q = this.turnAt(w, n);
+        v.applyQuaternion(q).addScaledVector(up.copy(NECK_UP).applyQuaternion(q), n.stretch * w).add(NECK);
+        p.setXYZ(i, v.x, v.y, v.z);
+        v.fromBufferAttribute(n0, i).applyQuaternion(q);
+        nor.setXYZ(i, v.x, v.y, v.z);
+      }
+      p.needsUpdate = nor.needsUpdate = true;
+    }
+    // the beak and the eyes go with the head
+    const q = this.turnAt(1, n);
+    this.bits.quaternion.copy(q);
+    this.bits.position.copy(NECK).sub(v.copy(NECK).applyQuaternion(q)).addScaledVector(up.copy(NECK_UP).applyQuaternion(q), n.stretch);
+    // the parted ends
+    const ring = this.skins[0].mesh.geometry.getAttribute('position');
+    for (const c of this.caps) {
+      const at = c.geometry.getAttribute('position');
+      const mid = new Vector3();
+      for (let j = 0; j < AROUND; j++) {
+        v.fromBufferAttribute(ring, PART_RING * (AROUND + 1) + j);
+        at.setXYZ(j + 1, v.x, v.y, v.z);
+        mid.addScaledVector(v, 1 / AROUND);
+      }
+      at.setXYZ(0, mid.x, mid.y, mid.z);
+      at.needsUpdate = true;
+      c.geometry.computeVertexNormals();
+    }
+  }
+
+  /** The middle of the neck, in the bird's own frame as it is held now. */
+  neckAt(out = new Vector3()): Vector3 {
+    return out.fromBufferAttribute(this.caps[0].geometry.getAttribute('position'), 0);
+  }
+
+  /** The head comes away from the body (after this `head` can be moved on its own). */
+  part(): void {
+    this.parted = true;
+    for (const c of this.caps) c.visible = true;
+  }
 }
