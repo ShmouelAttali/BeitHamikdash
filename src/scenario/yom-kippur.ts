@@ -732,9 +732,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       c.feel('flick');
       const flick = anim(c, 110, (t) => (hand.rotation.x = up ? -0.35 + 0.8 * t : 0.45 - 0.9 * t));
       const at = tip.getWorldPosition(new Vector3());
-      await Promise.all([flick, liquid(life, at, to(i), { color: BLOOD, ms: 300, arc: up ? 0.5 : 0.15, width: 0.012, drops: 4, splash: 4 })]);
-      marks[i % marks.length]?.show(200);
-      c.chime(0.1, 'blood');
+      const land = () => {
+        marks[i % marks.length]?.show(60);
+        c.chime(0.1, 'blood');
+      };
+      await Promise.all([flick, liquid(life, at, to(i), { color: BLOOD, ms: 220, arc: up ? 0.5 : 0.15, width: 0.012, drops: 4, splash: 4, onLand: land })]);
       await anim(c, 160, (t) => (hand.rotation.x = (up ? 0.45 : -0.45) * (1 - t)));
       await c.sleep(250);
     }
@@ -1264,9 +1266,17 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
           const b = c.spot(h.at.x, h.at.y - 0.4, h.at.z, [0.6, 0.8, 0.6]);
           await c.press(b, L(`על הקרן ה${h.he}`, `On the ${h.en} keren`), L('עמדו בין מזבח הזהב למנורה, והקיפו את המזבח מקרן לקרן. הביטו בקרן ולחצו E', 'Stand between the golden Mizbeach and the Menorah, and go round the Mizbeach keren by keren. Look at the keren and press E'), { where: hzStand, range: 6, look: h.at });
           c.feel('flick');
-          await liquid(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, { color: BLOOD, ms: 260, arc: 0.05, width: 0.025, drops: 3 });
-          h.mark.show(250);
-          c.chime(0.12, 'blood');
+          await liquid(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, {
+            color: BLOOD,
+            ms: 130,
+            arc: 0.03,
+            width: 0.025,
+            drops: 3,
+            onLand: () => {
+              h.mark.show(50);
+              c.chime(0.12, 'blood');
+            },
+          });
         }
         const top = c.spot(hz.x, innerKarnot[0].at.y, hz.z, [1.4, 0.6, 1.4]);
         await c.press(top, L('לחתות את הגחלים', 'Clear the coals'), L('חתו את הגחלים והאפר הנה והנה, עד שמתגלה הזהב. לחצו E', 'Clear the coals and the ash this way and that, until the gold shows. Press E'), { where: hzStand, range: 6, look: hz });
@@ -1276,8 +1286,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         const west = S(cx - k.hs - 2, cz, 90, y0);
         const sp = c.spot(cx - k.hs - 0.5, y0, cz, [1.5, 2, 3]);
         await c.press(sp, L('לשפוך את השיריים', 'Pour out the rest'), L('צאו אל המזבח החיצון ושפכו את שאר הדם על היסוד המערבי', 'Go out to the outer Mizbeach and pour the rest of the blood on the western yesod'), { where: west, range: 7, look: westPool.position });
-        await liquid(life, mizrak.getWorldPosition(new Vector3()), westPool.position, { color: BLOOD, ms: 500, arc: 0.2, width: 0.05, hold: 700, drops: 6, normal: new Vector3(0, 1, 0) });
-        westPool.show(500);
+        await liquid(life, mizrak.getWorldPosition(new Vector3()), westPool.position, { color: BLOOD, ms: 500, arc: 0.2, width: 0.05, hold: 700, drops: 6, normal: new Vector3(0, 1, 0), onLand: () => westPool.show(500) });
         c.drop();
         c.say(L('🩸 כל ההזאות בפנים הושלמו: ארבעים ושלוש', '🩸 All the sprinklings inside are done: forty-three'), 'done');
         await c.sleep(1800);

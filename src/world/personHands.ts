@@ -55,7 +55,7 @@ export function sampleHand(): Mesh | null {
 }
 
 /** The end of a Kohen's sleeve: it covers the ragged edge where the model's own hand was drawn in. */
-const cuffGeo = new CylinderGeometry(0.076, 0.1, 0.13, 20, 1, true).rotateX(Math.PI / 2).scale(1, 0.84, 1).translate(0, 0, 0.075);
+const cuffGeo = new CylinderGeometry(0.085, 0.106, 0.15, 20, 1, true).rotateX(Math.PI / 2).scale(1, 0.84, 1).translate(0, 0, 0.075);
 const linen = new MeshStandardMaterial({ color: 0xebe7de, roughness: 0.95, side: 2 });
 linen.envMapIntensity = 0.8;
 
@@ -162,6 +162,11 @@ export class PersonHands {
   holds(out: Vector3, what: 'fist' | 'palm', side: 1 | -1 = 1): Vector3 | null {
     const h = this.hands.find((x) => x.side === side);
     return h ? h.mesh.localToWorld(out.copy(what === 'fist' ? FIST : PALM)) : null;
+  }
+
+  /** Which way a hand is turned now, in the world. */
+  turnOf(side: 1 | -1, out: Quaternion): Quaternion | null {
+    return this.hands.find((x) => x.side === side)?.mesh.getWorldQuaternion(out) ?? null;
   }
 
   /** The clips may write the hand bones' scale: shrink the model's own hands again. */

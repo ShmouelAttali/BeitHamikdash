@@ -7,6 +7,7 @@ import { loadModels, updateModelAnimations } from './world/models';
 import { afterPeopleAnimation, people, setPeopleGaze, updatePeople } from './world/people';
 import * as peopleKit from './world/people';
 import { sampleHand } from './world/personHands';
+import { songNear } from './scenario/scenarios';
 import { buildCrowds } from './world/crowds';
 import { murmurAt, peopleNear } from './world/murmur';
 import { momentOf, PassingWords } from './world/passing';
@@ -264,7 +265,7 @@ const build = async () => {
   await loadStep('people');
   // People: the Levi'im on the Duchan, the crowds in the courts, Kohanim in the Beit HaMoked
   // (?nopeople to leave the Mikdash empty)
-  const crowds = new URLSearchParams(location.search).has('nopeople') ? null : buildCrowds(temple.layout, (x, z) => player.ground(x, z), { low: stage.tier === 'low', solid: [...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders] });
+  const crowds = new URLSearchParams(location.search).has('nopeople') ? null : buildCrowds(temple.layout, (x, z) => player.ground(x, z), { low: stage.tier === 'low', solid: [...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders], onDuchan: (boxes) => player.physics.setGroup('leviim', boxes.filter((b) => !b.containsPoint(player.position.clone().setY(b.min.y + 1)))) });
   if (crowds) {
     stage.scene.add(crowds.group);
     // at every pause in the Shir shel Yom the trumpets blow and all the people bow (Tamid 7:3)
@@ -410,7 +411,9 @@ const build = async () => {
     life.update(dt);
     trumpeters?.update(dt, stage.camera);
     updatePeople(dt);
-    crowds?.update(dt);
+    const near = songNear(tamid.playing, tamid.runner.state?.step.id);
+    if (near !== null) crowds?.gather(near, tamid.playing === 'pesach');
+    crowds?.update(dt, player.position);
     if (many && manyUp > 0 && peopleKit.motionClock.time.value >= manyUp) {
       manyUp = 0;
       many.setPose(null);

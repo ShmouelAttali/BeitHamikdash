@@ -7,6 +7,7 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
+  Mesh,
   MeshStandardMaterial,
   Quaternion,
   TorusGeometry,
@@ -139,6 +140,15 @@ const TIED: Record<'kinor' | 'nevel', [Vector3, Vector3]> = {
 function strapFor(kind: 'kinor' | 'nevel', look: Look): BufferGeometry {
   const [a, b] = TIED[kind];
   return strap([a.clone().applyMatrix4(HELD[kind]), b.clone().applyMatrix4(HELD[kind])], look === 'kohen-young' ? 0.075 : 0).applyMatrix4(HELD[kind].clone().invert());
+}
+
+/** One lyre or harp as a man carries it on its strap, in his own space (the Levi'im between the songs). */
+export function inHands(kind: 'kinor' | 'nevel', look: Look): Mesh {
+  const m = new Mesh(BUILD[kind](look), MATS[kind]);
+  HELD[kind].decompose(m.position, m.quaternion, m.scale);
+  m.castShadow = true;
+  m.userData.collision = 'none';
+  return m;
 }
 
 export interface Instruments {

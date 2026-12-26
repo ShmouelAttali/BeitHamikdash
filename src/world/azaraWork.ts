@@ -84,9 +84,10 @@ export function buildAzaraWork(L: Layout, ground: (x: number, z: number) => numb
   const tableX = (i: number) => cx - 14 + i * 4;
 
   // ---- the north-east, by the tables and pillars ----
-  basin(tableX(5), y0 + 1.4, tablesZ + 0.1);
-  worker('wash', tableX(5), tablesZ - 1.5, -90);
-  worker('wipe', tableX(7), tablesZ - 1.5, -90);
+  basin(tableX(5), y0 + 1.4, tablesZ - 0.4);
+  // at the table's edge; `on`: how far before them, and how high, is what their hands work at
+  worker('wash', tableX(5), tablesZ - 1.5, -90, { on: { ahead: 1.1, up: 1.59 } });
+  worker('wipe', tableX(7), tablesZ - 1.52, -90, { on: { ahead: 0.98, up: 1.4 } });
   jugs(xY - 4.4, L.ZN + 2, 3);
   worker('carry', xY - 4.4, L.ZN + 3.6, 90, { carry: { what: 'jug', to: [tableX(6), tablesZ - 1.7], face: [90, -90] } });
   worker('sweep', xY - 14.5, L.ZN + 5.2, 180);

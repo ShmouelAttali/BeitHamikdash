@@ -793,6 +793,9 @@ export class Crowd {
   readonly scales: number[];
   /** Which of the generated people each of them is. */
   readonly looks: Look[];
+  /** The colours each of them wears. */
+  readonly cloths: number[];
+  readonly sashes: number[];
 
   constructor(name: string, places: Place[], extraPoses: Pose[] = [], seed = 7) {
     this.group.name = `people:${name}`;
@@ -809,6 +812,8 @@ export class Crowd {
     });
     this.scales = looks.map((l) => l.scale);
     this.looks = looks.map((l) => l.look);
+    this.cloths = looks.map((l) => l.cloth.getHex());
+    this.sashes = looks.map((l) => l.sash.getHex());
     const mats = new Map<string, MeshStandardMaterial>();
     const matFor = (look: Look, d: Dress, mo: Motion | null) => {
       const k = `${look}:${d}:${mo?.id ?? 0}`;
@@ -1049,6 +1054,8 @@ export interface HandAt {
   fingers: Vector3;
   palm: Vector3;
   pose?: HandPose;
+  /** A fist round a stick lying this way (unit): it may turn round it, so that the wrist is straight. */
+  round?: Vector3;
 }
 
 /** A rigged person who can walk to a place, turn, and lift a hand. */
@@ -1108,7 +1115,7 @@ export class Person {
    * `lod`: the light copy (for people a few amot away, like a circle of Kohanim). `look`: which
    * of the generated people (else one for the dress, by the seed).
    */
-  constructor(dress: Dress = 'kohen', seed = 1, lod = false, look?: Look) {
+  constructor(dress: Dress = 'kohen', seed = 1, lod = false, look?: Look, wears?: { cloth: number; sash: number; size: number }) {
     this.root.name = `person:${dress}`;
     this.root.add(this.frame);
     this.gait = gaitOf(seed);
@@ -1125,6 +1132,7 @@ export class Person {
     this.cloth = dress === 'kohen' ? 0xffffff : CLOTH[dress][Math.floor(rnd() * CLOTH[dress].length)];
     this.sash = SASH[Math.floor(rnd() * SASH.length)];
     this.size = 0.95 + rnd() * 0.08;
+    if (wears) ({ cloth: this.cloth, sash: this.sash, size: this.size } = wears);
     this.idleName = ['Idle_Loop', 'Idle_Loop', 'Idle_FoldArms_Loop'][Math.floor(rnd() * 3)];
     this.idleStart = rnd();
     this.wear(name);
@@ -1507,15 +1515,23 @@ export class Person {
   }
 
   /** Hands put to exact places (put), and how far each has come there (0..1). */
-  private pins = new Map<1 | -1, { to: HandAt; on: boolean; w: number }>();
+  private pins = new Map<1 | -1, { to: HandAt; on: boolean; w: number; spin?: number }>();
   /**
    * Put a hand somewhere exact, the arm bending to it: on a rope, a pole, under a bowl. `to` may be changed
    * from frame to frame; null lets the arm go back to how it hangs. `atOnce`: there from this frame.
    */
   put(side: 1 | -1, to: HandAt | null, atOnce = false): void {
     const now = this.pins.get(side);
-    if (to) this.pins.set(side, { to, on: true, w: atOnce ? 1 : (now?.w ?? 0) });
+    if (to) this.pins.set(side, { to, on: true, w: atOnce ? 1 : (now?.w ?? 0), spin: now?.spin });
     else if (now) now.on = false;
+  }
+  /** Where a palm (or the middle of what a fist holds) is now, in the world; null for one whose hands have no fingers (far off). */
+  palmOf(side: 1 | -1, out: Vector3, what: 'palm' | 'fist' = 'palm'): Vector3 | null {
+    return this.fingers?.holds(out, what, side) ?? null;
+  }
+  /** Which way a hand is turned now, in the world (as palmOf). */
+  turnOf(side: 1 | -1, out: Quaternion): Quaternion | null {
+    return this.fingers?.turnOf(side, out) ?? null;
   }
   private keepPins(dt: number): void {
     this.root.updateMatrixWorld(true);
@@ -1548,8 +1564,41 @@ export class Person {
       for (const b of [arm, fore]) this.changeBone(b, () => undefined); // (the next frame starts from the clip's own pose)
       this.root.updateMatrixWorld(true);
       this.reach(side, at, fingers, palm);
+      if (p.to.round) p.spin = this.roundStick(side, p.to.round, at, fingers, palm, w, fore, hand, p.spin, dt);
     }
     this.fingers?.setPose(pose[1], pose[-1]);
+  }
+
+  /**
+   * A fist can hold a stick from any side: turn it round the stick, and lean it a little along it, until the
+   * hand goes straight on from the forearm. (A wrist bent sharply opens a gap between the hand and the sleeve.)
+   */
+  private roundStick(side: 1 | -1, stick: Vector3, at: Vector3, fingers: Vector3, palm: Vector3, w: number, fore: Object3D, hand: Object3D, was: number | undefined, dt: number): number {
+    // the middle of the closed fingers, from the palm (personHands.ts: FIST - PALM)
+    const held = at.clone().addScaledVector(fingers, 0.025).addScaledVector(palm, 0.021);
+    const f0 = fingers.clone().addScaledVector(stick, -fingers.dot(stick)).normalize();
+    const p0 = palm.clone();
+    let spin = was ?? 0;
+    // (as the hand turns the elbow moves too: a few times settles it)
+    for (let i = 0; i < 3; i++) {
+      const across = hand.getWorldPosition(new Vector3()).sub(fore.getWorldPosition(_b)).normalize();
+      const lean = Math.max(-0.85, Math.min(0.85, Math.asin(Math.max(-1, Math.min(1, across.dot(stick))))));
+      across.addScaledVector(stick, -across.dot(stick));
+      const sure = Math.min(1, across.length() * 2); // the arm along the stick: any side is as good, so it stays as it is
+      if (sure > 0.1) {
+        across.normalize();
+        const want = Math.atan2(_n.crossVectors(f0, across).dot(stick), f0.dot(across));
+        const turn = Math.atan2(Math.sin(want - spin), Math.cos(want - spin));
+        // little by little, never flipping over (the first time at once)
+        const most = was === undefined ? Math.PI : dt * 1.6 * sure;
+        spin += Math.max(-most, Math.min(most, turn));
+      }
+      palm.copy(p0).applyAxisAngle(stick, spin * w);
+      fingers.copy(f0).applyAxisAngle(stick, spin * w).multiplyScalar(Math.cos(lean * w)).addScaledVector(stick, Math.sin(lean * w));
+      palm.addScaledVector(fingers, -palm.dot(fingers)).normalize();
+      this.reach(side, at.copy(held).addScaledVector(fingers, -0.025).addScaledVector(palm, -0.021), fingers, palm);
+    }
+    return spin;
   }
 
   /** Whom he holds and with which hands, and how far each hand has come to its place (0..1). */

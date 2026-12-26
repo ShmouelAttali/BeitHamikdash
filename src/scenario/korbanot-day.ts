@@ -1,6 +1,7 @@
 import { Box3, Group, Vector3, type Object3D } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Interactable, Label } from '../engine/interact';
+import { findWay } from '../engine/way';
 import { lambModel, ramModel } from '../world/animals';
 import { LEVELS } from '../world/measurements';
 import { hasModel, walkCycle } from '../world/models';
@@ -223,6 +224,8 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     side: 1 | -1;
     /** His animal is still stepping up to his side. */
     joining: boolean;
+    /** His animal walks to a place of its own (where it stands for the semichah), and stays there. */
+    sent: { x: number; z: number; yaw: number; there: () => void } | null;
     /** His other animals, in the order they are offered, and the friend who keeps them. */
     waiting: Animal2[];
     helper: Person | null;
@@ -282,9 +285,48 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     h.thing = null;
     h.p.raiseHand(false);
   };
+  /** The animal goes to where it was sent, and turns there. */
+  const ownWay = (h: Here, to: NonNullable<Here['sent']>, dt: number) => {
+    const o = h.thing!;
+    const dx = to.x - o.position.x;
+    const dz = to.z - o.position.z;
+    const d = Math.hypot(dx, dz);
+    const step = Math.min(d, 3.4 * dt);
+    if (d > 0.01) {
+      o.position.x += (dx / d) * step;
+      o.position.z += (dz / d) * step;
+      const y = ground(o.position.x, o.position.z);
+      if (!Number.isNaN(y)) o.position.y = y;
+    }
+    const want = d > 0.3 ? Math.atan2(-dz, dx) : to.yaw;
+    const turn = Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y));
+    o.rotation.y += turn * Math.min(1, dt * 6);
+    h.gait?.set(dt > 0 && d > 0.01 ? step / dt : 0);
+    if (d <= 0.01 && Math.abs(turn) < 0.04) {
+      o.rotation.y = to.yaw;
+      to.there();
+    }
+  };
+  /** Send his animal to stand at (x, z) facing west. */
+  const sendAnimal = (h: Here, x: number, z: number): Promise<void> =>
+    new Promise((there) => {
+      h.sent = { x, z, yaw: Math.PI, there };
+    });
+  /** The animal that is slaughtered (shared by all) stands from now on exactly where his own stood. */
+  const handOver = (h: Here) => {
+    const shared = k.lamb;
+    if (h.thing && h.thing.visible) {
+      shared.position.copy(h.thing.position);
+      shared.rotation.y = h.thing.rotation.y;
+      shared.scale.copy(h.thing.scale); // a ram is bigger, a ewe smaller
+      h.thing.visible = false;
+    }
+    shared.visible = true;
+  };
   /** Keep the animal at his side (it walks with him), its feet on the floor it stands on. */
   const besideHim = (h: Here, dt = 0) => {
     if (!h.thing) return;
+    if (h.sent) return ownWay(h, h.sent, dt);
     const r = h.p.root;
     const yaw = r.rotation.y;
     h.thing.rotation.y = yaw;
@@ -334,7 +376,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       if (thing) group.add(thing);
       const legs = thing && !carried(o.animal);
       const gait = legs ? gaitOf(thing!) : null;
-      const h: Here = { o, p, thing, gait, hit, home: { x, z }, side: o.more ? side : 1, joining: false, waiting: [], helper: null };
+      const h: Here = { o, p, thing, gait, hit, home: { x, z }, side: o.more ? side : 1, joining: false, sent: null, waiting: [], helper: null };
       if (o.more) {
         // all in one row, away from the people next to him: his first animal, the next one, the friend, the last one
         h.helper = person('yisrael', x, z + side * 2.8, 180, 57, 'yisrael-young').p;
@@ -396,9 +438,12 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
 
   /** Walk him along these points, one after the other; false if he was sent another way meanwhile. */
   const trips = new WeakMap<Person, number>();
-  const walk = async (p: Person, pts: [number, number][], speed = 5): Promise<boolean> => {
+  const newTrip = (p: Person) => {
     const trip = (trips.get(p) ?? 0) + 1;
     trips.set(p, trip);
+    return trip;
+  };
+  const walk = async (p: Person, pts: [number, number][], speed = 5, trip = newTrip(p)): Promise<boolean> => {
     p.speed = speed;
     for (const [x, z] of pts) {
       await p.walkTo(x, z);
@@ -407,16 +452,25 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     return true;
   };
 
+  /** Walk him to (x, z) as the player could go there: round the Mizbeach and through the gates (way.ts). `via`: if no way is found. */
+  const travel = async (p: Person, to: [number, number], speed: number, via: [number, number][] = []): Promise<boolean> => {
+    const trip = newTrip(p);
+    const way = await findWay(k.life.physics, p.root.position, { x: to[0], z: to[1] });
+    if (trips.get(p) !== trip) return false;
+    return walk(p, way ? way.map(({ x, z }): [number, number] => [x, z]) : [...via, to], speed, trip);
+  };
+
   /** His animal was offered (or taken away): it is with him no more. */
   const offered = (h: Here) => {
     h.gait?.stop();
     h.gait = null;
     h.thing?.removeFromParent();
     h.thing = null;
+    h.sent = null;
   };
   /** Back to his place in Ezrat Yisrael, where his friend keeps the other animals. */
   const goHome = async (h: Here): Promise<boolean> => {
-    const ok = await walk(h.p, [[xY - 4, h.p.root.position.z], [xY - 4, h.home.z], [h.home.x, h.home.z]], 6);
+    const ok = await travel(h.p, [h.home.x, h.home.z], 6, [[xY - 4, h.p.root.position.z], [xY - 4, h.home.z]]);
     if (ok) h.p.face(180);
     return ok;
   };
@@ -437,30 +491,23 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
   /** Which animal is offered for this korban of his (the nazir has one for each). */
   const broughtFor = (o: Owner, korban: string) => ((o.more?.find((m) => m.korban === korban)?.animal ?? o.animal) === 'ram' ? 'ram' : 'lamb');
 
-  const hookFor = (h: Here, korban: string): OwnerHook => ({
+  const hookFor = (h: Here, korban: string): OwnerHook => {
+  /** Birds, a minchah, a bechor and ma'aser have no semichah (Menachot 9:7). */
+  const leans = (id: string) => !!h.o.words && id !== 'k-bechor' && id !== 'k-maaser';
+  return {
     animal: broughtFor(h.o, korban),
     comeTo: async (at) => {
-      // the shared lamb stands in for his own once he gets there
-      const shared = k.lamb;
-      shared.visible = false;
+      // the shared lamb stands in for his own only when its shechita comes: until then you see his own walk
+      k.lamb.visible = false;
       if (!(await fetch(h, korban))) return;
-      const there = await walk(h.p, [
-        [xY - 4, h.p.root.position.z],
-        [xY - 4, at.z + 1.4],
-        [at.x + 1.0, at.z + 1.4],
-        [at.x + 1.0, at.z],
-      ]);
-      if (!there) return; // this korban was skipped
+      if (!(await travel(h.p, [at.x + 1.6, at.z], 5, [[xY - 4, h.p.root.position.z], [xY - 4, at.z + 1.4], [at.x + 1.6, at.z + 1.4]]))) return; // this korban was skipped
       h.p.face(180);
-      if (h.thing) {
-        shared.scale.copy(h.thing.scale); // a ram is bigger, a ewe smaller
-        h.thing.visible = false;
-      }
-      shared.visible = true;
+      if (h.thing) await sendAnimal(h, at.x, at.z);
+      if (!leans(korban)) handOver(h);
     },
     semichah: async (c) => {
       // birds, a minchah, a bechor and ma'aser have no semichah (Menachot 9:7)
-      if (!h.o.words || korban === 'k-bechor' || korban === 'k-maaser') return;
+      if (!leans(korban) || !h.o.words) return handOver(h);
       // which words: his own on his main korban; on a nazir's olah the olah's, on shelamim praise
       const [text, say] =
         korban === 'k-shelamim' && h.o.id !== 'shelamim' ? NAZIR_PRAISE
@@ -472,8 +519,18 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
       const fwd = k.life.tools.hands.getWorldDirection(new Vector3()).negate().setY(0).normalize();
       const ax = eye.x + fwd.x * 5;
       const az = eye.z + fwd.z * 5;
-      const ay = ground(ax, az);
-      if (!Number.isNaN(ay) && Math.abs(ay - k.lamb.position.y) < 1) k.lamb.position.set(ax, ay, az);
+      // (only where it can walk to over the floor: not up on the Mizbeach)
+      const from = h.thing?.position ?? k.lamb.position;
+      const level = [0.25, 0.5, 0.75, 1].every((t) => Math.abs(ground(from.x + (ax - from.x) * t, from.z + (az - from.z) * t) - from.y) < 0.4);
+      const [sx, sz] = level && Math.hypot(ax - from.x, az - from.z) < 9 ? [ax, az] : [from.x, from.z];
+      if (h.thing?.visible) {
+        const coming = sendAnimal(h, sx, sz);
+        void walk(h.p, [[sx + 2.6, sz + 1.3]], 3.4);
+        let stands = false;
+        void coming.then(() => (stands = true));
+        await c.until(() => stands);
+      }
+      handOver(h);
       k.lamb.rotation.y = Math.PI;
       const crown = crownOf(k.lamb);
       const kind = broughtFor(h.o, korban) === 'ram' ? 'ayil' : 'lamb';
@@ -494,14 +551,15 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     },
     wavesLater: h.o.id === 'nazir',
     comeToWave: async (at) => {
-      // from the Lishkat HaNezirim he comes back in through Sha'ar Nikanor, and round the Duchan on the north
+      // from the Lishkat HaNezirim he comes back in through Sha'ar Nikanor
       const p = h.p.root.position;
-      const back: [number, number][] = p.x > Lo.AE ? [[Lo.AE + 8, Lo.C], [aisle, Lo.C], [aisle, Lo.C - 18], [xY - 4, Lo.C - 18]] : [[at.x, p.z]];
-      await walk(h.p, [...back, [at.x, at.z]], back.length > 1 ? 8 : 5);
+      const far = p.x > Lo.AE;
+      await travel(h.p, [at.x, at.z], far ? 8 : 5, far ? [[pot.x, Lo.C], [Lo.AE + 8, Lo.C], [aisle, Lo.C], [aisle, Lo.C - 18], [xY - 4, Lo.C - 18]] : []);
       h.p.face(at.yaw ?? 180);
     },
     wave: (c, load) => tenufah(k.life, c, h.p, load),
-  });
+  };
+  };
 
   /** The nazir is on his way to the Lishkat HaNezirim; ends when he is there. */
   let nazirThere: Promise<void> = Promise.resolve();
@@ -514,7 +572,7 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
     here = here.filter((x) => x !== h);
     offered(h);
     const p = h.p;
-    void walk(p, [[xY - 4, p.root.position.z], [aisle, p.root.position.z], [aisle, Lo.C], [Lo.AE + 6, Lo.C]], 4).then(() => p.remove());
+    void travel(p, [Lo.AE + 9, Lo.C], 4, [[xY - 4, p.root.position.z], [aisle, p.root.position.z], [aisle, Lo.C]]).then(() => p.remove());
   };
 
   const hub: StepDef = {
@@ -601,8 +659,9 @@ export function korbanotDay(k: KorbanotKit): { steps: StepDef[]; reset: () => vo
             const friend = h.helper;
             h.helper = null;
             // his friend has nothing left to keep, and goes home
-            if (friend) void walk(friend, [[aisle, friend.root.position.z], [aisle, Lo.C], [Lo.AE + 6, Lo.C]], 4).then(() => friend.remove());
-            nazirThere = walk(h.p, [[xY - 4, h.p.root.position.z], [aisle, h.p.root.position.z], [aisle, Lo.C], [Lo.AE + 8, Lo.C], [nazirAt.x, nazirAt.z]], 6).then((ok) => {
+            if (friend) void travel(friend, [Lo.AE + 9, Lo.C], 4, [[aisle, friend.root.position.z], [aisle, Lo.C]]).then(() => friend.remove());
+            // (in through its own door, in its north wall)
+            nazirThere = travel(h.p, [nazirAt.x, nazirAt.z], 6, [[xY - 4, h.p.root.position.z], [aisle, h.p.root.position.z], [aisle, Lo.C], [Lo.AE + 8, Lo.C], [pot.x, Lo.C]]).then((ok) => {
               if (ok) h.p.faceTowards(pot.x, pot.z);
             });
           }
