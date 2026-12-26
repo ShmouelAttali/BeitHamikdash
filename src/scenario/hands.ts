@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, Vector3, Object3D } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Experience } from '../engine/experience';
 import { model } from '../world/models';
@@ -119,6 +119,51 @@ export function handModel(side: 1 | -1, pose: HandPose, sleeveLen = 0.5): Group 
   });
   return g;
 }
+
+/**
+ * Where one of the player's own hands is to be, in the frame above (the wrist at its origin): no hand of its
+ * own, only a place. As long as it is seen in the world the player's body bends its arm to it
+ * (engine/player-body.ts), so the hand, the sleeve and the arm are always his own, whatever he wears.
+ */
+export class OwnHand extends Group {
+  constructor(readonly side: 1 | -1, public pose: HandPose) {
+    super();
+    this.userData.collision = 'none';
+    ownHands.add(this);
+  }
+}
+/** In a hand's own frame: the hollow of the palm, and the middle of what the closed fingers hold (personHands.ts). */
+const PALM = new Vector3(0, -0.045, -0.13);
+const FIST = new Vector3(0, -0.066, -0.155);
+/** Lay a hand with its palm at `at`, the fingers pointing and the palm facing as given. */
+export function palmAt(h: Object3D, at: Vector3, fingers: Vector3, palm: Vector3): void {
+  lay(h, at, PALM, fingers.clone().normalize(), palm);
+}
+function lay(h: Object3D, at: Vector3, point: Vector3, fingers: Vector3, palm: Vector3): void {
+  const z = fingers.clone().negate();
+  const y = palm.clone().negate();
+  y.addScaledVector(z, -y.dot(z)).normalize();
+  h.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(y.clone().cross(z), y, z));
+  h.position.copy(at).sub(point.clone().applyQuaternion(h.quaternion));
+}
+/** Close a fist round a stick or rope at `at`: it comes out along `thumb` at the thumb's side, and the hand goes on along `fingers`. */
+export function fistAt(h: Object3D, side: 1 | -1, at: Vector3, thumb: Vector3, fingers: Vector3): void {
+  const x = thumb.clone().normalize().multiplyScalar(-side);
+  const f = fingers.clone().addScaledVector(x, -fingers.dot(x)).normalize();
+  // y = z × x, and the palm is -y
+  lay(h, at, FIST, f, x.clone().cross(f).negate());
+}
+const _frame = new Object3D();
+/** The same fist, as a place for another person's hand (Person.put). */
+export function fistPlace(side: 1 | -1, at: Vector3, thumb: Vector3, fingers: Vector3): { at: Vector3; fingers: Vector3; palm: Vector3; pose: HandPose } {
+  fistAt(_frame, side, at, thumb, fingers);
+  const q = _frame.quaternion;
+  return { at: PALM.clone().applyQuaternion(q).add(_frame.position), fingers: new Vector3(0, 0, -1).applyQuaternion(q), palm: new Vector3(0, -1, 0).applyQuaternion(q), pose: 'grip' };
+}
+
+/** All of them; the newest for each side that is in the scene counts. */
+export const ownHands = new Set<OwnHand>();
+export const ownHand = (side: 1 | -1, pose: HandPose): OwnHand => new OwnHand(side, pose);
 
 /** The simple hand built in code. */
 function codeHand(g: Group, side: 1 | -1, pose: HandPose): void {

@@ -13,11 +13,13 @@ import { lambModel, ramModel } from '../world/animals';
 import { LambOnRope, LambPose } from './lamb-hold';
 import { ashPile, bundleModel, cupModel, jugModel, mizrakModel, tableMeatModel } from './models';
 import { Shechita } from './shechita';
-import { cinema } from '../engine/cinema';
+import { inTheDark } from '../engine/eyes';
+import { Flayers } from './flayers';
+import { ease, ownScene } from './own-scene';
 import { bloodMark, liquid } from './blood';
 import { FRESH_LOGS, throwOnFire } from './throw';
 import { BIRKAT_LENGTH, PESUKIM, birkatVoices } from './birkat';
-import { blessingHands, payisHand, raiseIn } from './hands';
+import { blessingHands, fistAt, ownHand, palmAt, payisHand, raiseIn } from './hands';
 import { ashBed, ashHeap, ashMound, ashPuff, charcoal } from './ash';
 import { SHIR_SHEL_YOM, type Role } from './roles';
 import type { Ctx, Spot, StepDef, Zones } from './runner';
@@ -253,6 +255,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
    * from the floor and closes round the neck.
    */
   let bound = false;
+  let ringing = false; // you hold its head to the ring yourself (bringLamb)
   let lie = 0; // 0 standing .. 1 lying bound
   let tabaat: Object3D | null = null;
   const ringNeck = new Vector3();
@@ -331,20 +334,29 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   // the shechita itself (shechita.ts); the animal stays lying until its blood is thrown
   const shechita = new Shechita(life);
   const slaughterLamb = (c: Ctx) => shechita.act(c, { animal: lamb, bound, floor: w.ground(lamb.position.x, lamb.position.z) || y0 });
-  /** After the blood is thrown the Kohanim flay it and cut it up (Rambam, Ma'aseh HaKorbanot 5:18): its parts on the marble table. */
-  const cutUp = async (c: Ctx, onTable: Object3D[] = [tableParts]) => {
+  /** The hook they hang it on: the middle row, on the south of the pillar nearest the table (as built in world/vessels.ts). */
+  const pillarsZ = ringsZ0 - SLAUGHTER.rings - SLAUGHTER.tablesDepth - SLAUGHTER.mitbachayim / 2;
+  const flayers = new Flayers(life, helpers, props, w.ground, new Vector3(cx - 6 + 0.05, y0 + 4.42, pillarsZ + 0.33), tableTop);
+  /**
+   * After the blood is thrown (Rambam, Ma'aseh HaKorbanot 5:18) other Kohanim take it, hang it on a hook, flay it
+   * and cut it up, and lay its parts on the marble table. `wait`: until they lie there. `unseen`: it is done already
+   * (the big animals of Yom Kippur).
+   */
+  const cutUp = async (c: Ctx, onTable: Object3D[] = [tableParts], o: { wait?: boolean; unseen?: boolean } = {}) => {
+    const from = lamb.position.clone();
     lamb.visible = false;
-    for (const o of onTable) o.visible = true;
-    c.say(L('🥩 "אין מפשיטין אותן עד שייזרק הדם": עכשיו הכהנים הפשיטו וניתחו, והנתחים מונחים על שולחן השיש בבית המטבחיים', '🥩 "They are not flayed until the blood is thrown": now the Kohanim have flayed and cut it up, and the pieces lie on the marble table in the slaughter area'), 'note');
-    // a short look at the tables, from the south
-    const mid = onTable.reduce((v, o) => v.add(o.position), new Vector3()).divideScalar(onTable.length);
-    c.onEnd(() => cinema.stop());
-    void cinema.play((t, cam) => {
-      const k = Math.min(1, t / 3);
-      cam.position.set(mid.x + 1.6 - k * 1.6, mid.y + 2.3, mid.z + 4.6 - k * 0.8);
-      cam.lookAt(mid.x - 0.4, mid.y, mid.z);
-    }, 3.2);
-    await c.sleep(3200);
+    unbind();
+    const lay = () => {
+      for (const x of onTable) x.visible = true;
+    };
+    if (o.unseen) return lay();
+    for (const x of onTable) x.visible = false;
+    flayers.start(bodies.ram.parent === lamb ? 'ayil' : 'lamb', from, lay);
+    c.say(L('🥩 "אין מפשיטין אותן עד שייזרק הדם": עכשיו כהנים אחרים תולים אותו על אחד הווים, מפשיטים ומנתחים, ומניחים את הנתחים על שולחן השיש', '🥩 "They are not flayed until the blood is thrown": now other Kohanim hang it on one of the hooks, flay it and cut it up, and lay the pieces on the marble table'), 'note');
+    if (o.wait === false) return void (await c.sleep(2500));
+    c.sub({ hint: L('הכהנים מפשיטים את הקרבן ומנתחים אותו. לכו אל שולחן השיש שבבית המטבחיים', 'The Kohanim flay the korban and cut it up. Go to the marble table in the slaughter area'), where: partsTable });
+    c.onEnd(() => flayers.finish());
+    await c.until(() => !flayers.busy);
   };
 
   // The blood of the Tamid, an olah, is thrown below the chut hasikra on the north-east and
@@ -608,12 +620,13 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
 
   const update = (dt: number) => {
     helpers.update();
+    flayers.update(dt);
     if (!lamb.visible) {
       unbind();
       return;
     }
     if (bound && lie < 1) {
-      lie = Math.min(1, lie + dt / 0.9);
+      lie = Math.min(1, lie + dt / (ringing ? 2.4 : 0.9));
       poseBound(lie * lie * (3 - 2 * lie));
     }
     onRope.update(dt);
@@ -822,9 +835,14 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         trumpetersAt([1, -1].map((s) => ({ x: Lo.hallEast + 6 + 5, z: Lo.C + s * 3.6, yaw: s * 90 })));
         c.onEnd(() => trumpetersAt(null));
         // the second Kohen waits by the small northern door, in the Ulam, with a lamp for the dark cell
-        const friend = helpers.kohen(pishpashSpot.x + 1.5, pishpashSpot.z - 3, 180, 3);
+        const friend = helpers.kohen(Lo.hallEast + 6 + 1.5, pishpashSpot.z - 3, 180, 3);
+        // before dawn, with the great gate shut, it is dark in there: his lamp is what you see by
+        inTheDark(true);
+        const lamp = helpers.lamp();
+        lamp.userData.strength = 3.4;
+        c.onEnd(() => inTheDark(false));
         friend.holdUp();
-        helpers.inHand(friend, helpers.lamp());
+        helpers.inHand(friend, lamp);
         c.onEnd(() => {
           friend.remove();
           small?.set(false);
@@ -842,28 +860,29 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         if (small) small.set(true);
         else sound('door', 0.8);
         c.feel('door');
-        // He comes in after you, a few steps behind, lighting the way: to the door, into the cell,
-        // out into the Heichal. Each stretch waits until you are out of his way.
+        // He goes in first, lighting the way: to the door, into the cell, out into the Heichal. He waits
+        // for you at the end of each stretch.
         const doorX = Lo.hallEast + 3;
         const hallZ = Lo.C - Lo.innerHalf;
         const inHall = () => Math.abs(life.eye.z - Lo.C) < Lo.innerHalf && life.eye.x < Lo.hallEast;
+        const inside = () => life.eye.x < Lo.hallEast + 1;
         const follow = (async () => {
-          await c.until(() => inHall() || life.eye.x < Lo.hallEast + 1.5);
-          await friend.walkTo(pishpashSpot.x, pishpashSpot.z);
+          await friend.walkTo(Lo.hallEast + 6 + 1, pishpashSpot.z);
           await friend.walkTo(doorX, pishpashSpot.z);
-          await c.until(() => inHall() || life.eye.z > Lo.cell.z1 + 1);
           await friend.walkTo(inCell.x, inCell.z);
+          friend.faceTowards(doorX, pishpashSpot.z);
+          await c.until(() => inside() || inHall());
+          await friend.walkTo(inCell.x, hallZ + 1.5);
+          await friend.walkTo(insideGate.x - 1.5, hallZ + 3);
+          friend.faceTowards(inCell.x, inCell.z);
           await c.until(inHall);
-          await friend.walkTo(inCell.x, hallZ + 0.5);
-          // round behind you to his own leaf: not between you and the gate, and clear of your leaf as it swings
-          await friend.walkTo(insideGate.x - 3.8, insideGate.z - 1.5);
-          await friend.walkTo(insideGate.x - 3.8, insideGate.z + 2);
+          // on to his own leaf, clear of yours as it swings
           await friend.walkTo(insideGate.x + 0.5, insideGate.z + 4);
           friend.faceTowards(Lo.hallEast, Lo.C + 2);
         })();
         let there = false;
         follow.then(() => (there = true), () => undefined); // (skipped: he is taken away)
-        await c.go(inCell, L('היכנסו בפשפש אל התא. חברכם בא אחריכם עם נר', 'Go in through the small door into the cell. Your friend comes after you with a lamp'), 2.2);
+        await c.go(inCell, L('חברכם נכנס ראשון עם הנר. לכו אחריו אל התא', 'Your friend goes in first with the lamp. Follow him into the cell'), 2.2);
         await c.go(insideGate, L('צאו מן התא אל ההיכל, ולכו אל השער הגדול', 'Go out of the cell into the Heichal, and walk to the great gate'), 3);
         const leaf = find('heichal-door-inner-north');
         if (doors.length) {
@@ -875,6 +894,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           await c.press(s, L('לפתוח את השער הגדול', 'Open the great gate'), L('הביטו בשער ולחצו E כדי לפתוח אותו', 'Look at the gate and press E to open it'), { where: insideGate, range: 9 });
           openHeichal();
         }
+        inTheDark(false);
         c.say(L('🚪 פתחתם את השער מבפנים! הקול נשמע עד יריחו', '🚪 You opened the gate from inside! It was heard all the way to Yericho'), 'done');
         await c.sleep(1800);
         await gateBlasts(c);
@@ -984,12 +1004,12 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         c.drop();
         c.say(L('🎯 "שתיים שהן ארבע": הדם הגיע לכל ארבעת צידי המזבח, ושאר הדם נשפך על היסוד', '🎯 "Two that are four": the blood reached all four sides of the Mizbeach, and the rest was poured on the yesod'), 'done');
         await c.sleep(1500);
-        await cutUp(c);
+        await cutUp(c, [tableParts], { wait: false }); // (they go on with it while you tend the lamps)
       },
       result: () => {
         lamb.visible = false;
         onRope.release();
-        tableParts.visible = true;
+        if (!flayers.busy) tableParts.visible = true;
         for (const m of bloodMarks) if (!m.visible) m.show(1);
       },
       watch: ezratYisrael,
@@ -1016,6 +1036,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       ),
       source: L('תמיד ד, ג', 'Tamid 4:3'),
       serve: async (c) => {
+        flayers.finish();
         tableParts.visible = true;
         await c.press(tableParts, L('לקחת את האיברים', 'Pick up the parts'), L('קחו את חלקי הקרבן מבית המטבחיים', 'Pick up the parts of the korban from the slaughter area'), { where: partsTable, range: 7, hit: [3, 3, 2] });
         tableParts.visible = false;
@@ -1324,7 +1345,41 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     c.carry(cup, { position: new Vector3(0.25, -0.35, -0.7) });
     await c.press(lamb, L('להשקות בכוס הזהב', 'Give it water from the gold cup'), L('השקו את הטלה בכוס הזהב', 'Give the lamb water from the gold cup'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
     c.drop();
-    c.chime(0.2, 'pour');
+    {
+      // you bend down and hold the cup to its mouth
+      lamb.updateMatrixWorld(true);
+      const { at, dir } = lambPose.neck();
+      const ahead = dir.clone().setY(0).normalize();
+      const mouth = lambPose.mouth();
+      const mine = life.eye.sub(mouth).setY(0);
+      // from its side or before it, never over its back
+      const side = new Vector3().crossVectors(ahead, new Vector3(0, 1, 0)).normalize();
+      if (mine.dot(side) < 0) side.negate();
+      if (mine.lengthSq() < 0.05 || mine.normalize().dot(ahead) < 0.1) mine.copy(side).addScaledVector(ahead, 0.35);
+      mine.normalize();
+      const right = new Vector3().crossVectors(mine.clone().negate(), new Vector3(0, 1, 0));
+      const giving = new Group();
+      const h = ownHand(1, 'grip');
+      const l = ownHand(-1, 'open');
+      const own = cupModel();
+      giving.add(h, l, own);
+      life.scene.add(giving);
+      c.onEnd(() => giving.removeFromParent());
+      const hold = (k: number) => {
+        own.position.copy(mouth).addScaledVector(mine, 0.03 + 0.4 * (1 - k)).addScaledVector(ahead, 0.05).add(new Vector3(0, -0.24 + 0.15 * (1 - k), 0));
+        own.quaternion.setFromAxisAngle(right, -0.35 * k); // tipped to it
+        fistAt(h, 1, own.localToWorld(new Vector3(0, 0.1, 0)), new Vector3(0, 1, 0), mine.clone().negate().addScaledVector(right, -0.45));
+        palmAt(l, at.clone().addScaledVector(ahead, -0.12).add(new Vector3(0, 0.24, 0)).addScaledVector(mine, 0.08), mine.clone().negate().addScaledVector(right, 0.3), new Vector3(0, -1, 0));
+      };
+      hold(0);
+      await ownScene(life, c, mouth.clone().addScaledVector(mine, 0.98).addScaledVector(ahead, -0.1).setY(mouth.y + 0.95), mouth.clone().add(new Vector3(0, -0.05, 0)), async (tween) => {
+        await tween(600, (k) => hold(ease(k)));
+        c.chime(0.2, 'pour');
+        await c.sleep(1500);
+        await tween(400, (k) => hold(1 - ease(k)));
+        giving.removeFromParent();
+      });
+    }
     await c.press(lamb, L('למשוך את הטלה בחבל', 'Pull the lamb by the rope'), L('הובילו את הטלה אל בית המטבחיים', 'Bring the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
     unbind();
     onRope.take();
@@ -1336,8 +1391,49 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     let there = false;
     void onRope.sendTo(r.x, r.z - 0.9, -Math.PI / 2).then(() => (there = true));
     await c.until(() => there);
-    bind();
-    await c.until(() => lie >= 1);
+    // your own hands: you go down by it, bring its head into the ring and close it (Middot 3:5)
+    const l = ownHand(-1, 'open');
+    const h = ownHand(1, 'open');
+    const hands = new Group();
+    hands.add(l, h);
+    hands.visible = false;
+    life.scene.add(hands);
+    ringing = true;
+    c.onEnd(() => {
+      ringing = false;
+      hands.removeFromParent();
+    });
+    const onNeck = () => {
+      lamb.updateMatrixWorld(true);
+      const { at, dir } = lambPose.neck();
+      const flat = dir.clone().setY(0).normalize();
+      const over = 0.24 - 0.04 * lie;
+      // one behind its head, the other on its back, over the shoulder
+      palmAt(l, at.clone().addScaledVector(flat, 0.2).add(new Vector3(0.06, over, 0)), new Vector3(-0.9, -0.25, 0.25), new Vector3(-0.15, -1, 0));
+      palmAt(h, at.clone().addScaledVector(flat, -0.5).add(new Vector3(0.1, over + 0.04, 0)), new Vector3(-0.9, -0.25, 0.1), new Vector3(-0.1, -1, 0));
+    };
+    onNeck();
+    await ownScene(life, c, new Vector3(r.x + 1.35, y0 + 2.35, r.z - 0.35), new Vector3(r.x - 0.1, y0 + 0.75, r.z - 0.25), async (tween) => {
+      hands.visible = true;
+      await tween(450, onNeck);
+      bind();
+      const stop = life.addUpdatable({ update: onNeck });
+      c.onEnd(stop);
+      await c.until(() => lie >= 1);
+      c.chime(0.2, 'place');
+      stop();
+      // and the left hand presses the ring down on its hold
+      const a = l.position.clone();
+      const top = new Vector3(ringNeck.x + 0.05, y0 + 2 * RING_R + 0.12, ringNeck.z - RING_R);
+      await tween(500, (k) => {
+        palmAt(l, top, new Vector3(-0.9, -0.3, -0.1), new Vector3(0, -1, 0));
+        l.position.lerpVectors(a, l.position.clone(), k);
+      });
+      await c.sleep(450);
+      hands.visible = false;
+    });
+    ringing = false;
+    hands.removeFromParent();
   }
 
   /** Pour the wine of a nesech, held in `jug`, into the eastern silver cup at the south-west corner (Sukkah 4:9). */
@@ -1478,6 +1574,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   }
 
   const reset = () => {
+    flayers.cancel();
     trumpetersBlow(0);
     trumpetersAt(null, true);
     src.kuzAtOil();
@@ -1535,7 +1632,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     life, w, L, S, wp, find, props, steps, mizbeach, menorah, fire, topY, y0, cx, cz, hs,
     spots: { ring, neStand, swStand, byFire, keveshHead, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between, deshenSpot, nikanor },
     resetMorning: () => reset(),
-    lamb, placeLamb, setAnimal, shechita, slaughterLamb, cutUp, setRingSide: (side: 'west' | 'east') => {
+    flayers, lamb, placeLamb, setAnimal, shechita, slaughterLamb, cutUp, setRingSide: (side: 'west' | 'east') => {
       ringSide = side;
       placeRing();
     }, tableParts, blood: { neCorner, swCorner, neMarks, swMarks, pool },

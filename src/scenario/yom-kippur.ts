@@ -893,7 +893,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await slaughter(c, par, P.ring, 180, L('פר המוסף ממתין ליד הטבעות, בצפון. הביטו בו ולחצו E', 'The Musaf\'s par waits by the rings, in the north. Look at it and press E'));
         await twoThatAreFour(c);
         par.hide();
-        await k.cutUp(c);
+        await k.cutUp(c, undefined, { unseen: true });
         await onFire(c, bundleModel(3), { what: L('לקחת את איברי הפר', 'Pick up the par\'s parts'), at: P.partsTable }, L('להעלות את איברי הפר על האש', 'Put the par\'s parts on the fire'));
         c.say(L('🐑 וכך גם שבעת הכבשים: שחיטה, זריקה והקטרה. מוסף הבוקר הושלם', '🐑 And so with the seven lambs: shechita, blood and fire. The morning Musaf is done'), 'done');
         await c.sleep(2000);
@@ -1476,7 +1476,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await onKarnot(c, mizrak);
         c.drop();
         seirA.hide();
-        await k.cutUp(c);
+        await k.cutUp(c, undefined, { unseen: true });
         await onFire(c, bundleModel(3), { what: L('לקחת את איברי שני האילים', 'Pick up the parts of the two rams'), at: P.partsTable }, L('להקטיר את האיל שלכם ואת איל העם', 'Put your ram and the people\'s ram on the fire'));
         const vessel = eimurimModel('cattle');
         const sp = c.spot(P.keveshParts.x, P.keveshParts.y, P.keveshParts.z, [4, 2, 4]);

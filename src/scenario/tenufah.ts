@@ -2,7 +2,7 @@ import { Group, Vector3 } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Label } from '../engine/interact';
 import type { Cradle, Person } from '../world/people';
-import { handModel } from './hands';
+import { ownHand } from './hands';
 import type { Ctx } from './runner';
 import type { Line } from './talk';
 
@@ -108,7 +108,7 @@ export async function tenufah(life: Experience, c: Ctx, owner: Person, load: Gro
 
     // your own hands, palms up under his
     for (const side of [1, -1] as const) {
-      const h = handModel(side, 'open', 1.4);
+      const h = ownHand(side, 'open');
       h.rotation.order = 'YXZ';
       h.rotation.set(0.12, side * 0.12, Math.PI);
       h.position.set(side * 0.25, -0.13, 0.14);

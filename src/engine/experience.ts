@@ -285,6 +285,16 @@ export class Experience {
     this.player.standing = on;
   }
 
+  /** Put the player at (x, z), looking the way he does (a scene that needs him in one exact place). */
+  stand(x: number, z: number): void {
+    const g = this.gaze;
+    this.player.setPose(x, z, (Math.atan2(-g.x, -g.z) * 180) / Math.PI, this.player.position.y);
+  }
+  /** Turn the player's eyes to a point at once (while a scene moves the camera). */
+  look(at: Vector3): void {
+    this.player.turnToward(at, 10);
+  }
+
   /** Turn the player's eyes gently toward a point, a frame at a time. */
   turnToward(at: Vector3, dt: number): void {
     this.player.turnToward(at, dt);

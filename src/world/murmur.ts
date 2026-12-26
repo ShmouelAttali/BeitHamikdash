@@ -21,14 +21,32 @@ const BY_AREA: Record<AreaId, Murmur> = {
   kodeshHaKodashim: { talk: 0, prayer: 0 },
 };
 
+/** How far the talk of one man is heard as a murmur (amot), and how many right by you make its full level. */
+const NEAR = 14;
+const MANY = 5;
+
+/** How many people are by the player, the nearer the more: 0 = nobody within earshot. */
+export function peopleNear(p: { x: number; y: number; z: number }, crowds: Iterable<{ places: readonly { x: number; y: number; z: number }[]; group: { visible: boolean } }>, men: Iterable<{ root: { visible: boolean; parent: unknown; position: { x: number; y: number; z: number } } }>): number {
+  let n = 0;
+  const add = (q: { x: number; y: number; z: number }) => {
+    if (Math.abs(q.y - p.y) > 6) return;
+    n += Math.max(0, 1 - Math.hypot(q.x - p.x, q.z - p.z) / NEAR);
+  };
+  for (const c of crowds) if (c.group.visible) c.places.forEach(add);
+  for (const m of men) if (m.root.visible && m.root.parent) add(m.root.position);
+  return n;
+}
+
 /**
+ * @param near how many people are by the player (peopleNear): with nobody there, nothing is heard
  * @param sun the sun's elevation in degrees: before dawn the people have not come yet
  * @param full the courts full, as on Yom Kippur: then even at night (Yoma 1:8)
  */
-export function murmurAt(L: Layout, p: { x: number; y: number; z: number }, sun: number, full: boolean): Murmur {
+export function murmurAt(L: Layout, p: { x: number; y: number; z: number }, near: number, sun: number, full: boolean): Murmur {
   const a = BY_AREA[areaAt(L, p.x, p.z)];
   const day = MathUtils.smoothstep(sun, -8, 4);
   const people = full ? 1.25 * Math.max(day, 0.7) : day;
   const high = 1 / (1 + Math.max(0, p.y - 40) / 40); // the opening flies far above them
-  return { talk: a.talk * people * high, prayer: a.prayer * people * high };
+  const by = Math.min(1, near / MANY);
+  return { talk: a.talk * people * high * by, prayer: a.prayer * people * high * by };
 }

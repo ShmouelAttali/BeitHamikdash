@@ -4,6 +4,7 @@ import { EYE_HEIGHT } from '../engine/controls';
 import type { Experience } from '../engine/experience';
 import type { PlayerController } from '../engine/controls';
 import type { Interactable, Label } from '../engine/interact';
+import { cinema } from '../engine/cinema';
 import { beaconModel, hitBox } from './models';
 import { role as roleInfo, type Role, type RoleInfo } from './roles';
 import { Talk, type Answer, type Line } from './talk';
@@ -390,7 +391,7 @@ export class ScenarioRunner {
     }
     const s = this.active ? this.where() : null;
     const p = this.player.position;
-    this.beacon.visible = !!s && Math.hypot(s.x - p.x, s.z - p.z) > 2.5;
+    this.beacon.visible = !!s && !cinema.active && Math.hypot(s.x - p.x, s.z - p.z) > 2.5;
     if (s) {
       this.beacon.position.set(s.x, s.y, s.z);
       const arrow = this.beacon.getObjectByName('arrow')!;
@@ -414,7 +415,8 @@ export class ScenarioRunner {
     const look = new Vector3();
     this.camera.getWorldDirection(look);
     const yaw = (Math.atan2(-look.x, -look.z) * 180) / Math.PI;
-    if (back) this.player.setPose(back.x, back.z, yaw + 180, back.y);
+    // (a place that was allowed and no longer is can't be gone back to: that would throw you there again and again)
+    if (back && !this.zones.forbidden(this.state.role.id, back.x, back.z)) this.player.setPose(back.x, back.z, yaw + 180, back.y);
     else this.player.goHome();
     if (this.noteTimer <= 0) {
       this.noteTimer = 4;

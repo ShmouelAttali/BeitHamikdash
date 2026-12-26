@@ -34,7 +34,17 @@ const JUMP = 6;
 /** `a` on its way to `b`: equal steps of brightness look equal when they multiply, so by the ratio. */
 const toward = (a: number, b: number, dt: number, seconds: number) => a * (b / a) ** (1 - Math.exp(-dt / seconds));
 
+let dark = false;
+/** The Heichal and the cell before dawn with the great gate shut: hardly anything is seen but by a lamp (the opening of the gates). */
+export function inTheDark(on: boolean): void {
+  dark = on;
+}
+/** How much of the light is left then, and seconds to about two thirds of the way there and back. */
+const DARK = 0.34;
+const DARKENS = 0.9;
+
 export class Eyes {
+  private gloom = 1;
   private readonly last = new Vector3(Infinity, 0, 0);
   /** The brightness the eyes are used to, as in BRIGHTER. */
   private used = 1;
@@ -61,7 +71,10 @@ export class Eyes {
       this.used = toward(this.used, want, dt, !lighter ? TO_DARK : held ? HELD : TO_LIGHT);
       this.dazzle = toward(this.dazzle, Math.max(1, this.used / want), dt, DAZZLE);
     }
-    this.stage.adaptation = MathUtils.lerp(1, this.used * this.dazzle, this.stage.daytime);
+    const a = areaAt(this.layout, eye.x, eye.z);
+    const inDark = dark && (a === 'cell' || a === 'heichal') && eye.x < this.layout.hallEast + 4;
+    this.gloom = toward(this.gloom, inDark ? DARK : 1, dt, DARKENS);
+    this.stage.adaptation = MathUtils.lerp(1, this.used * this.dazzle, this.stage.daytime) * this.gloom;
   }
 
   private brighterAt(p: Vector3): number {

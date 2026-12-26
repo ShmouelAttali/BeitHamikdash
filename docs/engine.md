@@ -66,7 +66,7 @@ replaced by a recording with `life.audio.loadSample(name, url)` (`fire`,
 
 - Ambience: songbirds, doves (no wind), and people talking and saying Tehillim
   (`public/sounds/talk.m4a` and `prayer.m4a`, made by `scripts/build_background_voices.py`). How much of
-  each is heard depends on the place, the time of day and a full court (`src/world/murmur.ts`); they hush
+  each is heard depends on how many people are within 14 amot (nobody near: silence), the place, the time of day and a full court (`src/world/murmur.ts`); they hush
   while a line is read aloud or the Levi'im sing.
 - Touch: the VR controllers (or the phone) rumble shortly at what the player's own hands do: a vessel
   taken, parts thrown on the fire, a trumpet blown (`src/engine/haptics.ts`). In a step, `c.chime(v, sound)`
