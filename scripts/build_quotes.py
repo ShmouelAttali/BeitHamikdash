@@ -148,7 +148,8 @@ def cut(work: str, ref: str, first: str, last: str) -> str:
     i = next(i for i in range(len(b)) if all(loose(b[i + k], f[k]) for k in range(len(f)) if i + k < len(b)))
     j = next(j for j in range(i, len(b)) if all(j + k < len(b) and loose(b[j + k], l[k]) for k in range(len(l)))) + len(l)
     out = ' '.join(words[i:j]).rstrip(',.:;׃')
-    return out
+    # Sefaria points it as at a pause; read here like the word before it (asked for by the user)
+    return out.replace('וְתָקָעוּ', 'וְתָקְעוּ')
 
 
 def ts(s: str) -> str:

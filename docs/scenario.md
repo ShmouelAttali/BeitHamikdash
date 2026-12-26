@@ -10,7 +10,7 @@ Code: `src/scenario` (its own module; it only reads from `src/world` and `src/en
 Anchors it uses from the world model (placeholders if missing): `anchor:payis-circle`, `anchor:lamb-room`, `anchor:deshen-spot`, `anchor:taba'ot`, `anchor:ulam-steps-top`, `anchor:duchan`, `item:tapuach`, `item:magrefah`, and door leaves with `fx.pair = 'heichal'`.
 
 
-- `shechita.ts`: the shechita as it is seen in every scenario: the view goes down beside the animal (it lies on its side), the knife goes forward and back once, and the blood fills the mizrak, which you then carry (on erev Pesach a Kohen receives it). No wound is modelled. The animal stays lying until its blood is thrown, for it is not flayed before that (Rambam, Ma'aseh HaKorbanot 5:18); then `cutUp` (tamid.ts) lays its parts on the marble tables north of the rings, with a short look at them. A korban that is eaten has its eimurim on one table and its meat on the next. On Yom Kippur the par and the goat lie where they were slaughtered until `yk-eimurim`.
+- `shechita.ts`: the shechita as it is seen in every scenario: the view goes down beside the animal (it lies on its side), the knife goes forward and back once, and the blood fills the mizrak, held in both hands, which you then carry. On erev Pesach a real Kohen kneels by you and receives it (`receiver`): the shechita may be done by a Yisrael, but from the receiving on it is for Kohanim (Zevachim 2:1; Pesachim 5:6). No wound is modelled. The animal stays lying until its blood is thrown, for it is not flayed before that (Rambam, Ma'aseh HaKorbanot 5:18); then `cutUp` (tamid.ts) has two other Kohanim (`Flayers`, flayers.ts) take it, hang it by its hocks on one of the iron hooks (Tamid 4:2; Middot 3:5), flay it and lay its parts on the marble tables. It goes on in the world, with no scene of it: at the Tamid you go on to the lamps meanwhile. ASSUMPTION: that two do it, and how long it takes. A korban that is eaten has its eimurim on one table and its meat on the next. On Yom Kippur the par and the goat lie where they were slaughtered until `yk-eimurim`.
 - `throw.ts`: the parts of a korban fly from the end of the kevesh (`spots.keveshHead`), over the gap, onto the great ma'arachah (Rambam, Beit HaBechirah 2:13; Ma'aseh HaKorbanot 6:4). Flour and a kometz are put on from beside the fire (`onFire(…, 'put')`).
 - `melikah.ts`: a bird korban is held in the player's hands (`BirdInHands`, with `PosableDove` of world/dove.ts) from the start of its step. Its melikah, haza'ah and mitzui are seen from close by, and the blood stays on the wall (`WallBlood`). A chatat: on the west wall by the south-west corner, over the yesod. An olah: from the sovev at the south-east corner, and from there its head and body, with the feathers, are thrown on the fire (Zevachim 6:4–5).
 
@@ -35,12 +35,14 @@ played straight through from its first step to its last; there is no free roam f
 A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Rambam (Korban Pesach 1); `PESACH` in scenarios.ts lists the 6 steps, `PESACH_SUN` the afternoon sky. It is a weekday: sitting on Har HaBayit until dark is only when the fourteenth is Shabbat (Rambam 1:17).
 
 - `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); you then carry it in your arms (`LambInArms`, lamb-hold.ts).
-- `p-tamid`: watch from Ezrat Nashim; the afternoon Tamid steps' results run (`ba-*`), early on erev Pesach (Pesachim 5:1), and the Pesach only after its ketoret and lamps (Rambam 1:4).
+- The way in is shown one stretch at a time (the opening in the soreg, Ezrat Nashim, the fifteen steps, between the Levi'im), and others walk ahead of you; the same on the way out.
+- `p-tamid`: watch from Ezrat Nashim, and see it in four short shots (`watchTamid`, pesach-tamid.ts); the afternoon Tamid steps' results run (`ba-*`), early on erev Pesach (Pesachim 5:1), and the Pesach only after its ketoret and lamps (Rambam 1:4).
 - `p-kat`: in with the first group; `allowAzara(true)` lets a Yisrael into the Azara east of the Mizbeach's west side; Sha'ar Nikanor is shut; tekiah teruah tekiah. Two rows of Kohanim hold mizrakim without bases, one row silver and one gold.
-- `p-shechita`: you slaughter; the blood passes hand to hand along the row and is poured once opposite the yesod (Rambam: shefichah); the Levi'im play Hallel.
-- `p-hafshatah`: the hooks on the pillars are taken (other lambs hang there), so you hang it on a pole with a friend (Pesachim 5:9), flay it (the hide is the lamb model flattened), and the eimurim go into a magis; a Kohen salts them and takes them to the Mizbeach.
+- `p-shechita`: you slaughter; the blood passes hand to hand along the row (`BloodRow`, blood-row.ts), the camera going with the bowl, and is poured once opposite the yesod (Rambam: shefichah); the Levi'im play Hallel. Others slaughter theirs about you, each with a Kohen (`Station`). ASSUMPTION: ten to a row, six others, and where they stand.
+- `p-hafshatah`: the hooks on the pillars are taken (other lambs hang there), so you hang it by the hocks (as Tamid 4:2; the cord is an ASSUMPTION) on a pole on your shoulder and a friend's (Pesachim 5:9), flay it (`flayTo` in flayed.ts, a line that goes down the lamb; the hide is a sheepskin draped over the arm), and the eimurim go into a magis; a Kohen salts them and takes them to the Mizbeach.
 - `p-yetziah`: the doors open; out with the Pesach in its hide over the shoulder, to the Chulda gate.
 - The walking guide (`guide-kohen.ts`) is the head of the chaburah for a Yisrael (not in the first and last steps, where the chaburah stands with you).
+- ASSUMPTIONS: where this chaburah slaughters and where the rows stand, which pillars' hooks are taken, the meeting place by the Chulda gates.
 - The Tamid's lamb is pulled on a rope (`LambOnRope`, lamb-hold.ts; Tamid 3:5, the rope is an ASSUMPTION); the Pesach is carried.
 - The nazir brings three animals (`more` in korbanot-day.ts): one goes with him to each shechita, the others wait with a friend.
 - `Beast` (yom-kippur.ts) is shared and walks a lamb too.
@@ -64,11 +66,18 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 
 `sources.ts`: nothing appears ready. The kaf of ketoret waits in Beit Avtinas; the kuz is filled in Lishkat Beit HaShemaniyah and then left on the step before the Menorah (Tamid 3:9); the wood comes from a woodpile east of the kevesh (ASSUMPTION: its place; checked in Lishkat HaEtzim, Middot 2:5); the machta of terumat hadeshen stands in the corner between the kevesh and the Mizbeach, west of the kevesh (Tamid 1:4), just past the small kevashim.
 
+## Your own hands, and short scenes from your own eyes
+
+- `engine/player-body.ts`: the player's body is a `Person` in the garments of the role. A scene that needs a hand puts an `ownHand` (hands.ts) where it belongs, with `palmAt` / `fistAt`, and the body bends its own arm to it; there is never a loose hand beside it. A hand must be within reach of the shoulders.
+- `ownScene` (own-scene.ts): for a few seconds the game moves you: you bend down, do it with your own hands, and get up where you stood. The lamb's drink, its head put in the ring, the shechita and the pole are done so (`cinema.play(..., true)` keeps the body seen).
+- `melikah.ts` still has hand models of its own.
+
 ## The Shir and the trumpets
 
 Two Kohanim (`src/world/trumpeters.ts`) are seen blowing whenever the trumpets sound and the player is not the one blowing: they lift
 the trumpets `TRUMPET_LEAD` seconds before the sound. They stand on the Duchan at the two sides of Ben Arza (Tamid 7:3); `trumpetersAt`
-moves them (when you look away) to the Ulam for the opening of the gate, and before the player on Erev Pesach.
+moves them (when you look away) to the Ulam for the opening of the gate, and before the player on Erev Pesach. Lowered, the bell hangs down before them. The pair on the stand by the Duchan
+is the same pair: in a scenario it lies there only in `haktarah`, when the player blows.
 
 Three blasts when the gates open, and nine at each Tamid: the Shir is sung in three parts, and at the end of each the Kohanim blow tekiah, teruah, tekiah and the people bow (Sukkah 5:5 with Bartenura; Tamid 7:3). `song()` in tamid.ts waits for the music's three `bow` cues.
 
@@ -96,20 +105,6 @@ The Kohen Gadol, in `yom-kippur.ts`, in the Rambam's order (Avodat Yom HaKippuri
 - Into the Kodesh HaKodashim through the engine's Parochet passage; `allowKodesh(true)` lifts the zone rule for the Kohen Gadol only during those steps. The machta and the kaf stay on the Even HaShetiya, with the smoke (sprites), until `yk-hotzaah`.
 - Every sprinkling is counted "one, one and one…" (Yoma 5:3); marks stay before the Even HaShetiya, on the Parochet and on the golden Mizbeach.
 - ASSUMPTIONS: the kalpi east of the rings, the two golden stands by the Parochet, the fourth step counted from the bottom of the Ulam steps, the reading in the middle of Ezrat Nashim, the oath on the ground floor of Beit Avtinas (its upper room isn't built).
-
-## Erev Pesach (scenario 4)
-
-A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Rambam (Korban Pesach 1); `PESACH` in scenarios.ts lists the 6 steps, `PESACH_SUN` the afternoon sky. It is a weekday: sitting on Har HaBayit until dark is only when the fourteenth is Shabbat (Rambam 1:17).
-
-- `p-bechirah`: on Har HaBayit by the Chulda gates (`pesach-start` point), choose the male yearling among three (a ewe, a big ram); you then carry it in your arms (`LambInArms`, lamb-hold.ts).
-- `p-tamid`: watch from Ezrat Nashim; the afternoon Tamid steps' results run (`ba-*`), early on erev Pesach (Pesachim 5:1), and the Pesach only after its ketoret and lamps (Rambam 1:4).
-- `p-kat`: in with the first group; `allowAzara(true)` lets a Yisrael into the Azara east of the Mizbeach's west side; Sha'ar Nikanor is shut; tekiah teruah tekiah. Two rows of Kohanim hold mizrakim without bases, one row silver and one gold.
-- `p-shechita`: you slaughter; the blood passes hand to hand along the row and is poured once opposite the yesod (Rambam: shefichah); the Levi'im play Hallel.
-- `p-hafshatah`: the hooks on the pillars are taken (other lambs hang there), so you hang it on a pole with a friend (Pesachim 5:9), flay it (the hide is the lamb model flattened), and the eimurim go into a magis; a Kohen salts them and takes them to the Mizbeach.
-- `p-yetziah`: the doors open; out with the Pesach in its hide over the shoulder, to the Chulda gate.
-- The walking guide (`guide-kohen.ts`) is the head of the chaburah for a Yisrael (not in the first and last steps, where the chaburah stands with you).
-- `Beast` (yom-kippur.ts) is shared and walks a lamb too.
-- ASSUMPTIONS: where this chaburah slaughters and where the rows stand, which pillars' hooks are taken, the meeting place by the Chulda gates.
 
 ## People
 
@@ -147,5 +142,5 @@ per person and pose and each person loops his own motion from his own moment.
   turns round as he counts; a Kohen holding a torch when the lamb is checked (Tamid 3:4); the
   second Kohen at the great gate. In the gate step you walk in through the northern pishpash (a real door,
   `pair: 'pishpash'`) to the cell and from it into the Heichal, and open the gate from inside (Tamid
-  3:7, Middot 4:2-4); he follows with a lamp. ASSUMPTIONS: the cell's length, height and finish, the
+  3:7, Middot 4:2-4); he goes in first with a lamp, for it is dark in there until the gate opens (`inTheDark`, eyes.ts). ASSUMPTIONS: the cell's length, height and finish, the
   size of the small doors, and where its closed doors stand (`HEICHAL.cell` in measurements.ts).

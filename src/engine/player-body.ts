@@ -1,68 +1,110 @@
-import { Mesh, Object3D, Vector3, type Camera, type Material } from 'three';
-import { model, walkCycle } from '../world/models';
+import { Object3D, Vector3, type Camera } from 'three';
+import { cinema } from './cinema';
+import { ownHands, type OwnHand } from '../scenario/hands';
+import { Person, type HandAt } from '../world/people';
+import { EYE_HEIGHT } from './controls';
 
-/** How far behind the eye the body stands, so looking down shows the robe and the bare feet. */
+/** How far behind the eye the neck is: standing, and while the hands do something before him (he leans to it). */
 const BACK = 0.4;
+const BACK_BUSY = 0.16;
+/** The neck above the feet, and below the eye while the hands are busy. */
+const NECK = 2.95;
+const UNDER_EYE = 0.42;
+
+export type OwnDress = 'kohen' | 'yisrael';
 
 /**
- * The player's own body: the generated Kohen in his white garments (public/models/kohen.glb),
- * seen when looking down, walking in step with the player and casting a shadow.
- * The head bone is folded away because the camera is inside it.
- * Does nothing if the model isn't there.
+ * The player's own body, the same people as those round him: a Kohen in his white garments, or a Yisrael in
+ * his own clothes. It is seen looking down, walks in step with the player and casts a shadow. When a hand
+ * is to do something (scenario/hands.ts, OwnHand) its arm bends there, so the hands holding the knife, the
+ * rope or a vessel are always this body's, with its sleeves. The head is folded away: the camera is in it.
  */
 export class PlayerBody {
   readonly root = new Object3D();
-  private walk: { set(speed: number): void } | null = null;
-  private last = new Vector3();
+  private bodies = new Map<OwnDress, Person>();
+  private p: Person | null = null;
   private dir = new Vector3();
-  private started = false;
-  private head: Object3D[] = [];
+  private last = new Vector3();
+  private lean = 0;
 
   constructor() {
     this.root.name = 'player-body';
-    const m = model('kohen');
-    if (!m) {
-      this.root.visible = false;
-      return;
+  }
+
+  dress(as: OwnDress): void {
+    let p = this.bodies.get(as);
+    if (!p) {
+      p = new Person(as, 4, false, as === 'kohen' ? 'kohen-young' : 'yisrael-man');
+      p.looksAtYou = false;
+      p.play('Idle_Loop', 0);
+      this.bodies.set(as, p);
     }
-    // The camera sits where the head is: fold the head bone away so it doesn't fill the view
-    // (the mesh stays whole, so there is no cut edge to see when looking down). The shadow
-    // loses its head too; a small price.
-    m.traverse((o) => {
-      if ((o as { isBone?: boolean }).isBone && /^(head|neck)$/i.test(o.name)) this.head.push(o);
-      const mesh = o as Mesh;
-      if (!mesh.isMesh) return;
-      mesh.material = (mesh.material as Material).clone();
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false; // it's always right under the camera
-    });
-    this.root.add(m);
-    this.walk = walkCycle('kohen', m, 2.9, { alwaysOn: true });
+    if (p === this.p) return;
+    this.p?.root.removeFromParent();
+    this.p = p;
+    if (p.available) this.root.add(p.root);
   }
 
-  get available(): boolean {
-    return this.root.children.length > 0;
+  /** The places his hands are to be now. */
+  private wanted(): Partial<Record<1 | -1, OwnHand>> {
+    const out: Partial<Record<1 | -1, OwnHand>> = {};
+    for (const h of ownHands) {
+      let o: Object3D | null = h;
+      while (o && o.visible && o.parent) o = o.parent;
+      if (o?.visible && (o as { isScene?: boolean }).isScene) out[h.side] = h;
+    }
+    return out;
   }
 
-  /** `feet`: the player's position on the ground. */
+  get busy(): boolean {
+    const w = this.wanted();
+    return !!(w[1] || w[-1]);
+  }
+
+  /** The last thing in the frame, when the camera and what the hands hold are in their places. */
   update(dt: number, feet: Vector3, camera: Camera): void {
-    if (!this.available) return;
+    const p = this.p;
+    if (!p?.available) return;
+    const want = this.wanted();
+    const busy = !!(want[1] || want[-1]);
+    this.lean += ((busy ? 1 : 0) - this.lean) * Math.min(1, dt * 6);
     camera.getWorldDirection(this.dir);
+    const down = -this.dir.y;
     this.dir.y = 0;
-    if (this.dir.lengthSq() < 1e-6) this.dir.set(1, 0, 0);
-    this.dir.normalize();
-    // the model faces +X
-    this.root.rotation.y = Math.atan2(-this.dir.z, this.dir.x);
-    const speed = this.started ? Math.hypot(feet.x - this.last.x, feet.z - this.last.z) / Math.max(dt, 1e-3) : 0;
-    this.started = true;
-    this.last.copy(feet);
-    this.root.position.set(feet.x - this.dir.x * BACK, feet.y, feet.z - this.dir.z * BACK);
-    this.walk?.set(speed > 8 ? 0 : speed); // a jump (teleport, rescue) isn't walking
+    if (this.dir.lengthSq() > 1e-4) {
+      this.dir.normalize();
+      p.face((Math.atan2(-this.dir.z, this.dir.x) * 180) / Math.PI);
+    } else this.dir.set(Math.cos(p.root.rotation.y), 0, -Math.sin(p.root.rotation.y));
+    const at = new Vector3();
+    if (cinema.own) camera.getWorldPosition(at).y -= EYE_HEIGHT; // kneeling: what is under the floor isn't seen
+    else at.copy(feet);
+    // bent toward what he does, the neck staying under the eye
+    const bend = cinema.own ? 0.28 + Math.max(0, down) * 0.35 : Math.max(0, down) * 0.4 * this.lean;
+    const back = BACK + (BACK_BUSY - BACK) * (cinema.own ? 1 : this.lean);
+    const neck = cinema.own ? EYE_HEIGHT - UNDER_EYE : NECK;
+    at.addScaledVector(this.dir, -back - Math.sin(bend) * NECK);
+    at.y += neck - Math.cos(bend) * NECK;
+    const moved = at.distanceTo(this.last);
+    this.last.copy(at);
+    if (moved > 0.0005 && moved < Math.max(0.6, dt * 12) && !cinema.own) p.glide(at);
+    else p.root.position.copy(at);
+    p.root.rotation.z = -bend;
+    for (const side of [1, -1] as const) {
+      const h = want[side];
+      p.put(side, h ? this.place(h) : null);
+    }
+    p.update(dt);
+    p.afterAnimation(dt);
+    p.foldHead();
   }
 
-  /** After the animations have run this frame (they may set the head's scale). */
-  afterAnimation(): void {
-    for (const b of this.head) b.scale.setScalar(0.001);
+  private place(h: OwnHand): HandAt {
+    h.updateWorldMatrix(true, false);
+    return {
+      at: h.localToWorld(new Vector3(0, -0.045, -0.13)),
+      fingers: new Vector3(0, 0, -1).transformDirection(h.matrixWorld),
+      palm: new Vector3(0, -1, 0).transformDirection(h.matrixWorld),
+      pose: h.pose,
+    };
   }
 }

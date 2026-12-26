@@ -108,7 +108,7 @@ export class Helpers {
     this.lights.add(g);
     g.userData.flicker = (t: number) => {
       flame.scale.set(1, 1 + Math.sin(t * 8.3) * 0.12 + Math.sin(t * 19) * 0.06, 1);
-      light.intensity = 3.2 + Math.sin(t * 11) * 0.22 + Math.sin(t * 5.7) * 0.2;
+      light.intensity = ((g.userData.strength as number | undefined) ?? 1) * 3.2 + Math.sin(t * 11) * 0.22 + Math.sin(t * 5.7) * 0.2;
     };
     return g;
   }

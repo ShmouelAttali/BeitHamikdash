@@ -31,7 +31,8 @@ interface Hold {
   at: V3;
   tilt: number;
 }
-const REST: Hold = { at: [0.56, 2.0, 0.06], tilt: 1.05 };
+/** Lowered: held by the mouthpiece before his chest, the other hand further along, the bell hanging down before him. */
+const REST: Hold = { at: [0.42, 2.52, 0], tilt: -1.05 };
 /** On its way up; from there it comes to his lips, and stays on them as his head moves (see Cradle.lips). */
 const LIPS: Hold = { at: [0.42, 3.0, 0], tilt: 0.17 };
 const LOOKS = ['kohen-mid', 'kohen-young'] as const;

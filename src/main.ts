@@ -4,11 +4,11 @@ import { Stage } from './engine/stage';
 import { PlayerBody } from './engine/player-body';
 import { cinema } from './engine/cinema';
 import { loadModels, updateModelAnimations } from './world/models';
-import { afterPeopleAnimation, setPeopleGaze, updatePeople } from './world/people';
+import { afterPeopleAnimation, people, setPeopleGaze, updatePeople } from './world/people';
 import * as peopleKit from './world/people';
 import { sampleHand } from './world/personHands';
 import { buildCrowds } from './world/crowds';
-import { murmurAt } from './world/murmur';
+import { murmurAt, peopleNear } from './world/murmur';
 import { momentOf, PassingWords } from './world/passing';
 import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
@@ -300,7 +300,7 @@ const build = async () => {
   }
   const workers = azaraWork ? buildWorkers([lishkot.group, temple.group, azaraWork.group], (x, z) => player.ground(x, z)) : null;
   if (workers) stage.scene.add(workers.group);
-  if (crowds) life.murmur = (p) => murmurAt(temple.layout, p, daylight.elevation, crowds.full);
+  if (crowds) life.murmur = (p) => murmurAt(temple.layout, p, peopleNear(p, new Set([...crowds.all, ...crowds.people]), people), daylight.elevation, crowds.full);
   const passing = crowds ? new PassingWords(life.audio, crowds) : null;
   Object.assign(window, { crowds, trumpeters, peopleKit, passing });
   // Things to do: tools, activities, the way into the Kodesh HaKodashim.
@@ -329,13 +329,16 @@ const build = async () => {
   voiceCtl = { get enabled() { return tamid.voice.enabled; }, set enabled(v) { tamid.voice.enabled = v; }, canSpeak: () => tamid.voice.canSpeak(lang()), setPaused: (p) => tamid.voice.setPaused(p) };
   holdTalk();
   Object.assign(window, { guide, tamid, __Box3: Box3 });
-  // The player's own body (legs and feet when looking down): a Kohen in the white garments.
-  // Shown in free roam and as a Kohen; a Levi, Yisrael or the Kohen Gadol dress differently.
+  // The player's own body: a Kohen in the white garments, or a Yisrael in his own clothes. The Kohen Gadol
+  // is seen as in his white garments, and only while his hands do something.
   const body = new PlayerBody();
   stage.scene.add(body.root);
   const bodyShown = () => {
     const r = tamid.runner.state;
-    return !r || r.finished || r.role.id === 'kohen';
+    const id = r && !r.finished ? r.role.id : 'kohen';
+    body.dress(id === 'yisrael' || id === 'levi' ? 'yisrael' : 'kohen');
+    // (in VR the controllers show the hands, unless these have something to do)
+    return (id !== 'kohenGadol' && !xr.presenting) || body.busy;
   };
   const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items, ...temple.gates, ...site.gates }, temple.points, stage.renderer.domElement, touch);
   explorer.blocked = () => !!life.interactions.current; // e.g. the trumpets on their stand by the Mizbeach
@@ -385,6 +388,7 @@ const build = async () => {
   intro?.begin();
 
   const eyes = new Eyes(stage, temple.layout);
+  const trumpetStand = stage.scene.getObjectByName('anchor:tool-chatzotzrah');
   const timer = new Timer();
   let frames = 0;
   let acc = 0;
@@ -404,8 +408,6 @@ const build = async () => {
     } else if (xr.presenting) xr.step(dt); // in VR the headset looks and the controllers walk
     else player.update(dt);
     life.update(dt);
-    body.root.visible = body.available && bodyShown() && !intro?.active && !cinema.active && !xr.presenting;
-    if (body.root.visible) body.update(dt, player.position, stage.camera);
     trumpeters?.update(dt, stage.camera);
     updatePeople(dt);
     crowds?.update(dt);
@@ -415,11 +417,14 @@ const build = async () => {
     }
     workers?.update(dt, player.position);
     updateModelAnimations(dt);
-    body.afterAnimation();
     afterPeopleAnimation(dt);
     daylight.update(dt);
     eyes.update(dt, life.eye);
     tamid.update(dt);
+    // the pair on the stand is the one the two Kohanim blow: in the day's story it lies there only when it is yours to take
+    if (trumpetStand) trumpetStand.visible = !tamid.runner.state || tamid.runner.state.step.id === 'haktarah';
+    body.root.visible = bodyShown() && !intro?.active && (!cinema.active || cinema.own);
+    if (body.root.visible) body.update(dt, player.position, stage.camera);
     passing?.update(dt, life.eye, {
       moment: momentOf(tamid.playing, tamid.runner.state?.step.id),
       hush: !!intro?.active || cinema.active || ended || life.reading || !!life.music?.isPlaying || tamid.runner.talk.open,

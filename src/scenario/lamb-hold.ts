@@ -1,7 +1,8 @@
 import { Box3, CatmullRomCurve3, Group, Mesh, MeshStandardMaterial, Quaternion, TorusGeometry, TubeGeometry, Vector3, type Object3D } from 'three';
+import { cinema } from '../engine/cinema';
 import type { Experience } from '../engine/experience';
 import { walkCycle } from '../world/models';
-import { handModel } from './hands';
+import { fistAt, ownHand } from './hands';
 
 /**
  * How the lamb's body is held: lying bound with its neck stretched out, or folded up in your arms.
@@ -69,6 +70,25 @@ export class LambPose {
     this.bend(t);
   }
 
+  /** Hanging by its hind legs: they are drawn out behind it, the forelegs fall toward its head. */
+  hang(): void {
+    const t: [string, number][] = [];
+    for (const s of ['L', 'R']) t.push([`rearUpr${s}`, -1.05], [`rearLwr${s}`, -0.2], [`frontUpr${s}`, 0.95], [`frontLwr${s}`, 0.3]);
+    this.bend([...t, ['neck_01', -0.2], ['neck_02', -0.2]]);
+  }
+  /** The hocks (its hind legs' upper joints from the ground), in the world. */
+  hocks(): Vector3[] {
+    return ['L', 'R'].map((s) => this.bones.get(`rearHorselink${s}`)?.bone.getWorldPosition(new Vector3()) ?? this.root.localToWorld(new Vector3(-0.6, 0.7, s === 'L' ? -0.15 : 0.15)));
+  }
+
+  /** Its mouth, in the world. ASSUMPTION of the model: how far its snout is before the joint of its head. */
+  mouth(): Vector3 {
+    const { at, dir } = this.neck();
+    const ahead = dir.clone().setY(0).normalize();
+    const head = this.bones.get('head')?.bone.getWorldPosition(new Vector3()) ?? at.clone().addScaledVector(dir, 0.35);
+    return head.addScaledVector(ahead, 0.2).add(new Vector3(0, -0.06, 0));
+  }
+
   /** The lower neck, behind the ears, and the way it points (toward the head), in the world. */
   neck(): { at: Vector3; dir: Vector3 } {
     const p = (n: string) => this.bones.get(n)?.bone.getWorldPosition(new Vector3());
@@ -92,7 +112,7 @@ export class LambInArms {
 
   constructor(private life: Experience, private lamb: Object3D, private pose: LambPose) {
     for (const side of [1, -1] as const) {
-      const h = handModel(side, 'open', 0.9);
+      const h = ownHand(side, 'open');
       h.rotation.order = 'YXZ';
       h.rotation.set(0.15, side * 0.25, Math.PI); // palms up, under its belly
       h.position.set(side * 0.3, -1.42, -0.8);
@@ -133,6 +153,12 @@ export class LambInArms {
   /** Every frame, after the player has moved. */
   update(dt: number): void {
     if (!this.held) return;
+    // (a scene shot from elsewhere: it isn't before the camera then)
+    this.lamb.visible = !cinema.active || cinema.own;
+    if (!this.lamb.visible) {
+      this.arms.visible = false;
+      return;
+    }
     const turn = this.facing() - this.yaw;
     this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (dt ? 1 - Math.exp(-dt * 14) : 1);
     this.t = Math.min(1, this.t + dt / 0.7);
@@ -163,10 +189,13 @@ export class LambOnRope {
   private trail: Vector3[] = [];
   private goal: { at: Vector3; yaw: number; done: () => void } | null = null;
   private things = new Group();
-  private hand = handModel(1, 'grip', 0.7);
+  private hand = ownHand(1, 'grip');
   private rope: Mesh;
   private loop: Mesh;
   private yaw = 0;
+  /** Which side of its neck the rope is tied on (moved over little by little). */
+  private knot = 1;
+  private knotAt = 1;
 
   constructor(private life: Experience, private lamb: Object3D, private pose: LambPose, private ground: (x: number, z: number) => number) {
     this.gait = walkCycle('lamb', lamb, 1.2, { restWhenStill: true });
@@ -294,23 +323,30 @@ export class LambOnRope {
       const t = Math.atan2(-g.x, -g.z) - this.yaw;
       this.yaw += Math.atan2(Math.sin(t), Math.cos(t)) * (dt ? 1 - Math.exp(-dt * 14) : 1);
     }
-    this.hand.position.set(0.42, -0.58, -0.95).applyAxisAngle(up, this.yaw).add(this.life.eye);
-    this.hand.rotation.set(0.35, this.yaw + 0.25, Math.PI / 2);
     this.lamb.updateMatrixWorld(true);
     const { at, dir } = this.pose.neck();
     this.loop.position.copy(at);
     this.loop.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), dir);
-    // held in the closed fist, past your side, to the top of the loop
-    const fist = new Vector3(0, -0.05, -0.2).applyQuaternion(this.hand.quaternion).add(this.hand.position);
-    const side = new Vector3(0.62, -1.25, 0).applyAxisAngle(up, this.yaw).add(this.life.eye);
-    const end = at.clone().addScaledVector(up, 0.24);
-    const toLamb = Math.abs(Math.atan2(Math.sin(Math.atan2(-(end.x - fist.x), -(end.z - fist.z)) - this.yaw), Math.cos(Math.atan2(-(end.x - fist.x), -(end.z - fist.z)) - this.yaw)));
-    const mid = end.clone().add(toLamb > 1.6 ? side : fist).multiplyScalar(0.5);
-    mid.y -= 0.18;
-    // the loose end hangs from the fist, on its far side
-    const loose = new Vector3(-0.09, -0.3, -0.12).applyAxisAngle(up, this.yaw).add(fist);
-    const pts = toLamb > 1.6 ? [loose, fist, side, mid, end] : [loose, fist, mid, end];
+    // your fist, low at your right side: the rope goes back from it, and its loose end hangs before it
+    const turned = (x: number, y: number, z: number) => new Vector3(x, y, z).applyAxisAngle(up, this.yaw);
+    const fist = turned(0.5, -1.42, -0.62).add(this.life.eye);
+    fistAt(this.hand, 1, fist, turned(-0.25, 0.35, -1), turned(-0.1, -0.75, -0.7));
+    // it is tied at the side of the neck, on the side you are, and comes past the head, not through it
+    const flat = dir.clone().setY(0).normalize();
+    const beside = new Vector3().crossVectors(flat, up).normalize();
+    const lean = fist.clone().sub(at).setY(0).normalize().dot(beside);
+    if (Math.abs(lean) > 0.25) this.knot = lean > 0 ? 1 : -1;
+    this.knotAt += (this.knot - this.knotAt) * (dt ? 1 - Math.exp(-dt * 6) : 1);
+    const round = new Vector3().addScaledVector(beside, this.knotAt).addScaledVector(up, 0.5 * (1 - Math.abs(this.knotAt)) - 0.1).normalize();
+    const end = at.clone().addScaledVector(round, 0.25);
+    const past = at.clone().addScaledVector(round, 0.44).addScaledVector(flat, 0.5);
+    const behind = Math.abs(Math.atan2(Math.sin(Math.atan2(-(end.x - fist.x), -(end.z - fist.z)) - this.yaw), Math.cos(Math.atan2(-(end.x - fist.x), -(end.z - fist.z)) - this.yaw))) > 1.6;
+    const side = turned(0.66, -1.55, 0).add(this.life.eye);
+    const mid = past.clone().add(behind ? side : fist).multiplyScalar(0.5);
+    mid.y -= 0.12;
+    const loose = turned(-0.05, -0.34, -0.12).add(fist);
+    const pts = behind ? [loose, fist, side, mid, past, end] : [loose, fist, mid, past, end];
     this.rope.geometry.dispose();
-    this.rope.geometry = new TubeGeometry(new CatmullRomCurve3(pts), 24, 0.022, 6);
+    this.rope.geometry = new TubeGeometry(new CatmullRomCurve3(pts, false, 'centripetal'), 40, 0.022, 6);
   }
 }

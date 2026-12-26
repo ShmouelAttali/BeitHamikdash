@@ -12,6 +12,8 @@ class Cinema {
   private t = 0;
   private length = 0;
   private resolve: (() => void) | null = null;
+  /** Seen from the player's own eyes: his body stays under the camera (player-body.ts), and there are no bars. */
+  own = false;
   /** Counts shots and cuts, so VR can move the viewer once per shot instead of flying them. */
   version = 0;
 
@@ -20,8 +22,9 @@ class Cinema {
   }
 
   /** Play `shot` for `seconds` (Infinity: until stop()); resolves when it ends or is stopped. */
-  play(shot: Shot, seconds: number): Promise<void> {
+  play(shot: Shot, seconds: number, own = false): Promise<void> {
     this.stop();
+    this.own = own;
     this.shot = shot;
     this.t = 0;
     this.length = seconds;
@@ -49,6 +52,7 @@ class Cinema {
   stop(): void {
     if (!this.shot) return;
     this.shot = null;
+    this.own = false;
     document.body.classList.remove('cinema-on');
     const r = this.resolve;
     this.resolve = null;

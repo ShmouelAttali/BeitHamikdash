@@ -1043,6 +1043,14 @@ export interface HandOn {
   at: 'wrist' | 'shoulder';
 }
 
+/** Where one hand is to be, in the world: its palm at `at`, and the way the fingers point and the palm faces. */
+export interface HandAt {
+  at: Vector3;
+  fingers: Vector3;
+  palm: Vector3;
+  pose?: HandPose;
+}
+
 /** A rigged person who can walk to a place, turn, and lift a hand. */
 export class Person {
   readonly root = new Group();
@@ -1498,6 +1506,52 @@ export class Person {
     return !!this.prone;
   }
 
+  /** Hands put to exact places (put), and how far each has come there (0..1). */
+  private pins = new Map<1 | -1, { to: HandAt; on: boolean; w: number }>();
+  /**
+   * Put a hand somewhere exact, the arm bending to it: on a rope, a pole, under a bowl. `to` may be changed
+   * from frame to frame; null lets the arm go back to how it hangs. `atOnce`: there from this frame.
+   */
+  put(side: 1 | -1, to: HandAt | null, atOnce = false): void {
+    const now = this.pins.get(side);
+    if (to) this.pins.set(side, { to, on: true, w: atOnce ? 1 : (now?.w ?? 0) });
+    else if (now) now.on = false;
+  }
+  private keepPins(dt: number): void {
+    this.root.updateMatrixWorld(true);
+    const pose: Record<1 | -1, HandPose> = { 1: this.handPose, [-1]: this.handPose };
+    for (const [side, p] of this.pins) {
+      p.w = Math.max(0, Math.min(1, p.w + (p.on ? dt : -dt) * 4));
+      if (p.w === 0) {
+        if (!p.on) this.pins.delete(side);
+        continue;
+      }
+      const name = side === 1 ? 'Right' : 'Left';
+      const [arm, fore, hand] = [this.bones[`${name}Arm`], this.bones[`${name}ForeArm`], this.bones[`${name}Hand`]];
+      if (!arm || !fore || !hand) continue;
+      if (!this.fingers && p.to.pose === 'grip') this.giveHands();
+      pose[side] = p.to.pose ?? 'relaxed';
+      const w = ease(p.w);
+      const at = p.to.at.clone();
+      const fingers = p.to.fingers.clone();
+      const palm = p.to.palm.clone();
+      if (w < 1) {
+        const along = hand.getWorldPosition(new Vector3()).sub(fore.getWorldPosition(new Vector3())).normalize();
+        const now = this.fingers?.holds(new Vector3(), 'palm', side) ?? along.clone().multiplyScalar(0.15).add(hand.getWorldPosition(new Vector3()));
+        const yaw = this.root.rotation.y;
+        const inward = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(-side);
+        at.lerpVectors(now, at, w);
+        fingers.lerpVectors(along, fingers, w).normalize();
+        palm.lerpVectors(inward, palm, w);
+      }
+      palm.addScaledVector(fingers, -palm.dot(fingers)).normalize();
+      for (const b of [arm, fore]) this.changeBone(b, () => undefined); // (the next frame starts from the clip's own pose)
+      this.root.updateMatrixWorld(true);
+      this.reach(side, at, fingers, palm);
+    }
+    this.fingers?.setPose(pose[1], pose[-1]);
+  }
+
   /** Whom he holds and with which hands, and how far each hand has come to its place (0..1). */
   private holding: { of: Person; on: boolean; hands: (HandOn & { w: number })[] } | null = null;
   /** Hold another person (the three who hold the Kohen Gadol, Tamid 7:1), as long as he is within reach; null lets go. */
@@ -1662,6 +1716,11 @@ export class Person {
       _palm.addScaledVector(_fingers, -_palm.dot(_fingers)).normalize();
       this.reach(side, _t, _fingers, _palm);
     }
+  }
+
+  /** His head folded away: the player's own body, seen from its eyes. Call each frame after afterAnimation. */
+  foldHead(): void {
+    for (const n of ['Head', 'neck']) this.bones[n]?.scale.setScalar(0.001);
   }
 
   /** Halfway between his hands, in the world. */
@@ -1996,6 +2055,7 @@ export class Person {
       } else this.heldBoth.position.y -= (this.heldBoth.userData.drop as number | undefined) ?? 0.18; // the hands hold it a little above its middle
       this.heldBoth.rotation.set(0, this.root.rotation.y - Math.PI / 2, 0);
     }
+    if (this.pins.size) this.keepPins(dt);
     const hand = this.held && this.bones.RightHand;
     if (this.held && this.heldByBoth) {
       this.root.updateMatrixWorld(true);

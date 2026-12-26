@@ -16,6 +16,7 @@ import type { KohenGadolDay } from './kohen-gadol-day';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { TamidWorld } from './tamid';
 import { bowDown, leviimPlay } from '../world/crowds';
+import type { Flayers } from './flayers';
 import type { Helpers } from './helpers';
 import type { Sources } from './sources';
 import { addPerson, Person } from '../world/people';
@@ -86,7 +87,9 @@ export interface MoreKit {
   shechita: Shechita;
   slaughterLamb: (c: Ctx) => Promise<void>;
   /** After the blood: the animal is cut up, and what is on the marble tables is seen (the olah's parts if not said). */
-  cutUp: (c: Ctx, onTable?: Object3D[]) => Promise<void>;
+  cutUp: (c: Ctx, onTable?: Object3D[], o?: { wait?: boolean; unseen?: boolean }) => Promise<void>;
+  /** Those who flay it (flayers.ts). */
+  flayers: Flayers;
   /** Which of the two Tamid rings the lamb goes to: the morning's (west) or the afternoon's (east). */
   setRingSide: (side: 'west' | 'east') => void;
   /** The Kohen Gadol on a weekday and on Shabbat (kohen-gadol-day.ts). */
