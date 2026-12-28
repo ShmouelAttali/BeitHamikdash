@@ -225,6 +225,9 @@ export function setupScenarios(
   const prevChange = runner.onChange;
   runner.onChange = (s) => {
     prevChange?.(s);
+    // what was in hand when a step was skipped doesn't go on into the next
+    const held = life.tools.held;
+    if (s && held && !s.step.tools?.includes(held.id)) life.tools.putBack();
     followSun();
     if (!s || !current) {
       lastStep = '';
@@ -261,23 +264,40 @@ export function setupScenarios(
     menu.render();
   };
 
-  // A vessel's tool works only in the step that uses it (the Menorah's oil jug, the machta, the kaf).
-  const AVODAH: Record<string, Label> = {
-    kuz: { he: 'הטבת הנרות', en: 'Tending the lamps' },
-    machta: { he: 'הקטרת הקטורת', en: 'The ketoret' },
-    kaf: { he: 'הקטרת הקטורת', en: 'The ketoret' },
-  };
+  // A tool (the oil jug, the machta, the kaf, the trumpet) is taken only when the step asks for it.
   life.tools.canTake = (tool: Tool) => {
-    if (!AVODAH[tool.id]) return true; // e.g. the trumpets
     const s = runner.state;
+    if (!s) return true;
     const t = (l: Label) => l[lang()];
     if (s && !s.finished && s.step.tools?.includes(tool.id)) {
-      if (s.role.serves) return true;
-      o.say(lang() === 'he' ? 'רק כהנים עושים את העבודה הזאת' : 'Only Kohanim do this avodah', 'note');
+      if (s.role.serves && runner.asksFor(tool.model)) return true;
+      if (s.role.serves) o.say(lang() === 'he' ? `עוד לא הגיע הזמן לקחת את ${t(tool.name)}.` : `It is not yet time to take ${t(tool.name)}.`, 'note');
+      else o.say(lang() === 'he' ? 'רק כהנים עושים את העבודה הזאת' : 'Only Kohanim do this avodah', 'note');
       return false;
     }
     o.say(lang() === 'he' ? `בשלב הזה לא צריך את ${t(tool.name)}.` : `You don't need ${t(tool.name)} in this step.`, 'note');
     return false;
+  };
+
+  // The Levi'im sing when the step comes to their song, not when someone presses E at the Duchan.
+  life.mayHearSong = () => !runner.state;
+
+  // Only the Kohen Gadol goes in to the Kodesh HaKodashim, in the steps of Yom Kippur that open it.
+  const kodesh = { x: (world.layout.kkWest + world.layout.kkEast) / 2, z: world.layout.C };
+  life.mayEnterKodesh = () => !runner.state || !tamid.zones.forbidden(runner.state.role.id, kodesh.x, kodesh.z);
+
+  life.mayUseDoor = (door) => {
+    const s = runner.state;
+    if (!s) return true;
+    // The great gate of the Heichal is opened once, in its step and from inside, and stays open
+    // all day: while it is shut nothing may be slaughtered (Tamid 3:7).
+    if (door.pair === 'heichal') return s.step.id === 'gates' && !s.finished && !door.isOpen && life.eye.x < world.layout.hallEast;
+    // its small door has a key
+    if (door.pair === 'pishpash') return false;
+    // The gates that stand open all day are not the player's to shut. When Nikanor is shut the
+    // Azara was locked (the groups of the Pesach, Pesachim 5:5), and nobody opens a door until it is opened again.
+    if (door.standsOpen && door.isOpen) return false;
+    return !life.doors.some((d) => d.pair === 'gate-nikanor' && !d.isOpen);
   };
 
   onLangChange(() => menu.render());

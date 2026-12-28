@@ -304,6 +304,12 @@ export class ScenarioRunner {
     return null;
   }
 
+  /** Is this what the step asks the player to use right now? */
+  asksFor(object: Object3D): boolean {
+    const t = this.active ? this.state?.sub?.target : null;
+    return !!t && (typeof t === 'function' ? t() : t) === object;
+  }
+
   where(): Spot | null {
     const w = this.state?.sub?.where;
     if (!w) return null;

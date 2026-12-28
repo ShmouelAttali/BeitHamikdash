@@ -73,6 +73,13 @@ export class Experience {
   stopReading?: () => void;
   /** What is heard of the people where the camera is (main.ts sets it). */
   murmur: ((p: Vector3) => Murmur) | null = null;
+  /**
+   * Everything has its time (the scenario sets these, src/scenario/index.ts): may the player start and stop
+   * the Levi'im's song himself, open or shut this door, and go in between the Parochot?
+   */
+  mayHearSong: () => boolean = () => true;
+  mayUseDoor: (door: HingedDoor) => boolean = () => true;
+  mayEnterKodesh: () => boolean = () => true;
   private updatables: Updatable[] = [];
   private fireSounds = new Map<FireEffect, PositionalSound | null>();
   private spaceRay = Object.assign(new Raycaster(), { firstHitOnly: true });
@@ -238,6 +245,7 @@ export class Experience {
       this.interactions.register({
         object: leaf,
         range: 10,
+        enabled: () => this.mayUseDoor(door),
         label: () => (door.isOpen ? (gate ? L.closeGate : L.closeDoor) : gate ? L.openGate : L.openDoor),
         use: () => {
           // Leaves that share a `pair` name open together (the two halves of a gate).
@@ -264,7 +272,7 @@ export class Experience {
       object: hit,
       range: 14,
       label: () => (m.isPlaying ? L.musicOff : L.musicOn),
-      enabled: () => !this.tools.held, // with a trumpet in hand, E blows it
+      enabled: () => !this.tools.held && this.mayHearSong(), // with a trumpet in hand, E blows it
       use: () => m.toggle(),
     });
     return m;

@@ -436,7 +436,7 @@ const build = async () => {
     shafts.update(dt, life.eye);
     tamid.update(dt);
     // the pair on the stand is the one the two Kohanim blow: in the day's story it lies there only when it is yours to take
-    if (trumpetStand) trumpetStand.visible = !tamid.runner.state || tamid.runner.state.step.id === 'haktarah';
+    if (trumpetStand) trumpetStand.visible = !tamid.runner.state || !!tamid.runner.state.step.tools?.includes('chatzotzrah');
     body.root.visible = bodyShown() && !intro?.active && (!cinema.active || cinema.own);
     if (body.root.visible) body.update(dt, player.position, stage.camera);
     passing?.update(dt, life.eye, {
