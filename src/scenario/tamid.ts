@@ -1107,6 +1107,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.sleep(1500);
         }
         const start = ketoretCount;
+        lastGuideStep = ''; // (an earlier ketoret's)
+        // with the coals on the golden Mizbeach it is the kaf's turn, also if it was put down again
+        const kafNow = () => lastGuideStep.startsWith('Take the kaf') || lastGuideStep.startsWith('Put the ketoret');
         const tools = life.tools;
         const homeOf = (id: string): Spot | null => {
           const t = tools.get(id);
@@ -1118,13 +1121,13 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           const h = tools.held;
           if (h?.id === 'machta') return h.state.coals ? hazahavSpot : secondSpot;
           if (h?.id === 'kaf') return hazahavSpot;
-          return lastGuideStep.startsWith('Take the kaf') ? homeOf('kaf') : homeOf('machta');
+          return kafNow() ? homeOf('kaf') : homeOf('machta');
         };
         const hint = (): Label => {
           const h = tools.held;
           if (h?.id === 'machta' && !h.state.coals) return L('עלו בכבש אל המערכה השנייה (משמאל, בפינה הדרומית-מערבית) ומלאו את המחתה בגחלים', 'Walk up the kevesh to the second ma\'arachah (on the left, by the south-west corner) and fill the machta with coals');
           if (guide.current && h) return guide.current.step;
-          return lastGuideStep.startsWith('Take the kaf')
+          return kafNow()
             ? L('לכו לבית אבטינס, בצד הדרומי של העזרה, שם מכינים את הקטורת. קחו משם את הכף, ובתוכה הבזך מלא קטורת', 'Go to Beit Avtinas, on the south side of the Azara, where the ketoret is made. Take the kaf from there, with the bazach full of ketoret inside it')
             : L('קחו את מחתת הכסף (על עמוד ליד הכבש) והביאו גחלים מהמערכה השנייה', 'Take the silver machta (on a stand by the kevesh) and fetch coals from the second ma\'arachah');
         };
@@ -1132,14 +1135,14 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           const h = tools.held;
           if (h?.id === 'machta' && !h.state.coals) return second.clone().setY(topY + 0.6);
           if (h) return hz.clone().setY(hz.y + 1);
-          const t = tools.get(lastGuideStep.startsWith('Take the kaf') ? 'kaf' : 'machta');
+          const t = tools.get(kafNow() ? 'kaf' : 'machta');
           return t ? wp(t.model) : null;
         };
         const target = (): Object3D | null => {
           const h = tools.held;
           if (h?.id === 'machta') return h.state.coals ? hazahav : secondTarget;
           if (h?.id === 'kaf') return hazahav;
-          return tools.get(lastGuideStep.startsWith('Take the kaf') ? 'kaf' : 'machta')?.model ?? null;
+          return tools.get(kafNow() ? 'kaf' : 'machta')?.model ?? null;
         };
         c.sub({ hint, where, look, target });
         await c.until(() => ketoretCount > start);
@@ -1227,6 +1230,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         'The parts go up to the top of the Mizbeach and onto the fire. Then wine is poured at the south-west corner. Two Kohanim blow the trumpets, and the Levi\'im sing the Shir shel Yom in three parts. At the end of each part the Kohanim blow tekiah, teruah, tekiah, and all the people bow: nine blasts for each Tamid.',
       ),
       source: L('תמיד ז, ג–ד; סוכה ד, ט; ה, ה', 'Tamid 7:3–4; Sukkah 4:9; 5:5'),
+      tools: ['chatzotzrah'],
       serve: async (c) => {
         parts.visible = true;
         // the Kohen Gadol: in the morning he offers the parts, his chavitin and the wine himself; toward
@@ -1604,6 +1608,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     // the gates of the Heichal are shut at night
     for (const d of heichalDoors()) if (d.isOpen) d.set(false);
     life.doors.find((d) => d.pair === 'pishpash')?.set(false);
+    // and the gates people come through stand open (a Pesach left in the middle had locked the Azara)
+    for (const d of life.doors) if (d.standsOpen && d.pair !== 'heichal' && !d.isOpen) d.set(true);
   };
   // hide the props until a scenario starts (the doors stay as the model has them)
   deshen.visible = lamb.visible = parts.visible = tableParts.visible = machtaStand.stand.visible = false;

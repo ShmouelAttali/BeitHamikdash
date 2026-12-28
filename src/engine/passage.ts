@@ -46,7 +46,7 @@ export function setupParochetPassage(life: Experience, player: PlayerController,
     object: parochet,
     range: 10,
     label: () => (inKodesh() ? T.leave : T.enter),
-    enabled: () => !player.autoWalking && !life.tools.held,
+    enabled: () => !player.autoWalking && !life.tools.held && (inKodesh() || life.mayEnterKodesh()),
     use: () => {
       const going = !inKodesh();
       const path = going ? inside : outside;

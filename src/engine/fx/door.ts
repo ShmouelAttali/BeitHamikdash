@@ -35,6 +35,8 @@ export class HingedDoor {
   private readonly base = new Quaternion();
   /** Leaves with the same pair name move together. */
   pair?: string;
+  /** It stands open in the model (the gates people come through all day). */
+  readonly standsOpen: boolean;
   private t: number;
   private target: number;
   private angle: number;
@@ -45,6 +47,7 @@ export class HingedDoor {
   constructor(readonly leaf: Object3D, o: DoorOptions = {}) {
     this.angle = ((o.angle ?? 90) * Math.PI) / 180;
     this.duration = o.duration ?? 2.5;
+    this.standsOpen = !!o.open;
     this.t = this.target = o.open ? 1 : 0;
 
     const parent = leaf.parent;

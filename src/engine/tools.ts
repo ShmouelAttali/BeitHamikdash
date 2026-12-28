@@ -36,6 +36,12 @@ const T = {
   putBack: { he: 'להחזיר', en: 'Put back' },
 };
 
+/** Is it seen: itself and everything it stands on? */
+function shown(o: Object3D): boolean {
+  for (let p: Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
+}
+
 export class Tools {
   readonly hands = new Group();
   held: Tool | null = null;
@@ -91,7 +97,7 @@ export class Tools {
       object: tool.model,
       range: 6,
       label: () => ({ he: `${T.take.he} ${tool.name.he}`, en: `${T.take.en} ${tool.name.en.replace(/^The /, 'the ')}` }),
-      enabled: () => this.held !== tool,
+      enabled: () => this.held !== tool && shown(tool.model), // (put away out of sight, it can't be taken)
       use: () => this.take(tool),
     });
     return tool;
