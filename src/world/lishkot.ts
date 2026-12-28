@@ -2,6 +2,7 @@ import {
   Box3, BoxGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, type BufferGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
   Object3D, SphereGeometry, TorusGeometry, Vector2, Vector3, type Material,
 } from 'three';
+import { closedStair, STAIR } from './closed-stair';
 import { column } from './furniture';
 import { dressedStone } from './mouldings';
 import { lambModel } from './animals';
@@ -336,46 +337,12 @@ export function buildLishkot(L: Layout): Lishkot {
     b.box(gx - 9, gx - 8, fl + 21, fl + 30, L.ZN, L.ZN + d - 1, stone, TILE);
     b.box(gx - 9, xY, fl + 30, fl + 31, L.ZN, L.ZN + d, stone, TILE, false);
 
-    // The way up. ASSUMPTION: the Mishnah doesn't say how one went up to the aliyah. A closed
-    // stair beside the porch: three short flights with a landing at each turn, a wall on every side
-    // and no open edge, so no one could fall at night.
-    //   south lane: first flight (west, 0 to 7) and, 14 amot over it, the third (west, 14 to 21)
-    //   north lane: second flight (east, 7 to 14)
-    const FLIGHT = 14; // steps in a flight
-    const rise = 0.5;
-    const up = FLIGHT * rise;
-    const aliyah = fl + 3 * up;
-    const x0 = gx + 9;
-    const x1 = xY - 1;
-    const run = 7;
-    const land = (x1 - x0 - run) / 2; // the depth of a landing
-    const s0 = x0 + land;
-    const s1 = x1 - land;
+    // The way up: a closed stair beside the porch, on its east (closed-stair.ts; ASSUMPTION)
+    const aliyah = fl + STAIR.rise;
     const zIn = L.ZN + d - 1;
-    const mid = (L.ZN + zIn) / 2;
-    const tread = run / FLIGHT;
-    // outer walls: the door at the foot, slits for light on each flight
-    const slit = (at: number, y: number) => ({ at, width: 0.8, bottom: y + 2, top: y + 5 });
-    b.wall(x0, xY, fl, fl + 9, zIn, L.ZN + d, stone, TILE, [slit((s0 + s1) / 2, fl + 3.5), { at: (s1 + x1) / 2, width: 2, bottom: fl, top: fl + 6 }]);
-    b.wall(x0, xY, fl + 9, fl + 30, zIn, L.ZN + d, stone, TILE, [slit(s0 - land / 2, aliyah), slit((s0 + s1) / 2, fl + 2.5 * up), slit((s1 + x1) / 2, fl + 2 * up)]);
-    b.wall(x1, xY, fl, fl + 30, L.ZN, zIn, stone, TILE);
-    b.wall(gx + 8, x0, fl, fl + 20, L.ZN, L.ZN + d, stone, TILE);
-    b.wall(gx + 8, x0, aliyah, fl + 30, L.ZN, zIn, stone, TILE, [{ at: (mid + zIn) / 2, width: 2, bottom: aliyah, top: aliyah + 6 }]);
-    // between the lanes, and a wall across the north lane at the top landing's edge
-    b.box(s0, s1, fl, fl + 30, mid - 0.25, mid + 0.25, stone, TILE);
-    b.box(s0 - 0.4, s0, aliyah, fl + 30, L.ZN, mid, stone, TILE);
-    // landings (the first is solid to the ground, the others are slabs)
-    b.box(x0, s0, fl, fl + up, L.ZN, zIn, flags, FLOOR_TILE);
-    b.box(s1, x1, fl + 2 * up - 1, fl + 2 * up, L.ZN, zIn, flags, FLOOR_TILE);
-    b.box(x0, s0, aliyah - 1, aliyah, L.ZN, zIn, flags, FLOOR_TILE);
-    for (let i = 0; i < FLIGHT; i++) {
-      const h = (i + 1) * rise;
-      const west = s1 - (i + 1) * tread;
-      const east = s0 + i * tread;
-      b.box(west, west + tread, fl, fl + h, mid + 0.25, zIn, flags, FLOOR_TILE);
-      b.box(east, east + tread, fl, fl + up + h, L.ZN, mid - 0.25, flags, FLOOR_TILE);
-      b.box(west, west + tread, fl + 2 * up + h - 1.2, fl + 2 * up + h, mid + 0.25, zIn, flags, FLOOR_TILE);
-    }
+    closedStair(b, { at: (a, out) => [gx + 9 + a, L.ZN + out], y: fl, roof: fl + 30 }, { mat: stone, tile: TILE }, { mat: flags, tile: FLOOR_TILE });
+    b.wall(gx + 8, gx + 9, fl, fl + 20, L.ZN, L.ZN + d, stone, TILE);
+    b.wall(gx + 8, gx + 9, aliyah, fl + 30, L.ZN, zIn, stone, TILE, [{ at: zIn - STAIR.laneWidth / 2, width: 2, bottom: aliyah, top: aliyah + 6 }]);
     // the aliyah itself: a flagged floor, a deep shelf along the wall (it also boxes in the head of the
     // gate's frame, which reaches above this floor) with a bench before it, and the young kohanim's bedding,
     // rolled up by day (they slept on the ground, Middot 1:8, said of Beit HaMoked). ASSUMPTION: what stood here.
