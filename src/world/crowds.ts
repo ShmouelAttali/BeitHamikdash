@@ -64,6 +64,8 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const probe = new Box3();
   const free = (x: number, z: number, floorY?: number) => {
     if (!avoid.every((a) => Math.hypot(x - a.x, z - a.z) > a.r)) return false;
+    // the way to the doors of the instrument chambers is left open
+    if (x > L.ENW && x < L.ENW + 10 && L.shirZ.some((s) => Math.abs(z - s) < 2.4)) return false;
     // not inside a wall, pillar or chamber (room to lie down too, for bowing)
     // on a court floor, stand only where the whole body (lying down too) is on that floor:
     // not on the 15 steps or the Duchan, and not over a chamber below
@@ -170,8 +172,9 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   // people who brought korbanot, waiting with their lambs and goats below the 15 steps to the
   // Nikanor Gate: nothing is offered before the morning Tamid (Pesachim 58b)
   const lambs: { x: number; z: number; yaw: number }[] = [];
-  for (const [dz, n] of [[-9, 2], [-15, 1], [-21, 2], [9, 1], [14, 2], [20, 1]] as const) {
-    const x = L.ENW + 6 + (rnd() - 0.5) * 2;
+  // (the outer ones stand further east, clear of the way to the instrument chambers)
+  for (const [dz, n, dx] of [[-9, 2, 6], [-15, 1, 6], [-21, 2, 23], [9, 1, 6], [14, 2, 6], [20, 1, 23]] as const) {
+    const x = L.ENW + dx + (rnd() - 0.5) * 2;
     const z = L.C + dz + (rnd() - 0.5) * 1.5;
     if (!free(x, z, LEVELS.ezratNashim) || day.keepOut(x, z)) continue;
     for (let k = 0; k < n; k++) en.push(at(x + k * 0.9, z + k * 0.8, 180 + (rnd() - 0.5) * 40, 'yisrael', undefined, LEVELS.ezratNashim));
