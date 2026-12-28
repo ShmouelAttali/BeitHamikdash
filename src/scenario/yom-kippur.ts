@@ -1,3 +1,4 @@
+import { groundSpice, KetoretBringer } from './hafinah';
 import {
   Box3, BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion,
   Raycaster, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3,
@@ -399,8 +400,12 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const gateAt = { x: Lo.AE - 5, z: Lo.C + 2.5 };
   // the fourth row of the Ulam's steps, from below, where a Kohen stirs the par's blood (Rambam 4:1)
   const stirAt = { x: Lo.xUlamFront + 4.25, z: Lo.C + 4 };
-  // "the pavement in the Azara" where the machta is put down (Rambam 4:1): at the foot of the steps
-  const rovad = S(P.between.x + 3, Lo.C + 2, 90, y0);
+  // "The fourth rovad in the Azara" where the machta is put down (Yoma 4:3): a rovad is a row of the paving, and they
+  // are counted from the Ulam outward (Rashi 43b; the Yerushalmi has it the same row in both halves of the mishnah).
+  // Rambam 4:1 writes only "the rovad in the Azara". The rows are laid so in temple.ts: the fourth is 4.3-6.25 amot
+  // from the foot of the steps. You stand east of it.
+  const rovadX = Lo.xUlamFront + 6 + 5.27;
+  const rovad = S(rovadX + 1, Lo.C + 2, 90, y0);
   // inside: the Even HaShetiya, the Parochet and the golden stands
   const even = box('item:even-hashetiya');
   const evenTop = even ? new Vector3((even.min.x + even.max.x) / 2, even.max.y, Lo.C) : new Vector3((Lo.kkWest + Lo.kkEast) / 2, Lo.heichalFloor + 0.2, Lo.C);
@@ -1215,10 +1220,10 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       id: 'yk-ketoret2',
       title: L('הקטורת בקודש הקודשים', 'The ketoret in the Kodesh HaKodashim'),
       about: L(
-        'הכהן הגדול עולה למזבח וחותה גחלים במחתה של זהב מן הצד המערבי, מהמערכה השנייה שהיא של הקטורת, ומניח אותה על הרובד שבעזרה. מוציאים לו כף וכלי מלא קטורת דקה מן הדקה. הוא חופן מלוא חופניו ונותן בכף. המחתה בימינו והכף בשמאלו, הוא נכנס בין הפרוכות אל קודש הקודשים, מניח את המחתה על אבן השתיה, צובר את הקטורת על הגחלים, ומחכה עד שהבית מתמלא עשן. הוא יוצא אחורנית, ומתפלל בהיכל תפילה קצרה, כדי שהעם לא יבהל.',
-        'The Kohen Gadol goes up to the Mizbeach and scoops coals into a golden machta from the west side, from the second ma\'arachah, the one for the ketoret, and puts it down on the pavement in the Azara. They bring him a kaf and a vessel full of the finest ketoret. He takes two handfuls and puts them in the kaf. With the machta in his right hand and the kaf in his left he goes in between the Parochot to the Kodesh HaKodashim, puts the machta on the Even HaShetiya, heaps the ketoret on the coals and waits until the house fills with smoke. He walks out backwards and says a short prayer in the Heichal, so the people won\'t be frightened.',
+        'הכהן הגדול עולה למזבח וחותה גחלים במחתה של זהב מן הצד המערבי, מהמערכה השנייה שהיא של הקטורת, ומניח אותה על הרובד הרביעי שבעזרה, שורת האבנים הרביעית ממדרגות האולם. מוציאים לו כף וכלי מלא קטורת דקה מן הדקה. הוא חופן מלוא חופניו ונותן בכף. המחתה בימינו והכף בשמאלו, הוא נכנס בין הפרוכות אל קודש הקודשים, מניח את המחתה על אבן השתיה, צובר את הקטורת על הגחלים, ומחכה עד שהבית מתמלא עשן. הוא יוצא אחורנית, ומתפלל בהיכל תפילה קצרה, כדי שהעם לא יבהל.',
+        'The Kohen Gadol goes up to the Mizbeach and scoops coals into a golden machta from the west side, from the second ma\'arachah, the one for the ketoret, and puts it down on the fourth rovad in the Azara, the fourth row of stones from the Ulam\'s steps. They bring him a kaf and a vessel full of the finest ketoret. He takes two handfuls and puts them in the kaf. With the machta in his right hand and the kaf in his left he goes in between the Parochot to the Kodesh HaKodashim, puts the machta on the Even HaShetiya, heaps the ketoret on the coals and waits until the house fills with smoke. He walks out backwards and says a short prayer in the Heichal, so the people won\'t be frightened.',
       ),
-      source: L('ויקרא טז, יב–יג; רמב"ם עבודת יום הכיפורים ד, א; יומא ה, א', 'Vayikra 16:12–13; Rambam Avodat Yom HaKippurim 4:1; Yoma 5:1'),
+      source: L('ויקרא טז, יב–יג; יומא ד, ג; ה, א; רמב"ם עבודת יום הכיפורים ד, א', 'Vayikra 16:12–13; Yoma 4:3; 5:1; Rambam Avodat Yom HaKippurim 4:1'),
       garments: WHITE, garb: 'white',
       serve: async (c) => {
         startSmoke(false);
@@ -1227,15 +1232,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         const av = pt('beit-avtinas') ?? { x: avtC.x, z: avtC.z - 8 };
         const bringer = person('kohen', av.x, av.z, 90, 470);
         bringer.speed = 6;
-        bringer.holdUp();
-        const vessel = new Group();
-        const bowlM = new Mesh(new CylinderGeometry(0.3, 0.22, 0.22, 20), goldMat);
-        const spice = new Mesh(new SphereGeometry(0.28, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new MeshStandardMaterial({ color: 0x6e4226, roughness: 1 }));
-        spice.scale.y = 0.5;
-        spice.position.y = 0.1;
-        vessel.add(bowlM, spice);
-        life.scene.add(vessel);
-        bringer.held = vessel;
+        const ketoret = new KetoretBringer(life, bringer);
+        c.onEnd(() => ketoret.end());
         c.onEnd(() => bringer.remove());
         // coals "from the side near the west" (Rambam 4:1; Yoma 45b), where the second ma'arachah
         // of the ketoret burns (Temidin uMusafin 2:8). Today's fourth ma'arachah is only to adorn the
@@ -1247,25 +1245,31 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await c.press(coals, L('לחתות גחלים במחתה של זהב', 'Scoop coals into the golden machta'), L('קחו את מחתת הזהב, עלו בכבש אל המערכה השנייה, בצד המערבי של המזבח, וחתו ממנה גחלים', 'With the golden machta, walk up the kevesh to the second ma\'arachah, on the west side of the Mizbeach, and scoop coals from it'), { where: k.secondSpot, range: 8, look: k.second.clone().setY(k.topY + 0.6) });
         machta.getObjectByName('coals')!.visible = true;
         c.chime(0.25, 'crunch');
-        const s = c.spot(rovad.x - 1, rovad.y, rovad.z, [2, 1, 2]);
-        await c.press(s, L('להניח את המחתה על הרובד', 'Put the machta down on the pavement'), L('רדו מהמזבח והניחו את המחתה על הרובד שבעזרה, מול האולם', 'Go down from the Mizbeach and put the machta down on the pavement in the Azara, before the Ulam'), { where: rovad, range: 6 });
+        // he sets out while you come down, and waits south of the Kiyor; then he comes round it on the east
+        const east = rovad.x + 8;
+        const near = bringer.walkTo(east, Lo.C + 22);
+        const s = c.spot(rovadX, rovad.y, rovad.z, [2, 1, 2]);
+        await c.press(s, L('להניח את המחתה על הרובד', 'Put the machta down on the rovad'), L('רדו מהמזבח והניחו את המחתה על הרובד הרביעי שבעזרה, שורת האבנים הרביעית ממדרגות האולם', 'Go down from the Mizbeach and put the machta down on the fourth rovad in the Azara, the fourth row of stones from the Ulam\'s steps'), { where: rovad, range: 6 });
         c.drop();
         const onRovad = goldMachta();
-        onRovad.position.set(rovad.x - 1, rovad.y + 0.08, rovad.z); // (on the paving that is seen, a little above the walking floor)
+        onRovad.position.set(rovadX, rovad.y + 0.08, rovad.z); // (on the paving that is seen, a little above the walking floor)
         onRovad.rotation.y = 0; // handle east, toward you
         props.add(onRovad);
         c.onEnd(() => onRovad.removeFromParent());
         c.chime(0.2, 'place');
         // and he brings it to you
-        const meet = { x: rovad.x + 1.5, z: rovad.z + 2 };
+        const meet = { x: rovad.x + 0.3, z: rovad.z + 2.1 };
+        c.onEnd(cast.post(cast.rosh, { x: rovad.x + 3.4, z: rovad.z - 0.6 }, meet)); // (he makes room for him)
         let arrived = false;
-        void bringer.walkTo(meet.x, meet.z).then(() => {
+        void near.then(() => bringer.walkTo(east, meet.z + 1)).then(() => bringer.walkTo(meet.x, meet.z)).then(() => {
           arrived = true;
           bringer.faceTowards(rovad.x, rovad.z);
         });
         if (!arrived) c.sub({ hint: L('כהן מביא לכם מבית אבטינס כף וכלי מלא קטורת דקה מן הדקה…', 'A Kohen brings you a kaf and a vessel full of the finest ketoret from Beit Avtinas…'), where: rovad });
         await c.until(() => arrived);
         await c.press(bringer.root, L('לחפון מלוא חופניים', 'Take two full handfuls'), L('חפנו מלוא חופניכם מהקטורת, לא מחוקות ולא גדושות, ותנו לתוך הכף. לחצו E', 'Take two full handfuls of ketoret, not flat and not heaped, and put them in the kaf. Press E'), { where: rovad, range: 6, hit: [1.6, 3.4, 1.6] });
+        await ketoret.fill(c);
+        ketoret.giveKaf();
         c.chime(0.2, 'take');
         // the machta in the right hand and the kaf in the left (Rambam 4:1)
         onRovad.removeFromParent();
@@ -1276,6 +1280,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         const kL = kafModel(-1);
         kL.position.set(-0.36, -0.5, -1.0);
         kL.rotation.y = -Math.PI / 2;
+        (kL.getObjectByName('ketoret') as Mesh).material = groundSpice(0.8);
         both.add(mR, kL);
         c.carry(both, { position: new Vector3(0, 0, 0) });
         c.say(L('🔥 המחתה בימין, כי היא כבדה וחמה, והכף בשמאל', '🔥 The machta in your right hand, as it is heavy and hot, and the kaf in your left'), 'note');

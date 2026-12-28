@@ -116,6 +116,8 @@ The Kohen Gadol, in `yom-kippur.ts`, in the Rambam's order (Avodat Yom HaKippuri
 - He changes out of the golden garments on the roof of Beit HaParvah, after the tenth washing (Yoma 3:3, 7:4).
 - ASSUMPTIONS: the kalpi east of the rings, the two golden stands by the Parochet, the fourth step counted from the bottom of the Ulam steps, the reading at the west of Ezrat Nashim, he facing the people, and the scroll wrapped in a cloth, the oath on the ground floor of Beit Avtinas (its upper room isn't built).
 - `cast.ts` (`Attendants`): the segan at the Kohen Gadol's right and the head of the beit av at his left are with you from the morning on. They walk where you walked, stand beside you when you stop, go round you and never through you, and wait outside the Heichal and below the roof of Beit HaParvah. A step gives one a place (`post`) or lets a scene move him (`lend`).
+- The machta is put down on the fourth rovad in the Azara (Yoma 4:3), the fourth row of paving stones from the foot of the Ulam's steps; the rows of Ezrat Kohanim run north to south for this (Rashi 43b; temple.ts). Rambam 4:1 writes only "the rovad in the Azara". ASSUMPTION: counted from the Ulam, as the row of the blood; Tosafot Yom Tov also suggests counting from the kevesh.
+- `hafinah.ts`: a Kohen brings the vessel of ketoret and the kaf, and your two hands take the handfuls and put them in the kaf (Yoma 5:1; Rambam 4:1).
 - `tzitz.ts`: the tzitz is shaped on the head it is worn on, with raised letters.
 - After the flaying (`flayers.ts`, `Onward`) four Kohanim carry the parts from the marble table to the lower half of the kevesh, lay them there and salt them (Tamid 4:3), and one brings the wine. Until then the step asks you to wait by the kevesh.
 

@@ -308,7 +308,15 @@ export function buildTemple(): Temple {
     b.box(xYisrael, AE, 0, L.ezratYisrael, z, ZS, floor, FLOOR_TILE, false);
   }
   b.zone(xYisrael, AE, ZN, ZS, L.ezratYisrael);
-  b.box(AW, xYisrael, 0, L.ezratKohanim, ZN, ZS, floor, FLOOR_TILE, false);
+  {
+    const f = b.box(AW, xYisrael, 0, L.ezratKohanim, ZN, ZS, floor, FLOOR_TILE, false);
+    // "The whole floor was made of rows and rows of marble slabs, and each row is called a rovad", counted from
+    // the Heichal outward (Rashi, Yoma 43b): so the rows run from north to south, and the first begins at the foot
+    // of the Ulam's steps. The photo has four rows to a tile, with a joint at its lower edge.
+    const [p, n, uv] = [f.geometry.attributes.position, f.geometry.attributes.normal, f.geometry.attributes.uv];
+    const foot = xUlamFront + 12 * L.stepDepth;
+    for (let i = 0; i < p.count; i++) if (n.getY(i) > 0.5) uv.setXY(i, (p.getZ(i) + f.position.z) / FLOOR_TILE, 1.004 - (p.getX(i) + f.position.x - foot) / FLOOR_TILE);
+  }
   b.zone(AW, xYisrael, ZN, ZS, L.ezratKohanim);
   // the Duchan (Rambam 6:3): from Ezrat Yisrael one step an amah high, and on it three steps of
   // half an amah up to Ezrat Kohanim
