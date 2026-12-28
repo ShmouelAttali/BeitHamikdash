@@ -1,3 +1,4 @@
+import { waterMaterial } from './water';
 import { BoxGeometry, BufferGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { photo } from './photoTextures';
@@ -217,10 +218,11 @@ export function buildJerusalem(o: { low?: boolean } = {}): Group {
   group.add(city);
 
   const water = new Mesh(
-    new PlaneGeometry(pool.w + 6, pool.d + 6).rotateX(-Math.PI / 2),
-    new MeshStandardMaterial({ color: 0x3f6f78, roughness: 0.08, metalness: 0.1 }),
+    new PlaneGeometry(pool.w - 6, pool.d - 6).rotateX(-Math.PI / 2),
+    waterMaterial({ depth: 1.3 }),
   );
-  water.position.set(pool.x, h(pool.x, pool.z) - 3.5, pool.z);
+  // level with the stone round it, which is solid: the material shows the depth
+  water.position.set(pool.x, h(pool.x, pool.z) + 1.15, pool.z);
   water.name = 'shiloach-water';
   group.add(water);
 

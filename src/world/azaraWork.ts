@@ -1,3 +1,4 @@
+import { waterMaterial } from './water';
 import type { Cradle } from './people';
 import { Box3, BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import { jugModel } from '../scenario/models';
@@ -56,7 +57,7 @@ export function buildAzaraWork(L: Layout, ground: (x: number, z: number) => numb
     colliders.push(new Box3(new Vector3(x - 1.3, y, z - across * 0.21), new Vector3(x + 1.3, y + 0.4 + rows * 0.3, z + across * 0.21)));
   };
   const silver = new MeshStandardMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.25 });
-  const water = new MeshStandardMaterial({ color: 0x7fb4c4, roughness: 0.08, metalness: 0.1 });
+  const water = waterMaterial({ depth: 0.2, bottom: 0xc9ced2 });
   const basin = (x: number, y: number, z: number) => {
     const g = new Group();
     const wall = new Mesh(new CylinderGeometry(0.48, 0.34, 0.26, 24, 1, true), silver.clone());

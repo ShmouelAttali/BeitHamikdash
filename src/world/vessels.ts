@@ -1,3 +1,4 @@
+import { waterMaterial } from './water';
 import {
   Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, CatmullRomCurve3, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry,
   LatheGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, PointLight,
@@ -444,7 +445,7 @@ export function buildVessels(L: Layout): Vessels {
       const m = new Group();
       m.name = 'mukheni';
       const beam = new MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.8 });
-      const water = new MeshPhysicalMaterial({ color: 0x2f6f8f, roughness: 0.05, transparent: true, opacity: 0.85, clearcoat: 1 });
+      const water = waterMaterial({ depth: 0.9 });
       for (const s of [-1, 1]) m.add(boxMesh(x - 0.2, x + 0.2, y0, y0 + 6.5, z + s * 2.6 - 0.2, z + s * 2.6 + 0.2, beam));
       m.add(boxMesh(x - 0.2, x + 0.2, y0 + 6.3, y0 + 6.7, z - 2.8, z + 2.8, beam));
       const wheel = shadowed(new Mesh(new TorusGeometry(0.7, 0.09, 8, 24), bronze));
