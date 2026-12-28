@@ -399,7 +399,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const sefelObj = find('sefel-yayin');
   const sefel = sefelObj ? wp(sefelObj) : new Vector3(cx - (M.base - 4) / 2 + 1.9, topY + 0.07, cz + (M.base - 4) / 2 - 0.45);
   const jugTop = new Vector3(sefel.x + 1.6, topY + 0.07, sefel.z - 1.6);
-  const wineSpot = S(sefel.x + 2.5, sefel.z - 2.2, 135, topY);
+  // (exact: a step back from the jug would be into the second ma'arachah)
+  const wineSpot: Spot = { ...S(sefel.x + 2.5, sefel.z - 2.2, 135, topY), exact: true };
 
   // the Kohen Gadol on a weekday and on Shabbat (kohen-gadol-day.ts); he walks on the kevesh and
   // the top of the Mizbeach too
