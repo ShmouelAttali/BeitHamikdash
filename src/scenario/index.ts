@@ -8,13 +8,14 @@ import { ScenarioRunner } from './runner';
 import { buildTamid, type TamidWorld } from './tamid';
 import { addScenarioUi } from './ui';
 import { addScenarioMenu } from './menu';
-import { FREE_SUN, loadSaved, save, scenario, type SunAt } from './scenarios';
+import { FREE_SUN, ZRIZIM, loadSaved, save, scenario, type SunAt } from './scenarios';
 import { QUOTES } from './quotes';
 import { Voice } from './voice';
 import { GuideKohen } from './guide-kohen';
 import { addEndScreen } from './end-screen';
 import { Contest } from '../contest/contest';
 import { addContestUi } from '../contest/contest-ui';
+import { addContestEntry } from '../contest/entry';
 import { courseSteps } from '../contest/course';
 import { stepPoints } from '../contest/score';
 
@@ -51,7 +52,7 @@ export function setupScenarios(
   const kv = tamid.kit.kevesh;
   const contest = new Contest(life, runner, (x, y, z) => x > kv.west && x < kv.east && z > kv.north && z < kv.foot && y > tamid.kit.floorY + 0.4);
   contest.onNote = (text, kind) => o.say(text[lang()], kind);
-  runner.steps.push(...courseSteps(life, tamid.kit, contest));
+  runner.steps.push(...courseSteps(life, tamid.kit, contest, tamid.steps));
   const voice = new Voice();
   // on erev Pesach Yehudah walks with you, not old Elazar: the lines both say are recorded in each one's voice
   voice.speaker = () => (runner.state?.role.serves === false ? 'yehudah' : null);
@@ -88,8 +89,14 @@ export function setupScenarios(
   });
 
   const stepTitle = (id: string) => runner.steps[runner.indexOf(id)]?.title ?? null;
+  const entry = addContestEntry({
+    play: () => play(ZRIZIM.id),
+    // (one left in the middle goes on from there)
+    learn: () => play('weekday', loadSaved()?.id === 'weekday'),
+  });
   const menu = addScenarioMenu(o.menuEl, {
     play: (id, resume) => play(id, resume),
+    compete: () => entry.open(),
     running: () => (runner.active && current ? current.id : null),
     back: () => o.onPlay(),
     stepTitle,

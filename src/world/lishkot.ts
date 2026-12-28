@@ -502,6 +502,10 @@ export function buildLishkot(L: Layout): Lishkot {
       const wx = west ? rx + rw : rx - 1;
       b.wall(wx, wx + 1, fl, fl + 10, north ? rz : rz - 1, north ? rz + rw + 1 : rz + rw, stone, TILE);
       const sub = item(id);
+      const way = new Object3D(); // its doorway
+      way.name = `anchor:${id}-door`;
+      way.position.set(rx + rw / 2, fl, wz + 0.5);
+      sub.add(way);
       const sx = rx + rw / 2;
       const sz = rz + rw / 2;
       if (id === 'moked-tlaim') {
@@ -659,10 +663,13 @@ export function buildLishkot(L: Layout): Lishkot {
       worker(g, 'sort', p.x - 4, y, p.z + 0.5, 90);
       worker(g, 'sort', p.x + 4.2, y, p.z + 0.8, 80);
       // the wormy logs, put aside
+      const wormy = new Group();
+      wormy.name = 'wormy-logs';
+      g.add(wormy);
       for (let i = 0; i < 5; i++) {
         const lg = mesh(new CylinderGeometry(0.2, 0.23, 3, 8), logs, p.x + 9 + (i % 2) * 0.3, y + 0.22 + Math.floor(i / 2) * 0.4, p.z + 4 + (i % 3) * 0.5);
         lg.rotation.z = Math.PI / 2;
-        g.add(lg);
+        wormy.add(lg);
       }
     }
     {

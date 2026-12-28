@@ -34,8 +34,10 @@ export interface Check {
   points: number;
   /** What can be done now, right and wrong. */
   choices: Choice[];
-  /** The id of the right one. */
-  right: string;
+  /** The id of the right one, or of any that is right. */
+  right: string | string[];
+  /** Done as often as one likes, and neither right nor wrong (yet). */
+  does?: Record<string, () => Promise<unknown> | void>;
   /** Why each of the others is wrong. */
   wrong: Record<string, Told>;
   /** A vessel of another avodah was reached for (its tool's id): the wrong it counts as. */
@@ -73,6 +75,8 @@ export class Contest {
   results: StepResult[] = [];
   mistakes: Mistake[] = [];
   log: Entry[] = [];
+  /** What the step is for: said to the player, but not how. */
+  goal: Label | null = null;
   /** What the player was shown to do, after two misses. */
   shown: Label | null = null;
   /** Something changed that is seen (contest-ui.ts). */
@@ -133,24 +137,35 @@ export class Contest {
   }
 
   /** A step begins. */
-  step(id: string, par: Record<Device, number>): void {
+  step(id: string, par: Record<Device, number>, goal: Label): void {
     // (anything a step before it held was let go when it ended)
     this.holds = 0;
+    this.goal = goal;
     this.results.push({ id, checks: [], seconds: 0, par: par[device()], runs: 0 });
     this.write('begin');
     this.onChange?.();
   }
 
-  /** The player decides: ends when the right thing was picked. */
-  async decide(c: Ctx, check: Check): Promise<void> {
+  /** Another thing to do in the same step. */
+  setGoal(goal: Label): void {
+    this.goal = goal;
+    this.onChange?.();
+  }
+
+  /** The player decides: ends when the right thing was picked, and gives it back. `done`: what he has picked already. */
+  async decide(c: Ctx, check: Check, done?: string): Promise<string> {
+    const rights = [check.right].flat();
+    const may = [...rights, ...Object.keys(check.does ?? {})];
+    let first = done;
+    let picked = '';
     const r: CheckResult = { id: check.id, points: check.points, misses: 0 };
     const step = this.now!;
     this.check = check;
     this.outside = null;
     for (;;) {
       const lost = r.misses >= 2;
-      const only = lost ? check.choices.filter((x) => typeof x.id === 'function' || x.id === check.right) : check.choices;
-      const pick = await c.choose(only, {
+      const only = lost ? check.choices.filter((x) => typeof x.id === 'function' || may.includes(x.id)) : check.choices;
+      const pick = first ?? await c.choose(only, {
         where: lost ? check.show.where : undefined,
         also: () => {
           const o = this.outside;
@@ -158,8 +173,14 @@ export class Contest {
           return o;
         },
       });
-      if (pick === check.right) break;
+      first = undefined;
+      picked = pick;
+      if (rights.includes(pick)) break;
       this.write(pick);
+      if (check.does?.[pick]) {
+        await this.off(Promise.resolve(check.does[pick]()));
+        continue;
+      }
       if (pick === 'hint') {
         if (lost) continue; // (it is on the screen)
         r.misses++;
@@ -178,10 +199,11 @@ export class Contest {
       if (r.misses >= 2) this.shown = check.show.text;
       this.onChange?.();
     }
-    this.write(check.right);
+    this.write(picked);
     this.check = this.shown = null;
     step.checks.push(r);
     this.onChange?.();
+    return picked;
   }
 
   /** Something plays by itself: the clock waits till it is over. */

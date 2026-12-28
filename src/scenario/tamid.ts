@@ -70,7 +70,9 @@ export interface MorningKit {
   machta: Object3D;
   fire: Vector3;
   tapuach: Vector3;
-  spots: { kiyor: Spot; machta: Spot; fire: Spot; deshen: Spot };
+  spots: Record<'kiyor' | 'machta' | 'fire' | 'deshen' | 'tapuach' | 'wood' | 'second' | 'lamb' | 'ring' | 'pishpash' | 'insideGate' | 'hazahav' | 'menorah' | 'oil' | 'ne' | 'sw' | 'yesod' | 'partsTable' | 'keveshParts' | 'keveshHead' | 'magrefah' | 'avtinas' | 'wine', Spot>;
+  /** The middle of the Mizbeach, and from there to its wall above the yesod. */
+  middle: { x: number; z: number; wall: number };
   /** The floor of the Azara and the top of the Mizbeach. */
   floorY: number;
   topY: number;
@@ -82,6 +84,54 @@ export interface MorningKit {
   scoopAsh: (c: Ctx) => Promise<void>;
   /** The ash is put down, and grows to a heap; `at`: elsewhere than its usual place. */
   putAsh: (c: Ctx, at?: { x: number; z: number }) => Promise<void>;
+  // the wood
+  rake: (c: Ctx) => void;
+  woodStack: Object3D;
+  logs: () => Object3D;
+  /** The second ma'arachah: the coals of the ketoret. */
+  second: Vector3;
+  freshWood: (which: 'great' | 'second') => void;
+  // the lamb
+  lamb: Object3D;
+  /** It stands at the lamb room, and a Kohen holds a torch by it. */
+  lambWaits: (c: Ctx) => void;
+  lambDrinks: (c: Ctx) => Promise<void>;
+  takeLamb: (c: Ctx) => void;
+  /** It goes into its ring, wherever it is, and lies there. */
+  lambToRing: (c: Ctx) => Promise<void>;
+  lambInRing: () => void;
+  // the gates
+  /** The great gate: the west face of its wall (inside), the east one, its middle and the floor there. */
+  gate: { inside: number; outside: number; z: number; floor: number };
+  gateFriend: (c: Ctx, x: number, z: number) => Person;
+  friendLeads: (c: Ctx, friend: Person) => Promise<void>;
+  openHeichal: () => void;
+  trumpeters: (c: Ctx) => void;
+  gateBlasts: (c: Ctx) => Promise<void>;
+  // the Heichal
+  hazahav: Object3D | null;
+  menorah: Object3D | null;
+  ketoretTop: Vector3;
+  ketoretCloud: () => void;
+  // the blood
+  slaughter: (c: Ctx) => Promise<void>;
+  takeBlood: (c: Ctx) => { throwAt: (corner: Vector3, marks: { show: (ms?: number) => void }[], left: number) => Promise<void>; pourRest: () => Promise<void> };
+  corners: Record<'ne' | 'sw', { at: Vector3; marks: { show: (ms?: number) => void }[] }>;
+  cutUp: (c: Ctx) => Promise<void>;
+  // the parts
+  tableParts: Object3D;
+  parts: Object3D;
+  /** They lie on the table already, however far the flayers have come. */
+  partsReady: () => void;
+  saltParts: (c: Ctx) => Promise<void>;
+  /** The bundle in your hands flies onto the fire. */
+  throwParts: (bundle: Object3D) => Promise<void>;
+  // the wine
+  wineJug: Object3D;
+  jugAtCorner: () => void;
+  pour: (c: Ctx, jug: Object3D) => Promise<void>;
+  sefel: { wine: Object3D | null; water: Object3D | null };
+  trumpets: () => void;
 }
 
 export function buildTamid(life: Experience, w: TamidWorld): Tamid {
@@ -693,6 +743,105 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     c.drop();
   };
 
+  /** The second Kohen of the gate, with a lamp for the dark cell. */
+  const gateFriend = (c: Ctx, x: number, z: number): Person => {
+    const friend = helpers.kohen(x, z, 180, 3);
+    // before dawn, with the great gate shut, it is dark in there: his lamp is what you see by
+    inTheDark(true);
+    const lamp = helpers.lamp();
+    lamp.userData.strength = 3.4;
+    c.onEnd(() => inTheDark(false));
+    friend.holdUp();
+    helpers.inHand(friend, lamp);
+    c.onEnd(() => {
+      friend.remove();
+      life.doors.find((d) => d.pair === 'pishpash')?.set(false);
+    });
+    return friend;
+  };
+  /** He goes in before you: through the small door, into the cell, and out to his leaf of the great gate. */
+  const friendLeads = async (c: Ctx, friend: Person): Promise<void> => {
+    const doorX = Lo.hallEast + 3;
+    const hallZ = Lo.C - Lo.innerHalf;
+    const inHall = () => Math.abs(life.eye.z - Lo.C) < Lo.innerHalf && life.eye.x < Lo.hallEast;
+    const inside = () => life.eye.x < Lo.hallEast + 1;
+        await friend.walkTo(Lo.hallEast + 6 + 1, pishpashSpot.z);
+    await friend.walkTo(doorX, pishpashSpot.z);
+    await friend.walkTo(inCell.x, inCell.z);
+    friend.faceTowards(doorX, pishpashSpot.z);
+    await c.until(() => inside() || inHall());
+    await friend.walkTo(inCell.x, hallZ + 1.5);
+    await friend.walkTo(insideGate.x - 1.5, hallZ + 3);
+    friend.faceTowards(inCell.x, inCell.z);
+    await c.until(inHall);
+    // on to his own leaf, clear of yours as it swings
+    await friend.walkTo(insideGate.x + 0.5, insideGate.z + 4);
+    friend.faceTowards(Lo.hallEast, Lo.C + 2);
+  };
+
+  /** The mizrak with the blood is in your hands: to throw from it on two corners, and pour out the rest. */
+  const takeBlood = (c: Ctx) => {
+    const mizrak = mizrakModel();
+    const blood = mizrak.getObjectByName('blood')!;
+    blood.visible = true;
+    c.carry(mizrak, { position: new Vector3(0.2, -0.45, -0.75) });
+    const level = (k: number) => {
+      blood.scale.set(1 - 0.25 * (1 - k), Math.max(0.05, k), 1 - 0.25 * (1 - k));
+      blood.position.y = 0.07 + 0.05 * k;
+      blood.visible = k > 0;
+    };
+    const throwAt = async (corner: Vector3, marks: { show: (ms?: number) => void }[], left: number) => {
+      const from = mizrak.getWorldPosition(new Vector3()).add(new Vector3(0, 0.2, 0));
+      level(left);
+      // a flick of the wrist: the mizrak tips forward and back
+      mizrak.rotation.x = -0.7;
+      c.feel('fling');
+      window.setTimeout(() => (mizrak.rotation.x = 0), 350);
+      await liquid(life, from, corner, {
+        color: 0x5a0709,
+        ms: 280,
+        arc: 0.5,
+        width: 0.075,
+        drops: 16,
+        splash: 26,
+        onLand: () => {
+          marks.forEach((m) => m.show(60)); // on the wall the moment it hits
+          c.chime(0.2, 'blood');
+        },
+      });
+    };
+    const pourRest = async () => {
+      // the rest of the blood goes on the southern yesod
+      const from = mizrak.getWorldPosition(new Vector3());
+      level(0);
+      mizrak.rotation.x = -1.2;
+      await liquid(life, from, pool.position, {
+        color: 0x5a0709,
+        ms: 420,
+        arc: 0.15,
+        width: 0.03,
+        hold: 900,
+        drops: 6,
+        splash: 10,
+        normal: new Vector3(0, 1, 0),
+        onLand: () => pool.show(500),
+      });
+      mizrak.rotation.x = 0;
+    };
+    return { throwAt, pourRest };
+  };
+
+  const rakeUp = (c: Ctx) => {
+    ashPuff(life, tapuachP.clone().setY(topY + 0.3), 2.2, 1800);
+    if (tapuach) tapuach.scale.setScalar(1.25);
+    rake();
+    c.chime(0.2, 'ash');
+  };
+  const saltParts = async (c: Ctx) => {
+    c.chime(0.25, 'salt');
+    await sprinkleSalt(life, () => new Vector3(keveshParts.x, keveshParts.y + 0.5, keveshParts.z), { spread: 1, height: 1.1, ms: 1900 });
+  };
+
   /** Three trumpet blasts every morning when the gates open (Sukkah 5:5). */
   const gateBlasts = async (c: Ctx) => {
     trumpets();
@@ -780,10 +929,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const tp = S(tapuachP.x - 5, tapuachP.z, -90, topY);
         await c.go(tp, L('עלו שוב לראש המזבח', 'Go back up to the top of the Mizbeach'), 4);
         await c.press(tapuach ?? tapuachModel ?? mizbeach, L('לגרוף את האפר אל התפוח', 'Rake the ash onto the tapuach'), L('הביטו בתל האפר ולחצו E', 'Look at the mound of ash and press E'), { where: tp, range: 10 });
-        ashPuff(life, tapuachP.clone().setY(topY + 0.3), 2.2, 1800);
-        if (tapuach) tapuach.scale.setScalar(1.25);
-        rake();
-        c.chime(0.2, 'ash');
+        rakeUp(c);
         // the logs come from Lishkat Dir HaEtzim, where they were checked for worms (sources.ts)
         const ws = S(src.woodSpot.x, src.woodSpot.z, src.woodYaw);
         const woodHint = src.woodFromDir
@@ -877,18 +1023,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         trumpetersAt([1, -1].map((s) => ({ x: Lo.hallEast + 6 + 5, z: Lo.C + s * 3.6, yaw: s * 90 })));
         c.onEnd(() => trumpetersAt(null));
         // the second Kohen waits by the small northern door, in the Ulam, with a lamp for the dark cell
-        const friend = helpers.kohen(Lo.hallEast + 6 + 1.5, pishpashSpot.z - 3, 180, 3);
-        // before dawn, with the great gate shut, it is dark in there: his lamp is what you see by
-        inTheDark(true);
-        const lamp = helpers.lamp();
-        lamp.userData.strength = 3.4;
-        c.onEnd(() => inTheDark(false));
-        friend.holdUp();
-        helpers.inHand(friend, lamp);
-        c.onEnd(() => {
-          friend.remove();
-          small?.set(false);
-        });
+        const friend = gateFriend(c, Lo.hallEast + 6 + 1.5, pishpashSpot.z - 3);
         await c.go(pishpashSpot, L('עלו במדרגות אל האולם, אל הפשפש הצפוני שליד השער הגדול', 'Climb the steps into the Ulam, to the small northern door beside the great gate'), 3);
         if (doors.length && doors.every((d) => d.isOpen)) {
           // played on its own, after the gate was already open: nothing to go in for
@@ -904,24 +1039,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         c.feel('door');
         // He goes in first, lighting the way: to the door, into the cell, out into the Heichal. He waits
         // for you at the end of each stretch.
-        const doorX = Lo.hallEast + 3;
-        const hallZ = Lo.C - Lo.innerHalf;
-        const inHall = () => Math.abs(life.eye.z - Lo.C) < Lo.innerHalf && life.eye.x < Lo.hallEast;
-        const inside = () => life.eye.x < Lo.hallEast + 1;
-        const follow = (async () => {
-          await friend.walkTo(Lo.hallEast + 6 + 1, pishpashSpot.z);
-          await friend.walkTo(doorX, pishpashSpot.z);
-          await friend.walkTo(inCell.x, inCell.z);
-          friend.faceTowards(doorX, pishpashSpot.z);
-          await c.until(() => inside() || inHall());
-          await friend.walkTo(inCell.x, hallZ + 1.5);
-          await friend.walkTo(insideGate.x - 1.5, hallZ + 3);
-          friend.faceTowards(inCell.x, inCell.z);
-          await c.until(inHall);
-          // on to his own leaf, clear of yours as it swings
-          await friend.walkTo(insideGate.x + 0.5, insideGate.z + 4);
-          friend.faceTowards(Lo.hallEast, Lo.C + 2);
-        })();
+        const follow = friendLeads(c, friend);
         let there = false;
         follow.then(() => (there = true), () => undefined); // (skipped: he is taken away)
         await c.go(inCell, L('חברכם נכנס ראשון עם הנר. לכו אחריו אל התא', 'Your friend goes in first with the lamp. Follow him into the cell'), 2.2);
@@ -989,60 +1107,17 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.go(ring, L('חזרו אל הטלה ליד הטבעות', 'Go back to the lamb by the rings'), 3.5);
         await c.press(lamb, L('שחיטה', 'Shechita'), L('הביטו בטלה ולחצו E', 'Look at the lamb and press E'), { where: ring, range: 6, hit: [1.8, 2.6, 1.8] });
         await slaughterLamb(c);
-        const mizrak = mizrakModel();
-        const blood = mizrak.getObjectByName('blood')!;
-        blood.visible = true;
-        c.carry(mizrak, { position: new Vector3(0.2, -0.45, -0.75) });
+        const blood = takeBlood(c);
         c.say(L('הדם התקבל במזרק. עכשיו זורקים אותו על המזבח, מתחת לחוט הסיקרא', 'The blood is caught in the mizrak. Now throw it on the Mizbeach, below the red line'));
-        const level = (k: number) => {
-          blood.scale.set(1 - 0.25 * (1 - k), Math.max(0.05, k), 1 - 0.25 * (1 - k));
-          blood.position.y = 0.07 + 0.05 * k;
-          blood.visible = k > 0;
-        };
-        const throwAt = async (corner: Vector3, marks: { show: (ms?: number) => void }[], left: number) => {
-          const from = mizrak.getWorldPosition(new Vector3()).add(new Vector3(0, 0.2, 0));
-          level(left);
-          // a flick of the wrist: the mizrak tips forward and back
-          mizrak.rotation.x = -0.7;
-          c.feel('fling');
-          window.setTimeout(() => (mizrak.rotation.x = 0), 350);
-          await liquid(life, from, corner, {
-            color: 0x5a0709,
-            ms: 280,
-            arc: 0.5,
-            width: 0.075,
-            drops: 16,
-            splash: 26,
-            onLand: () => {
-              marks.forEach((m) => m.show(60)); // on the wall the moment it hits
-              c.chime(0.2, 'blood');
-            },
-          });
-        };
         const ne = c.spot(cx + hs, markY, cz - hs, [2.5, 5, 2.5]);
         await c.press(ne, L('זריקה על קרן צפונית-מזרחית', 'Throw on the north-east corner'), L('לכו אל הפינה הצפונית-מזרחית של המזבח, הביטו בפינה ולחצו E', 'Go to the north-east corner of the Mizbeach, look at the corner and press E'), { where: neStand, range: 7, look: neCorner });
-        await throwAt(neCorner, neMarks, 0.55);
+        await blood.throwAt(neCorner, neMarks, 0.55);
         c.say(L('הדם נזרק על הפינה ונגע בשני הצדדים: צפון ומזרח', 'The blood hit the corner and wet two sides: north and east'));
         const sw = c.spot(cx - hs, markY, cz + hs, [2.5, 5, 2.5]);
         await c.press(sw, L('זריקה על קרן דרומית-מערבית', 'Throw on the south-west corner'), L('עכשיו אל הפינה הדרומית-מערבית', 'Now to the south-west corner'), { where: swStand, range: 7, look: swCorner });
-        await throwAt(swCorner, swMarks, 0.2);
+        await blood.throwAt(swCorner, swMarks, 0.2);
         await c.sleep(500);
-        // the rest of the blood goes on the southern yesod
-        const from = mizrak.getWorldPosition(new Vector3());
-        level(0);
-        mizrak.rotation.x = -1.2;
-        await liquid(life, from, pool.position, {
-          color: 0x5a0709,
-          ms: 420,
-          arc: 0.15,
-          width: 0.03,
-          hold: 900,
-          drops: 6,
-          splash: 10,
-          normal: new Vector3(0, 1, 0),
-          onLand: () => pool.show(500),
-        });
-        mizrak.rotation.x = 0;
+        await blood.pourRest();
         c.drop();
         c.say(L('🎯 "שתיים שהן ארבע": הדם הגיע לכל ארבעת צידי המזבח, ושאר הדם נשפך על היסוד', '🎯 "Two that are four": the blood reached all four sides of the Mizbeach, and the rest was poured on the yesod'), 'done');
         await c.sleep(1500);
@@ -1087,8 +1162,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         await c.press(s, L('להניח ולמלוח', 'Lay them down and salt them'), L('הניחו אותם בחצי התחתון של הכבש, בצד המערבי', 'Lay them on the lower half of the kevesh, on the west side'), { where: keveshParts, range: 7 });
         c.drop();
         parts.visible = true;
-        c.chime(0.25, 'salt');
-        await sprinkleSalt(life, () => new Vector3(keveshParts.x, keveshParts.y + 0.5, keveshParts.z), { spread: 1, height: 1.1, ms: 1900 });
+        await saltParts(c);
         wineJug.visible = true;
         c.say(L('🍷 הכהן התשיעי הביא את כד היין לניסוך מלשכת בית שמניה, והניח אותו לידם', '🍷 The ninth Kohen brought the jug of wine for the nesech from Lishkat Beit HaShemaniyah and set it beside them'), 'done');
         await c.sleep(1500);
@@ -1380,13 +1454,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     placeLamb(lambRoom, Math.PI / 2);
     // a Kohen holds up a torch, for the lamb is checked by torchlight (Tamid 3:4)
     // he stands in the hall beside the doorway, clear of the lamb and of the player's way in
-    if (torch) {
-      const bearer = helpers.kohen(lambRoom.x + 2.2, lambRoom.z - 2.2, 0, 7);
-      bearer.faceTowards(lamb.position.x, lamb.position.z);
-      bearer.holdUp();
-      helpers.inHand(bearer, helpers.torch());
-      c.onEnd(() => bearer.remove());
-    }
+    if (torch) torchBearer(c);
     await c.go(lambRoom, L('לכו אל לשכת הטלאים, בפינה המערבית-דרומית של בית המוקד', 'Walk to the lamb room, in the south-west corner of the Beit HaMoked'), 4);
     await c.press(lamb, L('בדיקת הטלה', 'Check the lamb'), L('הביטו בטלה ולחצו E כדי לבדוק שאין בו מום', 'Look at the lamb and press E to check it has no blemish'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
     c.say(L('✅ הטלה שלם, אין בו שום מום', '✅ The lamb is perfect, without a single blemish'), 'done');
@@ -1394,6 +1462,27 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     c.carry(cup, { position: new Vector3(0.25, -0.35, -0.7) });
     await c.press(lamb, L('להשקות בכוס הזהב', 'Give it water from the gold cup'), L('השקו את הטלה בכוס הזהב', 'Give the lamb water from the gold cup'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
     c.drop();
+    await lambDrinks(c);
+    await c.press(lamb, L('למשוך את הטלה בחבל', 'Pull the lamb by the rope'), L('הובילו את הטלה אל בית המטבחיים', 'Bring the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
+    takeLamb(c);
+    c.say(L('🐑 "מי שזכה בתמיד, מושכו והולך לבית המטבחיים"', '🐑 "Whoever won the Tamid pulls it and goes to Beit HaMitbachayim"'), 'note');
+    await c.go(ring, L('לכו עם הטלה אל הטבעות, מצפון למזבח', 'Walk with the lamb to the rings, north of the Mizbeach'), 3.5);
+    await lambToRing(c);
+  }
+  function torchBearer(c: Ctx) {
+    const bearer = helpers.kohen(lambRoom.x + 2.2, lambRoom.z - 2.2, 0, 7);
+    bearer.faceTowards(lamb.position.x, lamb.position.z);
+    bearer.holdUp();
+    helpers.inHand(bearer, helpers.torch());
+    c.onEnd(() => bearer.remove());
+  }
+  /** It comes after you on its rope. */
+  function takeLamb(c: Ctx) {
+    unbind();
+    onRope.take();
+    c.chime(0.2, 'take');
+  }
+  async function lambDrinks(c: Ctx) {
     {
       // you bend down and hold the cup to its mouth
       lamb.updateMatrixWorld(true);
@@ -1429,12 +1518,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         giving.removeFromParent();
       });
     }
-    await c.press(lamb, L('למשוך את הטלה בחבל', 'Pull the lamb by the rope'), L('הובילו את הטלה אל בית המטבחיים', 'Bring the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
-    unbind();
-    onRope.take();
-    c.chime(0.2, 'take');
-    c.say(L('🐑 "מי שזכה בתמיד, מושכו והולך לבית המטבחיים"', '🐑 "Whoever won the Tamid pulls it and goes to Beit HaMitbachayim"'), 'note');
-    await c.go(ring, L('לכו עם הטלה אל הטבעות, מצפון למזבח', 'Walk with the lamb to the rings, north of the Mizbeach'), 3.5);
+  }
+  async function lambToRing(c: Ctx) {
     // it walks the last steps into its place by itself, and lies down bound in the ring
     const r = ringAt(ringSide);
     let there = false;
@@ -1711,7 +1796,19 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       machta: deshenMachta,
       fire,
       tapuach: tapuachP,
-      spots: { kiyor: kiyorSpot, machta: machtaStandSpot, fire: byFire, deshen: deshenSpot },
+      spots: {
+        kiyor: kiyorSpot, machta: machtaStandSpot, fire: byFire, deshen: deshenSpot, tapuach: S(tapuachP.x - 5, tapuachP.z, -90, topY),
+        wood: S(src.woodSpot.x, src.woodSpot.z, src.woodYaw), second: secondSpot, lamb: lambRoom, ring, pishpash: pishpashSpot, insideGate,
+        hazahav: hazahavSpot, menorah: menorahSpot, oil: src.oilSpot ? S(src.oilSpot.x, src.oilSpot.z, 90) : menorahSpot,
+        ne: neStand, sw: swStand, yesod: S(pool.position.x, pool.position.z + 2, 0, y0), partsTable, keveshParts, keveshHead, magrefah: between,
+        avtinas: (() => {
+          const kaf = life.tools.get('kaf');
+          const p = kaf ? wp(kaf.home) : hz;
+          return S(p.x, p.z - 1.5, 180);
+        })(),
+        wine: wineSpot,
+      },
+      middle: { x: cx, z: cz, wall: hs },
       floorY: y0,
       topY,
       kevesh: { west: cx - M.kevesh.width / 2, east: cx + M.kevesh.width / 2, north: zSouth, foot: keveshFootZ, clear: cx + M.kevesh.width / 2 + M.smallKevesh.width },
@@ -1719,6 +1816,56 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       holdMachta,
       scoopAsh,
       putAsh,
+      rake: rakeUp,
+      woodStack: src.woodStack,
+      logs: src.logs,
+      second,
+      freshWood: (which) => void ((which === 'great' ? freshBig : freshSmall).visible = true),
+      lamb,
+      lambWaits: (c) => {
+        placeLamb(lambRoom, Math.PI / 2);
+        torchBearer(c);
+      },
+      lambDrinks,
+      takeLamb,
+      lambToRing,
+      lambInRing: () => placeLamb(ring, 0),
+      gate: { inside: Lo.hallEast, outside: Lo.hallEast + 6, z: Lo.C, floor: Lo.heichalFloor },
+      gateFriend,
+      friendLeads,
+      openHeichal,
+      trumpeters: (c) => {
+        trumpetersAt([1, -1].map((s) => ({ x: Lo.hallEast + 6 + 5, z: Lo.C + s * 3.6, yaw: s * 90 })));
+        c.onEnd(() => trumpetersAt(null));
+      },
+      gateBlasts,
+      hazahav,
+      menorah,
+      ketoretTop: ketoretAnchor ? wp(ketoretAnchor) : hz,
+      ketoretCloud,
+      slaughter: slaughterLamb,
+      takeBlood,
+      corners: { ne: { at: neCorner, marks: neMarks }, sw: { at: swCorner, marks: swMarks } },
+      cutUp: (c) => cutUp(c, [tableParts], { wait: false }),
+      tableParts,
+      parts,
+      partsReady: () => {
+        flayers.finish();
+        lamb.visible = false;
+        onRope.release();
+        tableParts.visible = true;
+      },
+      saltParts,
+      throwParts: (bundle) => throwOnFire(life, bundle, fire),
+      wineJug,
+      jugAtCorner: () => {
+        wineJug.position.copy(jugTop);
+        wineJug.rotation.set(0, 0, 0);
+        wineJug.visible = true;
+      },
+      pour,
+      sefel: { wine: sefelObj, water: find('sefel-mayim') },
+      trumpets,
     },
     update: (dt) => {
       update(dt);

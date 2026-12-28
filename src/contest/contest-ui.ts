@@ -4,6 +4,7 @@ import { icon, keycap } from '../ui/icons';
 import { lang, onLangChange } from '../ui/i18n';
 import type { Contest } from './contest';
 import { COURSE } from './course';
+import { bestOf, note, player, table } from './players';
 import { maxPoints, stepPoints, totalPoints, type Points } from './score';
 import './contest.css';
 
@@ -23,6 +24,7 @@ const U = {
   runs: L('ריצה על הכבש', 'Running on the kevesh'),
   time: L('זמן', 'Time'),
   best: L('השיא שלכם', 'Your best'),
+  table: L('השיאים במכשיר הזה', 'The best on this device'),
   record: L('🏅 שיא חדש!', '🏅 A new best!'),
   learned: L('מה למדנו מהטעויות', 'What the mistakes teach'),
   clean: L('בלי אף טעות!', 'Not a single mistake!'),
@@ -39,23 +41,6 @@ const RANKS: [number, Label][] = [
 ];
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
-/** The best result of this course on this device. (Another course's points can't be compared with it.) */
-const BEST = 'zrizim-best';
-export interface Best {
-  course: string;
-  total: number;
-  max: number;
-  date: string;
-}
-export function loadBest(): Best | null {
-  try {
-    const b = JSON.parse(localStorage.getItem(BEST) ?? 'null') as Best | null;
-    return b?.course === COURSE.join() && Number.isFinite(b.total) ? b : null;
-  } catch {
-    return null;
-  }
-}
 
 export interface ContestUi {
   update: () => void;
@@ -89,7 +74,7 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
     hud.innerHTML = `
       <div class="top"><span class="time" dir="ltr"></span><span>${t(U.step)} ${contest.results.length} ${t(U.of)} ${COURSE.length}</span><b>${total} ${t(U.points)}</b>
         <button title="${t(U.hintCost)}" aria-label="${t(U.hint)}">💡 ${t(U.hint)}${isTouchDevice() ? '' : keycap('H')}</button></div>
-      <div class="what${contest.shown ? ' shown' : ''}">${t(contest.shown ?? U.what)}</div>`;
+      <div class="what${contest.shown ? ' shown' : ''}">${contest.shown ? t(contest.shown) : contest.goal ? `${t(contest.goal)}. ${t(U.what)}` : t(U.what)}</div>`;
     time = hud.querySelector('.time');
     hud.querySelector('button')!.addEventListener('click', () => contest.ask());
     update();
@@ -102,7 +87,7 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
   };
 
   // ---------- the end ----------
-  let end: { p: Points; max: number; best: Best | null; record: boolean } | null = null;
+  let end: { p: Points; max: number; best: number | null; record: boolean } | null = null;
   const renderEnd = () => {
     if (!end) return;
     const { p, max, best, record } = end;
@@ -111,8 +96,9 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
     panel.innerHTML = `
       <div class="es-ribbon">${t(U.name)}</div>
       <h2>${t(rank)}</h2>
+      <p class="es-sub ce-who"></p>
       <p class="es-done"><span class="big">${p.total}</span> ${t(U.of)} ${max} ${t(U.points)}</p>
-      <p class="es-sub">${record ? t(U.record) : best ? `${t(U.best)}: ${best.total}` : ''}</p>
+      <p class="es-sub">${record ? t(U.record) : best ? `${t(U.best)}: ${best}` : ''}</p>
       <div class="es-stats">${row(U.accuracy, String(p.accuracy))}${row(U.speed, `+${p.speed}`)}${row(U.time, clock(contest.seconds))}</div>
       <ol class="es-steps">${contest.results
         .map((s) => {
@@ -125,10 +111,31 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
           ? `<h3>${t(U.learned)}</h3><ul class="es-steps">${contest.mistakes.map((m) => `<li><i>✋</i><span>${t(m.text)}<small>📜 ${t(m.source)}</small></span></li>`).join('')}</ul>`
           : contest.results.every((s) => s.checks.every((c) => !c.misses)) ? `<p class="es-done">${t(U.clean)}</p>` : ''
       }
+      <div class="ce-table"></div>
       <div class="es-buttons">
         <button class="go" data-a="again">${icon('again')}<span>${t(U.again)}</span></button>
         <button data-a="menu">${icon('scroll')}<span>${t(U.menu)}</span></button>
       </div>`;
+    // (names are people's own words: put in as text)
+    panel.querySelector('.ce-who')!.textContent = player()?.name ?? '';
+    const all = table();
+    if (all.length > 1) {
+      const h = document.createElement('h3');
+      h.textContent = t(U.table);
+      const ol = document.createElement('ol');
+      ol.className = 'es-steps';
+      for (const [i, r] of all.slice(0, 5).entries()) {
+        const li = document.createElement('li');
+        li.classList.toggle('me', r.name === player()?.name);
+        for (const [tag, text] of [['i', String(i + 1)], ['span', r.name], ['b', String(r.total)]]) {
+          const x = document.createElement(tag);
+          x.textContent = text;
+          li.append(x);
+        }
+        ol.append(li);
+      }
+      panel.querySelector('.ce-table')!.append(h, ol);
+    }
     panel.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
       b.addEventListener('click', () => {
         hideEnd();
@@ -140,13 +147,13 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
   const showEnd = () => {
     const p = contest.points;
     const max = maxPoints(contest.results);
-    const before = loadBest();
-    const record = p.total > (before?.total ?? 0);
+    const before = bestOf(player())?.total ?? null;
+    const record = p.total > (before ?? 0);
     try {
       const date = new Date().toISOString();
-      if (record) localStorage.setItem(BEST, JSON.stringify({ course: COURSE.join(), total: p.total, max, date } satisfies Best));
+      if (record) note({ best: { course: COURSE.join(), total: p.total, max, date } });
       // the whole of the last run: what was done and when (the shared table will be sent it)
-      localStorage.setItem('zrizim-last', JSON.stringify({ course: COURSE.join(), date, results: contest.results, log: contest.log }));
+      localStorage.setItem('zrizim-last', JSON.stringify({ name: player()?.name, course: COURSE.join(), date, results: contest.results, log: contest.log }));
     } catch {
       /* private mode */
     }
