@@ -1,3 +1,4 @@
+import { sootOn } from './soot';
 import { waterMaterial } from './water';
 import {
   Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, CatmullRomCurve3, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry,
@@ -128,13 +129,18 @@ export function buildVessels(L: Layout): Vessels {
       b.box(x1 - w, x1, topY, kt, z0 + w, z1 - w, plaster, 2, false, grow);
     }
     // The top: an amah for the karnot, an amah where the kohanim walked, and the place of the
-    // fires inside (Middot 3:1). The fire area is darkened by soot so the walkway stands out.
+    // fires inside (Middot 3:1). Soot and ash lie there, most of all round the two ma'arachot, so the
+    // walkway stands out white. ASSUMPTION: how much; it was whitewashed twice a year (Middot 3:4).
     {
       const fa = topSize / 2 - 2;
       const soot = new MeshStandardMaterial({
-        color: 0x7d7168, map: stones.map, normalMap: stones.normalMap, roughness: 1,
+        map: stones.map, normalMap: stones.normalMap, roughnessMap: stones.roughnessMap, roughness: 1, color: 0xfff3e0,
       });
-      b.box(cx - fa, cx + fa, topY, topY + 0.07, cz - fa, cz + fa, soot, 6, false);
+      sootOn(soot, { x: cx, z: cz, half: fa }, [
+        { x: cx + 6, z: cz, half: 2.4, reach: 5 }, // the great ma'arachah
+        { x: cx - topSize / 2 + 4, z: cz + topSize / 2 - 4, half: 1, reach: 2.2 }, // the second one
+      ]);
+      b.box(cx - fa, cx + fa, topY - 0.5, topY + 0.02, cz - fa, cz + fa, soot, 6, false, 0.05); // (above the plaster, whichever growth that got)
     }
     // Two silver cups (sefalim) at the south-west corner, for the libations: the western one
     // for water, the eastern one for wine (Sukkah 4:9)
