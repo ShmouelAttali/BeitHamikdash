@@ -703,12 +703,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     await c.sleep(700);
   };
 
-  /** Immerse and change garments: on the roof of Beit HaParvah, or (the first time) in Beit HaMoked. */
-  const tevilah = (n: number, from: 'chol' | 'gold' | 'white', to: 'gold' | 'white'): ((c: Ctx) => Promise<void>) => async (c) => {
-    const first = from === 'chol';
-    const at = first ? mikveh : roof;
-    // the Kohen with the kiton is waiting there already
-    const kohen = person('kohen', at.x + (first ? -0.4 : 1.2), at.z + 2.4, -90, 300 + n, false, 'kohen-young');
+  /** A Kohen with the golden kiton, waiting by `at`. */
+  const withKiton = (c: Ctx, at: Spot, dx: number, seed: number): Person => {
+    const kohen = person('kohen', at.x + dx, at.z + 2.4, -90, seed, false, 'kohen-young');
     kohen.faceTowards(at.x, at.z);
     kohen.holdUp();
     const kiton = kuzModel(false);
@@ -716,6 +713,15 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     life.scene.add(kiton);
     kohen.held = kiton;
     c.onEnd(() => kohen.remove());
+    return kohen;
+  };
+
+  /** Immerse and change garments: on the roof of Beit HaParvah, or (the first time) in Beit HaMoked. */
+  const tevilah = (n: number, from: 'chol' | 'gold' | 'white', to: 'gold' | 'white'): ((c: Ctx) => Promise<void>) => async (c) => {
+    const first = from === 'chol';
+    const at = first ? mikveh : roof;
+    // the Kohen with the kiton is waiting there already
+    const kohen = withKiton(c, at, first ? -0.4 : 1.2, 300 + n);
     if (first) {
       await c.go(at, L('לכו אל המקווה שבפינה הצפונית-מערבית של בית המוקד. הטבילה הראשונה אפשר גם מחוץ לעזרה', 'Go to the mikveh in the north-west corner of Beit HaMoked. The first immersion may also be outside the Azara'), 3.5);
     } else {
@@ -1751,18 +1757,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
           crowd.push(p);
         }
         c.onEnd(() => crowd.forEach((p) => p.remove()));
-        // out of the Heichal, to his own chamber: there he washes for the tenth time, before he takes off the golden
-        // garments (five immersions and ten washings, Yoma 3:3; 7:4), and only then changes
-        const kohen = person('kohen', eitzSpot.x + 0.4, eitzSpot.z + 2.2, 90, 306, false, 'kohen-young');
-        kohen.faceTowards(eitzSpot.x, eitzSpot.z);
-        kohen.holdUp();
-        const kiton = kuzModel(false);
-        kiton.scale.setScalar(1.3);
-        life.scene.add(kiton);
-        kohen.held = kiton;
-        c.onEnd(() => kohen.remove());
-        await c.go(eitzSpot, L('צאו מן ההיכל אל הלשכה שלכם, לשכת העץ. שם תפשטו את בגדי הזהב', 'Go out of the Heichal to your own chamber, Lishkat HaEitz. There you will take off the golden garments'), 3.5);
-        await c.press(kohen.root, L('קידוש ידיים ורגליים', 'Wash hands and feet'), L('הקידוש העשירי והאחרון: מקדשים ידיים ורגליים גם לפני שפושטים את בגדי הקודש. גשו אל הכהן עם הקיתון ולחצו E', 'The tenth washing, the last: hands and feet are washed before taking off the holy garments too. Go to the Kohen with the kiton and press E'), { where: eitzSpot, range: 6, hit: [1.6, 3.4, 1.6] });
+        // out of the Heichal: the tenth washing, before he takes off the golden garments (Yoma 7:4), is on the roof
+        // of Beit HaParvah like the others (Yoma 3:3). No immersion here: he puts on his own clothes
+        const kohen = withKiton(c, roof, 1.2, 306);
+        await c.go(roof, L('צאו מן ההיכל ועלו אל גג בית הפרוה. שם תפשטו את בגדי הזהב', 'Go out of the Heichal and up to the roof of Beit HaParvah. There you will take off the golden garments'), 3.5);
+        await c.press(kohen.root, L('קידוש ידיים ורגליים', 'Wash hands and feet'), L('הקידוש העשירי והאחרון: מקדשים ידיים ורגליים גם לפני שפושטים את בגדי הקודש. גשו אל הכהן עם הקיתון ולחצו E', 'The tenth washing, the last: hands and feet are washed before taking off the holy garments too. Go to the Kohen with the kiton and press E'), { where: roof, range: 6, hit: [1.6, 3.4, 1.6] });
         c.chime(0.25, 'pour');
         await c.sleep(900);
         await changeGarments(c, 'gold', 'chol', L('🧺 קידשתם ידיים ורגליים, פשטתם את בגדי הזהב ולבשתם את בגדיכם שלכם', '🧺 You wash your hands and feet, take off the golden garments and put on your own clothes'), '🧺');
