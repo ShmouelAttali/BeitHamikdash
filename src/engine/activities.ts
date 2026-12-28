@@ -3,6 +3,7 @@ import type { Experience } from './experience';
 import type { Label } from './interact';
 import { TrumpetGame } from './trumpet-game';
 import { fireParticles, emberParticles, smokeParticles } from './fx/particles';
+import { smokeInHall } from './fx/shafts';
 import { kafModel, kuzModel, machtaModel, stand, trumpetModel } from './tool-models';
 import type { Tool } from './tools';
 import { haptics } from './haptics';
@@ -195,6 +196,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
         cloud.position.copy(top);
         scene.add(cloud);
         const stop = life.addUpdatable(cloud);
+        smokeInHall(45);
         life.audio.play('sizzle', 0.45);
         haptics.play('sizzle');
         tools.putBack();
