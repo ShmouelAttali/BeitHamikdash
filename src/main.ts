@@ -4,13 +4,13 @@ import { Stage } from './engine/stage';
 import { PlayerBody } from './engine/player-body';
 import { cinema } from './engine/cinema';
 import { loadModels, updateModelAnimations } from './world/models';
-import { afterPeopleAnimation, people, setPeopleGaze, updatePeople } from './world/people';
+import { afterPeopleAnimation, setPeopleGaze, updatePeople } from './world/people';
 import * as peopleKit from './world/people';
 import { sampleHand } from './world/personHands';
 import { songNear } from './scenario/scenarios';
 import { buildCrowds } from './world/crowds';
-import { murmurAt, peopleNear } from './world/murmur';
-import { momentOf, PassingWords } from './world/passing';
+import { Murmurs } from './world/murmur';
+import { isSilent, momentOf, PassingWords } from './world/passing';
 import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
 import { XRMode, headsetBrowser } from './engine/xr';
@@ -307,9 +307,9 @@ const build = async () => {
   }
   const workers = azaraWork ? buildWorkers([lishkot.group, temple.group, azaraWork.group], (x, z) => player.ground(x, z)) : null;
   if (workers) stage.scene.add(workers.group);
-  if (crowds) life.murmur = (p) => murmurAt(temple.layout, p, peopleNear(p, new Set([...crowds.all, ...crowds.people]), people), daylight.elevation, crowds.full);
-  const passing = crowds ? new PassingWords(life.audio, crowds) : null;
-  Object.assign(window, { crowds, trumpeters, peopleKit, passing });
+  const murmurs = crowds ? new Murmurs(life.audio, life.ambience.people, crowds, stage.tier === 'low') : null;
+  const passing = crowds ? new PassingWords(life.audio, crowds, (who) => murmurs?.voiceOf(who)) : null;
+  Object.assign(window, { crowds, trumpeters, peopleKit, passing, murmurs });
   // Things to do: tools, activities, the way into the Kodesh HaKodashim.
   const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });
   setupParochetPassage(life, player, guide, temple.layout);
@@ -472,6 +472,12 @@ const build = async () => {
       moment: momentOf(tamid.playing, tamid.runner.state?.step.id),
       hush: !!intro?.active || cinema.active || ended || life.reading || !!life.music?.isPlaying || tamid.runner.talk.open,
       sun: daylight.elevation,
+    });
+    murmurs?.update(dt, life.eye, {
+      sun: daylight.elevation,
+      weekday: !tamid.playing || tamid.playing === 'weekday',
+      noTalk: isSilent(tamid.runner.state?.step.id),
+      passing: passing?.now ?? null,
     });
     if (!intro?.active && !cinema.active && !xr.presenting) explorer.update();
     if (xr.presenting) xr.update(fpsNow);
