@@ -2,6 +2,7 @@ import type { Label } from '../engine/interact';
 import { lang, onLangChange } from '../ui/i18n';
 import { icon } from '../ui/icons';
 import { SCENARIOS, ZRIZIM, loadSaved, ready, weekdayPick, setWeekdayPick, type Scenario } from './scenarios';
+import { hasBoard } from '../contest/board';
 import { bestOf, player } from '../contest/players';
 import weekdayArt from '../assets/scenarios/weekday.jpg';
 import shabbatArt from '../assets/scenarios/shabbat.jpg';
@@ -29,6 +30,7 @@ const U = {
   soon: { he: 'בקרוב', en: 'Coming soon' },
   playing: { he: 'משחקים עכשיו', en: 'Playing now' },
   compete: { he: 'לתחרות', en: 'Compete' },
+  board: { he: 'לוח התוצאות', en: 'Results' },
   best: { he: 'השיא שלכם', en: 'Your best' },
 } as const;
 
@@ -49,6 +51,8 @@ export function addScenarioMenu(
     play: (id: string, resume: boolean) => void;
     /** To the contest: first of all, who plays. */
     compete: () => void;
+    /** The results of everyone. */
+    board: () => void;
     /** The scenario running now (null if none). */
     running: () => string | null;
     /** Leave the menu and go on playing. */
@@ -92,7 +96,7 @@ export function addScenarioMenu(
     const p = player();
     const best = bestOf(p);
     return `<div class="zrizim-card"><div><h3>${ZRIZIM.icon} ${t(ZRIZIM.title)}<small>${t(ZRIZIM.length)}${best ? ` · ${t(U.best)}: ${best.total}` : ''}</small></h3>
-      <p>${t(ZRIZIM.blurb)}</p></div><button data-a="compete">${t(U.compete)}</button></div>`;
+      <p>${t(ZRIZIM.blurb)}</p></div><div class="zc-buttons">${hasBoard() ? `<button data-a="board" class="second">🏆 ${t(U.board)}</button>` : ''}<button data-a="compete">${t(U.compete)}</button></div></div>`;
   };
 
   const render = () => {
@@ -105,6 +109,7 @@ export function addScenarioMenu(
           setWeekdayPick(Number(b.dataset.day));
           render();
         } else if (a === 'compete') o.compete();
+        else if (a === 'board') o.board();
         else if (a === 'back') o.back();
         else if (a === 'resume' && id) o.play(id, true);
         else if (a === 'new' && id) o.play(id, false);

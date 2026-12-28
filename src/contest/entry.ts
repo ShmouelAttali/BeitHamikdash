@@ -1,5 +1,6 @@
 import type { Label } from '../engine/interact';
 import { lang, onLangChange } from '../ui/i18n';
+import { hasBoard } from './board';
 import { NAME_MAX, bestOf, choose, cleanName, note, player, players } from './players';
 
 /** Before the contest: who plays, and (once for each name) whether he wants to learn first. */
@@ -12,6 +13,7 @@ const U = {
   before: L('או בחרו שם ששיחק כאן:', 'Or pick a name that played here:'),
   go: L('ממשיכים', 'Go on'),
   here: L('השם נשמר רק במכשיר הזה', 'The name is kept only on this device'),
+  hereToo: L('השם נשמר במכשיר הזה. ללוח המשותף הוא נשלח רק אם תבחרו בכך בסוף', 'The name is kept on this device. It goes to the shared board only if you choose so at the end'),
   close: L('סגירה', 'Close'),
   ask: L('רוצים קודם לשחק את התרחיש עם ההסברים?', 'Play the scenario with the explanations first?'),
   why: L('בתחרות אף אחד לא מראה מה לעשות. בתרחיש "כהן ביום רגיל" לומדים את העבודה צעד אחר צעד.', 'In the contest nobody shows you what to do. In "A Kohen on an ordinary day" you learn the avodah step by step.'),
@@ -121,7 +123,7 @@ export function addContestEntry(o: { play: () => void; learn: () => void }): { o
     }
     const small = document.createElement('p');
     small.className = 'es-sub ce-note';
-    small.textContent = t(U.here);
+    small.textContent = t(hasBoard() ? U.hereToo : U.here);
     el.append(small);
     input.focus({ preventScroll: true });
     input.select();
