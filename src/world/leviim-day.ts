@@ -200,7 +200,7 @@ export function buildLeviimDay(L: Layout, ground: (x: number, z: number) => numb
       }
       // inside Sha'ar Nikanor's two sides, and at the eastern gate of Ezrat Nashim
       for (const s of [-1, 1]) {
-        guard(L.AE - 1.6, L.C + s * 6.4, 0, 740 + s);
+        guard(L.AE - 1.6, L.C + s * 5.9, 0, 740 + s);
         guard(L.ENE - 2.2, L.C + s * 6.4, 180, 744 + s);
       }
       swap(false);

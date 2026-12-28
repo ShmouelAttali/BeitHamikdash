@@ -395,6 +395,7 @@ export function pesach(y: PesachKit): { steps: StepDef[]; reset: () => void; upd
   const nikanor = () => life.doors.filter((d) => d.pair === 'gate-nikanor');
   const lockAzara = (shut: boolean) => {
     for (const d of nikanor()) if (d.isOpen === shut) d.set(!shut);
+    if (shut) for (const d of life.doors) if (d.pair?.startsWith('nikanor-wicket') && d.isOpen) d.set(false);
   };
 
   // the two rows of Kohanim, each with its mizrakim: all silver, or all gold (Pesachim 5:5)
