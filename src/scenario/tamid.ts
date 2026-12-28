@@ -60,6 +60,28 @@ export interface Tamid {
   reset: () => void;
   /** Every frame (the lamb comes after you on its rope). */
   update: (dt: number) => void;
+  /** What the contest's own steps are made of (src/contest/course.ts). */
+  kit: MorningKit;
+}
+
+/** The things and motions of the first steps, for playing them in another way. */
+export interface MorningKit {
+  kiyor: Object3D | null;
+  machta: Object3D;
+  fire: Vector3;
+  tapuach: Vector3;
+  spots: { kiyor: Spot; machta: Spot; fire: Spot; deshen: Spot };
+  /** The floor of the Azara and the top of the Mizbeach. */
+  floorY: number;
+  topY: number;
+  /** The kevesh: its two sides, and from the Mizbeach's face to its foot. `clear`: past the small kevesh on its east. */
+  kevesh: { west: number; east: number; north: number; foot: number; clear: number };
+  /** The silver machta lies in its place, empty. */
+  layMachta: () => void;
+  holdMachta: (c: Ctx) => void;
+  scoopAsh: (c: Ctx) => Promise<void>;
+  /** The ash is put down, and grows to a heap; `at`: elsewhere than its usual place. */
+  putAsh: (c: Ctx, at?: { x: number; z: number }) => Promise<void>;
 }
 
 export function buildTamid(life: Experience, w: TamidWorld): Tamid {
@@ -638,6 +660,39 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     onRope.update(dt);
   };
 
+  // ---------- terumat hadeshen, piece by piece ----------
+  const layMachta = () => {
+    machtaStand.stand.visible = true;
+    deshenMachta.removeFromParent();
+    deshenMachta.position.set(0, 0, 0);
+    deshenMachta.rotation.set(0, 0, 0);
+    deshenAsh.visible = false;
+    machtaStand.top.add(deshenMachta);
+  };
+  // held like the ketoret machta: handle toward you, pan forward
+  const holdMachta = (c: Ctx) => c.carry(deshenMachta, { position: new Vector3(0.1, -0.45, -1.0), rotation: [0, -Math.PI / 2 + 0.25, 0] });
+  const scoopAsh = async (c: Ctx) => {
+    // into the middle of the fire, among the burnt-through coals, and out with a panful of ash
+    const dig = fire.clone().lerp(life.eye.setY(topY), 0.35).setY(topY + 0.2);
+    ashPuff(life, dig, 1.1);
+    const scoop = dip(deshenMachta);
+    window.setTimeout(() => (deshenAsh.visible = true), 450);
+    await scoop;
+    c.chime(0.2, 'ash');
+  };
+  const putAsh = async (c: Ctx, at: { x: number; z: number } = deshenSpot) => {
+    await dip(deshenMachta, 0.35, 700);
+    deshenAsh.visible = false;
+    ashPuff(life, new Vector3(at.x, deshenSpot.y + 0.1, at.z), 0.8);
+    deshen.position.x = at.x;
+    deshen.position.z = at.z;
+    deshen.visible = true;
+    deshen.scale.setScalar(0.2);
+    // the whole heap grows, not only its width
+    await c.until(() => deshen.scale.setScalar(Math.min(1, deshen.scale.x + 0.06)).x >= 1);
+    c.drop();
+  };
+
   /** Three trumpet blasts every morning when the gates open (Sukkah 5:5). */
   const gateBlasts = async (c: Ctx) => {
     trumpets();
@@ -690,15 +745,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       ),
       source: L('תמיד א, ד; ויקרא ו, ג', 'Tamid 1:4; Vayikra 6:3'),
       serve: async (c) => {
-        machtaStand.stand.visible = true;
-        deshenMachta.removeFromParent();
-        deshenMachta.position.set(0, 0, 0);
-        deshenMachta.rotation.set(0, 0, 0);
-        deshenAsh.visible = false;
-        machtaStand.top.add(deshenMachta);
+        layMachta();
         await c.press(deshenMachta, L('לקחת את מחתת הכסף', 'Take the silver machta'), L('קחו את מחתת הכסף. היא מונחת בפינה בין הכבש למזבח, ממערב לכבש', 'Take the silver machta. It lies in the corner between the kevesh and the Mizbeach, west of the kevesh'), { where: machtaStandSpot, hit: [1.4, 2.4, 1.4] });
-        // held like the ketoret machta: handle toward you, pan forward
-        c.carry(deshenMachta, { position: new Vector3(0.1, -0.45, -1.0), rotation: [0, -Math.PI / 2 + 0.25, 0] });
+        holdMachta(c);
         await c.go(byFire, L('עלו בכבש לראש המזבח, אל האש', 'Walk up the kevesh to the top of the Mizbeach, to the fire'), 4);
         await c.press(mizbeach, L('חתיית אפר במחתה', 'Scoop ash into the machta'), L('הביטו באש ולחצו E כדי לחתות מן האפר', 'Look at the fire and press E to scoop up some ash'), {
           where: byFire,
@@ -706,24 +755,11 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           enabled: () => life.eye.distanceTo(fire) < 10,
           look: fire,
         });
-        // into the middle of the fire, among the burnt-through coals, and out with a panful of ash
-        const dig = fire.clone().lerp(life.eye.setY(topY), 0.35).setY(topY + 0.2);
-        ashPuff(life, dig, 1.1);
-        const scoop = dip(deshenMachta);
-        window.setTimeout(() => (deshenAsh.visible = true), 450);
-        await scoop;
-        c.chime(0.2, 'ash');
+        await scoopAsh(c);
         c.say(L('המחתה מלאה באפר ובגחלים לוחשות מתוך המערכה', 'The machta is full of ash and glowing coals from inside the fire'));
         const s = c.spot(deshenSpot.x, deshenSpot.y, deshenSpot.z, [1.6, 3.5, 1.6]);
         await c.press(s, L('הנחת האפר על הרצפה', 'Put the ash down on the floor'), L('רדו מהכבש והניחו את האפר על הרצפה, מזרחית לכבש', 'Go down the kevesh and put the ash on the floor, east of the kevesh'), { where: deshenSpot });
-        await dip(deshenMachta, 0.35, 700);
-        deshenAsh.visible = false;
-        ashPuff(life, new Vector3(deshenSpot.x, deshenSpot.y + 0.1, deshenSpot.z), 0.8);
-        deshen.visible = true;
-        deshen.scale.setScalar(0.2);
-        // the whole heap grows, not only its width
-        await c.until(() => deshen.scale.setScalar(Math.min(1, deshen.scale.x + 0.06)).x >= 1);
-        c.drop();
+        await putAsh(c);
       },
       result: () => {
         deshen.visible = true;
@@ -1592,6 +1628,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     trumpetersAt(null, true);
     src.kuzAtOil();
     deshen.visible = false;
+    deshen.position.set(deshenSpot.x, deshenSpot.y + 0.01, deshenSpot.z); // (the contest puts it where the player did)
     if (tapuach) tapuach.scale.setScalar(1);
     raked = false;
     topAsh.scale.set(1, 1, 1);
@@ -1669,6 +1706,20 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     steps,
     zones,
     reset: resetAll,
+    kit: {
+      kiyor,
+      machta: deshenMachta,
+      fire,
+      tapuach: tapuachP,
+      spots: { kiyor: kiyorSpot, machta: machtaStandSpot, fire: byFire, deshen: deshenSpot },
+      floorY: y0,
+      topY,
+      kevesh: { west: cx - M.kevesh.width / 2, east: cx + M.kevesh.width / 2, north: zSouth, foot: keveshFootZ, clear: cx + M.kevesh.width / 2 + M.smallKevesh.width },
+      layMachta,
+      holdMachta,
+      scoopAsh,
+      putAsh,
+    },
     update: (dt) => {
       update(dt);
       more.update(dt);

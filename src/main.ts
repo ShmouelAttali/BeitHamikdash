@@ -347,7 +347,7 @@ const build = async () => {
     return (id !== 'kohenGadol' && !xr.presenting) || body.busy;
   };
   const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items, ...temple.gates, ...site.gates }, temple.points, stage.renderer.domElement, touch);
-  explorer.blocked = () => !!life.interactions.current; // e.g. the trumpets on their stand by the Mizbeach
+  explorer.blocked = () => !!life.interactions.current || !!tamid.runner.state?.contest; // e.g. the trumpets on their stand by the Mizbeach
   explorer.occluders = life.interactions.occluders; // no cards through walls
   Object.assign(window, { explorer });
   const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? sandboxSpawn ?? site.spawn;

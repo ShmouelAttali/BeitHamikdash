@@ -229,6 +229,7 @@ export class Explorer {
   }
 
   private toggleMap(show: boolean): void {
+    if (show && this.player.onFoot) return;
     this.bigMap.classList.toggle('hidden', !show);
     if (show) this.renderMap();
   }

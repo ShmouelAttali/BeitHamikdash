@@ -1,7 +1,8 @@
 import type { Label } from '../engine/interact';
 import { lang, onLangChange } from '../ui/i18n';
 import { icon } from '../ui/icons';
-import { SCENARIOS, loadSaved, ready, weekdayPick, setWeekdayPick, type Scenario } from './scenarios';
+import { SCENARIOS, ZRIZIM, loadSaved, ready, weekdayPick, setWeekdayPick, type Scenario } from './scenarios';
+import { loadBest } from '../contest/contest-ui';
 import weekdayArt from '../assets/scenarios/weekday.jpg';
 import shabbatArt from '../assets/scenarios/shabbat.jpg';
 import ykArt from '../assets/scenarios/yom-kippur.jpg';
@@ -27,6 +28,8 @@ const U = {
   day: { he: 'איזה יום?', en: 'Which day?' },
   soon: { he: 'בקרוב', en: 'Coming soon' },
   playing: { he: 'משחקים עכשיו', en: 'Playing now' },
+  compete: { he: 'לתחרות', en: 'Compete' },
+  best: { he: 'השיא שלכם', en: 'Your best' },
 } as const;
 
 const t = (l: Label) => l[lang()];
@@ -83,8 +86,14 @@ export function addScenarioMenu(
     </div>`;
   };
 
+  const contest = () => {
+    const best = loadBest();
+    return `<div class="zrizim-card"><div><h3>${ZRIZIM.icon} ${t(ZRIZIM.title)}<small>${t(ZRIZIM.length)}${best ? ` · ${t(U.best)}: ${best.total}` : ''}</small></h3>
+      <p>${t(ZRIZIM.blurb)}</p></div><button data-a="new" data-id="${ZRIZIM.id}">${t(U.compete)}</button></div>`;
+  };
+
   const render = () => {
-    el.innerHTML = `<h2>${t(U.choose)}</h2><div class="sc-cards">${SCENARIOS.map(card).join('')}</div>`;
+    el.innerHTML = `${contest()}<h2>${t(U.choose)}</h2><div class="sc-cards">${SCENARIOS.map(card).join('')}</div>`;
     el.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
       b.addEventListener('click', (e) => {
         e.stopPropagation();

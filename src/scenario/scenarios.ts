@@ -1,5 +1,6 @@
 import type { Label } from '../engine/interact';
 import type { Role } from './roles';
+import { COURSE } from '../contest/course';
 
 /**
  * The scenarios: each is one whole stretch of time in the Mikdash, played straight
@@ -34,6 +35,8 @@ export interface Scenario {
   sun: (stepId: string) => SunAt;
   done: Label;
   doneSub?: Label;
+  /** Played as a contest (src/contest): nothing shows the way, and it isn't saved. */
+  contest?: boolean;
 }
 
 /** The sun before any scenario runs: mid-morning, from the east-south-east. */
@@ -191,7 +194,26 @@ export const SCENARIOS: Scenario[] = [
   },
 ];
 
-export const scenario = (id: string): Scenario | undefined => SCENARIOS.find((s) => s.id === id);
+/** "Kohanim Zerizim": the contest. It has its own place on the start screen, not a card among the scenarios. */
+export const ZRIZIM: Scenario = {
+  id: 'zrizim',
+  icon: '⏱️',
+  title: L('כהנים זריזים', 'Kohanim Zerizim'),
+  who: L('כהן שזכה בתרומת הדשן', 'A Kohen who won terumat hadeshen'),
+  blurb: L(
+    'עושים את העבודה לבד, בלי הדרכה. מקבלים נקודות בעיקר על דיוק, ובונוס על זריזות. על הכבש לא רצים!',
+    'Do the avodah on your own, with nobody to show you. Points are mostly for doing it right, with a bonus for speed. No running on the kevesh!',
+  ),
+  length: L('משחק ניסיון: שני שלבים', 'A trial: two steps'),
+  role: 'kohen',
+  steps: () => [...COURSE],
+  startAt: 'lishkat-hagazit',
+  sun: (id) => sunOf(id.replace(/^z-/, '')) ?? FREE_SUN,
+  done: L('', ''),
+  contest: true,
+};
+
+export const scenario = (id: string): Scenario | undefined => (id === ZRIZIM.id ? ZRIZIM : SCENARIOS.find((s) => s.id === id));
 
 /** A scenario that can be played already (the others are still being built). */
 export const ready = (s: Scenario): boolean => s.steps().length > 0;

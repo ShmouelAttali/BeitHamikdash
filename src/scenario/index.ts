@@ -13,6 +13,10 @@ import { QUOTES } from './quotes';
 import { Voice } from './voice';
 import { GuideKohen } from './guide-kohen';
 import { addEndScreen } from './end-screen';
+import { Contest } from '../contest/contest';
+import { addContestUi } from '../contest/contest-ui';
+import { courseSteps } from '../contest/course';
+import { stepPoints } from '../contest/score';
 
 /**
  * The scenarios (scenarios.ts): the start screen lists them, and one is played straight
@@ -43,6 +47,11 @@ export function setupScenarios(
   const tamid = buildTamid(life, world);
   const runner = new ScenarioRunner(life, player, camera, tamid.steps, tamid.zones);
   runner.onSay = (text: Label, kind) => o.say(text[lang()], kind);
+  // "Kohanim Zerizim", the contest: its steps are played by the same runner
+  const kv = tamid.kit.kevesh;
+  const contest = new Contest(life, runner, (x, y, z) => x > kv.west && x < kv.east && z > kv.north && z < kv.foot && y > tamid.kit.floorY + 0.4);
+  contest.onNote = (text, kind) => o.say(text[lang()], kind);
+  runner.steps.push(...courseSteps(life, tamid.kit, contest));
   const voice = new Voice();
   // on erev Pesach Yehudah walks with you, not old Elazar: the lines both say are recorded in each one's voice
   voice.speaker = () => (runner.state?.role.serves === false ? 'yehudah' : null);
@@ -65,13 +74,17 @@ export function setupScenarios(
     runner,
     // (on erev Pesach the chaburah stands with you at the start and the end: pesach.ts)
     // (at Birkat Kohanim the Kohen Gadol and the three with him pass where he would stand)
-    (id) => id === 'lm-korbanot' || id === 'birkat' || id === 'p-bechirah' || id === 'p-yetziah',
+    // (in the contest nobody shows the way)
+    (id) => !!runner.state?.contest || id === 'lm-korbanot' || id === 'birkat' || id === 'p-bechirah' || id === 'p-yetziah',
     (x, z) => x < world.layout.hallEast + 6 && Math.abs(z - world.layout.C) < 36,
     () => voice.speaking,
     (text) => o.say(text[lang()], 'note'),
   );
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && runner.active && player.enabled) guideKohen.ask();
+    if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && runner.active && player.enabled) {
+      if (contest.active) contest.ask();
+      else void guideKohen.ask();
+    }
   });
 
   const stepTitle = (id: string) => runner.steps[runner.indexOf(id)]?.title ?? null;
@@ -127,6 +140,12 @@ export function setupScenarios(
   const prevStepDone = runner.onStepDone;
   runner.onStepDone = (step, role) => {
     prevStepDone?.(step, role);
+    if (contest.active) {
+      const r = contest.results[contest.results.length - 1];
+      const p = r && stepPoints(r);
+      if (p) o.say(lang() === 'he' ? `${step.title.he}: ${p.accuracy} על דיוק, ${p.speed} על זריזות` : `${step.title.en}: ${p.accuracy} for accuracy, ${p.speed} for speed`, 'done');
+      return;
+    }
     praise = guideKohen.praise();
     if (stats && !stats.played.includes(step.id)) stats.played.push(step.id);
     saveStats();
@@ -150,6 +169,20 @@ export function setupScenarios(
     },
   });
   let endTimer = 0;
+  const contestUi = addContestUi(contest, stepTitle, {
+    again: () => {
+      o.ended?.(false);
+      if (current) play(current.id);
+    },
+    menu: () => {
+      o.ended?.(false);
+      runner.stop();
+      tamid.reset();
+      o.onMenu();
+    },
+  });
+  /** A run is being started: the runner clears the one before it first, and that isn't the end of this one. */
+  let starting = false;
   const showEnd = () => {
     const sc = current ? scenario(current.id) : null;
     if (!sc || !current || !stats) return;
@@ -187,10 +220,15 @@ export function setupScenarios(
       endScreen.hide();
       o.ended?.(false);
     }
+    if (contestUi.endShown()) {
+      contestUi.hideEnd();
+      o.ended?.(false);
+    }
     current = { id, steps };
     // a run picked up where it was left goes on counting; a new one starts from nothing
-    stats = (k > 0 && loadStats(id)) || { id, played: [], seconds: 0 };
-    saveStats();
+    // (a contest is not saved, and leaves what was saved of a scenario)
+    stats = sc.contest ? null : (k > 0 && loadStats(id)) || { id, played: [], seconds: 0 };
+    if (stats) saveStats();
     if (sc.day && life.music) life.music.day = sc.day();
     // the Levi'im sing the day's song at the haktarah: download it now, long before it is needed
     if (steps.slice(k).some((s) => s === 'haktarah' || s === 'ba-haktarah')) window.setTimeout(() => void life.music?.preload(), 1500);
@@ -198,12 +236,17 @@ export function setupScenarios(
     const at = k === 0 && sc.startAt ? world.points[sc.startAt] : null;
     if (at) player.setPose(at.x, at.z, at.yaw);
     guideKohen.newRun(k === 0);
+    contest.end();
+    if (sc.contest) contest.begin();
+    starting = true;
     void runner.start(sc.role, 0, {
+      contest: sc.contest,
       only,
       prior,
       before: k,
       info: { quest: id, icon: sc.icon, title: sc.title, done: sc.done, doneSub: sc.doneSub },
     });
+    starting = false;
     if (k > 0) runner.goThere();
     o.onPlay();
   }
@@ -230,8 +273,23 @@ export function setupScenarios(
     if (s && held && !s.step.tools?.includes(held.id)) life.tools.putBack();
     followSun();
     if (!s || !current) {
+      if (!starting) contest.end();
       lastStep = '';
       menu.render();
+      return;
+    }
+    if (s.contest) {
+      if (s.finished && contest.active) {
+        contest.end();
+        const run = current.id;
+        clearTimeout(endTimer);
+        // a moment to see the last of it
+        endTimer = window.setTimeout(() => {
+          if (current?.id !== run || !runner.state?.finished) return;
+          contestUi.showEnd();
+          o.ended?.(true);
+        }, 1800);
+      }
       return;
     }
     if (s.finished) {
@@ -268,6 +326,10 @@ export function setupScenarios(
   life.tools.canTake = (tool: Tool) => {
     const s = runner.state;
     if (!s) return true;
+    if (s.contest) {
+      contest.reached(tool.id);
+      return false;
+    }
     const t = (l: Label) => l[lang()];
     if (s && !s.finished && s.step.tools?.includes(tool.id)) {
       if (s.role.serves && runner.asksFor(tool.model)) return true;
@@ -345,6 +407,8 @@ export function setupScenarios(
           saveStats();
         }
       }
+      contest.update(dt);
+      contestUi.update();
       guideKohen.update(dt);
       ui.update(camera);
     },
