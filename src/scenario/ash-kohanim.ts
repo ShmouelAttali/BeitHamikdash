@@ -1,9 +1,11 @@
-import { CylinderGeometry, DoubleSide, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, Object3D, Quaternion, TorusGeometry, Vector2, Vector3 } from 'three';
+import { CylinderGeometry, DoubleSide, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, Object3D, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import type { Experience } from '../engine/experience';
 import { addPerson, Person, type Look } from '../world/people';
-import { ashHeap, ashPuff } from './ash';
+import { ashBed, ashHeap, ashPuff } from './ash';
 import { fistAt, fistPlace, ownHand } from './hands';
 import type { Helpers } from './helpers';
+import { ease, ownScene } from './own-scene';
+import type { Ctx } from './runner';
 
 /**
  * The other Kohanim at the ash of the Mizbeach. "His brothers saw that he had come down, and they came
@@ -25,18 +27,24 @@ const smooth = (x: number) => {
 const LONG = 3.3;
 
 /** A magrefah for the ash: a long handle with a broad toothed blade. (Gold, like the vessel in vessels.ts: Rambam, Beit HaBechirah 1:19.) */
-export function ashRake(): Group {
+export function ashRake(long = LONG): Group {
   const g = new Group();
   const gold = new MeshPhysicalMaterial({ color: 0xe2b04e, metalness: 1, roughness: 0.32 });
-  const handle = new Mesh(new CylinderGeometry(0.04, 0.045, LONG, 12), gold);
-  handle.position.y = LONG / 2;
+  const handle = new Mesh(new CylinderGeometry(0.04, 0.045, long, 12), gold);
+  handle.position.y = long / 2;
+  // the blade stands across the floor when the handle comes down to it aslant
+  const end = new Group();
+  end.position.y = long;
+  end.rotation.x = -0.78;
   const blade = new Mesh(new BoxGeometry(0.8, 0.26, 0.04), gold);
-  blade.position.y = LONG;
-  g.add(handle, blade);
+  end.add(blade);
+  // rounded at its end, which comes up near your eyes
+  const knob = new Mesh(new SphereGeometry(0.052, 14, 10), gold);
+  g.add(handle, knob, end);
   for (let i = 0; i < 7; i++) {
     const tooth = new Mesh(new BoxGeometry(0.045, 0.12, 0.035), gold);
-    tooth.position.set(-0.36 + i * 0.12, LONG + 0.18, 0);
-    g.add(tooth);
+    tooth.position.set(-0.36 + i * 0.12, 0.18, 0);
+    end.add(tooth);
   }
   g.traverse((o) => {
     o.castShadow = true;
@@ -103,9 +111,38 @@ export interface AshPlaces {
   gate: Vector3;
 }
 
+/** The ash that gathers before the blade of a magrefah. */
+function ridge(): Mesh {
+  const m = ashHeap(1, 1);
+  m.visible = false;
+  return m;
+}
+/**
+ * The ridge before a blade at `blade`, pushed along `to` by `k` (0..1): it gathers from nothing, goes up onto
+ * the edge of the heap at the end, and is lost in it.
+ */
+function gather(m: Mesh, blade: Vector3, to: Vector3, k: number): void {
+  const full = Math.min(1, k * 1.8);
+  const into = smooth((k - 0.8) / 0.2);
+  m.visible = k > 0.03 && into < 0.98;
+  m.position.copy(blade).addScaledVector(to, 0.2 + 0.25 * into).setY(blade.y - 0.2 + 0.3 * into);
+  m.rotation.y = Math.atan2(to.x, to.z);
+  m.scale.set(0.5 * (0.6 + 0.4 * full), (0.08 + 0.26 * full) * (1 - 0.7 * into), 0.32 * (0.5 + 0.5 * full));
+}
+
+/** A magrefah with its blade at `blade` and its handle going up through `top`. Returns the way it points. */
+function layRake(rake: Object3D, top: Vector3, blade: Vector3, long = LONG): Vector3 {
+  const along = blade.clone().sub(top).normalize();
+  const across = new Vector3().crossVectors(along, UP).normalize();
+  rake.position.copy(blade).addScaledVector(along, -long);
+  rake.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(across, along, across.clone().cross(along)));
+  return along;
+}
+
 interface Worker {
   p: Person;
   rake: Group;
+  ridge: Mesh;
   /** From the heap to where he stands. */
   from: Vector3;
   there: boolean;
@@ -138,7 +175,9 @@ export class AshKohanim {
       const rake = ashRake();
       this.helpers.inHand(p, rake);
       p.holdUp();
-      return { p, rake, from, there: false, phase: i * 0.37 };
+      const heaped = ridge();
+      this.life.scene.add(heaped);
+      return { p, rake, ridge: heaped, from, there: false, phase: i * 0.37 };
     });
     for (const w of this.men) {
       void (async () => {
@@ -178,6 +217,7 @@ export class AshKohanim {
     for (const [i, w] of this.men.entries()) {
       if (!w.there) continue;
       w.there = false;
+      w.ridge.visible = false;
       w.p.put(1, null);
       w.p.put(-1, null);
       this.helpers.inHand(w.p, w.rake);
@@ -191,6 +231,7 @@ export class AshKohanim {
         await w.p.walkTo(foot.x + 1 + i * 1.7, foot.z + 3);
         if (round !== this.round) return;
         w.p.remove();
+        w.ridge.removeFromParent();
         this.men = this.men.filter((o) => o !== w);
       })();
     }
@@ -246,10 +287,7 @@ export class AshKohanim {
     const ahead = new Vector3(Math.cos(y), 0, -Math.sin(y));
     const right = new Vector3().crossVectors(ahead, UP);
     const top = p.root.position.clone().addScaledVector(ahead, 0.4 + 0.25 * lean).addScaledVector(UP, 2.15 - 0.1 * lean);
-    const along = blade.clone().sub(top).normalize();
-    const across = new Vector3().crossVectors(along, UP).normalize();
-    rake.position.copy(blade).addScaledVector(along, -LONG);
-    rake.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(across, along, across.clone().cross(along)));
+    const along = layRake(rake, top, blade);
     p.gesture([['Spine', 0.08 + 0.09 * lean], ['Spine01', 0.08 + 0.09 * lean], ['Spine02', 0.06 + 0.07 * lean]]);
     const thumb = along.clone().negate();
     p.put(-1, { ...fistPlace(-1, top, thumb, right), round: thumb });
@@ -267,7 +305,9 @@ export class AshKohanim {
       const push = c < 0.65 ? smooth(c / 0.65) : 1 - smooth((c - 0.65) / 0.35);
       const lift = c < 0.65 ? 0 : 0.28 * Math.sin(((c - 0.65) / 0.35) * Math.PI);
       const blade = w.p.root.position.clone().addScaledVector(to, 1.35 + 0.95 * push);
-      this.wield(w.p, w.rake, blade.setY(heap.y + 0.16 + lift), push);
+      this.wield(w.p, w.rake, blade.setY(heap.y + 0.2 + lift), push);
+      if (c < 0.65) gather(w.ridge, blade, to, push);
+      else w.ridge.visible = false;
       if (c < 0.6 && c + dt / 1.7 >= 0.6) ashPuff(this.life, blade.clone().setY(heap.y + 0.15), 0.7, 1000);
     }
     this.carryOut(dt);
@@ -407,6 +447,7 @@ export class AshKohanim {
     for (const w of this.men) {
       w.p.remove();
       w.rake.removeFromParent();
+      w.ridge.removeFromParent();
     }
     this.men = [];
     this.sendOut();
@@ -419,8 +460,8 @@ const letGoOf = (p: Person) => {
   p.gesture(null);
 };
 
-/** Your own magrefah, in both your hands (to be carried before the camera). `push` moves it, 0..1. */
-export function ownRake(): { root: Group; push: (k: number) => void } {
+/** Your own magrefah, in both your hands (to be carried before the camera). */
+export function ownRake(): Group {
   const root = new Group();
   const rake = ashRake();
   const from = new Vector3(0.27, -0.6, -0.8);
@@ -435,6 +476,90 @@ export function ownRake(): { root: Group; push: (k: number) => void } {
     return h;
   });
   root.add(rake, ...hands);
-  const push = (k: number) => root.position.copy(along).setY(0).multiplyScalar(0.4 * k);
-  return { root, push };
+  return root;
+}
+
+/** Where you stand to rake: west of the heap, facing it. How far ahead of you its edge is. */
+const EDGE = 2.5;
+/** Three strokes, one beside the other: how far each is turned from straight ahead. */
+const STROKES = [0.3, -0.02, -0.34];
+
+/** The ash that lies before you, waiting to be raked (one bed to a stroke). `radius`: how wide the heap is. */
+export function looseAsh(heap: Vector3, radius: number): Group {
+  const g = new Group();
+  for (const a of STROKES) {
+    const bed = ashBed(0.62, 0.62, 0.1);
+    const ahead = 1.9;
+    bed.position.set(heap.x - radius - EDGE + Math.cos(a) * ahead, heap.y + 0.015, heap.z - Math.sin(a) * ahead);
+    g.add(bed);
+  }
+  return g;
+}
+
+/**
+ * You rake, seen from your own eyes: bent over the magrefah, three long pushes that gather the ash of the floor
+ * and bring it up onto the tapuach. `grown` tells how much of it is there (0..1); `stroke` is each push begun.
+ */
+export async function rakeScene(life: Experience, c: Ctx, heap: Vector3, radius: number, loose: Group, grown: (k: number) => void, stroke: () => void): Promise<void> {
+  const feet = heap.clone().add(new Vector3(-radius - EDGE, 0, 0));
+  const eye = feet.clone().add(new Vector3(-0.12, 3.05, 0));
+  const LENGTH = 2.52; // (a shorter handle, that its end doesn't come up before your eyes)
+  const rake = ashRake(LENGTH);
+  const before = ridge();
+  const hands = [ownHand(-1, 'grip'), ownHand(1, 'grip')] as const;
+  for (const h of hands) h.round = true;
+  const all = new Group();
+  all.add(rake, before, ...hands);
+  life.scene.add(all);
+  c.onEnd(() => all.removeFromParent());
+  /** The blade `ahead` of your feet, turned by `a`, `up` above the floor; `lean`: how far you lean after it. */
+  const hold = (a: number, ahead: number, up: number, lean: number) => {
+    const to = new Vector3(Math.cos(a), 0, -Math.sin(a));
+    const blade = feet.clone().addScaledVector(to, ahead).setY(heap.y + 0.2 + up);
+    const top = feet.clone().add(new Vector3(0.3 + 0.6 * lean, 2.2 - 0.12 * lean, 0.24));
+    // your whole body leans after it
+    eye.x = feet.x - 0.12 + 0.6 * lean;
+    const along = layRake(rake, top, blade, LENGTH);
+    const thumb = along.clone().negate();
+    // at your right side: the right hand at the top, the left one lower down the handle
+    fistAt(hands[1], 1, top, thumb, new Vector3(0, 0, -1));
+    fistAt(hands[0], -1, top.clone().addScaledVector(along, 0.38), thumb, new Vector3(0, 0, 1));
+    return { to, blade };
+  };
+  const NEAR = 1.45;
+  const FAR = EDGE + 0.25;
+  hold(STROKES[0], NEAR, 0.3, 0);
+  const look = feet.clone().add(new Vector3(2.4, 0.75, 0));
+  await ownScene(life, c, eye, look, async (tween) => {
+    for (const [i, a] of STROKES.entries()) {
+      await tween(200, (k) => hold(a, NEAR, 0.3 * (1 - ease(k)), 0));
+      stroke();
+      const bed = loose.children[i];
+      let puffed = false;
+      await tween(1150, (k) => {
+        const push = ease(k);
+        // at the end the blade goes up with the ash, onto the edge of the heap
+        const { to, blade } = hold(a, NEAR + (FAR - NEAR) * push, 0.22 * smooth((push - 0.8) / 0.2), push);
+        gather(before, blade, to, push);
+        if (bed) {
+          const left = 1 - smooth((push - 0.1) / 0.55);
+          bed.visible = left > 0.02;
+          bed.scale.set(Math.max(0.02, left), Math.max(0.02, left), 1 - 0.35 * (1 - left));
+          bed.position.x = feet.x + Math.cos(a) * (1.9 + 0.4 * (1 - left));
+        }
+        if (push > 0.8) grown((i + smooth((push - 0.8) / 0.2)) / STROKES.length);
+        if (push > 0.85 && !puffed) {
+          puffed = true;
+          ashPuff(life, blade.clone().addScaledVector(to, 0.3), 0.6, 1100);
+        }
+      });
+      before.visible = false;
+      const next = STROKES[i + 1] ?? a;
+      await tween(520, (k) => {
+        const back = ease(k);
+        hold(a + (next - a) * back, FAR + (NEAR - FAR) * back, 0.22 * (1 - back) + 0.3 * back + 0.25 * Math.sin(k * Math.PI), 1 - back);
+      });
+    }
+  });
+  all.removeFromParent();
 }

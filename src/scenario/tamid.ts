@@ -24,7 +24,7 @@ import { FRESH_LOGS, throwOnFire } from './throw';
 import { BIRKAT_LENGTH, PESUKIM, birkatVoices } from './birkat';
 import { blessingHands, fistAt, ownHand, palmAt, payisHand, raiseIn } from './hands';
 import { ashBed, ashHeap, ashMound, ashPuff, charcoal } from './ash';
-import { AshKohanim, ownRake } from './ash-kohanim';
+import { AshKohanim, looseAsh, ownRake, rakeScene } from './ash-kohanim';
 import { SHIR_SHEL_YOM, type Role } from './roles';
 import type { Ctx, Spot, StepDef, Zones } from './runner';
 import { moreSteps } from './more-steps';
@@ -795,27 +795,19 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         takingOut = day === BIG && life.music?.day !== 6;
         ashKohanim.come(takingOut);
         c.onEnd(() => ashKohanim.clear());
-        const mine = ownRake();
-        c.carry(mine.root, { position: new Vector3() });
+        const heapR = heap.scale.x;
+        const loose = looseAsh(tapuachP, heapR);
+        props.add(loose);
+        c.onEnd(() => loose.removeFromParent());
+        c.carry(ownRake(), { position: new Vector3() });
         c.say(L('אחיכם הכהנים רצים לעלות אתכם, וגם בידיכם מגרפה', 'Your brothers the Kohanim run to go up with you, and you hold a magrefah too'));
         await c.go(tp, L('עלו שוב לראש המזבח', 'Go back up to the top of the Mizbeach'), 4);
         await c.press(tapuach ?? tapuachModel ?? mizbeach, L('לגרוף את האפר אל התפוח', 'Rake the ash onto the tapuach'), L('הביטו בתל האפר ולחצו E', 'Look at the mound of ash and press E'), { where: tp, range: 10 });
         ashKohanim.hurry();
-        // three pushes, all together
-        const from = performance.now();
-        let strokes = 0;
-        await c.until(() => {
-          const t = (performance.now() - from) / 1300;
-          if (t >= strokes && strokes < 3) {
-            strokes++;
-            ashPuff(life, tapuachP.clone().setY(topY + 0.3), 1.6, 1500);
-            c.chime(0.2, 'ash');
-          }
-          mine.push(Math.sin(Math.min(1, (t % 1) * 1.2) * Math.PI));
-          rakeBy(Math.min(1, t / 3));
-          return t >= 3;
-        });
+        // three long pushes, seen from your own eyes
         c.drop();
+        await rakeScene(life, c, tapuachP, heapR, loose, rakeBy, () => c.chime(0.2, 'ash'));
+        rakeBy(1);
         if (tapuach) tapuach.scale.setScalar(1.25);
         raked = true;
         nextDay();
