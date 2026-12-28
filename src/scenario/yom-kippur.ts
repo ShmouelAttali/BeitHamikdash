@@ -285,7 +285,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   };
 
   // ---------- the Kohen who stirs the par's blood ----------
-  // On the fourth row he keeps the blood moving, so that it doesn't set, from when you give it to him until you
+  // On the fourth rovad he keeps the blood moving, so that it doesn't set, from when you give it to him until you
   // come out of the Kodesh HaKodashim and take it back (Rambam 4:1; Yoma 4:3).
   let stirrer: Person | null = null;
   const stirred = mizrakModel();
@@ -398,14 +398,15 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const kalpiSpot = S(kalpiAt.x + 1.4, kalpiAt.z, 90, y0);
   // the goat sent away waits by the gate it will go out of; the other by the place it is slaughtered
   const gateAt = { x: Lo.AE - 5, z: Lo.C + 2.5 };
-  // the fourth row of the Ulam's steps, from below, where a Kohen stirs the par's blood (Rambam 4:1)
-  const stirAt = { x: Lo.xUlamFront + 4.25, z: Lo.C + 4 };
   // "The fourth rovad in the Azara" where the machta is put down (Yoma 4:3): a rovad is a row of the paving, and they
   // are counted from the Ulam outward (Rashi 43b; the Yerushalmi has it the same row in both halves of the mishnah).
   // Rambam 4:1 writes only "the rovad in the Azara". The rows are laid so in temple.ts: the fourth is 4.3-6.25 amot
   // from the foot of the steps. You stand east of it.
   const rovadX = Lo.xUlamFront + 6 + 5.27;
   const rovad = S(rovadX + 1, Lo.C + 2, 90, y0);
+  // on the same row a Kohen stirs the par's blood (Yoma 4:3, "the fourth rovad of the Heichal", counted as one goes
+  // out of it to the Azara, 43b; Rambam 4:1 "of the Heichal, outside"): south of the machta, clear of the way in
+  const stirAt = { x: rovadX, z: Lo.C + 6.2 };
   // inside: the Even HaShetiya, the Parochet and the golden stands
   const even = box('item:even-hashetiya');
   const evenTop = even ? new Vector3((even.min.x + even.max.x) / 2, even.max.y, Lo.C) : new Vector3((Lo.kkWest + Lo.kkEast) / 2, Lo.heichalFloor + 0.2, Lo.C);
@@ -1178,13 +1179,13 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       id: 'yk-vidui2',
       title: L('הווידוי השני ושחיטת הפר', 'The second vidui and the par\'s shechita'),
       about: L(
-        'הכהן הגדול חוזר אל הפר שלו, סומך שוב ומתוודה וידוי שני: עליו, על ביתו ועל כל הכהנים, "בני אהרן עם קדושיך". אחר כך הוא שוחט את הפר, מקבל את דמו במזרק, ונותן אותו לכהן שעומד על הרובד הרביעי של מדרגות האולם וממרס את הדם, שלא יקרוש.',
-        'The Kohen Gadol goes back to his par, leans on it again and says a second vidui: for himself, his household and all the Kohanim, "the sons of Aharon, Your holy people". Then he slaughters the par, catches its blood in a mizrak and gives it to a Kohen standing on the fourth row of the Ulam\'s steps, who stirs it so it doesn\'t set.',
+        'הכהן הגדול חוזר אל הפר שלו, סומך שוב ומתוודה וידוי שני: עליו, על ביתו ועל כל הכהנים, "בני אהרן עם קדושיך". אחר כך הוא שוחט את הפר, מקבל את דמו במזרק, ונותן אותו לכהן שעומד על הרובד הרביעי שבעזרה, שורת האבנים הרביעית ממדרגות האולם, וממרס את הדם, שלא יקרוש.',
+        'The Kohen Gadol goes back to his par, leans on it again and says a second vidui: for himself, his household and all the Kohanim, "the sons of Aharon, Your holy people". Then he slaughters the par, catches its blood in a mizrak and gives it to a Kohen standing on the fourth rovad in the Azara, the fourth row of stones from the Ulam\'s steps, who stirs it so it doesn\'t set.',
       ),
       source: L('רמב"ם עבודת יום הכיפורים ד, א; יומא ד, ב–ג', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 4:2–3'),
       garments: WHITE, garb: 'white',
       serve: async (c) => {
-        // the Kohen who will stir the blood is waiting on the Ulam's steps already
+        // the Kohen who will stir the blood is waiting on the fourth rovad already
         const stirrer = stirring(false);
         placePar();
         await vidui(
@@ -1202,7 +1203,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await slaughter(c, par, parAt, -90, L('עכשיו שחטו את הפר: הביטו בו ולחצו E', 'Now slaughter the par: look at it and press E'));
         const mizrak = holdMizrak(c);
         const at = S(stirAt.x + 2.2, stirAt.z, 90, y0);
-        await c.press(stirrer.root, L('לתת את הדם לכהן הממרס', 'Give the blood to the stirring Kohen'), L('תנו את המזרק לכהן שעומד על הרובד הרביעי של מדרגות האולם', 'Give the mizrak to the Kohen standing on the fourth row of the Ulam\'s steps'), { where: at, range: 6, hit: [1.6, 3.4, 1.6] });
+        await c.press(stirrer.root, L('לתת את הדם לכהן הממרס', 'Give the blood to the stirring Kohen'), L('תנו את המזרק לכהן שעומד על הרובד הרביעי, שורת האבנים הרביעית ממדרגות האולם', 'Give the mizrak to the Kohen standing on the fourth rovad, the fourth row of stones from the Ulam\'s steps'), { where: at, range: 6, hit: [1.6, 3.4, 1.6] });
         c.drop();
         mizrak.visible = true;
         stirring(true);
@@ -1321,7 +1322,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         for (const kn of kanim) kn.stand.visible = true;
         const stirrer = stirring(true);
         c.onEnd(noStirring);
-        await c.press(stirrer.root, L('לקחת את דם הפר', 'Take the par\'s blood'), L('קחו את דם הפר מהכהן שממרס אותו, על מדרגות האולם', 'Take the par\'s blood from the Kohen stirring it, on the Ulam\'s steps'), { where: S(stirAt.x + 2.2, stirAt.z, 90, y0), range: 6, hit: [1.6, 3.4, 1.6] });
+        await c.press(stirrer.root, L('לקחת את דם הפר', 'Take the par\'s blood'), L('קחו את דם הפר מהכהן שממרס אותו, על הרובד הרביעי שבעזרה', 'Take the par\'s blood from the Kohen stirring it, on the fourth rovad in the Azara'), { where: S(stirAt.x + 2.2, stirAt.z, 90, y0), range: 6, hit: [1.6, 3.4, 1.6] });
         stirring(false);
         for (const side of [1, -1] as const) stirrer.put(side, null);
         const mizrak = holdMizrak(c);
