@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 130 of 431 lines.
-- **Not heard yet:** 301. These were only checked by transcribing them.
+- **Approved by ear:** 130 of 432 lines.
+- **Not heard yet:** 302. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -312,3 +312,4 @@ change gets a new key, so it counts as not heard again.
 | 440 | `6d8431d214d0f7bb` | elazar | תנו את המזרק לכהן שעומד על הרובד הרביעי, שורת האבנים הרביעית ממדרגות האולם |  |
 | 441 | `1d51db0ec40d25c6` | elazar | קחו את דם הפר מהכהן שממרס אותו, על הרובד הרביעי שבעזרה | ʃememaʁˈes |
 | 442 | `a66bfacfd75facfd` | elazar | הכהן הגדול חוזר אל הפר שלו, סומך שוב ומתוודה וידוי שני: עליו, על ביתו ועל כל הכהנים, בני אהרן עם קדושיך. אחר כך הוא שוחט את הפר, מקבל את דמו במזרק, ונותן אותו לכהן שעומד על הרובד הרביעי שבעזרה, שורת האבנים הרביעית ממדרגות האולם, וממרס את הדם, שלא יקרוש. |  |
+| 443 | `40a9e9a782f7c49c` | elazar | הכהן הגדול עולה למזבח וחותה גחלים במחתה של זהב מן הצד המערבי, מהמערכה השנייה שהיא של הקטורת, ומניח אותה על הרובד הרביעי שבעזרה, שורת האבנים הרביעית ממדרגות האולם. מוציאים לו כף וכלי מלא קטורת דקה מן הדקה. הוא חופן מלוא חופניו ונותן בכף. המחתה בימינו והכף בשמאלו, הוא נכנס בין הפרוכות אל קודש הקודשים, מניח את המחתה על אבן השתיה, אוחז את שפת הכף בראשי אצבעותיו ומערה בגודליו את הקטורת חזרה לחופניו, צובר אותה על הגחלים בצד הפנימי של המחתה, הרחק מפניו, ומחכה עד שהבית מתמלא עשן. הוא יוצא אחורנית, ומתפלל בהיכל תפילה קצרה, כדי שהעם לא יבהל. | hapaʁoχˈot |

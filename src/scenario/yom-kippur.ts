@@ -1,4 +1,5 @@
 import { groundSpice, KetoretBringer } from './hafinah';
+import { heapInMachta, secondHafinah } from './hafinah2';
 import {
   Box3, BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion,
   Raycaster, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3,
@@ -555,6 +556,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   leftMachta.rotation.y = 0; // its handle toward the door, east
   leftKaf.position.set(evenTop.x + 1.6, evenTop.y + 0.02, Lo.C + 0.9);
   props.add(leftMachta, leftKaf);
+  const onCoals = heapInMachta(); // the ketoret on its coals
+  leftMachta.add(onCoals);
   // the smoke of the ketoret filling the house
   const smoke = new Group();
   // each puff drifts from the machta to its own place in the room, so the cloud fills the house
@@ -1221,14 +1224,14 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       id: 'yk-ketoret2',
       title: L('הקטורת בקודש הקודשים', 'The ketoret in the Kodesh HaKodashim'),
       about: L(
-        'הכהן הגדול עולה למזבח וחותה גחלים במחתה של זהב מן הצד המערבי, מהמערכה השנייה שהיא של הקטורת, ומניח אותה על הרובד הרביעי שבעזרה, שורת האבנים הרביעית ממדרגות האולם. מוציאים לו כף וכלי מלא קטורת דקה מן הדקה. הוא חופן מלוא חופניו ונותן בכף. המחתה בימינו והכף בשמאלו, הוא נכנס בין הפרוכות אל קודש הקודשים, מניח את המחתה על אבן השתיה, צובר את הקטורת על הגחלים, ומחכה עד שהבית מתמלא עשן. הוא יוצא אחורנית, ומתפלל בהיכל תפילה קצרה, כדי שהעם לא יבהל.',
-        'The Kohen Gadol goes up to the Mizbeach and scoops coals into a golden machta from the west side, from the second ma\'arachah, the one for the ketoret, and puts it down on the fourth rovad in the Azara, the fourth row of stones from the Ulam\'s steps. They bring him a kaf and a vessel full of the finest ketoret. He takes two handfuls and puts them in the kaf. With the machta in his right hand and the kaf in his left he goes in between the Parochot to the Kodesh HaKodashim, puts the machta on the Even HaShetiya, heaps the ketoret on the coals and waits until the house fills with smoke. He walks out backwards and says a short prayer in the Heichal, so the people won\'t be frightened.',
+        'הכהן הגדול עולה למזבח וחותה גחלים במחתה של זהב מן הצד המערבי, מהמערכה השנייה שהיא של הקטורת, ומניח אותה על הרובד הרביעי שבעזרה, שורת האבנים הרביעית ממדרגות האולם. מוציאים לו כף וכלי מלא קטורת דקה מן הדקה. הוא חופן מלוא חופניו ונותן בכף. המחתה בימינו והכף בשמאלו, הוא נכנס בין הפרוכות אל קודש הקודשים, מניח את המחתה על אבן השתיה, אוחז את שפת הכף בראשי אצבעותיו ומערה בגודליו את הקטורת חזרה לחופניו, צובר אותה על הגחלים בצד הפנימי של המחתה, הרחק מפניו, ומחכה עד שהבית מתמלא עשן. הוא יוצא אחורנית, ומתפלל בהיכל תפילה קצרה, כדי שהעם לא יבהל.',
+        'The Kohen Gadol goes up to the Mizbeach and scoops coals into a golden machta from the west side, from the second ma\'arachah, the one for the ketoret, and puts it down on the fourth rovad in the Azara, the fourth row of stones from the Ulam\'s steps. They bring him a kaf and a vessel full of the finest ketoret. He takes two handfuls and puts them in the kaf. With the machta in his right hand and the kaf in his left he goes in between the Parochot to the Kodesh HaKodashim, puts the machta on the Even HaShetiya, holds the rim of the kaf by his fingertips and with his thumbs empties the ketoret back into his hands, heaps it on the coals on the inner side of the machta, far from his face, and waits until the house fills with smoke. He walks out backwards and says a short prayer in the Heichal, so the people won\'t be frightened.',
       ),
-      source: L('ויקרא טז, יב–יג; יומא ד, ג; ה, א; רמב"ם עבודת יום הכיפורים ד, א', 'Vayikra 16:12–13; Yoma 4:3; 5:1; Rambam Avodat Yom HaKippurim 4:1'),
+      source: L('ויקרא טז, יב–יג; יומא ד, ג; ה, א; מט ע"ב; רמב"ם עבודת יום הכיפורים ד, א', 'Vayikra 16:12–13; Yoma 4:3; 5:1; 49b; Rambam Avodat Yom HaKippurim 4:1'),
       garments: WHITE, garb: 'white',
       serve: async (c) => {
         startSmoke(false);
-        leftMachta.visible = leftKaf.visible = false;
+        leftMachta.visible = leftKaf.visible = onCoals.visible = false;
         // a Kohen stands ready by Beit Avtinas with the kaf and a vessel of the finest ketoret
         const av = pt('beit-avtinas') ?? { x: avtC.x, z: avtC.z - 8 };
         const bringer = person('kohen', av.x, av.z, 90, 470);
@@ -1292,11 +1295,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         leftMachta.visible = true;
         c.chime(0.2, 'place');
         await c.press(onStone, L('לצבור את הקטורת על הגחלים', 'Heap the ketoret on the coals'), L('אחזו את הכף בקצות האצבעות, ערו את הקטורת לחופניכם, וצברו אותה על הגחלים. זו העבודה הקשה שבמקדש! לחצו E', 'Hold the kaf by your fingertips, pour the ketoret back into your hands and heap it on the coals. This is the hardest avodah in the Mikdash! Press E'), { where: kkSpot, range: 8, look: evenTop });
-        kL.visible = false;
-        leftKaf.visible = true;
         c.drop();
-        c.chime(0.3, 'sizzle');
-        startSmoke(true);
+        await secondHafinah(life, c, leftMachta, onCoals, leftKaf, () => startSmoke(true));
         c.say(L('☁️ ממתינים עד שהבית מתמלא עשן…', '☁️ Waiting until the house fills with smoke…'), 'note');
         await c.sleep(4000);
         await goOut(c);
@@ -1305,7 +1305,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await c.sleep(1800);
       },
       result: () => {
-        leftMachta.visible = leftKaf.visible = true;
+        leftMachta.visible = leftKaf.visible = onCoals.visible = true;
         if (!smokeOn) startSmoke(true, true);
       },
     }),
@@ -1756,6 +1756,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       garments: WHITE, garb: 'white',
       serve: async (c) => {
         leftMachta.visible = leftKaf.visible = true;
+        onCoals.visible = false; // (burnt long ago)
         await goIn(c, IN);
         const s = c.spot(evenTop.x + 1.3, evenTop.y - 0.3, Lo.C + 0.4, [3, 1.2, 3]);
         await c.press(s, L('לקחת את הכף והמחתה', 'Take the kaf and the machta'), L('קחו את המחתה ואת הכף מעל אבן השתיה', 'Take the machta and the kaf from the Even HaShetiya'), { where: kkSpot, range: 8, look: evenTop });
@@ -1861,7 +1862,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     hideSadin();
     lotHashem.visible = lotAzazel.visible = false;
     for (const kn of kanim) kn.stand.visible = kn.mizrak.visible = false;
-    leftMachta.visible = leftKaf.visible = false;
+    leftMachta.visible = leftKaf.visible = onCoals.visible = false;
     startSmoke(false);
     for (const m of allMarks) m.hide();
     k.allowKodesh(false);
