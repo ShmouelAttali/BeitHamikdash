@@ -15,7 +15,7 @@ export function buildIntroCrowd(L: Layout): Crowd {
   let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (const x of [L.xYisrael + 5.1, L.AE - 2.0]) {
-    for (const [z0, z1] of [[L.ZN + 2, L.C - 20.5], [L.C + 20.5, L.ZS - 2]]) {
+    for (const [z0, z1] of [[L.ZN + 2, L.C - 24], [L.C + 24, L.ZS - 2]]) {
       for (let z = z0; z <= z1; z += 1.55 + rnd() * 0.3) {
         places.push({
           x: x + (rnd() - 0.5) * 0.5,

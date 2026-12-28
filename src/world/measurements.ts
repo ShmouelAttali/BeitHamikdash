@@ -77,6 +77,14 @@ export const LISHKOT = {
 };
 
 /**
+ * "And it had two pishpashim, one on its right and one on its left" (Middot 2:6, of Sha'ar Nikanor):
+ * small doors through the wall beside the gate, for passing when the great doors are shut.
+ * ASSUMPTION: their size, their distance from the gate (`at`, from its middle), and that the top
+ * of the 15 steps is wide enough (`landing`) to stand before them.
+ */
+export const NIKANOR_WICKETS = { width: 2.6, height: 6.5, at: 8.35, landing: 11.5 };
+
+/**
  * The Duchan (Rambam 6:3): from Ezrat Yisrael one step an amah high, and on it the Duchan of
  * three steps of half an amah, so Ezrat Kohanim is 2.5 amot higher.
  */

@@ -139,7 +139,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   // behind the Duchan, the middle (the walk from the Nikanor Gate) left clear; Ezrat Yisrael is
   // only 11 amot wide (Middot 2:6). The owners of the day's korbanot wait in front of them
   // (scenario/korbanot-day.ts) and, until then, in Ezrat Nashim (below) ---
-  const eyKeep = (_x: number, z: number) => Math.abs(z - L.C) > 7 && !(z > L.C && z < L.C + 15) && Math.abs(z - L.C) < 34;
+  const eyKeep = (_x: number, z: number) => Math.abs(z - L.C) > 10.5 && !(z > L.C && z < L.C + 15) && Math.abs(z - L.C) < 34;
   // (built by hand: ground() finds the Levi'im's chambers under parts of this floor, so the
   // rows' floor test would drop most of them; they stand on the court's own level)
   const ey: Place[] = [];
@@ -293,9 +293,9 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   let full = false;
   const buildFeast = (): Crowd[] => {
     const fr = seeded(17);
-    // Ezrat Yisrael from wall to Duchan, in loose rows, the way from the Nikanor Gate kept clear
+    // Ezrat Yisrael from wall to Duchan, in loose rows, the way from the Nikanor Gate and before its north pishpash kept clear
     const fy: Place[] = [];
-    const fyKeep = (_x: number, z: number) => !(z > L.C - 1 && z < L.C + 15) && Math.abs(z - L.C) < 34;
+    const fyKeep = (x: number, z: number) => !(z > L.C - 1 && z < L.C + 15) && !(x > L.AE - 6.5 && z > L.C - 10.5 && z < L.C - 6.5) && Math.abs(z - L.C) < 34;
     for (let dx = 4.4; dx <= 10.2; dx += 1.45) {
       for (let z = L.C - 33 + (dx * 7) % 1.3; z <= L.C + 33; z += 1.45) {
         if (fr() > thin * 0.85) continue;

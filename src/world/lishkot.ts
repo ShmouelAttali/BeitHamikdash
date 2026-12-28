@@ -301,6 +301,20 @@ export function buildLishkot(L: Layout): Lishkot {
     }
     r.g.add(mesh(new BoxGeometry(6, 0.05, 6), water, r.cx, roofY + 0.6, r.cz));
     b.box(r.cx - 3, r.cx + 3, roofY, roofY + 0.5, r.cz - 3, r.cz + 3, stone, TILE);
+    // a parapet round the roof, 13 amot up, and beside the head of the stair; open where one steps
+    // from the stair onto the roof. ASSUMPTION: the parapet and its height (ten tefachim and a little).
+    {
+      const [x0, x1] = [xY - LK.parvah[0], xY - LK.parvah[1]];
+      const [z0, z1] = [L.ZS - LK.depth, L.ZS];
+      const w = 0.6;
+      const rail = (a0: number, a1: number, c0: number, c1: number) => {
+        b.box(a0, a1, roofY, roofY + 1.8, c0, c1, stone, TILE);
+        b.box(a0 - 0.1, a1 + 0.1, roofY + 1.8, roofY + 2, c0 - 0.1, c1 + 0.1, stone, TILE, false);
+      };
+      rail(x0, x1, z0, z0 + w);
+      rail(x0, x0 + w, z0 + w, z1);
+      rail(x1 - w, x1, z0 + w, z1 - 3);
+    }
   }
   {
     // Lishkat HaMelach: salt for every korban (Vayikra 2:13)
@@ -363,7 +377,7 @@ export function buildLishkot(L: Layout): Lishkot {
     // Lishkat Pinchas HaMalbish on the right of Sha'ar Nikanor as one enters (north), where the
     // kohanim's garments were kept; Lishkat Osei Chavitin on the left (south), where the Kohen
     // Gadol's daily chavitin were baked. The morning inspection ended there (Rambam 8:11).
-    // ASSUMPTION: their size.
+    // ASSUMPTION: their size, and that they stand beyond the gate's two pishpashim (temple.ts).
     const y = LEVELS.ezratYisrael;
     const ex = L.AE;
     const d = 6;
@@ -378,7 +392,7 @@ export function buildLishkot(L: Layout): Lishkot {
       return { g: item(id), cx: ex - d / 2, cz: (z0 + z1) / 2 };
     };
     {
-      const r = make('lishkat-pinchas', L.C - 5 - 13, L.C - 5.5);
+      const r = make('lishkat-pinchas', L.C - 10.3 - 12.5, L.C - 10.3);
       // shelves of folded white garments: ketonet, michnasayim, migba'at, avnet
       for (let level = 0; level < 3; level++) {
         r.g.add(mesh(new BoxGeometry(1.2, 0.1, 9), wood, ex - 1, y + 0.8 + level * 1.4, r.cz));
@@ -388,7 +402,7 @@ export function buildLishkot(L: Layout): Lishkot {
       worker(r.g, 'offer', ex - 3.2, y, r.cz + 1, 180);
     }
     {
-      const r = make('lishkat-chavitin', L.C + 5.5, L.C + 5 + 13);
+      const r = make('lishkat-chavitin', L.C + 10.3, L.C + 10.3 + 12.5);
       // a hearth with a flat griddle, and a trough of fine flour
       r.g.add(mesh(new BoxGeometry(2, 0.9, 2), stone, r.cx, y + 0.45, r.cz - 2));
       r.g.add(mesh(new CylinderGeometry(0.8, 0.8, 0.08, 24), bronze, r.cx, y + 0.95, r.cz - 2));

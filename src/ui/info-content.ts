@@ -171,90 +171,98 @@ export const ITEMS: Record<string, InfoEntry> = {
   'gate-chulda-west': {
     name: { he: 'שערי חולדה (דרום)', en: 'The Chulda Gates (South)' },
     text: {
-      he: 'שני שערים בדרום הר הבית, שדרכם נכנסו ויצאו רוב העם. כל הנכנס להר הבית נכנס דרך ימין, מקיף ויוצא דרך שמאל, חוץ מאבל ומנודה שהקיפו לשמאל.',
-      en: 'Two gates on the south of Har HaBayit, which most people used to come and go. Everyone entered on the right, went around and left on the left, except a mourner or someone in cherem, who went around to the left.',
+      he: 'שני שערים בדרום הר הבית, שדרכם נכנסו ויצאו רוב העם. כל הנכנס להר הבית נכנס דרך ימין, מקיף ויוצא דרך שמאל, חוץ מאבל ומנודה שהקיפו לשמאל. הנחה שלנו: המדרגות הרחבות שמחוץ לשערים, ומספרן. שרידים של מדרגות רחבות נראים שם עד היום.',
+      en: 'Two gates on the south of Har HaBayit, which most people used to come and go. Everyone entered on the right, went around and left on the left, except a mourner or someone in cherem, who went around to the left. Our assumption: the broad steps outside the gates, and their number. Remains of a broad stair can still be seen there.',
     },
-    source: 'רמב"ם בית הבחירה ה, ב; ז, ג; מידות א, ג; ב, ב',
+    source: 'רמב"ם בית הבחירה ה, ב; ז, ג; מידות א, ג; ב, ב (המדרגות שמחוץ לשער: הנחה)',
   },
   'gate-chulda-east': {
     name: { he: 'שערי חולדה (דרום)', en: 'The Chulda Gates (South)' },
     text: {
-      he: 'שני שערים בדרום הר הבית, שדרכם נכנסו ויצאו רוב העם. כל הנכנס להר הבית נכנס דרך ימין, מקיף ויוצא דרך שמאל, חוץ מאבל ומנודה שהקיפו לשמאל.',
-      en: 'Two gates on the south of Har HaBayit, which most people used to come and go. Everyone entered on the right, went around and left on the left, except a mourner or someone in cherem, who went around to the left.',
+      he: 'שני שערים בדרום הר הבית, שדרכם נכנסו ויצאו רוב העם. כל הנכנס להר הבית נכנס דרך ימין, מקיף ויוצא דרך שמאל, חוץ מאבל ומנודה שהקיפו לשמאל. הנחה שלנו: המדרגות הרחבות שמחוץ לשערים, ומספרן. שרידים של מדרגות רחבות נראים שם עד היום.',
+      en: 'Two gates on the south of Har HaBayit, which most people used to come and go. Everyone entered on the right, went around and left on the left, except a mourner or someone in cherem, who went around to the left. Our assumption: the broad steps outside the gates, and their number. Remains of a broad stair can still be seen there.',
     },
-    source: 'רמב"ם בית הבחירה ה, ב; ז, ג; מידות א, ג; ב, ב',
+    source: 'רמב"ם בית הבחירה ה, ב; ז, ג; מידות א, ג; ב, ב (המדרגות שמחוץ לשער: הנחה)',
   },
   'gate-hadelek': {
     name: { he: "שער הדלק", en: "Sha'ar HaDelek (Gate of Kindling)" },
     text: {
-      he: "השער המערבי בדרום העזרה. נקרא כך, כפי שמסבירים, משום שדרכו הכניסו את העצים לאש שעל המזבח. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
-      en: "The western gate on the south side of the Azara. It is explained that it was named for the wood brought in through it for the fire on the Mizbeach. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+      he: 'השער המערבי בדרום העזרה. המשנה מזכירה רק את שמו, ומסבירים שדרכו הכניסו את העצים לאש שעל המזבח. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ודלתותיהם צופו זהב. הנחה שלנו: הרחבה שלפני השער, והמדרגות שיורדות ממנה.',
+      en: 'The western gate on the south side of the Azara. The Mishnah gives only its name, and it is explained that the wood for the fire on the Mizbeach was brought in through it. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold. Our assumption: the raised walk before the gate, and the steps down from it.',
     },
-    source: "מידות א, ד; ב, ג",
+    source: 'מידות א, ד; ב, ג',
   },
   'gate-habechorot': {
     name: { he: "שער הבכורות", en: "Sha'ar HaBechorot (Gate of the Firstborn)" },
     text: {
-      he: "השער האמצעי בדרום. דרכו הכניסו את הבכורות של הבהמות, שמותר לשחוט אותם בכל מקום בעזרה, גם בדרום. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
-      en: "The middle gate on the south side. Firstborn animals were brought in through it to be offered, since they may be slaughtered anywhere in the Azara, even on the south side. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+      he: 'השער האמצעי בדרום. המשנה מזכירה רק את שמו, ומסבירים שדרכו הכניסו את הבכורות של הבהמות, שמותר לשחוט אותם בכל מקום בעזרה, גם בדרום. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ודלתותיהם צופו זהב. הנחה שלנו: הרחבה שלפני השער, והמדרגות שיורדות ממנה.',
+      en: 'The middle gate on the south side. The Mishnah gives only its name, and it is explained that firstborn animals were brought in through it, since they may be slaughtered anywhere in the Azara, even on the south side. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold. Our assumption: the raised walk before the gate, and the steps down from it.',
     },
-    source: "מידות א, ד; ב, ג",
+    source: 'מידות א, ד; ב, ג; זבחים ה, ח',
   },
   'gate-hamayim': {
     name: { he: "שער המים", en: "Sha'ar HaMayim (Water Gate)" },
     text: {
-      he: "השער המזרחי בדרום. דרכו הכניסו בחג הסוכות את צלוחית המים לניסוך המים על המזבח. רבי אליעזר בן יעקב אומר שבו המים מפכים, ולעתיד לבוא יצאו מתחת מפתן הבית. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
-      en: "The eastern gate on the south side. On Sukkot the flask of water for pouring on the Mizbeach was carried in through it. Rabbi Eliezer ben Yaakov says water will one day trickle out from it, from under the threshold of the House. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+      he: 'השער המזרחי בדרום. דרכו הכניסו בחג הסוכות את צלוחית המים, שמילאו בשילוח, לניסוך המים על המזבח. רבי אליעזר בן יעקב אומר שבו המים מפכים, ולעתיד לבוא יצאו מתחת מפתן הבית. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ודלתותיהם צופו זהב. הנחה שלנו: הרחבה שלפני השער, והמדרגות שיורדות ממנה.',
+      en: 'The eastern gate on the south side. On Sukkot the flask of water, filled at the Shiloach, was carried in through it for pouring on the Mizbeach. Rabbi Eliezer ben Yaakov says water will one day trickle out from it, from under the threshold of the House. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold. Our assumption: the raised walk before the gate, and the steps down from it.',
     },
-    source: "מידות א, ד; ב, ו; ב, ג",
+    source: 'מידות א, ד; ב, ו; ב, ג; סוכה ד, ט',
   },
   'gate-hanitzotz': {
     name: { he: "שער הניצוץ", en: "Sha'ar HaNitzotz (Gate of the Spark)" },
     text: {
-      he: "השער המזרחי בצפון. היה בנוי כמו מרפסת ועליה עלייה: הכהנים שמרו למעלה והלויים למטה, והיה לו פתח אל החיל. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
-      en: "The eastern gate on the north side. It was built like a porch with an upper room: kohanim kept watch above and levi'im below, and it had a door out to the Cheil. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+      he: 'השער המזרחי בצפון. היה בנוי כמו מרפסת ועליה עלייה: הכהנים שמרו למעלה והלויים למטה, והיה לו פתח אל החיל. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ודלתותיהם צופו זהב. הנחה שלנו: המדרגות הסגורות אל העלייה, הרחבה שלפני השער, והמדרגות שיורדות ממנה.',
+      en: 'The eastern gate on the north side. It was built like a porch with an upper room: kohanim kept watch above and levi\'im below, and it had a door out to the Cheil. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold. Our assumption: the closed stair to the upper room, the raised walk before the gate, and the steps down from it.',
     },
-    source: "מידות א, ה; ב, ג",
+    source: 'מידות א, ה; ב, ג',
   },
   'gate-hakorban': {
     name: { he: "שער הקרבן", en: "Sha'ar HaKorban (Gate of the Offering)" },
     text: {
-      he: "השער השני בצפון. דרכו הכניסו את קודשי הקדשים, שנשחטים בצפון העזרה. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
-      en: "The second gate on the north side. The most holy offerings were brought in through it, since they are slaughtered on the north side of the Azara. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+      he: 'השער השני בצפון. המשנה מזכירה רק את שמו, ומסבירים שדרכו הכניסו את קודשי הקודשים, שנשחטים בצפון העזרה. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ודלתותיהם צופו זהב. הנחה שלנו: הרחבה שלפני השער, והמדרגות שיורדות ממנה.',
+      en: 'The second gate on the north side. The Mishnah gives only its name, and it is explained that the most holy offerings were brought in through it, since they are slaughtered on the north side of the Azara. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold. Our assumption: the raised walk before the gate, and the steps down from it.',
     },
-    source: "מידות א, ה; ב, ג",
+    source: 'מידות א, ה; ב, ג; זבחים ה, א',
   },
   'gate-nikanor': {
     name: { he: "שערי ניקנור", en: "The Gates of Nikanor" },
     text: {
-      he: "השער הגדול בין עזרת ישראל לעזרת נשים. כל השערים הוחלפו לזהב חוץ משערי ניקנור, מפני שנעשה בהם נס, ויש אומרים מפני שהנחושת שלהם הבריקה כמו זהב.",
-      en: "The great gate between Ezrat Yisrael and Ezrat Nashim. All the gates were changed to gold except the gates of Nikanor, because a miracle happened with them, and some say because their bronze shone like gold.",
+      he: 'השער הגדול בין עזרת ישראל לעזרת נשים, הכניסה הראשית לעזרה. בפתחו עמדו המצורעים והיולדות בשעת טהרתם. כל השערים הוחלפו לזהב חוץ משערי ניקנור, מפני שנעשה בהם נס, ויש אומרים מפני שהנחושת שלהם הבריקה כמו זהב. בשני צידיו היו שני פשפשים, דלתות קטנות.',
+      en: 'The great gate between Ezrat Yisrael and Ezrat Nashim, and the main way into the Azara. Metzoraim and women after childbirth stood at its entrance to be purified. All the gates were changed to gold except the gates of Nikanor, because a miracle happened with them, and some say because their bronze shone like gold. On its two sides were two pishpashim, small doors.',
     },
-    source: "מידות ב, ג; יומא לח ע\"א",
+    source: 'מידות ב, ג; ב, ו; סוטה א, ה; יומא לח ע"א',
+  },
+  'nikanor-wickets': {
+    name: { he: 'הפשפשים של שער ניקנור', en: 'The Two Small Doors of Nikanor' },
+    text: {
+      he: 'שני פשפשים, דלתות קטנות, היו לשער ניקנור: אחד מימינו ואחד משמאלו. פשפש הוא פתח קטן שעוברים בו גם כשהדלתות הגדולות סגורות. הנחה שלנו: גודלם, המרחק שלהם מן השער, ושעשו אותם מנחושת כמו השער. נסו לפתוח!',
+      en: 'The gate of Nikanor had two pishpashim, small doors: one on its right and one on its left. A pishpash is a small opening one can pass through even when the great doors are shut. Our assumption: their size, their distance from the gate, and that they were of bronze like the gate. Try opening them!',
+    },
+    source: 'מידות ב, ו (הגודל והמקום: הנחה)',
   },
   'gate-en-east': {
     name: { he: "שער עזרת נשים המזרחי", en: "The East Gate of Ezrat Nashim" },
     text: {
-      he: "השער הראשי אל עזרת נשים, מול שערי ניקנור. לפניו עולים שתים עשרה מעלות מן החיל. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
-      en: "The main gate into Ezrat Nashim, opposite the gates of Nikanor. Twelve steps lead up to it from the Cheil. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+      he: 'השער הראשי אל עזרת נשים, מול שערי ניקנור. דרכו עלו רוב הבאים אל העזרה. לפניו עולים שתים עשרה מעלות מן החיל. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ודלתותיהם צופו זהב.',
+      en: 'The main gate into Ezrat Nashim, opposite the gates of Nikanor. Most of those who came up to the Azara passed through it. Twelve steps lead up to it from the Cheil. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.',
     },
-    source: "מידות ב, ג",
+    source: 'מידות ב, ג',
   },
   'gate-en-north': {
     name: { he: "שער עזרת נשים הצפוני", en: "The North Gate of Ezrat Nashim" },
     text: {
-      he: "שער צדדי לעזרת נשים. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
-      en: "A side gate into Ezrat Nashim. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+      he: 'שער צדדי לעזרת נשים. יוספוס מזכיר שערים כאלה בצפון ובדרום. המשנה לא אומרת מי עבר בהם. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ודלתותיהם צופו זהב.',
+      en: 'A side gate into Ezrat Nashim. Josephus mentions such gates on the north and the south. The Mishnah does not say who used them. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.',
     },
-    source: "מידות ב, ג",
+    source: 'מידות ב, ג; יוספוס, מלחמת היהודים ה, ה, ב',
   },
   'gate-en-south': {
     name: { he: "שער עזרת נשים הדרומי", en: "The South Gate of Ezrat Nashim" },
     text: {
-      he: "שער צדדי לעזרת נשים. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ולכולם היו דלתות שצופו זהב.",
-      en: "A side gate into Ezrat Nashim. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.",
+      he: 'שער צדדי לעזרת נשים. יוספוס מזכיר שערים כאלה בצפון ובדרום. המשנה לא אומרת מי עבר בהם. כל שערי המקדש היו גבוהים עשרים אמה ורחבים עשר, ודלתותיהם צופו זהב.',
+      en: 'A side gate into Ezrat Nashim. Josephus mentions such gates on the north and the south. The Mishnah does not say who used them. Every gate was 20 amot high and 10 wide, with doors that were overlaid with gold.',
     },
-    source: "מידות ב, ג",
+    source: 'מידות ב, ג; יוספוס, מלחמת היהודים ה, ה, ב',
   },
   tapuach: {
     name: { he: 'התפוח', en: 'The Tapuach (ash heap)' },
@@ -395,8 +403,8 @@ export const ITEMS: Record<string, InfoEntry> = {
   'lishkat-haparvah': {
     name: { he: 'לשכת הפרווה', en: 'Lishkat HaParvah (the Hides Chamber)' },
     text: {
-      he: 'כאן מלחו את עורות הקרבנות. על גגה היה בית הטבילה שבו טבל הכהן הגדול ביום הכיפורים, ועלו אליו במדרגות מלשכת המדיחין.',
-      en: 'Here the hides of the korbanot were salted. On its roof was the mikveh where the Kohen Gadol immersed on Yom Kippur, reached by the stair from Lishkat HaMedichin.',
+      he: 'כאן מלחו את עורות הקרבנות. על גגה היה בית הטבילה שבו טבל הכהן הגדול ביום הכיפורים, ועלו אליו במדרגות מלשכת המדיחין. המעקה סביב הגג הוא השערה.',
+      en: 'Here the hides of the korbanot were salted. On its roof was the mikveh where the Kohen Gadol immersed on Yom Kippur, reached by the stair from Lishkat HaMedichin. The parapet round the roof is our assumption.',
     },
     source: 'רמב"ם בית הבחירה ה, יז; יומא ג, ג',
   },

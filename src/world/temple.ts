@@ -1,7 +1,7 @@
 import { Box3, CylinderGeometry, Group, Object3D, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, SphereGeometry, Vector3, type Material } from 'three';
 import { closedStair, STAIR } from './closed-stair';
 import { Builder } from './builder';
-import { AZARA, BIG_LISHKOT, CHEIL, DUCHAN, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, LISHKOT, PLACEMENT } from './measurements';
+import { NIKANOR_WICKETS, AZARA, BIG_LISHKOT, CHEIL, DUCHAN, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, LISHKOT, PLACEMENT } from './measurements';
 import { ashlarTexture, clonePbr, kiyorTexture, marbleTexture, pavingTexture, templeCoursesTexture, type PbrSet } from './textures';
 import { ExtrudeGeometry, Shape } from 'three';
 import { weatherStone } from './stoneShader';
@@ -103,6 +103,21 @@ export function gateDoors(
     frame.add(leaf);
   }
   return g;
+}
+
+/** The leaf of a small door (pishpash): a slab with two raised panels a side. */
+function wicketLeaf(name: string, w: number, h: number, mat: Material): Group {
+  const leaf = new Group();
+  leaf.name = name;
+  leaf.add(new Mesh(new BoxGeometry(w, h, 0.24), mat));
+  for (const side of [-1, 1]) for (const k of [-1, 1]) {
+    const panel = new Mesh(new BoxGeometry(w - 0.8, h / 2 - 0.8, 0.08), mat);
+    panel.position.set(0, (k * h) / 4, side * 0.14);
+    leaf.add(panel);
+  }
+  leaf.traverse((o) => ((o as Mesh).castShadow = (o as Mesh).receiveShadow = true));
+  leaf.userData.surface = 'metal';
+  return leaf;
 }
 
 export function buildTemple(): Temple {
@@ -429,8 +444,10 @@ export function buildTemple(): Temple {
   // chambers under Ezrat Yisrael, opening into Ezrat Nashim, where the Levi'im kept their
   // kinorot, nevalim, metziltayim and all the instruments of song (Rambam 6:6; Middot 2:6).
   // ASSUMPTION: two chambers, one each side of the 15 steps, and their size.
+  const NW = NIKANOR_WICKETS;
   b.wall(AE, AE + t, 0, azTop, ZN, ZS, stone, STONE_TILE, [
     { at: C, width: gate.width, bottom: L.ezratYisrael, top: L.ezratYisrael + gate.height },
+    ...[-1, 1].map((s) => ({ at: C + s * NW.at, width: NW.width, bottom: L.ezratYisrael, top: L.ezratYisrael + NW.height })),
     ...shirRooms.map((z) => ({ at: z, width: SHIR.door, bottom: L.ezratNashim, top: L.ezratNashim + 4.5 })),
   ]);
   {
@@ -519,8 +536,34 @@ export function buildTemple(): Temple {
   // its doors stayed bronze when all the others were changed to gold (Middot 2:3)
   addGate(gateDoors('gate-nikanor', AE - 0.6, L.ezratYisrael + 0.06, C, gate.width - 1.1, gate.height - 0.6, '-x', nikanorBronze, true));
 
+  // its two pishpashim, one on each side (Middot 2:6): small bronze doors that open into Ezrat Yisrael
+  {
+    const g = new Group();
+    g.name = 'item:nikanor-wickets';
+    addGate(g);
+    const y = L.ezratYisrael;
+    const hw = NW.width / 2;
+    for (const s of [-1, 1]) {
+      const z = C + s * NW.at;
+      b.box(AE - 0.05, AE + t + 0.05, y - 0.5, y + 0.06, z - hw + 0.02, z + hw - 0.02, floor, FLOOR_TILE, false);
+      b.zone(AE, AE + t, z - hw, z + hw, y);
+      // a plain frame on both faces of the wall
+      for (const [x0, x1] of [[AE - 0.14, AE - 0.02], [AE + t + 0.02, AE + t + 0.14]] as const) {
+        for (const k of [-1, 1]) g.add(b.box(x0, x1, y, y + NW.height + 0.3, z + k * (hw + 0.1) - 0.2, z + k * (hw + 0.1) + 0.2, nikanorBronze, 2, false));
+        g.add(b.box(x0, x1, y + NW.height - 0.1, y + NW.height + 0.3, z - hw, z + hw, nikanorBronze, 2, false));
+      }
+      const leaf = wicketLeaf(s < 0 ? 'nikanor-wicket-north' : 'nikanor-wicket-south', NW.width - 0.1, NW.height - 0.16, nikanorBronze);
+      leaf.userData.fx = { type: 'door', hinge: s < 0 ? 'left' : 'right', angle: -90, pair: leaf.name, gate: false };
+      const turned = new Group();
+      turned.rotation.y = -Math.PI / 2;
+      turned.position.set(AE + 0.2, y + 0.06 + (NW.height - 0.16) / 2, z);
+      turned.add(leaf);
+      g.add(turned);
+    }
+  }
+
   // the 15 semicircular steps from Ezrat Nashim up to Sha'ar Nikanor (Middot 2:5)
-  b.semicircleSteps(ENW, C, L.ezratNashim, 15, L.stepRise, L.stepDepth, gate.width / 2 + 1, marble);
+  b.semicircleSteps(ENW, C, L.ezratNashim, 15, L.stepRise, L.stepDepth, NW.landing, marble);
 
   // the walls of the courts: a coping along their tops, inside and out, and flat pilasters on
   // their outer faces, as on the great walls built in those days (the Machpelah's still stand).
@@ -759,16 +802,7 @@ export function buildTemple(): Temple {
       // a frame turned so local +X runs south and +Z faces west, the way it opens.
       const w = P.width - 0.3;
       const h = P.height - 0.12;
-      const leaf = new Group();
-      leaf.name = s < 0 ? 'pishpash-north' : 'pishpash-south';
-      leaf.add(new Mesh(new BoxGeometry(w, h, 0.24), goldDoor));
-      for (const side of [-1, 1]) for (const k of [-1, 1]) {
-        const panel = new Mesh(new BoxGeometry(w - 0.8, h / 2 - 0.8, 0.08), goldDoor);
-        panel.position.set(0, (k * h) / 4, side * 0.14);
-        leaf.add(panel);
-      }
-      leaf.traverse((o) => ((o as Mesh).castShadow = (o as Mesh).receiveShadow = true));
-      leaf.userData.surface = 'metal';
+      const leaf = wicketLeaf(s < 0 ? 'pishpash-north' : 'pishpash-south', w, h, goldDoor);
       if (s < 0) leaf.userData.fx = { type: 'door', hinge: 'left', angle: -90, pair: 'pishpash', gate: false };
       const turned = new Group();
       turned.rotation.y = -Math.PI / 2;
