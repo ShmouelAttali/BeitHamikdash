@@ -224,7 +224,10 @@ export class AshKohanim {
       w.p.holdUp();
       w.p.speed = 4;
       void (async () => {
-        if (w.from.z < 0) await w.p.walkTo(heap.x - 6.2, heap.z - 2 + i);
+        // round the heap, not over its edge, and behind you where you stand on its west
+        if (w.from.x > 0) await w.p.walkTo(heap.x - 3.6, heap.z - 5.4);
+        if (round !== this.round) return;
+        if (w.from.z < 0) await w.p.walkTo(heap.x - 7.4, heap.z - 1 + i);
         if (round !== this.round) return;
         await w.p.walkTo(heap.x - 3 + i, head.z);
         if (round !== this.round) return;

@@ -1,4 +1,4 @@
-import { Box3, CircleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Camera } from 'three';
+import { Box3, BoxGeometry, CircleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Camera } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Guide } from '../engine/activities';
 import type { Interactable, Label } from '../engine/interact';
@@ -228,10 +228,25 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const freshSmall = freshLogs(4, 2, 0.16);
   freshSmall.position.set(second.x, topY + 1, second.z);
   let raked = false;
+  // Nobody walks through the tapuach, as nobody walks into a fire: four unseen boxes, turned across one
+  // another into eight sides, well above a step's height, that grow and shrink with it. (Not in the scene: only the physics know them.)
+  const heapBlock = new Group();
+  heapBlock.position.copy(heap.position);
+  heapBlock.scale.setScalar(heap.scale.x + 0.1);
+  if (tapuachAsh) {
+    for (const turn of [0, 1, 2, 3]) {
+      const box = new Mesh(new BoxGeometry(2, 2.4, 2 * Math.tan(Math.PI / 8)));
+      box.rotation.y = (turn * Math.PI) / 4;
+      heapBlock.add(box);
+      box.updateWorldMatrix(true, false);
+      life.physics.addMesh(box, 'solid', 'stone', true);
+    }
+  }
   /** How big the tapuach is: across and up, times the world's own heap. */
   const setHeap = (wide: number, high: number) => {
     if (tapuachAsh && tapuachScale) tapuachAsh.scale.set(tapuachScale.x * wide, tapuachScale.y * high, tapuachScale.z * wide);
     heap.scale.set(heapScale.x * wide, heapScale.y * high, heapScale.z * wide);
+    heapBlock.scale.setScalar(heap.scale.x + 0.1);
   };
   // The tapuach grows from morning to morning, till there is no room for the ma'arachah; then the ash is
   // taken out, which was no duty of every day (Rashi, Vayikra 6:4). ASSUMPTION: every fourth morning here,
