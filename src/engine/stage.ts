@@ -93,6 +93,8 @@ export class Stage {
 
   constructor(container: HTMLElement, public tier: QualityTier) {
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // asking after every shader whether it is all right makes the browser stop and wait for it
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = EXPOSURE;

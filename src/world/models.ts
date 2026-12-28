@@ -66,17 +66,21 @@ export type ModelName = keyof typeof MODELS;
 /** Each loaded model: turned to face +X, centred, standing on y=0, at its file's own scale. */
 const loaded = new Map<ModelName, { obj: Object3D; size: Vector3; clips: AnimationClip[]; skinned: boolean }>();
 
+/** Every file in public/models and its size in bytes (vite.config.ts; restart the dev server after adding one). */
+declare const __MODEL_FILES__: Record<string, number>;
+
 /**
- * Load every model that exists. Missing or broken files are skipped (callers fall back to code-built ones).
+ * Load every model that exists. `phone`: with smaller pictures, where there is such a copy (scripts/phone-models.mjs). Missing or broken files are skipped (callers fall back to code-built ones).
  * Resolves with how many files are there but didn't arrive.
  */
-export async function loadModels(onProgress?: (fraction: number) => void): Promise<number> {
+export async function loadModels(phone: boolean, onProgress?: (fraction: number) => void): Promise<number> {
   let failed = 0;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const base = `${import.meta.env.BASE_URL}models/`;
   const names = Object.keys(MODELS) as ModelName[];
-  // each file's share of the download, by its size (from the HEAD request) once known
-  const bytes = new Map<ModelName, { got: number; size: number }>(names.map((n) => [n, { got: 0, size: 0 }]));
+  const fileOf = (name: ModelName) => (phone && `phone/${name}.glb` in __MODEL_FILES__ ? `phone/${name}.glb` : `${name}.glb`);
+  // each file's share of the download, by its size
+  const bytes = new Map<ModelName, { got: number; size: number }>(names.map((n) => [n, { got: 0, size: __MODEL_FILES__[fileOf(n)] ?? 0 }]));
   const report = () => {
     if (!onProgress) return;
     let got = 0;
@@ -85,29 +89,20 @@ export async function loadModels(onProgress?: (fraction: number) => void): Promi
       got += b.got;
       size += b.size;
     }
-    const sized = [...bytes.values()].every((b) => b.size > 0);
-    onProgress(sized && size > 0 ? got / size : 0);
+    onProgress(size > 0 ? got / size : 0);
   };
   const finish = (name: ModelName) => {
     const b = bytes.get(name)!;
-    b.size ||= 1;
     b.got = b.size;
     report();
   };
   await Promise.all([
     ...names.map(async (name) => {
       try {
-        const res = await retry(async () => {
-          const r = await fetch(base + name + '.glb', { method: 'HEAD' });
-          if (r.status >= 500) throw new Error(`${name}: ${r.status}`);
-          return r;
-        });
-        if (!res.ok || !(res.headers.get('content-type') ?? '').match(/gltf|octet|binary/)) return;
-        bytes.get(name)!.size = Number(res.headers.get('content-length')) || 1;
-        report();
-        const gltf = await retry(() => loader.loadAsync(base + name + '.glb', (e) => {
+        const file = fileOf(name);
+        if (!(file in __MODEL_FILES__)) return;
+        const gltf = await retry(() => loader.loadAsync(base + file, (e) => {
           const b = bytes.get(name)!;
-          if (e.total && b.size <= 1) b.size = e.total;
           b.got = Math.min(e.loaded, b.size);
           report();
         }));

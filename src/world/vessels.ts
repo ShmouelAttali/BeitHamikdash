@@ -58,7 +58,7 @@ export function buildVessels(L: Layout): Vessels {
   };
 
   // whole field stones, never cut or touched by iron, whitewashed (Middot 3:4); not dressed blocks
-  const stones = fieldstoneTexture(1024);
+  const stones = fieldstoneTexture();
   const plaster = new MeshStandardMaterial({
     map: stones.map, normalMap: stones.normalMap, roughnessMap: stones.roughnessMap, roughness: 1, color: 0xfff3e0,
   });
