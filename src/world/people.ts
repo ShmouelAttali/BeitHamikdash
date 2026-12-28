@@ -939,6 +939,11 @@ const _thingQ = new Quaternion();
 const _hq = new Quaternion();
 const _bq = new Quaternion();
 
+/** While the opening flies past them: only those made ready (Person.readyFull) turn into their full model. */
+let onlyReady = false;
+export function swapOnlyReady(on: boolean): void {
+  onlyReady = on;
+}
 /** Where the player's eyes are: people standing near turn their heads to look at you. */
 let eyes: (() => Vector3) | null = null;
 export function setPeopleGaze(f: () => Vector3): void {
@@ -1253,6 +1258,14 @@ export class Person {
     this.idle!.weight = 1 - this.walkW;
   }
 
+  /** Put the full model on now, so that coming near him later doesn't stop the picture while it is made. */
+  readyFull(): void {
+    const d = this.detail;
+    if (!d || d.near) return;
+    d.near = true;
+    this.wear(d.full);
+  }
+
   /** Light people far off, full ones near: swap when you cross about a dozen amot. */
   private pickDetail(): void {
     const d = this.detail;
@@ -1261,7 +1274,7 @@ export class Person {
     this.root.getWorldPosition(_hp);
     const dist = Math.hypot(_hp.x - eye.x, _hp.z - eye.z);
     const near = d.near ? dist < 16 : dist < 12;
-    if (near === d.near) return;
+    if (near === d.near || (near && onlyReady && !this.bodies.has(d.full))) return;
     d.near = near;
     this.wear(near ? d.full : d.light);
   }

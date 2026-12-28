@@ -1,5 +1,5 @@
 import './style.css';
-import { Box3, Object3D, Timer, Vector3 } from 'three';
+import { Box3, Frustum, Matrix4, Object3D, Timer, Vector3 } from 'three';
 import { Stage } from './engine/stage';
 import { PlayerBody } from './engine/player-body';
 import { cinema } from './engine/cinema';
@@ -15,7 +15,9 @@ import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
 import { XRMode, headsetBrowser } from './engine/xr';
 import { addVrButtons } from './ui/vr-button';
-import { AdaptiveResolution, LOWEST, detectTier, isTouchDevice } from './engine/quality';
+import { AdaptiveResolution, LOWEST, TOO_SLOW, detectTier, isTouchDevice } from './engine/quality';
+import { LEVELS } from './world/measurements';
+import { SteadyPace } from './engine/pace';
 import { Experience } from './engine/experience';
 import { Daylight } from './engine/daylight';
 import { LightShafts } from './engine/fx/shafts';
@@ -108,6 +110,7 @@ if (intro) {
   // The flight is there to be looked at, and drawing fewer pixels hardly makes it faster on a computer (its time goes
   // to the many people and the shadows): it stays sharp, at least one drawn pixel to a pixel of the page.
   if (tier === 'high' || tier === 'ultra') adaptive.floor = Math.max(0.85, Math.min(1, 1 / devicePixelRatio));
+  stage.limitShadows(4096);
   hud.showOverlay(false);
   // a click on the loading screen already lets the browser play the music (then no "enter" is needed)
   for (const ev of ['pointerdown', 'click'] as const) document.getElementById('loading')?.addEventListener(ev, () => life.audio.unlock());
@@ -366,6 +369,11 @@ const build = async () => {
   const BOW = 8;
   let nashim: ReturnType<typeof buildIntroNashim> | null = null;
   let avodah: IntroAvodah | null = null;
+  // where the crowd of Ezrat Nashim stands: in the flight they are drawn only while that is in view
+  const { ENW, ENE, ZN, ZS } = temple.layout;
+  const nashimBox = new Box3(new Vector3(ENW, LEVELS.ezratNashim, ZN), new Vector3(ENE, LEVELS.ezratNashim + 5, ZS));
+  const view = new Frustum();
+  const viewMatrix = new Matrix4();
   if (intro) {
     // For the opening: the Mizbeach's smoke as a tall, thick pillar, rising straight (Avot 5:5),
     // already full when the flight begins; and at the trumpets all the people in the Azara bow (Tamid 7:3).
@@ -387,6 +395,8 @@ const build = async () => {
     }
     intro.onEnd = () => {
       adaptive.floor = LOWEST;
+      peopleKit.swapOnlyReady(false);
+      stage.limitShadows(Infinity);
       if (pillar) pillar.visible = false;
       many?.group.removeFromParent();
       avodah?.end();
@@ -411,7 +421,13 @@ const build = async () => {
   // stops after the click that enters.
   const hand = sampleHand();
   if (hand) stage.scene.add(hand);
-  await stage.warmUp((f) => loadProgress('ready', f)).catch((e) => console.warn('warm-up', e));
+  if (intro) {
+    // those the flight comes near have their full model on already
+    for (const p of people) if (/^(trumpeters|intro-avodah)$/.test(p.root.parent?.name ?? '')) p.readyFull();
+    peopleKit.swapOnlyReady(true);
+  }
+  const soon = intro ? stage.scene.children.filter((o) => /^(people|trumpeters|workers|intro-avodah)/.test(o.name)) : [];
+  await stage.warmUp((f) => loadProgress('ready', f), soon).catch((e) => console.warn('warm-up', e));
   hand?.removeFromParent();
   hud.setReady();
   // The opening plays with music: browsers allow sound only after a tap, so unless one came
@@ -432,8 +448,10 @@ const build = async () => {
   let frames = 0;
   let acc = 0;
   let fpsNow = 0;
-  stage.renderer.setAnimationLoop(() => {
-    timer.update();
+  const pace = new SteadyPace();
+  stage.renderer.setAnimationLoop((now) => {
+    if (intro?.active && !xr.presenting && !pace.due(now)) return; // the flight at an even pace
+    timer.update(xr.presenting ? undefined : now); // the screen's own time: the steps are then as even as its pictures
     const dt = timer.getDelta();
     if (pause.mode() === 'pause') {
       // the game stands still behind the pause menu
@@ -459,7 +477,15 @@ const build = async () => {
       many.setPose(null);
     }
     workers?.update(dt, among);
-    if (intro?.active) avodah?.update(intro.time, among);
+    if (intro?.active) {
+      avodah?.update(intro.time, among);
+      if (nashim) {
+        const cam = stage.camera;
+        cam.updateMatrixWorld();
+        view.setFromProjectionMatrix(viewMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+        nashim.group.visible = view.intersectsBox(nashimBox);
+      }
+    }
     updateModelAnimations(dt);
     afterPeopleAnimation(dt);
     daylight.update(dt);
@@ -481,7 +507,10 @@ const build = async () => {
     if (xr.presenting) xr.update(fpsNow);
     stage.followSun(intro?.active ? intro.focus : player.position);
     stage.render();
-    if (!xr.presenting) adaptive.update(dt); // the headset keeps its own resolution
+    if (!xr.presenting) {
+      adaptive.tooSlow = intro?.active && pace.slowed ? 1 / 27 : TOO_SLOW; // 30 a second is then what it should be
+      adaptive.update(dt); // the headset keeps its own resolution
+    }
     frames++;
     acc += dt;
     if (acc > 0.5) {
