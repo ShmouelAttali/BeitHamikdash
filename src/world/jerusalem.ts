@@ -4,6 +4,7 @@ import { photo } from './photoTextures';
 import { weatherStone } from './stoneShader';
 import { herodianAshlarTexture } from './textures';
 import { buildHouses, type Quarter } from './houses';
+import { buildApproaches, onBridge } from './approaches';
 import { terrainHeight, pathDist, VALLEYS } from './terrain';
 
 /**
@@ -13,7 +14,7 @@ import { terrainHeight, pathDist, VALLEYS } from './terrain';
  * model): the First Wall round the Upper City and the City of David, the Second Wall to the
  * north, the Antonia at Har HaBayit's north-west corner, Herod's palace with its three towers
  * (Hippicus, Phasael, Mariamne) on the west, the Shiloach pool at the southern end, and the
- * stairs up to the Chulda gates in the south. The houses are in houses.ts.
+ * ways up to the gates of Har HaBayit (approaches.ts). The houses are in houses.ts.
  *
  * Built for little cost: the walls and buildings are one merged mesh, the houses one for each
  * part of the city; nothing casts shadows (the shadow box only covers the courts anyway).
@@ -193,20 +194,8 @@ export function buildJerusalem(o: { low?: boolean } = {}): Group {
     }
   }
 
-  // --- the stairs up to the Chulda gates, along the south wall (ASSUMPTION: one broad stair) ---
-  {
-    const steps = 24;
-    const x0 = -125;
-    const x1 = 65;
-    const z0 = 256; // the wall's outer face
-    const run = 92;
-    for (let i = 0; i < steps; i++) {
-      const top = -1 - (i * 47) / steps;
-      const g = box(x1 - x0, top + 70, run / steps + 0.05, stoneTile);
-      g.translate((x0 + x1) / 2, (top - 70) / 2, z0 + (i + 0.5) * (run / steps));
-      parts.push(g);
-    }
-  }
+  // --- the ways up to the gates of Har HaBayit ---
+  buildApproaches(box, stoneTile, parts);
 
   // --- the Shiloach pool, at the foot of the City of David (stepped on its sides) ---
   const pool = { x: -40, z: 1585, w: 120, d: 70 };
@@ -243,6 +232,7 @@ export function buildJerusalem(o: { low?: boolean } = {}): Group {
         (x > -258 - m && x < -70 + m && z > -368 - m && z < -250) || // the Antonia
         (x > PALACE.x0 - 20 - m && x < PALACE.x1 + 20 + m && z > PALACE.z0 - 75 - m && z < PALACE.z1 + 10 + m) ||
         (x > -130 - m && x < 70 + m && z > 250 && z < 352 + m) || // the stairs
+        onBridge(x, z, 6 + m) ||
         Math.hypot(x - pool.x, z - pool.z) < 80 + m ||
         VALLEYS.some((v) => v.name !== 'tyropoeon' && pathDist(x, z, v.path) < v.width * 0.5) ||
         // the paved street down the Tyropoeon to the Shiloach
@@ -266,6 +256,7 @@ export function cityGround(x: number, z: number): number {
 /** Where olive trees may grow: outside the city and off the roads. */
 export function outsideCity(x: number, z: number): boolean {
   if (QUARTERS.some((q) => inside(x, z, q.poly))) return false;
+  if (onBridge(x, z, 9) || (Math.abs(x) < 26 && z < -250 && z > -250 - 40)) return false; // the ways to the gates
   if (x > -265 && x < -65 && z > -375 && z < -245) return false;
   if (x > PALACE.x0 - 40 && x < PALACE.x1 + 40 && z > PALACE.z0 - 60 && z < PALACE.z1 + 30) return false;
   return ![...FIRST_WALL, SECOND_WALL].some((p) => pathDist(x, z, p) < 20);
