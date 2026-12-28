@@ -143,7 +143,7 @@ def main() -> None:
     missing = [k for k in want if k in book and not (OUT / f'{k}.mp3').exists()]
     old = [k for k in book if k not in want]
     print(f"{len(want)} lines, {sum(bool(l['reviewed']) for l in book.values())} approved by ear, "
-          f'{len(missing)} to record, {len(old)} no longer in the game')
+          f'{len(missing)} to record, {len(new)} with no entry yet, {len(old)} no longer in the game')
     for k in new:
         print('  no entry yet (write its nikud, punctuation and ipa in voice-he.json):', k, want[k])
     if a.list:
