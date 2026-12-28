@@ -96,7 +96,7 @@ export function addRescueUi(player: PlayerController): void {
   };
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
-    player.goHome();
+    if (!player.onFoot) player.goHome();
   });
   btn.addEventListener('touchend', (e) => e.stopPropagation());
   onLangChange(render);
@@ -108,7 +108,7 @@ export function addRescueUi(player: PlayerController): void {
   };
   attach();
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyR' && player.enabled) player.goHome();
+    if (e.code === 'KeyR' && player.enabled && !player.onFoot) player.goHome();
   });
 
   const toast = document.createElement('div');

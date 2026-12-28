@@ -50,6 +50,21 @@ export interface Sub {
    * on a phone.
    */
   target?: Object3D | (() => Object3D | null);
+  /** Several things can be done here, right and wrong (ctx.choose): whichever you look towards is offered. */
+  choices?: Choice[];
+}
+
+/** One of the things that can be done at a moment where the player decides (ctx.choose). */
+export interface Choice {
+  /** What picking it gives (a function: told by how it was done, e.g. where one stands). */
+  id: string | (() => string);
+  label: Label;
+  /** What it is done to. None: it can be done anywhere, when nothing else is looked at. */
+  object?: Object3D;
+  range?: number;
+  /** An invisible box this size around it. */
+  hit?: [number, number, number];
+  enabled?: () => boolean;
 }
 
 export interface StepDef {
@@ -98,6 +113,8 @@ export interface RunOptions {
    */
   prior?: number[];
   info?: RunInfo;
+  /** A contest (src/contest): nothing shows the way, and steps can't be skipped. */
+  contest?: boolean;
 }
 
 export class Skip extends Error {}
@@ -119,6 +136,8 @@ export interface ScenarioState {
   /** Waiting for the player to press "Next" (they're watching). */
   watching: boolean;
   finished: boolean;
+  /** Played as a contest: no step card, no Skip, no Take me there. */
+  contest?: boolean;
 }
 
 interface Waiter {
@@ -171,6 +190,10 @@ export class ScenarioRunner {
       if (near) I.set(near);
       else update(cam);
     };
+    // where the player decides, what he looks towards is offered even when he doesn't aim well:
+    // the wrong things as well as the right one
+    const other = life.interactions.fallback;
+    life.interactions.fallback = () => this.nearChoice() ?? other?.() ?? null;
     addEventListener('keydown', (e) => {
       if (!this.state || e.repeat) return;
       if (e.code === 'KeyN') this.next();
@@ -206,7 +229,7 @@ export class ScenarioRunner {
       const i = order[k];
       upTo(i);
       const step = this.steps[i];
-      this.state = { role: info, index: i, total: this.steps.length, pos: k + (o.before ?? 0), count: order.length + (o.before ?? 0), run: o.info ?? null, step, garb: step.garb ?? 'gold', sub: null, watching: false, finished: false };
+      this.state = { role: info, index: i, total: this.steps.length, pos: k + (o.before ?? 0), count: order.length + (o.before ?? 0), run: o.info ?? null, step, garb: step.garb ?? 'gold', sub: null, watching: false, finished: false, contest: o.contest };
       this.emit();
       const script = info.serves ? step.serve : role === 'levi' ? step.levi : step.yisrael;
       let played = false;
@@ -250,7 +273,7 @@ export class ScenarioRunner {
 
   /** Skip the current step (or go on, when watching). */
   next(): void {
-    if (!this.state || this.state.finished) return;
+    if (!this.state || this.state.finished || this.state.contest) return;
     if (this.state.watching) this.nextClicked = true;
     else {
       this.fail();
@@ -260,6 +283,7 @@ export class ScenarioRunner {
 
   /** Put the player where the beacon is, facing what to use there. */
   goThere(): void {
+    if (this.state?.contest) return;
     const s = this.where();
     if (!s) return;
     const l = this.state?.sub?.look;
@@ -308,6 +332,29 @@ export class ScenarioRunner {
     }
     return null;
   }
+
+  private nearChoice(): Interactable | null {
+    const all = this.active ? this.state?.sub?.choices : null;
+    if (!all) return null;
+    const items = (this.life.interactions as unknown as { items: Map<Object3D, Interactable[]> }).items;
+    const eye = this.life.eye;
+    let best: Interactable | null = null;
+    let least = 0.6; // radians off the middle of the view
+    for (const o of all) {
+      if (!o.object || !(o.enabled?.() ?? true)) continue;
+      const to = new Box3().setFromObject(o.object).getCenter(new Vector3()).sub(eye);
+      if (to.length() > (o.range ?? 8)) continue;
+      const a = to.angleTo(this.life.gaze);
+      const it = a < least && items.get(o.object)?.find((x) => x.label === o.label);
+      if (it) [best, least] = [it, a];
+    }
+    return best ?? this.anywhere;
+  }
+  /** The choice that can be made anywhere, while it can. */
+  private get anywhere(): Interactable | null {
+    return this.free && (this.free.enabled?.() ?? true) ? this.free : null;
+  }
+  private free: Interactable | null = null;
 
   /** Is this what the step asks the player to use right now? */
   asksFor(object: Object3D): boolean {
@@ -365,6 +412,7 @@ export class ScenarioRunner {
       sleep: (ms) => later(() => c.sleep(ms)),
       go: (where, hint, r) => later(() => c.go(where, hint, r)),
       press: (object, action, hint, o) => later(() => c.press(object, action, hint, o)),
+      choose: (choices, o) => later(() => c.choose(choices, o)),
       spot: (x, y, z, size) => (alive(), c.spot(x, y, z, size)),
       carry: (model, hold) => (alive(), c.carry(model, hold)),
       drop: () => live() && c.drop(),
@@ -492,6 +540,41 @@ export class ScenarioRunner {
         // resolve() above, reject on skip: either way the interaction goes away
         this.waiters.push({ test: () => done, resolve: off, reject: (e) => (off(), reject(e)) });
       }),
+    choose: (choices, o = {}) =>
+      new Promise<string>((resolve, reject) => {
+        let picked: string | null = null;
+        const undo: (() => void)[] = [];
+        for (const ch of choices) {
+          const it: Interactable = {
+            object: ch.object ?? this.life.scene,
+            label: ch.label,
+            range: ch.range ?? 8,
+            enabled: () => picked === null && (ch.enabled?.() ?? true),
+            use: () => (picked = typeof ch.id === 'function' ? ch.id() : ch.id),
+          };
+          if (!ch.object) {
+            this.free = it;
+            undo.push(() => (this.free = null));
+            continue;
+          }
+          const object = ch.object;
+          if (ch.hit) {
+            const hb = hitBox(...ch.hit);
+            object.updateMatrixWorld(true);
+            object.worldToLocal(hb.position.copy(new Box3().setFromObject(object).getCenter(new Vector3())));
+            object.add(hb);
+            undo.push(() => hb.removeFromParent());
+          }
+          this.life.interactions.register(it);
+          undo.push(() => this.life.interactions.unregister(object, it));
+        }
+        this.ctx.sub({ hint: { he: '', en: '' }, where: o.where, choices });
+        const off = () => {
+          for (const f of undo.splice(0)) f();
+        };
+        this.cleanup.push(off);
+        this.waiters.push({ test: () => (picked ??= o.also?.() ?? null) !== null, resolve: () => (off(), resolve(picked!)), reject: (e) => (off(), reject(e)) });
+      }),
     spot: (x, y, z, size = [2, 3, 2]) => {
       const m = hitBox(size[0], size[1], size[2]);
       m.position.set(x, y + size[1] / 2, z);
@@ -562,6 +645,11 @@ export interface Ctx {
       look?: Vector3;
     },
   ): Promise<void>;
+  /**
+   * The player decides: all of `choices` can be done, and the id of the one picked comes back.
+   * `also` is asked every frame, and what it gives (if not null) is taken as the pick.
+   */
+  choose(choices: Choice[], o?: { where?: Spot; also?: () => string | null }): Promise<string>;
   /** An invisible box to press E on (removed at the end of the step). */
   spot(x: number, y: number, z: number, size?: [number, number, number]): Mesh;
   /** Hold a model in the hands until the end of the step (or drop()). */

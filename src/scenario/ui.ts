@@ -128,12 +128,13 @@ export function addScenarioUi(
 
   const render = () => {
     const s = runner.state;
-    card.hidden = !s;
+    card.hidden = !s || !!s.contest; // (the contest shows no way: src/contest/contest-ui.ts)
     document.body.classList.toggle('tamid-on', !!s);
     if (!s) {
       lastStep = '';
       return;
     }
+    if (s.contest) return;
     const r = s.role;
     const run = s.run;
     fold();
