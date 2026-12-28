@@ -1,4 +1,5 @@
 import { Box3, CylinderGeometry, Group, Object3D, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, SphereGeometry, Vector3, type Material } from 'three';
+import { closedStair, STAIR } from './closed-stair';
 import { Builder } from './builder';
 import { AZARA, BIG_LISHKOT, CHEIL, DUCHAN, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, LISHKOT, PLACEMENT } from './measurements';
 import { ashlarTexture, clonePbr, kiyorTexture, marbleTexture, pavingTexture, templeCoursesTexture, type PbrSet } from './textures';
@@ -232,13 +233,13 @@ export function buildTemple(): Temple {
 
   // the gezuztra: a balcony around Ezrat Nashim, so the women watched from above and the men
   // from below, and they did not mix (Rambam 5:9; Middot 2:5). It runs along the north, east and
-  // south walls above the corner chambers, and a stair climbs to it beside the east gate.
+  // south walls above the corner chambers, and a closed stair climbs to it beside the east gate.
   // ASSUMPTION: its height, depth and the place of the stair.
   {
     // above the tops of the 20-amah gates, so it passes over them (and over the corner chambers)
     const by = L.ezratNashim + gate.height + 1;
     const bd = 4;
-    const rail = 1.2;
+    const rail = 2; // (to a man's waist)
     const balc = new MeshStandardMaterial({ color: 0xcdbfa6, roughness: 0.8 });
     const g = new Group();
     g.name = 'item:gezuztra';
@@ -248,11 +249,14 @@ export function buildTemple(): Temple {
     const railing = (x0: number, x1: number, z0: number, z1: number) => g.add(b.box(x0, x1, by, by + rail, z0, z1, balc, 4));
     slab(ENW, ENE, ZN, ZN + bd);
     slab(ENW, ENE, ZS - bd, ZS);
-    // the stair comes up along the east wall just south of the gate, through an opening in the balcony
-    const sz0 = C + gate.width / 2 + 2;
-    const n = Math.round((by - L.ezratNashim) / 0.5);
-    // the flight must end before the south-east corner chamber's wall
-    const run = Math.min(n * 0.55, ZS - EN.cornerChamber - 1.5 - 0.1 - sz0);
+    // the stair stands against the east wall just south of the gate (clear of the Levi who guards it),
+    // with its door toward the gate; at the top one walks out of it onto the balcony, both ways
+    const sz0 = C + gate.width / 2 + 3;
+    const run = STAIR.length + 1;
+    closedStair(b, { at: (a, d) => [ENE - d, sz0 + STAIR.length - a], y: L.ezratNashim, roof: enTop - 1, through: true }, { mat: stone, tile: STONE_TILE }, { mat: enFloor, tile: EN_TILE });
+    b.wall(ENE - STAIR.depth, ENE, L.ezratNashim, enTop - 1, sz0 + STAIR.length, sz0 + run, stone, STONE_TILE,
+      [{ at: ENE - STAIR.laneWidth / 2, width: 2, bottom: by, top: by + 6 }]);
+    b.box(ENE - STAIR.depth, ENE, enTop - 1, enTop, sz0, sz0 + run, stone, STONE_TILE, false);
     slab(ENE - bd, ENE, ZN + bd, sz0);
     slab(ENE - bd, ENE, sz0 + run, ZS - bd);
     railing(ENW, ENE - bd, ZN + bd - 0.25, ZN + bd);
@@ -264,7 +268,6 @@ export function buildTemple(): Temple {
       if (Math.abs(x - enX) < gate.width / 2 + 1) continue; // keep clear of the north and south gates
       for (const [z0, z1] of [[ZN, ZN + 1.2], [ZS - 1.2, ZS]]) g.add(b.box(x - 0.3, x + 0.3, by - 2, by - 0.6, z0, z1, balc, 2, false));
     }
-    b.steps(ENE - bd + 0.3, ENE, sz0, sz0 + run, L.ezratNashim, n, 0.5, '+z', balc, 4);
   }
 
   // ============ Azara ============

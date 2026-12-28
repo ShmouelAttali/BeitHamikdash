@@ -331,8 +331,8 @@ export const ITEMS: Record<string, InfoEntry> = {
   gezuztra: {
     name: { he: 'הגזוזטרא', en: 'The Women\'s Balcony' },
     text: {
-      he: 'עזרת הנשים הייתה מוקפת גזוזטרא, מרפסת, כדי שהנשים יראו מלמעלה והאנשים מלמטה, ולא יתערבבו, בייחוד בשמחת בית השואבה. עלו אליה במדרגות שליד השער המזרחי.',
-      en: 'Ezrat Nashim was surrounded by a balcony, so the women could watch from above and the men from below without mixing, above all at the Simchat Beit HaSho\'evah. Climb the stairs beside the east gate.',
+      he: 'עזרת הנשים הייתה מוקפת גזוזטרא, מרפסת, כדי שהנשים יראו מלמעלה והאנשים מלמטה, ולא יתערבבו, בייחוד בשמחת בית השואבה. עלו אליה במדרגות הסגורות שליד השער המזרחי. צורת המדרגות ומקומן הם השערה.',
+      en: 'Ezrat Nashim was surrounded by a balcony, so the women could watch from above and the men from below without mixing, above all at the Simchat Beit HaSho\'evah. Climb the closed stair beside the east gate; its form and place are a guess.',
     },
     source: 'רמב"ם בית הבחירה ה, ט; מידות ב, ה; סוכה נא ע"ב',
   },
