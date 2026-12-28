@@ -7639,22 +7639,18 @@
    }
   ]
  },
- "e4ac10dd2c21bae5": {
-  "key": "e4ac10dd2c21bae5",
+ "0f5fecc6b8ae361c": {
+  "key": "0f5fecc6b8ae361c",
   "n": 451,
-  "text": "זכיתם בתרומת הדשן! כהנים זריזים, צאו לדרך!",
-  "voice": "daniel-old",
+  "text": "כהנים זריזים, צאו לעבודה!",
+  "voice": "ethan",
   "reviewed": null,
   "units": [
    {
-    "text": "זְכִיתֶם בִּתְרוּמַת הַדֶּשֶׁן!",
-    "ipa": "zaχˈitem bitʁumˈat hadˈeʃen!",
-    "seed": 1
-   },
-   {
-    "text": "כֹּהֲנִים זְרִיזִים, צְאוּ לַדֶּרֶךְ!",
-    "ipa": "kohanˈim zʁizˈim, tseʔˈu ladˈeʁeχ!",
-    "seed": 5
+    "text": "כֹּהֲנִים זְרִיזִים, צְאוּ לָעֲבוֹדָה!",
+    "ipa": "kohanˈim zʁizˈim! tseʔˈu laʔavodˈa!",
+    "seed": 3,
+    "speed": 1.05
    }
   ]
  }

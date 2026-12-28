@@ -97,9 +97,10 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         k.layMachta();
         contest.step('z-kiyor', PAR['z-kiyor'], L('תרומת הדשן', 'Terumat hadeshen'));
         contest.tell({
-          who: L('הממונה', 'The memuneh'),
+          // (Gevini the crier: "Kohanim, stand to your avodah", Yoma 20b. These words are the game's)
+          who: L('גביני הכרוז', 'Gevini the crier'),
           icon: '📣',
-          text: aloud(L('זכיתם בתרומת הדשן! כהנים זריזים, צאו לדרך!', 'You won terumat hadeshen! Kohanim Zerizim, off you go!')),
+          text: aloud(L('כהנים זריזים, צאו לעבודה!', 'Kohanim Zerizim, to the avodah!')),
         });
         const wash: Choice[] = k.kiyor ? [{ id: 'kiyor', object: k.kiyor, label: L('לרחוץ ידיים ורגליים', 'Wash hands and feet') }] : [];
         await contest.decide(c, {
