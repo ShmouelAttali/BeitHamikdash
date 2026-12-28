@@ -53,6 +53,8 @@ export class PlayerController {
   enabled = false;
   /** Stand where you are, still free to look round (while you do something with someone who stands before you). */
   standing = false;
+  /** No jumping from place to place by the map or "Back to start" (the contest: one goes on foot). */
+  onFoot = false;
   /** Touch sticks changed (for drawing them). */
   onSticks?: (s: { move: StickState; look: StickState }) => void;
 
