@@ -91,10 +91,12 @@ const fragmentShader = /* glsl */ `
     float s = 0.15 + uSoft * far;
     return smoothstep(-s, s, halfWidth - abs(a.z - uHall.z)) * smoothstep(-s, s, uHall.w + height - a.y);
   }
+  /** How many sheets farther (0 to 1) the line of sight meets the plane at a distance d on this axis. */
+  float ahead1(float d, float way) { return way * d > 0.0 ? clamp(d / way, 0.0, 1.0) : d == 0.0 ? 0.0 : 1.0; }
   void main() {
     // each point looks a little nearer or farther than its sheet, so the sheets don't show as steps
     float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    vec3 p = vPos + vWay * (n - 0.5);
+    vec3 p = vPos + vWay * (n - 0.5) * 0.6;
     if (p.x < uHall.x || p.x > uHall.y || p.y < uHall.w || p.y > uHall.w + uUlam.w || abs(p.z - uHall.z) > uWall.z) discard;
     float light = through(p, uUlam.x, uUlam.z, uUlam.w) * through(p, uUlam.y, uUlam.z, uUlam.w);
     if (p.x < uGate.y) light *= through(p, uGate.x, uGate.z, uGate.w) * through(p, uGate.y, uGate.z, uGate.w);
@@ -111,6 +113,17 @@ const fragmentShader = /* glsl */ `
     vec3 g = p + uToSun * ((uGate.x - p.x) / uToSun.x);
     float streaks = drift(vec3(g.z * 0.75, g.y * 0.55, 3.0 + uTime * 0.03)) * 0.65 + drift(vec3(g.z * 2.1, g.y * 1.4, 9.0 - uTime * 0.05)) * 0.35;
     light *= 0.15 + 1.9 * smoothstep(0.25, 0.8, streaks);
+    // The last sheet before the floor or a wall fades with how near it is, or its edge would be
+    // seen there as a line.
+    vec3 q = vPos;
+    float last = ahead1(uHall.w - q.y, vWay.y);
+    last = min(last, ahead1(uHall.z + sign(vWay.z) * uWall.z - q.z, vWay.z));
+    last = min(last, ahead1(uHall.x - q.x, vWay.x));
+    if (q.x < uGate.x && vWay.x > 0.0) {
+      vec3 e = q + vWay * ((uGate.x - q.x) / vWay.x);
+      if (abs(e.z - uHall.z) > uGate.z || e.y > uHall.w + uGate.w) last = min(last, ahead1(uGate.x - q.x, vWay.x));
+    }
+    light *= last;
     vec3 look = normalize(vWay);
     float ahead = max(0.0, dot(look, uToSun)); // dust shines most when looking toward the light
     vec3 c = uColor * light * air * length(vWay) * (0.65 + 0.9 * ahead * ahead * ahead);
