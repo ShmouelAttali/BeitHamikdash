@@ -60,8 +60,9 @@ body.contest-on .pm-exit small { display: none; }
 .contest-entry .ce-names button { padding: 8px 14px; }
 .contest-entry .ce-names small { display: inline; margin-inline-start: 8px; opacity: .75; color: var(--gold); }
 .contest-entry .ce-note { font-size: 12.5px; }
-.end-screen.contest-entry .ce-close { position: absolute; top: 26px; inset-inline-end: 26px; padding: 4px 10px; font-size: 15px; }
+.end-screen.contest-entry .ce-close { position: absolute; top: 26px; inset-inline-end: 26px; padding: 0; width: 40px; height: 40px; z-index: 2; font-size: 16px; }
 .contest-end .ce-table li.me span { color: var(--gold); font-weight: 700; }
 .contest-end .es-stats small { display: block; }
-.contest-entry h2 { padding-inline: 40px; }
-@media (max-width: 600px) { .contest-entry h2 { font-size: 21px; } }
+/* (room for the ✕ beside the heading) */
+.end-screen.contest-entry h2 { padding-inline: 60px; }
+@media (max-width: 600px) { .end-screen.contest-entry h2 { font-size: 21px; } }
