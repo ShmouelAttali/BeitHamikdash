@@ -25,9 +25,9 @@ export interface IntroAvodah {
 }
 
 type XZ = readonly [number, number];
-/** When he throws, in the opening's time (s): first as the camera comes in to him, and then again and again. */
+/** When he throws, in the opening's time (s): the second time as the camera is close to him, and then again and again. */
 const FIRST_THROW = 24.2;
-const EVERY = 9;
+const EVERY = 9.6;
 /** The parts are in his hands this long before he throws them. */
 const HOLDS = 2.2;
 /** Those who wait on the kevesh stand this far behind one another. */

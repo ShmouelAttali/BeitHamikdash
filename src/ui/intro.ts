@@ -9,10 +9,10 @@ import { COPYRIGHT, MADE_BY } from './about';
 
 /**
  * The opening: as soon as the world is built, the camera flies in from far off over
- * Har HaZeitim, comes down over the full Ezrat Nashim and in through Nikanor's open gate, and turns
- * to the Kohen Gadol at the top of the kevesh, offering the parts (intro-avodah.ts). It draws back to where the
- * two Kohanim with the trumpets, the Levi'im playing and the people in Ezrat Yisrael are seen together
- * as they blow; once the people bow it goes in close to the Kohen Gadol and rises on, turning to the Heichal,
+ * Har HaZeitim, comes down over the full Ezrat Nashim and in through Nikanor's open gate, and stays by
+ * the two Kohanim with the trumpets and the Levi'im playing behind them, till they blow. It turns to the people in
+ * Ezrat Yisrael as they bow, goes in close to the Kohen Gadol, who offers the parts at the top of the
+ * kevesh (intro-avodah.ts), and rises on over the other half of the people, turning to the Heichal,
  * into a slow circle round the Mikdash behind the title.
  * It is one unhurried movement, never turning sharply. Music: public/music/overture.m4a
  * (scripts/build_overture.py); the flight follows the music's clock so it
@@ -75,13 +75,13 @@ const KEYS: FlightKey[] = [
   [15.8, [80, 34, -87], [-60, 27, AXIS_Z]], // down over the Ezrat Nashim, toward Nikanor's gate
   [18, [38, 25, AXIS_Z], [-60, 24, -88]],
   [20.2, [7, 21.7, -87.6], [-20, 18.8, -88.6]], // in through the gate
-  [21.4, [-2.5, 22.2, -87.6], [-24, 21.5, -80]], // between its open doors
-  [23.2, [-10.5, 25.4, -89.6], [-31, 22.5, -69]], // rising, and turning to the left: the Kohen Gadol at the top of the kevesh
-  [25.2, [-16, 28.6, -95.5], [-29, 20.5, -70]], // drawing back a little as he throws the parts onto the fire
-  [27.3, [-17.8, 29.4, -103], [-19.6, 18.2, -78]], // the two Kohanim blowing the trumpets, the Levi'im, and beyond them the people
-  [29.6, [-19.4, 29.4, -96.5], [-21.2, 17.6, -71]], // gliding slowly toward the people, until they bow at the last teki'ah
-  [33, [-26.4, 30, -72.5], [-37, 26.8, -63]], // in to the Kohen Gadol, who throws the next parts
-  [35.9, [-9.5, 49, -83.5], [-41, 22, -101]], // rising, and turning over the north half of the people toward the Heichal
+  [21.4, [-2.5, 22.2, -87.6], [-20, 19.6, -90]], // between its open doors
+  [23.4, [-7.4, 22.1, -87.8], [-14.4, 18.6, -94.6]], // turning to the right: the Levi'im playing, and before them the two Kohanim with the trumpets
+  [27.3, [-9.5, 22.2, -88.2], [-13.4, 18.3, -95.4]], // hardly moving, as they lift the trumpets and blow
+  [29, [-10.8, 24, -87], [-21, 19.7, -87]], // rising, and turning slowly to the left
+  [30.8, [-14.5, 27.5, -86.5], [-23, 19.5, -69]], // the south half of the people, going down on their faces at the last teki'ah
+  [33.6, [-26.4, 30, -73], [-37, 26.8, -63]], // in to the Kohen Gadol at the top of the kevesh, who throws the parts onto the fire
+  [36.2, [-9.5, 49, -83.5], [-41, 22, -101]], // rising, and turning over the north half of the people toward the Heichal
   [38.4, [5, 67, -84.5], [-70, 40, -94]], // over the top of the wall, drawing back
 ];
 
