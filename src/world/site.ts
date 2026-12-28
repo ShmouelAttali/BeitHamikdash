@@ -4,7 +4,7 @@ import { AZARA, PLACEMENT } from './measurements';
 import { gateDoors } from './temple';
 import { plantOlives, plantOrchards } from './trees';
 import { buildJerusalem, cityGround, outsideCity } from './jerusalem';
-import { VALLEYS, pathDist, terrainHeight } from './terrain';
+import { VALLEYS, hollow, pathDist, terrainHeight } from './terrain';
 import { weatherStone } from './stoneShader';
 import { ashlarTexture, herodianAshlarTexture, terrainTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -61,8 +61,21 @@ export function buildSite(o: { low?: boolean } = {}): Site {
     p.setXYZ(i, x, terrainHeight(x, z), z);
   }
   terrainGeo.computeVertexNormals();
+  /** the drawn ground's height: between the grid's points it is flatter than the land, and trees must stand on what is seen */
+  const drawn = (x: number, z: number): number => {
+    const cell = (v: number) => {
+      const k = Math.max(0, Math.min(seg - 1, Math.floor(((Math.sign(v) * Math.abs(v / 4000) ** (1 / 1.5) + 1) / 2) * seg)));
+      const a = warp((k / seg) * 8000 - 4000);
+      return [k, (v - a) / (warp(((k + 1) / seg) * 8000 - 4000) - a)];
+    };
+    const [i, a] = cell(x);
+    const [j, b] = cell(z);
+    const y = (di: number, dj: number) => p.getY((j + dj) * (seg + 1) + i + di);
+    // (each square is two triangles, parted from its lower left corner to its upper right)
+    return a + b <= 1 ? y(0, 0) + a * (y(1, 0) - y(0, 0)) + b * (y(0, 1) - y(0, 0)) : y(1, 1) + (1 - a) * (y(0, 1) - y(1, 1)) + (1 - b) * (y(1, 0) - y(1, 1));
+  };
   // what grows or lies there: r = the city's trodden streets, g = green (scrub on the hills, more in
-  // the valleys), b = terraces on the slopes outside the city (ASSUMPTION, after the hills today)
+  // the valleys and the wadis, less on the spurs), b = terraces on the slopes outside the city (ASSUMPTION, after the hills today)
   {
     const cover = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
@@ -73,7 +86,7 @@ export function buildSite(o: { low?: boolean } = {}): Site {
       for (const w of VALLEYS) v = Math.max(v, Math.exp(-((pathDist(x, z, w.path) / (w.width * 0.45)) ** 2)));
       const slope = Math.hypot(terrainHeight(x + 8, z) - y, terrainHeight(x, z + 8) - y) / 8;
       cover[i * 3] = city;
-      cover[i * 3 + 1] = (1 - city) * Math.min(1, 0.45 + 0.55 * v);
+      cover[i * 3 + 1] = (1 - city) * Math.max(0, Math.min(1, 0.45 + 0.55 * v + 0.45 * hollow(x, z)));
       cover[i * 3 + 2] = (1 - city) * Math.min(1, Math.max(0, (slope - 0.05) / 0.08)) * (Math.hypot(x, z) < 3200 ? 1 : 0);
     }
     terrainGeo.setAttribute('aCover', new BufferAttribute(cover, 3));
@@ -287,8 +300,8 @@ export function buildSite(o: { low?: boolean } = {}): Site {
 
   // Jerusalem round about: the walls, the houses, the Antonia, Herod's palace, the Shiloach
   group.add(buildJerusalem({ low: o.low }));
-  plantOlives(group, terrainHeight, HALF, outsideCity);
-  plantOrchards(group, terrainHeight, HALF, outsideCity, o.low ? 1200 : 4200);
+  plantOlives(group, drawn, HALF, outsideCity);
+  plantOrchards(group, drawn, HALF, outsideCity, o.low ? 1200 : 4200);
 
   const ground: GroundFn = (x, z) => {
     if (Math.abs(x) <= HALF && Math.abs(z) <= HALF) return 0;

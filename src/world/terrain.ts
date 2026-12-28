@@ -43,8 +43,49 @@ const smooth = (e0: number, e1: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/**
+ * What the rain wore away from the hills, or left standing (scripts/erode.mjs made the file): n × n
+ * places over the whole landscape, each a signed byte whose square is the change, up to `max` amot.
+ * Nothing changes on and round Har HaBayit, in the city and along the ways to the gates.
+ */
+export const EROSION = { n: 401, half: 4000, max: 90 };
+let worn: Float32Array | undefined;
+
+/** Takes in the file's bytes; without them the hills are only smoother. */
+export function setErosion(bytes: Int8Array): void {
+  if (bytes.length !== EROSION.n ** 2) return;
+  worn = Float32Array.from(bytes, (b) => Math.sign(b) * (b / 127) ** 2 * EROSION.max);
+}
+
+export function erosion(x: number, z: number): number {
+  if (!worn) return 0;
+  const { n, half } = EROSION;
+  const u = Math.max(0, Math.min(n - 1.001, ((x + half) / (2 * half)) * (n - 1)));
+  const v = Math.max(0, Math.min(n - 1.001, ((z + half) / (2 * half)) * (n - 1)));
+  const i = Math.floor(u);
+  const j = Math.floor(v);
+  const c = j * n + i;
+  const a = u - i;
+  const b = v - j;
+  return (worn[c] * (1 - a) + worn[c + 1] * a) * (1 - b) + (worn[c + n] * (1 - a) + worn[c + n + 1] * a) * b;
+}
+
+/** Is this a stream's bed (toward 1) or the back of a spur (toward -1)? */
+export function hollow(x: number, z: number): number {
+  const around = (erosion(x + 50, z) + erosion(x - 50, z) + erosion(x, z + 50) + erosion(x, z - 50)) / 4;
+  return Math.max(-1, Math.min(1, (around - erosion(x, z)) / 5));
+}
+
 /** The ground's height at (x, z), without Har HaBayit's own platform. */
 export function terrainHeight(x: number, z: number): number {
+  return baseHeight(x, z) + erosion(x, z);
+}
+
+/** Small even bumps. They read as waves on open hills, so erode.mjs takes them away there. */
+export const ripples = (x: number, z: number): number => 3 * Math.sin(x * 0.031 + z * 0.017) + 2 * Math.cos(x * 0.013 - z * 0.029);
+
+/** The shape of the land before the rain. */
+export function baseHeight(x: number, z: number): number {
   // the land falls gently from north to south
   let h = -30 - z * 0.012;
   // the Upper City, the high western hill (higher than Har HaBayit)
@@ -63,7 +104,7 @@ export function terrainHeight(x: number, z: number): number {
   for (const v of VALLEYS) cut = Math.max(cut, v.depth * Math.exp(-((pathDist(x, z, v.path) / v.width) ** 2)));
   h -= cut;
   // small bumps so slopes aren't too smooth
-  h += 3 * Math.sin(x * 0.031 + z * 0.017) + 2 * Math.cos(x * 0.013 - z * 0.029);
+  h += ripples(x, z);
   // round Har HaBayit the ground lies well below its paving, so the retaining walls stand tall
   const out = Math.max(Math.abs(x), Math.abs(z)) - HALF;
   const k = smooth(70, 200, out);

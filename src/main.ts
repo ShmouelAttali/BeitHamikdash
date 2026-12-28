@@ -43,6 +43,7 @@ import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { shadeUlam } from './world/ulamShade';
 import { loadPhotos } from './world/photoTextures';
 import { prepareTextures } from './world/textures';
+import { loadErosion } from './world/erosion';
 import { loadBroke, loadDone, loadFailed, loadGate, loadProgress, loadStep } from './ui/loading';
 import { Intro } from './ui/intro';
 import { buildIntroCrowd } from './ui/intro-crowd';
@@ -207,6 +208,7 @@ const build = async () => {
     intro?.load(),
     life.audio.prepare(), // while the downloads run, not on the click that enters
     prepareTextures(),
+    loadErosion(),
   ]);
   if (photosMissing + modelsMissing > MISSING_OK) return loadBroke(true);
   await loadStep('temple');
