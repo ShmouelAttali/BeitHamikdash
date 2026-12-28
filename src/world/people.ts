@@ -90,11 +90,13 @@ const lodOf = (l: Look): ModelName => (hasModel(`${l}-lod` as ModelName) ? (`${l
  */
 function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: boolean, cloth = 0xffffff, sash = 0xffffff, motion: Motion | null = null): MeshStandardMaterial {
   const m = base.clone();
-  if (dress === 'kohen' && !motion) return m;
+  // a Kohen's garments stay as they are, but for the lesser ones he takes the ash out in (scenario/ash-kohanim.ts)
+  const own = dress === 'kohen' && (!!motion || cloth === 0xffffff);
+  if (own && !motion) return m;
   const uCloth = { value: new Color(cloth) };
   const uSash = { value: new Color(sash) };
   m.onBeforeCompile = (s) => {
-    if (dress === 'kohen') {
+    if (own) {
       if (motion) vatShader(s, motion, true);
       return;
     }
@@ -133,7 +135,7 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
       );
     if (motion) vatShader(s, motion, true);
   };
-  m.customProgramCacheKey = () => `dress-${dress}-${instanced}-${motion ? motion.id : 0}`;
+  m.customProgramCacheKey = () => `dress-${own ? 'own' : dress}-${instanced}-${motion ? motion.id : 0}`;
   return m;
 }
 
