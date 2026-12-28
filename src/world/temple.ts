@@ -41,6 +41,8 @@ export interface Layout {
   innerHalf: number;
   /** Ezrat Nashim west and east inner faces */
   ENW: number; ENE: number;
+  /** the doors of the two instrument chambers, in the west wall of Ezrat Nashim: the z of each one's middle */
+  shirZ: number[];
   /** Soreg rectangle */
   soreg: { x0: number; x1: number; z0: number; z1: number };
   azaraFloor: number; heichalFloor: number;
@@ -288,7 +290,11 @@ export function buildTemple(): Temple {
   // ============ Azara ============
   // floors: Ezrat Yisrael, then the rest of the Azara 2.5 amot higher
   // (hollowed where the instrument chambers below it open into Ezrat Nashim, see below)
-  const shirRooms = [C - 26, C + 26];
+  // (midway between the foot of the 15 steps and the wall of the corner chamber, so nothing stands
+  // in front of the doors)
+  const stepsEnd = NIKANOR_WICKETS.landing + 15 * L.stepDepth;
+  const shirAt = (stepsEnd + (ZS - C - ch - cw)) / 2;
+  const shirRooms = [C - shirAt, C + shirAt];
   const SHIR = { width: 10, depth: 7, height: 5.5, door: 3.5 };
   {
     const cuts = shirRooms.map((z) => [z - SHIR.width / 2 - 0.5, z + SHIR.width / 2 + 0.5]);
@@ -897,7 +903,7 @@ export function buildTemple(): Temple {
     hallEast: ulamBack, hallWest: ulamBack - H.heichalHall,
     kkEast: ulamBack - H.heichalHall - H.amahTraksin, kkWest: hallEnd,
     cell, innerHalf: iw, azaraFloor: L.ezratKohanim, heichalFloor: fl,
-    ENW, ENE, soreg: { x0: sx0, x1: sx1, z0: sz0, z1: sz1 },
+    ENW, ENE, shirZ: shirRooms, soreg: { x0: sx0, x1: sx1, z0: sz0, z1: sz1 },
     wallT: t, gazitX, mokedX,
     walk: { x0: walkW, x1: walkE, jog, zMoked: northEdgeMoked, z0: northEdge, z1: southEdge, steps: stepsOutBy },
   };
