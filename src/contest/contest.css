@@ -1,0 +1,68 @@
+/* ---------- "Kohanim Zerizim" (src/contest) ---------- */
+.contest-hud {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; width: max-content; max-width: calc(100vw - 130px);
+  background: rgba(28,20,14,.86); border: 1px solid rgba(231,185,90,.65); border-radius: 14px; padding: 7px 14px; text-align: center;
+  box-shadow: 0 6px 22px rgba(0,0,0,.4); font-size: 15px; color: var(--ink);
+}
+.contest-hud[hidden] { display: none; }
+.contest-hud .top { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.contest-hud .time { font-variant-numeric: tabular-nums; min-width: 4em; }
+.contest-hud .time.stopped { opacity: .5; }
+.contest-hud .top b { color: var(--gold); font-variant-numeric: tabular-nums; }
+.contest-hud button {
+  background: rgba(255,255,255,.1); color: var(--ink); border: 1px solid rgba(231,185,90,.5); border-radius: 999px; padding: 4px 12px; font: inherit; cursor: pointer;
+}
+.contest-hud kbd { font: 12px monospace; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(231,185,90,.6); margin-inline-start: 6px; }
+.contest-hud .what { margin-top: 3px; font-weight: 600; font-size: 17px; }
+.contest-hud .what.shown { color: var(--gold); }
+body.cinema-on .contest-hud, body.scenario-ended .contest-hud { display: none; }
+body.contest-on .map-btn, body.contest-on .home-btn { display: none !important; }
+body:has(.contest-end:not([hidden])) .banner, body.contest-on.paused .banner { visibility: hidden; }
+/* messages come under it */
+body.contest-on .banner { top: 104px; }
+/* the clock stands in the pause menu: so no looking round and planning meanwhile */
+body.contest-on.paused canvas { filter: blur(26px) brightness(.6); }
+body.contest-on .pm-exit small { display: none; }
+
+@media (max-width: 600px) {
+  .contest-hud { left: auto; inset-inline-start: 8px; inset-inline-end: 62px; transform: none; width: auto; max-width: none; font-size: 13px; padding: 6px 8px; }
+  .contest-hud .top { gap: 8px; }
+  .contest-hud .time { min-width: 3.4em; }
+  .contest-hud .what { font-size: 15px; }
+}
+
+.contest-end .es-done .big { font-size: 38px; color: var(--gold); font-weight: 700; }
+.contest-end h3 { margin: 4px 0 0; color: var(--gold); font-size: 17px; }
+.contest-end .es-steps li b { margin-inline-start: auto; color: var(--gold); }
+.contest-end .es-steps { max-height: none; overflow: visible; flex: none; }
+.contest-end .es-stats, .contest-end .es-buttons { flex: none; }
+
+/* on the start screen, above the scenarios */
+.zrizim-card {
+  width: min(1040px, calc(100vw - 32px)); box-sizing: border-box; display: flex; align-items: center; gap: 18px; text-align: start; margin: 0 auto 16px;
+  background: rgba(28,20,14,.9); border: 1px solid var(--gold); border-radius: 16px; padding: 12px 18px; box-shadow: 0 6px 22px rgba(0,0,0,.4);
+}
+.zrizim-card h3 { margin: 0; color: var(--gold); font-size: 21px; }
+.zrizim-card h3 small { font-size: 13px; font-weight: 400; color: var(--ink); opacity: .8; margin-inline-start: 8px; }
+.zrizim-card p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; }
+.zrizim-card button { flex: none; margin-inline-start: auto; border: none; border-radius: 999px; padding: 10px 22px; font: inherit; font-weight: 700; cursor: pointer; background: var(--gold); color: #2a1c0c; }
+@media (max-width: 600px) { .zrizim-card { flex-direction: column; gap: 10px; text-align: center; } .zrizim-card button { margin: 0; } }
+
+/* before it: who plays (entry.ts) */
+.contest-entry { z-index: 60; }
+.contest-entry form { display: flex; gap: 8px; }
+.contest-entry input {
+  flex: 1; min-width: 0; font: inherit; font-size: 19px; padding: 10px 14px; border-radius: 6px; color: #2a1806; background: #f7edd6; border: 1px solid #b8873a;
+}
+.contest-entry button { font: inherit; font-size: 17px; padding: 10px 18px; cursor: pointer; }
+.contest-entry button:disabled { opacity: .5; cursor: default; }
+.contest-entry .ce-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-height: 30vh; overflow-y: auto; padding: 4px; }
+.contest-entry .ce-names button { padding: 8px 14px; }
+.contest-entry .ce-names small { display: inline; margin-inline-start: 8px; opacity: .75; color: var(--gold); }
+.contest-entry .ce-note { font-size: 12.5px; }
+.end-screen.contest-entry .ce-close { position: absolute; top: 26px; inset-inline-end: 26px; padding: 0; width: 40px; height: 40px; z-index: 2; font-size: 16px; }
+.contest-end .ce-table li.me span { color: var(--gold); font-weight: 700; }
+.contest-end .es-stats small { display: block; }
+/* (room for the ✕ beside the heading) */
+.end-screen.contest-entry h2 { padding-inline: 60px; }
+@media (max-width: 600px) { .end-screen.contest-entry h2 { font-size: 21px; } }

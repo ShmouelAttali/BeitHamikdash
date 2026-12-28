@@ -112,6 +112,16 @@ The Kohen Gadol, in `yom-kippur.ts`, in the Rambam's order (Avodat Yom HaKippuri
 - Every sprinkling is counted "one, one and one…" (Yoma 5:3); marks stay before the Even HaShetiya, on the Parochet and on the golden Mizbeach.
 - ASSUMPTIONS: the kalpi east of the rings, the two golden stands by the Parochet, the fourth step counted from the bottom of the Ulam steps, the reading in the middle of Ezrat Nashim, the oath on the ground floor of Beit Avtinas (its upper room isn't built).
 
+## Kohanim Zerizim (the contest)
+
+`src/contest`, with the plan in [plan-kohanim-zrizim.md](plan-kohanim-zrizim.md). The same avodah with nobody to show the way, for points: accuracy first, then speed. Ten steps, from the Kiyor to the wine.
+
+- `score.ts`: the sums only, with no game in them. `course.ts`: the steps, their ways to go wrong and the target times. `contest.ts`: the clock (it waits for talk and motions that play by themselves), the misses, and the log of what was done. `contest-ui.ts`: the bar at the top and the end screen. `entry.ts`: before it, who plays, and once for each name whether to play the scenario with the explanations first. `players.ts`: the names and the best of each, kept only on the device (`zrizim-players`).
+- To try one step: `?scenario=zrizim&step=z-lamb`.
+- `ctx.choose` (runner.ts) offers several things at once, right and wrong, and gives back the one picked. A wrong one is not done in the world.
+- `RunOptions.contest` turns off the step card, beacon, Skip, Take me there and Elazar; `player.onFoot` turns off the map and Back to start. The learning scenarios are as they were, and `scenario-save` is not touched.
+- The motions are shared with the learning steps through `Tamid.kit`.
+
 ## People
 
 The player does every avodah; other people fill the Mikdash around them. They are five
