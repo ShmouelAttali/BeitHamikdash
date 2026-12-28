@@ -14,6 +14,11 @@ export interface PassageLayout {
 const T = {
   enter: { he: 'כניסה לקודש הקודשים', en: 'Enter the Kodesh HaKodashim' },
   leave: { he: 'יציאה אל ההיכל', en: 'Go back out to the Heichal' },
+  shut: { he: 'קודש הקודשים', en: 'The Kodesh HaKodashim' },
+  notNow: {
+    he: 'עכשיו אי אפשר להיכנס. לקודש הקודשים נכנס רק הכהן הגדול, רק ביום הכיפורים, ורק כשעבודת היום מצריכה זאת (ויקרא טז, ב)',
+    en: 'You cannot go in now. Only the Kohen Gadol enters the Kodesh HaKodashim, only on Yom Kippur, and only when the avodah of the day calls for it (Vayikra 16:2)',
+  },
   note: {
     he: 'רק הכהן הגדול נכנס לכאן, ורק ביום הכיפורים. הוא הלך בין שתי הפרוכות: החיצונה פתוחה מדרום, והפנימית מצפון (יומא ה, א)',
     en: 'Only the Kohen Gadol came in here, and only on Yom Kippur. He walked between the two Parochot: the outer one open at the south, the inner one at the north (Yoma 5:1)',
@@ -39,23 +44,23 @@ export function setupParochetPassage(life: Experience, player: PlayerController,
     new Vector3(L.kkEast - 2, y, n + 1.4),
     new Vector3(L.kkEast - 6, y, L.C),
   ];
-  const outside = [...inside].reverse();
+  // from where you stand straight to the opening, not to the middle of the room first
+  const outside = [...inside].reverse().slice(1);
   outside[outside.length - 1] = new Vector3(L.hallWest + 6, y, L.C);
   const inKodesh = () => life.eye.x < mid;
+  life.leaveKodesh = () => {
+    // out again backwards, little by little, face to the Kodesh (Yoma 52b; Rambam Avodat YK 4:1)
+    if (inKodesh() && !player.autoWalking) player.autoWalk([player.position.clone(), ...outside], undefined, 1.6, true);
+  };
   life.interactions.register({
     object: parochet,
     range: 10,
-    label: () => (inKodesh() ? T.leave : T.enter),
-    enabled: () => !player.autoWalking && !life.tools.held && (inKodesh() || life.mayEnterKodesh()),
+    label: () => (inKodesh() ? T.leave : life.mayEnterKodesh() ? T.enter : T.shut),
+    enabled: () => !player.autoWalking && !life.tools.held && (inKodesh() || life.mayEnterKodesh() || life.tellKodeshShut()),
     use: () => {
-      const going = !inKodesh();
-      const path = going ? inside : outside;
-      // start from where we stand, then join the path
-      const start = player.position.clone();
-      // out again backwards, little by little, face to the Kodesh (Yoma 52b; Rambam Avodat YK 4:1)
-      player.autoWalk([start, ...path], () => {
-        if (going) guide.note(T.note);
-      }, going ? 3 : 1.6, !going);
+      if (inKodesh()) life.leaveKodesh();
+      else if (!life.mayEnterKodesh()) guide.note(T.notNow);
+      else player.autoWalk([player.position.clone(), ...inside], () => guide.note(T.note), 3); // from where we stand, then along the path
     },
   });
 }

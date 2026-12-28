@@ -6,6 +6,7 @@ import type { PlayerController } from '../engine/controls';
 import type { Interactable, Label } from '../engine/interact';
 import { cinema } from '../engine/cinema';
 import { beaconModel, hitBox } from './models';
+import type { KgGarb } from './kohen-gadol';
 import { role as roleInfo, type Role, type RoleInfo } from './roles';
 import { Talk, type Answer, type Line } from './talk';
 import { haptics, type FeelName } from '../engine/haptics';
@@ -85,6 +86,8 @@ export interface StepDef {
   tools?: string[];
   /** What the Kohen wears in this step, if not the role's own garments (the Kohen Gadol on Yom Kippur). */
   garments?: Label;
+  /** The garments the Kohen Gadol has on when this step begins (default: the golden ones); see Ctx.wear. */
+  garb?: KgGarb;
 }
 
 /** What a run is called on the step card and the "done" card (the scenario being played). */
@@ -125,6 +128,8 @@ export interface ScenarioState {
   count: number;
   run: RunInfo | null;
   step: StepDef;
+  /** What the Kohen Gadol wears now. */
+  garb: KgGarb;
   sub: Sub | null;
   /** A step played inside this one (a korban someone brought, chosen at the korbanot): the card shows it. */
   part?: StepDef | null;
@@ -224,7 +229,7 @@ export class ScenarioRunner {
       const i = order[k];
       upTo(i);
       const step = this.steps[i];
-      this.state = { role: info, index: i, total: this.steps.length, pos: k + (o.before ?? 0), count: order.length + (o.before ?? 0), run: o.info ?? null, step, sub: null, watching: false, finished: false, contest: o.contest };
+      this.state = { role: info, index: i, total: this.steps.length, pos: k + (o.before ?? 0), count: order.length + (o.before ?? 0), run: o.info ?? null, step, garb: step.garb ?? 'gold', sub: null, watching: false, finished: false, contest: o.contest };
       this.emit();
       const script = info.serves ? step.serve : role === 'levi' ? step.levi : step.yisrael;
       let played = false;
@@ -419,6 +424,7 @@ export class ScenarioRunner {
       talk: (lines) => later(() => c.talk(lines)),
       ask: (line, answers) => later(() => c.ask(line, answers)),
       part: (step) => (alive(), c.part(step)),
+      wear: (g) => (alive(), c.wear(g)),
       joined,
     };
   }
@@ -604,6 +610,9 @@ export class ScenarioRunner {
       this.state.part = step;
       this.emit();
     },
+    wear: (garb) => {
+      if (this.state) this.state.garb = garb;
+    },
     joined: null,
   };
 
@@ -661,6 +670,8 @@ export interface Ctx {
   ask<T extends string>(line: Line, answers: Answer<T>[]): Promise<T>;
   /** Play `step` inside this one (the card shows it), or null when it is over. */
   part(step: StepDef | null): void;
+  /** The Kohen Gadol has put on other garments (his own body shows them). */
+  wear(garb: KgGarb): void;
   /** The tool the player took that started this step (from free play), so the script can skip what led up to it. */
   readonly joined: string | null;
 }

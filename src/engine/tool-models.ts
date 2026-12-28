@@ -10,6 +10,8 @@ import {
   SphereGeometry,
   Vector2,
 } from 'three';
+import { charcoal } from '../scenario/ash';
+import { byHandle } from '../scenario/hands';
 import { model, modelByLength } from '../world/models';
 
 /**
@@ -34,7 +36,7 @@ const MACHTA_PAN_RADIUS = 0.34;
 const MACHTA_LENGTH = 1.35; // rim to the end of the handle
 
 /** The silver machta (fire pan) for carrying coals (Tamid 5:5). About an amah long with its handle. */
-export function machtaModel(): Group {
+export function machtaModel(side: 1 | -1 = 1): Group {
   const g = new Group();
   g.name = 'machta';
   const m = silver();
@@ -53,21 +55,17 @@ export function machtaModel(): Group {
   }
   const coals = new Group();
   coals.name = 'coals';
-  const coalMat = new MeshStandardMaterial({ color: 0x2a1208, emissive: 0xff5a10, emissiveIntensity: 2.2, roughness: 0.9 });
-  for (let i = 0; i < 14; i++) {
-    const c = new Mesh(new SphereGeometry(0.045 + Math.random() * 0.03, 6, 5), coalMat);
-    const a = Math.random() * Math.PI * 2;
-    const r = Math.sqrt(Math.random()) * 0.24;
-    c.position.set(Math.cos(a) * r, 0.05 + Math.random() * 0.03, Math.sin(a) * r);
-    coals.add(c);
-  }
+  // black with glowing embers, as on the Mizbeach
+  const lumps = charcoal(0.2, 0.2, 26, 12, 0.05);
+  lumps.position.y = 0.05;
+  coals.add(lumps);
   coals.visible = false;
   g.add(coals);
-  return shade(g);
+  return byHandle(shade(g), side, 0.8);
 }
 
 /** The kaf: a golden ladle full of ketoret, carried with its cover (Tamid 6:3). */
-export function kafModel(): Group {
+export function kafModel(side: 1 | -1 = 1): Group {
   const g = new Group();
   g.name = 'kaf';
   const made = model('kaf');
@@ -84,7 +82,7 @@ export function kafModel(): Group {
   spice.position.y = 0.06;
   spice.name = 'ketoret';
   g.add(...(made ? [made] : [bowl, handle]), spice);
-  return shade(g);
+  return byHandle(shade(g), side, 0.48);
 }
 
 /** A golden jug (the "kuz"), full of olive oil for the lamps unless `oil` is false. */

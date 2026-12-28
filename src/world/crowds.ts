@@ -46,6 +46,13 @@ export interface Crowds {
    * Ma'amad, and Ezrat Nashim crowded with men and women (Yoma 6:2; 7:1). Built the first time.
    */
   festival(on: boolean): void;
+  /**
+   * The Kohen Gadol reads at `at` in Ezrat Nashim (Yoma 7:1): those who are there turn to him, nobody
+   * walks about, and the middle of the court is clear. null: over.
+   */
+  listen(at: { x: number; z: number } | null): void;
+  /** Not a word is said now. */
+  hushed: boolean;
   /** Are the courts full now? */
   readonly full: boolean;
   /** Are the people bowing down now? */
@@ -298,7 +305,8 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     const fr = seeded(17);
     // Ezrat Yisrael from wall to Duchan, in loose rows, the way from the Nikanor Gate and before its north pishpash kept clear
     const fy: Place[] = [];
-    const fyKeep = (x: number, z: number) => !(z > L.C - 1 && z < L.C + 15) && !(x > L.AE - 6.5 && z > L.C - 10.5 && z < L.C - 6.5) && Math.abs(z - L.C) < 34;
+    // (and the way the Levi'im come up to the Duchan: in at the gate and along before it)
+    const fyKeep = (x: number, z: number) => Math.abs(z - L.C) > 3.4 && x > L.xYisrael + DUCHAN.steps * DUCHAN.depth + 2.9 && !(z > L.C - 1 && z < L.C + 15) && !(x > L.AE - 6.5 && z > L.C - 10.5 && z < L.C - 6.5) && Math.abs(z - L.C) < 34;
     for (let dx = 4.4; dx <= 10.2; dx += 1.45) {
       for (let z = L.C - 33 + (dx * 7) % 1.3; z <= L.C + 33; z += 1.45) {
         if (fr() > thin * 0.85) continue;
@@ -317,7 +325,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
         if (fr() > thin * 0.6) continue;
         const px = x + (fr() - 0.5) * 0.8;
         const pz = z + (fr() - 0.5) * 0.8;
-        if (!fnKeep(px, pz) || !free(px, pz, LEVELS.ezratNashim) || en.some((q) => Math.hypot(q.x - px, q.z - pz) < 1.2)) continue;
+        if (!fnKeep(px, pz) || day.keepOut(px, pz) || !free(px, pz, LEVELS.ezratNashim) || en.some((q) => Math.hypot(q.x - px, q.z - pz) < 1.2)) continue;
         fn.push(at(px, pz, 180 + (fr() - 0.5) * 40, 'yisrael', undefined, LEVELS.ezratNashim));
       }
     }
@@ -330,9 +338,10 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     return made;
   };
 
-  // everyone in the courts bows when the people bow, the Kohanim too (the Levi'im go on singing)
+  // everyone in the courts bows when the people bow, the Kohanim too, and the Levi'im who aren't singing
   const people = [ezratYisrael, ezratNashim];
   let bowing = 0;
+  let listening = false;
   /** The song goes on; they play already; how long they are waited for (s). */
   let playing = false;
   let performing = false;
@@ -361,11 +370,29 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     bow(down) {
       bowing = 0;
       for (const c of people) c.setPose(down ? 'bow' : null);
+      day.bow(down);
       for (const p of bowers) void p.prostrate(down, 180 + ((p.root.position.x * 7) % 10), 0.95);
     },
     bowFor(seconds) {
       this.bow(true);
       bowing = seconds;
+    },
+    hushed: false,
+    listen(at) {
+      if (!at && !listening) return;
+      listening = !!at;
+      if (!at) this.hushed = false;
+      ezratNashim.listen(at);
+      feast?.[1].listen(at);
+      day.listen(at);
+      if (!at) return;
+      for (const w of walkers) {
+        const here = w.root.position;
+        // out of the way that is kept open from gate to gate, where he will stand
+        const to = Math.abs(here.z - L.C) > 5.5 ? here : (Array.from({ length: 20 }, () => walkPoint()).find((q) => q && Math.abs(q.z - L.C) > 5.5) ?? { x: here.x, z: L.C + 6 });
+        w.place(to.x, LEVELS.ezratNashim, to.z, 0);
+        w.faceTowards(at.x, at.z);
+      }
     },
     get full() {
       return full;
@@ -375,7 +402,6 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     },
     festival(on) {
       full = on;
-      day.gather(on, on); // the song comes again and again
       if (on && !feast) feast = buildFeast();
       if (!feast) return;
       for (const c of feast) {
@@ -388,13 +414,13 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
       ezratYisrael.group.visible = !on;
     },
     gather(on, atOnce) {
-      if (on || (!playing && !full)) day.gather(on, atOnce);
+      if (on || !playing) day.gather(on, atOnce);
     },
     play(on, pipes = false) {
       playing = on;
       withPipes = pipes;
       late = 0;
-      day.gather(on || full);
+      day.gather(on);
       if (!on) perform(false);
     },
     update(dt, eye) {
@@ -410,7 +436,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
       instruments.update();
       chalilim.update();
       // while the people bow, the walkers stop where they are
-      walkOn(dt, bowing > 0);
+      walkOn(dt, bowing > 0 || listening);
       if (bowing <= 0) return;
       bowing -= dt;
       if (bowing <= 0) this.bow(false);
@@ -421,6 +447,15 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
 }
 
 let current: Crowds | null = null;
+
+/** The people of Ezrat Nashim turn to him who reads at `at` (Crowds.listen), or go on as before (null). */
+export function listenAt(at: { x: number; z: number } | null): void {
+  current?.listen(at);
+}
+/** From now on not a word is heard, until listenAt(null). */
+export function hush(): void {
+  if (current) current.hushed = true;
+}
 
 /** The people bow down (if there are crowds), e.g. at the trumpets in the Shir shel Yom (Tamid 7:3). */
 export function bowDown(seconds = 6): void {

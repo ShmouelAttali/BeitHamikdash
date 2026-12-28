@@ -44,12 +44,36 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   p.ground = ground ?? (() => y);
   p.place(x, y, z, yawDeg);
   life.scene.add(p.root);
-  // the dyes are cut at a height above his feet, wherever he walks (up the kevesh too)
-  const uBase = { value: y };
+  dressKohenGadol(p, garb, life.scene);
+  return p;
+}
+
+/** How high above his feet (at `y`) each point of him is as he stands now, kept with the body itself (attribute standY). */
+function standingHeights(p: Person, y: number): void {
+  const v = new Vector3();
   p.root.traverse((o) => {
-    if ((o as Mesh).isMesh && !o.userData.hand) o.onBeforeRender = () => (uBase.value = p.root.position.y);
+    const mesh = o as Mesh;
+    if (!mesh.isMesh || mesh.userData.hand) return;
+    const geo = mesh.geometry;
+    if (geo.attributes.standY) return; // (the same man, made the same way)
+    const n = geo.attributes.position.count;
+    const h = new Float32Array(n);
+    for (let i = 0; i < n; i++) h[i] = mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).y - y;
+    geo.setAttribute('standY', new BufferAttribute(h, 1));
   });
+}
+
+/**
+ * Puts his garments on a man made as above, while he still stands as he was made. `stage`: what his root is in
+ * (not moved or turned itself). `own`: the player himself: his head isn't seen, and his hands go above his
+ * shoulders, so what is dyed is dyed to the top.
+ */
+export function dressKohenGadol(p: Person, garb: KgGarb, stage: Object3D, own = false): void {
+  const { x, y, z } = p.root.position;
+  if (own) withoutHead(p);
   p.root.updateMatrixWorld(true);
+  // the dyes are cut at a height on his body as he stands now: when he bends, his face doesn't come into them
+  if (garb === 'white' || garb === 'chol') standingHeights(p, y);
   const bone = (n: string) => p.root.getObjectByName(n);
   const w = (o: Object3D) => o.getWorldPosition(new Vector3());
   // the rig's spine runs Hips -> Spine02 -> Spine01 -> Spine (Spine is the upper chest)
@@ -60,18 +84,17 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   if (garb === 'white') {
     // on Yom Kippur all four are of white linen, the avnet too (Yoma 3:6; Rambam Klei HaMikdash 8:2):
     // the model's coloured avnet turns white (only below the shoulders: not the lips and eyes)
-    const uTop = { value: shoulderY - y };
+    const uTop = { value: own ? 99 : shoulderY - y };
     p.root.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh || mesh.userData.hand) return; // (the made hands: all skin)
       const mat = (mesh.material as MeshStandardMaterial).clone();
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uTop = uTop;
-        sh.uniforms.uBase = uBase;
         sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uBase;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y - uBase;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uTop;').replace(
+          .replace('#include <common>', '#include <common>\nvarying float vStandY;\nattribute float standY;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStandY = standY;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vStandY;\nuniform float uTop;').replace(
           '#include <map_fragment>',
           `#include <map_fragment>
           {
@@ -80,7 +103,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
             float mn = min(c.r, min(c.g, c.b));
             float sat = (mx - mn) / max(mx, 1e-3);
             // blue, purple and deep red threads (skin is never bluer than green, nor that red)
-            float dyed = (1.0 - step(uTop, vWorldY)) * max(smoothstep(0.5, 0.65, sat) * (1.0 - smoothstep(0.3, 0.4, c.g / max(c.r, 1e-3))), step(c.g, c.b) * smoothstep(0.1, 0.2, sat));
+            float dyed = (1.0 - step(uTop, vStandY)) * max(smoothstep(0.5, 0.65, sat) * (1.0 - smoothstep(0.3, 0.4, c.g / max(c.r, 1e-3))), step(c.g, c.b) * smoothstep(0.1, 0.2, sat));
             float lum = dot(c, vec3(0.3, 0.55, 0.15));
             diffuseColor.rgb = mix(c, vec3(0.86, 0.85, 0.8) * clamp(0.55 + lum, 0.6, 1.0), dyed);
           }`,
@@ -92,19 +115,18 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   }
   /** Dye the white linen below `topY` (world) another colour: the face, beard and mitznefet stay. */
   const dye = (topY: number, rgb: [number, number, number], key: string) => {
-    const uTop = { value: topY - y };
+    const uTop = { value: own ? 99 : topY - y };
     p.root.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh || mesh.userData.hand) return; // (the made hands: all skin)
       const mat = (mesh.material as MeshStandardMaterial).clone();
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uTop = uTop;
-        sh.uniforms.uBase = uBase;
         sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uBase;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y - uBase;');
+          .replace('#include <common>', '#include <common>\nvarying float vStandY;\nattribute float standY;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStandY = standY;');
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uTop;')
+          .replace('#include <common>', '#include <common>\nvarying float vStandY;\nuniform float uTop;')
           .replace(
             '#include <map_fragment>',
             `#include <map_fragment>
@@ -113,7 +135,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
               float mn = min(c.r, min(c.g, c.b));
               float mx = max(c.r, max(c.g, c.b));
               float sat = (mx - mn) / max(mx, 1e-3);
-              float white = smoothstep(0.1, 0.22, mn) * (1.0 - smoothstep(0.28, 0.4, sat)) * (1.0 - smoothstep(uTop - 0.05, uTop + 0.05, vWorldY));
+              float white = smoothstep(0.1, 0.22, mn) * (1.0 - smoothstep(0.28, 0.4, sat)) * (1.0 - smoothstep(uTop - 0.05, uTop + 0.05, vStandY));
               float lum = dot(c, vec3(0.3, 0.55, 0.15));
               diffuseColor.rgb = mix(c, vec3(${rgb.map((v) => v.toFixed(3)).join(', ')}) * clamp(lum * 1.2, 0.45, 1.0), white);
             }`,
@@ -126,10 +148,10 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   if (garb === 'chol') {
     // his own clothes: an ordinary robe (ASSUMPTION: plain dark brown wool); the same face
     dye(shoulderY + 0.05, [0.2, 0.13, 0.08], 'chol-robe');
-    return p;
+    return;
   }
-  if (garb !== 'gold') return p;
-  if (wearGarments(p)) return p;
+  if (garb !== 'gold') return;
+  if (wearGarments(p)) return;
   // the garments' file didn't load: simple ones, painted on him and hung from him
   const fwd = new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), p.root.rotation.y);
   const side = new Vector3(0, 1, 0).cross(fwd).normalize(); // to his left
@@ -137,7 +159,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
     mesh.position.copy(at);
     mesh.rotation.y = p.root.rotation.y;
     mesh.traverse((o) => (o.userData.collision = 'none'));
-    life.scene.add(mesh);
+    stage.add(mesh);
     on.attach(mesh);
   };
   /** A point on him: `f` forward, `h` above his feet, `l` to his left (amot). */
@@ -218,7 +240,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
     c.position.copy(from).add(to).multiplyScalar(0.5);
     c.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), to.clone().sub(from).normalize());
     c.userData.collision = 'none';
-    life.scene.add(c);
+    stage.add(c);
     on.attach(c);
   };
   const tekhelet = new MeshStandardMaterial({ color: 0x2c5aa8, roughness: 0.8 });
@@ -244,7 +266,32 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   put(headB, over, at(-0.03, hy - y + 0.3, 0));
   const tail = new Mesh(new BoxGeometry(0.012, 0.16, 0.03), ptil);
   put(headB, tail, at(-0.2, hy - y + 0.22, 0));
-  return p;
+}
+
+/**
+ * The player's own body has its head folded into the neck; his long beard, which moves partly with the chest,
+ * was drawn out into spikes before the eyes. Leaves out what moves with the head.
+ */
+function withoutHead(p: Person): void {
+  const body = p.root.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
+  const index = body?.geometry.index;
+  if (!body || !index) return;
+  const head = new Set(body.skeleton.bones.flatMap((b, i) => (/^(Head|neck)/i.test(b.name) ? [i] : [])));
+  const { skinIndex, skinWeight } = body.geometry.attributes;
+  const ofHead = (i: number): boolean => {
+    let w = 0;
+    for (let k = 0; k < 4; k++) if (head.has(skinIndex.getComponent(i, k))) w += skinWeight.getComponent(i, k);
+    return w > 0.3;
+  };
+  const left: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    if (!t.some(ofHead)) left.push(...t);
+  }
+  const cut = new BufferGeometry(); // the other people keep the whole one
+  for (const [name, at] of Object.entries(body.geometry.attributes)) cut.setAttribute(name, at);
+  cut.setIndex(left);
+  body.geometry = cut;
 }
 
 /** The garments were cut to a man of 3 amot (scripts/kohen-body.js): how much bigger he stands now. */

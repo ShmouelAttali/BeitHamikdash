@@ -78,6 +78,10 @@ export class Experience {
   mayHearSong: () => boolean = () => true;
   mayUseDoor: (door: HingedDoor) => boolean = () => true;
   mayEnterKodesh: () => boolean = () => true;
+  /** Nothing else is to be done just now: pressing at the closed Parochet then tells why it is closed. */
+  tellKodeshShut: () => boolean = () => false;
+  /** Walk out of the Kodesh HaKodashim backwards, from wherever you stand in it (passage.ts). */
+  leaveKodesh: () => void = () => {};
   private updatables: Updatable[] = [];
   private fireSounds = new Map<FireEffect, PositionalSound | null>();
   private spaceRay = Object.assign(new Raycaster(), { firstHitOnly: true });

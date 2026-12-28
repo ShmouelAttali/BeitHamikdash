@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, Vector3, Object3D, Quaternion } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, type Color, CylinderGeometry, Group, type InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, Vector3, Object3D, Quaternion } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Experience } from '../engine/experience';
 import { model } from '../world/models';
@@ -17,6 +17,13 @@ const skin = new MeshPhysicalMaterial({ color: 0xd8a184, roughness: 0.55, sheen:
 const ownSkin = new MeshPhysicalMaterial({ color: 0xe2ad90, roughness: 0.55, sheen: 0.4, sheenColor: 0xffc9b0, sheenRoughness: 0.6, vertexColors: true });
 const nail = new MeshStandardMaterial({ color: 0xf0c8b8, roughness: 0.3 });
 const linen = new MeshStandardMaterial({ color: 0xf4f0e6, roughness: 0.95 });
+
+/** The hands here that aren't the body's own arms (holding a bird, in VR) take its skin and the cloth of its sleeves. */
+export function wearOwn(skinOf: Color, sleeve: number): void {
+  ownSkin.color.copy(skinOf);
+  skin.color.copy(skinOf);
+  linen.color.set(sleeve);
+}
 
 /** 'relaxed': fingers a little curled, as a hand hangs at rest; 'grip': closed round a stick (the people's hands). */
 export type HandPose = 'point' | 'bless' | 'open' | 'relaxed' | 'grip';
@@ -133,6 +140,8 @@ export class OwnHand extends Group {
   carries: Object3D | null = null;
   /** A fist round a stick (a knife's handle): it may turn round it, so that the wrist is straight. */
   round = false;
+  /** Part of a vessel that also stands by itself: a hand is there only while you carry it (in tools.ts' `hands`). */
+  carried = false;
   /** Where the hand really is and how it is turned, in the world (its wrist, as this place's own frame), after each frame. */
   readonly real = { at: new Vector3(), turn: new Quaternion() };
   constructor(readonly side: 1 | -1, public pose: HandPose) {
@@ -173,6 +182,44 @@ export function fistPlace(side: 1 | -1, at: Vector3, thumb: Vector3, fingers: Ve
 /** All of them; the newest for each side that is in the scene counts. */
 export const ownHands = new Set<OwnHand>();
 export const ownHand = (side: 1 | -1, pose: HandPose): OwnHand => new OwnHand(side, pose);
+
+/**
+ * A vessel with a handle toward +X, closed in your fist as long as you carry it: the hand is `x` along the handle,
+ * wherever the handle is there, with the thumb toward the pan.
+ */
+export function byHandle<T extends Object3D>(vessel: T, side: 1 | -1, x: number): T {
+  vessel.updateMatrixWorld(true);
+  const inv = vessel.matrixWorld.clone().invert();
+  const v = new Vector3();
+  // the middle of the handle on both sides of the fist: it may slant
+  const middle = (from: number, to: number) => {
+    const box = new Box3();
+    vessel.traverse((o) => {
+      const p = (o as Mesh).geometry?.attributes.position;
+      if (!p || (o as InstancedMesh).isInstancedMesh) return;
+      const m = inv.clone().multiply(o.matrixWorld);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m);
+        if (v.x >= from && v.x <= to) box.expandByPoint(v);
+      }
+    });
+    return box.isEmpty() ? null : box.getCenter(new Vector3());
+  };
+  const a = middle(x - 0.16, x - 0.02);
+  const b = middle(x + 0.02, x + 0.16);
+  const along = a && b ? b.clone().sub(a).normalize() : new Vector3(1, 0, 0);
+  const at = a && b ? a.clone().lerp(b, 0.5) : (a ?? b ?? new Vector3(x, 0.08, 0));
+  const held = new Group();
+  held.add(...vessel.children);
+  const h = ownHand(side, 'grip');
+  // the forearm comes up to it from below and from your side
+  fistAt(h, side, at, along.negate(), new Vector3(0, 0.75, side * 0.65));
+  h.round = true;
+  h.carried = true;
+  h.carries = held;
+  vessel.add(held, h);
+  return vessel;
+}
 
 /** The simple hand built in code. */
 function codeHand(g: Group, side: 1 | -1, pose: HandPose): void {
@@ -222,7 +269,7 @@ function codeHand(g: Group, side: 1 | -1, pose: HandPose): void {
 /** Your hand reaching into the middle of the payis circle with one finger out. */
 export function payisHand(): Group {
   const g = new Group();
-  const h = handModel(1, 'point', 1.2);
+  const h = ownHand(1, 'point');
   h.rotation.order = 'YXZ';
   h.rotation.set(0.3, 0.5, -0.25); // the arm comes up from the lower right and reaches in
   g.add(h);
@@ -236,7 +283,7 @@ export function payisHand(): Group {
 export function blessingHands(): Group {
   const g = new Group();
   for (const side of [1, -1] as const) {
-    const h = handModel(side, 'bless', 1.6);
+    const h = ownHand(side, 'bless');
     h.rotation.order = 'ZXY';
     h.rotation.x = Math.PI / 2 - 0.1; // fingers up, palm facing out
     h.rotation.z = side * 0.06; // the hands upright and side by side, the thumbs meeting

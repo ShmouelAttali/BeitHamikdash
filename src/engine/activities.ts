@@ -1,12 +1,13 @@
-import { Box3, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
+import { Box3, Group, Object3D, Vector3 } from 'three';
 import type { Experience } from './experience';
 import type { Label } from './interact';
 import { TrumpetGame } from './trumpet-game';
-import { fireParticles, emberParticles, smokeParticles } from './fx/particles';
+import { emberParticles, smokeParticles } from './fx/particles';
 import { smokeInHall } from './fx/shafts';
 import { kafModel, kuzModel, machtaModel, stand, trumpetModel } from './tool-models';
 import type { Tool } from './tools';
 import { haptics } from './haptics';
+import { charcoal } from '../scenario/ash';
 
 /**
  * Things to do in the Temple, built on take-and-use tools:
@@ -110,17 +111,12 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
       name: { he: 'המחתה', en: 'the machta' },
       model: machtaModel(),
       home: home('machta', kx + 10, box.max.z - 3),
-      hold: { position: new Vector3(0.1, -0.45, -1.0), rotation: [0, -Math.PI / 2 + 0.25, 0] },
+      hold: { position: new Vector3(0.18, -0.5, -1.25), rotation: [0, -Math.PI / 2 + 0.12, 0] },
       onTake: () => {
         if (!machta.state.coals) guide.set(A.ketoret, S.goUp);
       },
     });
-    // glowing coals with tiny flames in the pan
     const coals = machta.model.getObjectByName('coals')!;
-    const glow = fireParticles(0.35, 0.35, 0.3);
-    glow.scale.setScalar(1);
-    coals.add(glow);
-    life.addUpdatable(glow);
 
     tools.target(mizbeach, {
       tool: 'machta',
@@ -141,12 +137,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
     const onAltar = new Group();
     onAltar.position.copy(top);
     onAltar.visible = false;
-    const coalMat = new MeshStandardMaterial({ color: 0x2a1208, emissive: 0xff5a10, emissiveIntensity: 2.2, roughness: 0.9 });
-    for (let i = 0; i < 12; i++) {
-      const c = new Mesh(new SphereGeometry(0.05 + Math.random() * 0.03, 6, 5), coalMat);
-      c.position.set((Math.random() - 0.5) * 0.6, 0.03, (Math.random() - 0.5) * 0.6);
-      onAltar.add(c);
-    }
+    onAltar.add(charcoal(0.32, 0.32, 40, 18, 0.05)); // the same coals as in the machta
     const altarGlow = emberParticles(0.6, 0.6, 0.4);
     onAltar.add(altarGlow);
     life.addUpdatable(altarGlow);

@@ -31,11 +31,13 @@ const SKIN: Partial<Record<ModelName, number>> = {
   'yisrael-boy': 0x8e5a42,
 };
 const skins = new Map<number, MeshStandardMaterial>();
+/** The colour of a model's hands, for the made ones (their own shading is 0.86 on the back). */
+export const skinColor = (name: ModelName): Color => new Color(SKIN[name.replace(/-lod$/, '') as ModelName] ?? 0x9a6a50).multiplyScalar(1 / 0.86);
 function skinOf(name: ModelName): MeshStandardMaterial {
   const hex = SKIN[name.replace(/-lod$/, '') as ModelName] ?? 0x9a6a50;
   let m = skins.get(hex);
   if (!m) {
-    m = new MeshStandardMaterial({ color: new Color(hex).multiplyScalar(1 / 0.86), roughness: 0.6, vertexColors: true }); // (the hand's own shading is 0.86 on its back)
+    m = new MeshStandardMaterial({ color: skinColor(name), roughness: 0.6, vertexColors: true });
     m.envMapIntensity = 0.8; // as the people's own
     skins.set(hex, m);
   }

@@ -88,7 +88,7 @@ const markMat = (variant: number) =>
 
 /**
  * A blood mark on a wall, `size` amot wide. It is created invisible
- * (opacity 0); `show()` fades it in. Face it with `normal`.
+ * (opacity 0); `show()` fades it in, and it stays: only a new day (reset) takes it away. Face it with `normal`.
  * It stands `off` amot from `at`: boxes are drawn up to 0.048 larger than their true size (world/builder.ts),
  * so nearer than that it is inside the wall and cut off.
  */
@@ -103,9 +103,10 @@ export function bloodMark(at: Vector3, normal: Vector3, size: number, variant = 
   m.show = (ms = 400) => {
     m.visible = true;
     const t0 = performance.now();
+    const was = mat.opacity; // blood given on blood that is there already
     const tick = () => {
       const k = Math.min(1, (performance.now() - t0) / ms);
-      mat.opacity = 0.95 * k;
+      mat.opacity = Math.max(was, 0.95 * k);
       if (k < 1 && m.visible) requestAnimationFrame(tick);
     };
     tick();
