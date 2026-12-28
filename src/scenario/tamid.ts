@@ -5,6 +5,8 @@ import type { Interactable, Label } from '../engine/interact';
 import { machtaModel, stand } from '../engine/tool-models';
 import { TRUMPET_LEAD, trumpetCall } from '../engine/audio/music';
 import { TRUMPET_CALL } from '../engine/audio/shir/compose';
+import { sprinkleSalt } from './salt';
+import { callLeviim } from '../world/crowds';
 import { trumpetersAt, trumpetersBlow } from '../world/trumpeters';
 import { smokeParticles } from '../engine/fx/particles';
 import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
@@ -593,9 +595,11 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     const away = d > 1 ? { x: gazit.x + ((me.x - gazit.x) / d) * 3.6, z: gazit.z + ((me.z - gazit.z) / d) * 3.6 } : { x: gazit.x + 3, z: gazit.z };
     const circle = helpers.payisCircle(gazit.x, gazit.z, away.x, away.z);
     c.onEnd(() => circle.remove());
-    await c.go(gazit, L('לכו אל לשכת הגזית, למקום הפייס', 'Walk to Lishkat HaGazit, to the payis'), 4);
+    // your own place, in the gap they left in the ring: the middle is the memuneh's
+    const place: Spot = { x: away.x, z: away.z, y: gazit.y, exact: true };
+    await c.go(place, L('לכו אל לשכת הגזית, למקום הפייס', 'Walk to Lishkat HaGazit, to the payis'), 2);
     const s = c.spot(gazit.x, gazit.y, gazit.z, [3, 4, 3]);
-    await c.press(s, L('הוציאו אצבע', 'Hold out a finger'), L('עומדים במעגל. הביטו באמצע ולחצו E כדי להוציא אצבע', 'Stand in the circle. Look at the middle and press E to hold out a finger'), { where: gazit });
+    await c.press(s, L('הוציאו אצבע', 'Hold out a finger'), L('עומדים במעגל. הביטו באמצע ולחצו E כדי להוציא אצבע', 'Stand in the circle. Look at the middle and press E to hold out a finger'), { where: place, look: new Vector3(gazit.x, gazit.y + 2.4, gazit.z) });
     const hand = payisHand();
     c.carry(hand, { position: new Vector3(0.2, -0.32, -0.95) });
     raiseIn(life, hand, 0.3);
@@ -966,13 +970,13 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           window.setTimeout(() => (mizrak.rotation.x = 0), 350);
           await liquid(life, from, corner, {
             color: 0x5a0709,
-            ms: 380,
-            arc: 0.7,
+            ms: 280,
+            arc: 0.5,
             width: 0.075,
             drops: 16,
             splash: 26,
             onLand: () => {
-              marks.forEach((m) => m.show(250));
+              marks.forEach((m) => m.show(60)); // on the wall the moment it hits
               c.chime(0.2, 'blood');
             },
           });
@@ -998,7 +1002,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           drops: 6,
           splash: 10,
           normal: new Vector3(0, 1, 0),
-          onLand: () => pool.show(1200),
+          onLand: () => pool.show(500),
         });
         mizrak.rotation.x = 0;
         c.drop();
@@ -1044,7 +1048,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const s = c.spot(keveshParts.x, keveshParts.y, keveshParts.z, [4, 2, 4]);
         await c.press(s, L('להניח ולמלוח', 'Lay them down and salt them'), L('הניחו אותם בחצי התחתון של הכבש, בצד המערבי', 'Lay them on the lower half of the kevesh, on the west side'), { where: keveshParts, range: 7 });
         c.drop();
-        c.chime(0.2, 'salt');
+        parts.visible = true;
+        c.chime(0.25, 'salt');
+        await sprinkleSalt(life, () => new Vector3(keveshParts.x, keveshParts.y + 0.5, keveshParts.z), { spread: 1, height: 1.1, ms: 1900 });
         wineJug.visible = true;
         c.say(L('🍷 הכהן התשיעי הביא את כד היין לניסוך מלשכת בית שמניה, והניח אותו לידם', '🍷 The ninth Kohen brought the jug of wine for the nesech from Lishkat Beit HaShemaniyah and set it beside them'), 'done');
         await c.sleep(1500);
@@ -1093,6 +1099,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const s = magrefah ?? c.spot(between.x - 2, between.y, between.z, [2, 3.5, 2]);
         await c.press(s, L('לזרוק את המגרפה', 'Throw the magrefah'), L('לכו בין האולם למזבח, הביטו ברצפה ולחצו E', 'Go between the Ulam and the Mizbeach, look at the floor and press E'), { where: mgSpot, range: 8, hit: magrefah ? [2, 3.5, 2] : undefined });
         sound('magrefah', 2);
+        callLeviim();
         c.feel('magrefah');
         c.say(L('💥 בום! בכל ירושלים לא שמעו איש את רעהו מקול המגרפה', '💥 BOOM! All over Yerushalayim no one could hear his friend over the magrefah'), 'done');
         await c.sleep(1500);

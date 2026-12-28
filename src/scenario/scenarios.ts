@@ -60,6 +60,13 @@ const sunOf = (id: string): SunAt | null => {
   return null;
 };
 
+/**
+ * Is the song of the Levi'im near? They are called to the Duchan by the magrefah, before the ketoret (Tamid 5:6),
+ * and stay till after the nesech; in the steps of the ketoret itself (null) it is the magrefah that calls them. All erev Pesach they are there: they say the Hallel at each group (Pesachim 5:7).
+ */
+export const songNear = (scenario: string | null | undefined, step: string | undefined): boolean | null =>
+  scenario && (step === 'ketoret' || step === 'ba-ketoret') ? null : scenario === 'pesach' || (!!scenario && !!step && ['birkat', 'haktarah', 'ba-neirot', 'ba-evarim', 'ba-haktarah', 'sh-shir'].includes(step));
+
 /** Yom Kippur in the Rambam's order (Avodat Yom HaKippurim 4:1–2): yom-kippur.ts. */
 export const YOM_KIPPUR = [
   'yk-erev', 'yk-night',

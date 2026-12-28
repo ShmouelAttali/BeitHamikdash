@@ -156,6 +156,13 @@ export class PhysicsWorld {
     this.legacy = boxes.map((b) => this.addBox(b));
   }
 
+  private groups = new Map<string, Entry[]>();
+  /** Boxes that come and go together (people who stand somewhere for a while). */
+  setGroup(name: string, boxes: Box3[]): void {
+    for (const e of this.groups.get(name) ?? []) this.removeEntry(e);
+    this.groups.set(name, boxes.map((b) => this.addBox(b)));
+  }
+
   /** One plain world-space box that blocks walking and stays, whatever setBoxes replaces. */
   addBox(b: Box3): Entry {
     const e: Entry = {

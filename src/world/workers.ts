@@ -72,9 +72,9 @@ const WORK: Record<string, { motion: Motion; period: number }> = {
     { bone: 'RightArm', base: 0.6, swing: 0.1, inward: 0.62 }, { bone: 'LeftArm', base: 0.8, swing: 0.1, inward: -0.72 },
     { bone: 'RightForeArm', base: 0.75, swing: 0 }, { bone: 'LeftForeArm', base: 0.55, swing: 0 },
   ] },
-  // wiping a table: leaning on one hand, the cloth in the other going round
+  // wiping a table: leaning on one hand, the cloth under the other going round (`wiping` puts the hands there)
   wipe: { period: 1.5, motion: [
-    { bone: 'Spine02', base: 0.5, swing: 0.05, twist: 0.12 }, { bone: 'Spine', base: 0.3, swing: 0.08, twist: 0.12 },
+    { bone: 'Spine02', base: 0.5, swing: 0.04, twist: 0.06 }, { bone: 'Spine', base: 0.45, swing: 0.05, twist: 0.06 },
     { bone: 'RightArm', base: 0.75, swing: 0.35, inward: 0.15 }, { bone: 'RightForeArm', base: 0.45, swing: -0.2 },
     { bone: 'LeftArm', base: 0.5, swing: 0.05 }, { bone: 'LeftForeArm', base: 0.5, swing: 0 },
   ] },
@@ -120,7 +120,7 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
   let seed = 300;
 
   for (const a of anchors) {
-    const w = a.userData.worker as { kind: string; yaw: number; dress: Dress; path?: [number, number][]; dipAt?: number; bows?: boolean; carry?: Carry };
+    const w = a.userData.worker as { kind: string; yaw: number; dress: Dress; path?: [number, number][]; dipAt?: number; bows?: boolean; carry?: Carry; on?: { ahead: number; up: number } };
     const p = new Person(w.dress, seed++, true);
     if (!p.available) continue;
     const at = a.getWorldPosition(new Vector3());
@@ -138,7 +138,8 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
       // the pestle, held upright in his hands
       group.add((p.held = workThing('pestle')));
     }
-    if (w.kind === 'wipe') group.add((p.held = workThing('cloth')));
+    if (w.on && w.kind === 'wipe') b.tick = wiping(p, at, w.yaw, w.on, group);
+    if (w.on && w.kind === 'wash') b.tick = washing(p, at, w.yaw, w.on);
     if (w.kind === 'polish') group.add((p.heldBoth = workThing('bowl')));
     if (w.kind === 'sweep') {
       const broom = (p.held = workThing('broom'));
@@ -237,6 +238,58 @@ function immersing(p: Person, path: [number, number][], dipAt: number, ground: (
     if (edge > 0) {
       edge -= dt;
       if (edge <= 0) next();
+    }
+  };
+}
+
+/** A place before him: `ahead`, `right` and `up` amot from where he stands. */
+const before = (at: Vector3, yaw: number) => {
+  const a = (yaw * Math.PI) / 180;
+  return (ahead: number, right: number, up: number, out = new Vector3()) =>
+    out.set(at.x + Math.cos(a) * ahead + Math.sin(a) * right, at.y + up, at.z - Math.sin(a) * ahead + Math.cos(a) * right);
+};
+const DOWN = new Vector3(0, -1, 0);
+
+/** Wiping a table: the cloth lies on the marble under his right palm and goes round, and he leans on the left one. */
+function wiping(p: Person, at: Vector3, yaw: number, on: { ahead: number; up: number }, group: Group): (dt: number) => void {
+  const place = before(at, yaw);
+  const cloth = workThing('cloth');
+  group.add(cloth);
+  const way = place(1, 0, 0).sub(at).setY(0).normalize();
+  const r = { at: new Vector3(), fingers: way.clone(), palm: DOWN, pose: 'open' as const };
+  const l = { at: place(on.ahead - 0.2, -0.45, on.up + 0.03), fingers: place(1, -0.35, 0).sub(at).normalize(), palm: DOWN, pose: 'open' as const };
+  let t = 0;
+  return (dt) => {
+    p.root.rotation.z = p.isProne ? 0 : -0.27; // leaning on the table's edge
+    if (p.isProne) {
+      p.put(1, null);
+      p.put(-1, null);
+      return;
+    }
+    t += dt;
+    // round and round, and slowly from one side of the table to the other
+    const over = Math.sin(t * 0.35) * 0.2;
+    place(on.ahead + 0.06 + Math.sin(t * 4.2) * 0.13, 0.25 + over * 0.6 + Math.cos(t * 4.2) * 0.17, on.up, r.at);
+    cloth.position.copy(r.at).setY(at.y + on.up + 0.015);
+    cloth.rotation.y = (yaw * Math.PI) / 180 + 0.3 + Math.sin(t * 4.2) * 0.12;
+    r.at.y += 0.045;
+    p.put(1, r);
+    p.put(-1, l);
+  };
+}
+
+/** Rinsing in a basin: both hands down in the water, rubbing one over the other. */
+function washing(p: Person, at: Vector3, yaw: number, on: { ahead: number; up: number }): (dt: number) => void {
+  const place = before(at, yaw);
+  const hand = (side: 1 | -1) => ({ at: new Vector3(), fingers: place(1, -side * 0.7, -0.5).sub(at).normalize(), palm: place(0.2, -side * 0.6, -0.8).sub(at).normalize(), pose: 'relaxed' as const });
+  const hands = { 1: hand(1), [-1]: hand(-1) } as Record<1 | -1, ReturnType<typeof hand>>;
+  let t = 0;
+  return (dt) => {
+    t += dt;
+    p.root.rotation.z = p.isProne ? 0 : -0.18;
+    for (const side of [1, -1] as const) {
+      place(on.ahead - 0.04 + side * Math.sin(t * 3.6) * 0.09, side * 0.09, on.up + 0.03 + side * 0.02 * Math.cos(t * 3.6), hands[side].at);
+      p.put(side, p.isProne ? null : hands[side]);
     }
   };
 }

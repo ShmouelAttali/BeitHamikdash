@@ -403,10 +403,10 @@ export const ITEMS: Record<string, InfoEntry> = {
   'lishkat-hamelach': {
     name: { he: 'לשכת המלח', en: 'Lishkat HaMelach (the Salt Chamber)' },
     text: {
-      he: 'כאן שמרו את המלח, כי על כל קרבן נותנים מלח: "על כל קרבנך תקריב מלח".',
-      en: 'Salt was kept here, because salt was put on every korban: "with all your offerings you shall offer salt".',
+      he: 'כאן שמרו את המלח, כי על כל קרבן נותנים מלח: "על כל קרבנך תקריב מלח". בשלושה מקומות מלחו: כאן את עורות הקדשים, על הכבש את האיברים, ובראש המזבח את הקומץ, הלבונה, המנחות הנשרפות ועולת העוף. המלח בא משל ציבור.',
+      en: 'Salt was kept here, because salt was put on every korban: "with all your offerings you shall offer salt". Salting was done in three places: here the hides of the holy korbanot, on the kevesh the limbs, and on top of the Mizbeach the kometz, the levonah, the menachot that are burnt and the bird olah. The salt was paid for by the community.',
     },
-    source: 'רמב"ם בית הבחירה ה, יז; ויקרא ב, יג',
+    source: 'רמב"ם בית הבחירה ה, יז; איסורי מזבח ה, יא-יג; ויקרא ב, יג',
   },
   'beit-hamoked': {
     name: { he: 'בית המוקד', en: 'Beit HaMoked (the Fire House)' },

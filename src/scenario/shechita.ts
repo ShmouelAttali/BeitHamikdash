@@ -18,6 +18,7 @@ import type { Ctx } from './runner';
  */
 
 const UP = new Vector3(0, 1, 0);
+const ORIGIN = new Vector3();
 const ease = (k: number) => k * k * (3 - 2 * k);
 
 /** The knife: a straight smooth blade with a square end, its edge down (-Y), pointing to -Z, held at the origin. */
@@ -37,7 +38,7 @@ export function knifeModel(): Group {
   const geo = new BufferGeometry();
   geo.setAttribute('position', new Float32BufferAttribute(faces.flatMap((i) => v[i]), 3));
   geo.computeVertexNormals();
-  const blade = new Mesh(geo, new MeshPhysicalMaterial({ color: 0xcfd4d8, metalness: 1, roughness: 0.28, side: 2 }));
+  const blade = new Mesh(geo, new MeshPhysicalMaterial({ color: 0xcfd4d8, metalness: 1, roughness: 0.38, envMapIntensity: 0.75, side: 2 }));
   const wood = new MeshStandardMaterial({ color: 0x5b3a22, roughness: 0.7 });
   const handle = new Mesh(new CylinderGeometry(0.026, 0.03, 0.24, 12), wood);
   handle.rotation.x = Math.PI / 2;
@@ -186,11 +187,14 @@ export class Shechita {
     fistAt(right, 1, new Vector3(0, -0.005, 0.03), new Vector3(0, 0, -1), new Vector3(0, -1, -0.1));
     right.rotateX(0.45);
     right.position.set(0, -0.005, 0.03).sub(new Vector3(0, -0.066, -0.155).applyQuaternion(right.quaternion));
-    knife.add(knifeModel(), right);
+    const blade = knifeModel();
+    knife.add(blade, right);
+    right.carries = blade;
+    right.round = true;
     knife.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(back, point.clone().negate()), back, point.clone().negate()));
     const over0 = skin.clone().addScaledVector(back, 0.05).addScaledVector(point, -0.36); // the blade over the neck
-    const away = over0.clone().addScaledVector(side, 0.12).addScaledVector(onRight, 0.42).addScaledVector(UP, 0.32);
-    const aside = T.clone().addScaledVector(side, 0.55).addScaledVector(onRight, 0.75).setY(o.floor + 0.08);
+    const away = over0.clone().addScaledVector(side, 0.02).addScaledVector(onRight, 0.24).addScaledVector(UP, 0.07);
+    const aside = T.clone().addScaledVector(side, 0.72).addScaledVector(onRight, 0.62).setY(o.floor + 0.08);
 
     // ---------- the bowl: beside the throat, a little below the cut, on the floor if the neck lies low ----------
     const bowl = add(new Group());
@@ -209,13 +213,13 @@ export class Shechita {
         if (h && h.distance < 3) out = Math.max(out, 3 - h.distance);
       }
     }
-    const bowlAt = T.clone().addScaledVector(side, Math.min(1, out + 0.27)).addScaledVector(along, 0.24).setY(low);
+    const bowlAt = T.clone().addScaledVector(side, Math.min(0.8, out + 0.27)).addScaledVector(along, 0.24).setY(low);
 
     // your other hand: under the bowl's rim, or (when a Kohen receives) keeping the animal's head still
     const left = add(ownHand(-1, 'open'));
     const holds = (h: Object3D, s: 1 | -1) => {
       const from = onRight.clone().multiplyScalar(0.75 * s).addScaledVector(side, 0.65).normalize();
-      palmAt(h, bowl.position.clone().addScaledVector(from, 0.17).addScaledVector(UP, 0.03), from.clone().negate().addScaledVector(UP, -0.25), from.clone().multiplyScalar(-0.75).addScaledVector(UP, 0.65));
+      palmAt(h, bowl.position.clone().add(s === 1 ? vessel.position : ORIGIN).addScaledVector(from, 0.17).addScaledVector(UP, 0.03), from.clone().negate().addScaledVector(UP, -0.25), from.clone().multiplyScalar(-0.75).addScaledVector(UP, 0.65));
     };
     const who = o.receiver?.who;
     const keepHead = () => {
@@ -226,10 +230,11 @@ export class Shechita {
       palmAt(left, top.addScaledVector(UP, 0.03), side.clone().negate().addScaledVector(onRight, 0.25).addScaledVector(UP, -0.2), UP.clone().negate());
     };
     if (who) keepHead();
+    else left.carries = vessel; // the bowl is never away from the hand that brings it
     knife.position.copy(away);
 
     // the Kohen at the animal's head bends down with the bowl in both hands
-    const stand = T.clone().addScaledVector(along, 1.55).addScaledVector(side, Math.min(1, out + 0.27) * 0.8).setY(o.floor);
+    const stand = T.clone().addScaledVector(along, 1.3).addScaledVector(side, Math.min(0.8, out + 0.27) * 0.9).setY(o.floor);
     const chest = new Vector3();
     let bent = 0;
     if (who) {
@@ -269,9 +274,10 @@ export class Shechita {
 
     // ---------- the view: down on your knees beside it, and back ----------
     const cam0 = { p: new Vector3(), q: new Quaternion() };
-    const kneel = T.clone().addScaledVector(side, 1.15).addScaledVector(onRight, -0.2);
-    kneel.y = Math.min(T.y + 1.35, o.floor + 2.5);
-    const look = T.clone().addScaledVector(side, 0.32).addScaledVector(onRight, -0.1).addScaledVector(UP, -0.1);
+    const kneel = T.clone().addScaledVector(side, 0.88).addScaledVector(onRight, -0.05);
+    // bent well down over it: both hands reach the neck, the bowl and the floor (an arm is about 1.2 long)
+    kneel.y = Math.min(T.y + 1.12, o.floor + 1.88);
+    const look = T.clone().addScaledVector(side, 0.4).addScaledVector(onRight, -0.06).addScaledVector(UP, -0.1);
     const up = bowlAt.clone();
     const kneelQ = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(kneel, look, UP));
     let view = 0;
@@ -313,7 +319,7 @@ export class Shechita {
 
     // the whole length of the blade forward and back, without a pause and without pressing (Chullin 1:2, 2:3)
     c.chime(0.08, 'whoosh', false);
-    const STROKE = 0.36;
+    const STROKE = 0.33;
     await tween(1700, (k) => {
       const s = 0.5 - 0.5 * Math.cos(k * Math.PI * 2); // 0 .. 1 .. 0
       knife.position.copy(over0).addScaledVector(point, s * STROKE).addScaledVector(edge, 0.08 * Math.min(1, k * 1.4));
@@ -326,23 +332,38 @@ export class Shechita {
     const k1 = knife.position.clone();
     const q1 = knife.quaternion.clone();
     const flat = new Quaternion().setFromAxisAngle(side, Math.PI / 2).multiply(q1);
-    const right2 = add(ownHand(1, 'open'));
-    right2.visible = false;
     void (async () => {
       await tween(800, (k) => {
         knife.position.lerpVectors(k1, aside, ease(k)).addScaledVector(UP, Math.sin(k * Math.PI) * 0.2);
         knife.quaternion.slerpQuaternions(q1, flat, ease(k) * 0.9);
       });
-      right.visible = false;
-      if (!who) {
-        // and the right hand comes to the bowl too
-        right2.visible = true;
-        const h0 = aside.clone().addScaledVector(UP, 0.12);
-        await tween(500, (k) => {
-          holds(right2, 1);
-          right2.position.lerpVectors(h0, right2.position.clone(), ease(k));
-        });
+      // only now the fingers open, and leave it lying there
+      right.carries = null;
+      right.round = false;
+      life.scene.attach(right);
+      if (right.real.at.lengthSq()) {
+        // just as it lies on the handle now
+        right.position.copy(right.real.at);
+        right.quaternion.copy(right.real.turn);
       }
+      things.push(right);
+      right.pose = 'relaxed';
+      const h0 = right.position.clone();
+      const hq = right.quaternion.clone();
+      const rest = new Object3D(); // where it will lie
+      if (who) {
+        // back to your knee
+        await tween(500, (k) => right.position.copy(h0).addScaledVector(UP, 0.35 * ease(k)).addScaledVector(side, 0.35 * ease(k)));
+        right.visible = false;
+        return;
+      }
+      // and the same hand comes to the bowl too
+      await tween(650, (k) => {
+        if (k > 0.5) right.pose = 'open';
+        holds(rest, 1);
+        right.position.lerpVectors(h0, rest.position, ease(k)).addScaledVector(UP, Math.sin(k * Math.PI) * 0.12);
+        right.quaternion.slerpQuaternions(hq, rest.quaternion, ease(k));
+      });
     })().catch(() => undefined);
     c.chime(0.15, 'pour', false);
     void liquid(life, from, inBowl, { color: 0x5a0709, ms: 260, arc: 0.07, width: stream, hold: 1700, drops: 5, splash: 5, normal: UP });
@@ -368,7 +389,7 @@ export class Shechita {
       life.tools.hands.localToWorld(to.set(0.1, -0.45, -0.75));
       bowl.position.lerpVectors(up, to, ease(k));
       holds(left, -1);
-      holds(right2, 1);
+      holds(right, 1);
     });
     if (!who) vessel.removeFromParent();
     end();

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, Vector3, Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, Vector3, Object3D, Quaternion } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Experience } from '../engine/experience';
 import { model } from '../world/models';
@@ -126,6 +126,15 @@ export function handModel(side: 1 | -1, pose: HandPose, sleeveLen = 0.5): Group 
  * (engine/player-body.ts), so the hand, the sleeve and the arm are always his own, whatever he wears.
  */
 export class OwnHand extends Group {
+  /**
+   * What this hand holds, in the same group as the hand's place. If the arm doesn't get the whole way to the
+   * place, it is moved to where the hand really is: nothing is ever seen beside the hand that holds it.
+   */
+  carries: Object3D | null = null;
+  /** A fist round a stick (a knife's handle): it may turn round it, so that the wrist is straight. */
+  round = false;
+  /** Where the hand really is and how it is turned, in the world (its wrist, as this place's own frame), after each frame. */
+  readonly real = { at: new Vector3(), turn: new Quaternion() };
   constructor(readonly side: 1 | -1, public pose: HandPose) {
     super();
     this.userData.collision = 'none';
@@ -133,8 +142,8 @@ export class OwnHand extends Group {
   }
 }
 /** In a hand's own frame: the hollow of the palm, and the middle of what the closed fingers hold (personHands.ts). */
-const PALM = new Vector3(0, -0.045, -0.13);
-const FIST = new Vector3(0, -0.066, -0.155);
+export const PALM = new Vector3(0, -0.045, -0.13);
+export const FIST = new Vector3(0, -0.066, -0.155);
 /** Lay a hand with its palm at `at`, the fingers pointing and the palm facing as given. */
 export function palmAt(h: Object3D, at: Vector3, fingers: Vector3, palm: Vector3): void {
   lay(h, at, PALM, fingers.clone().normalize(), palm);

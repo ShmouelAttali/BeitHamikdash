@@ -16,6 +16,7 @@ import type { KohenGadolDay } from './kohen-gadol-day';
 import type { Ctx, Spot, StepDef } from './runner';
 import type { TamidWorld } from './tamid';
 import { bowDown, leviimPlay } from '../world/crowds';
+import { sprinkleSalt } from './salt';
 import type { Flayers } from './flayers';
 import type { Helpers } from './helpers';
 import type { Sources } from './sources';
@@ -36,8 +37,8 @@ import { pesach } from './pesach';
  */
 
 /** Blood thrown, sprinkled or poured: the Tamid's liquid streams (blood.ts). */
-const flyDrops = (life: Experience, from: Vector3, to: Vector3, o: { color: number; count?: number; arc?: number; spread?: number; ms?: number; stream?: boolean }) =>
-  liquid(life, from, to, { color: o.color, ms: o.ms, arc: o.arc, width: o.stream ? 0.06 : 0.045, hold: o.stream ? o.ms ?? 500 : 0, drops: Math.round((o.count ?? 20) / 3) });
+const flyDrops = (life: Experience, from: Vector3, to: Vector3, o: { color: number; count?: number; arc?: number; spread?: number; ms?: number; stream?: boolean; onLand?: () => void }) =>
+  liquid(life, from, to, { onLand: o.onLand, color: o.color, ms: o.ms, arc: o.arc, width: o.stream ? 0.06 : 0.045, hold: o.stream ? o.ms ?? 500 : 0, drops: Math.round((o.count ?? 20) / 3) });
 
 /**
  * Haazinu, sung at the Shabbat Musaf in six parts, one part each Shabbat: HaZiV LaKh
@@ -394,9 +395,16 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         enabled: () => Math.abs(life.eye.y - EYE_HEIGHT - sovevY) < 1.5, // from the sovev, not from the top
       });
       c.feel('flick');
-      await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, { color: 0x7a0b0d, count: 10, arc: 0.1, spread: 0.12, ms: 300 });
-      h.mark.show(300);
-      c.chime(0.18, 'blood');
+      await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, {
+        color: 0x7a0b0d,
+        count: 10,
+        arc: 0.05,
+        ms: 140,
+        onLand: () => {
+          h.mark.show(50); // there as soon as it is given
+          c.chime(0.18, 'blood');
+        },
+      });
     }
   };
 
@@ -412,13 +420,19 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       const s = c.spot(corner.x, corner.y - 0.5, corner.z, [2.5, 5, 2.5]);
       await c.press(s, L(`זריקה על קרן ${he}`, `Throw on the ${en} corner`), L(`לכו אל הפינה ה${he} של המזבח, הביטו בה ולחצו E`, `Go to the ${en} corner of the Mizbeach, look at it and press E`), { where: stand, range: 7, look: corner });
       c.feel('fling');
-      await flyDrops(life, mizrak.getWorldPosition(new Vector3()).add(new Vector3(0, 0.2, 0)), corner, { color: 0x7a0b0d, count: 40, arc: 0.9, spread: 0.6, ms: 500 });
-      marks.forEach((m) => m.show(350));
-      c.chime(0.2, 'blood');
+      await flyDrops(life, mizrak.getWorldPosition(new Vector3()).add(new Vector3(0, 0.2, 0)), corner, {
+        color: 0x7a0b0d,
+        count: 40,
+        arc: 0.5,
+        ms: 280,
+        onLand: () => {
+          marks.forEach((m) => m.show(60));
+          c.chime(0.2, 'blood');
+        },
+      });
     }
     c.feel('pour');
-    await flyDrops(life, mizrak.getWorldPosition(new Vector3()), b.pool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, spread: 0.3, ms: 600, stream: true });
-    b.pool.show(500);
+    await flyDrops(life, mizrak.getWorldPosition(new Vector3()), b.pool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, ms: 500, stream: true, onLand: () => b.pool.show(500) });
     c.drop();
     c.say(L('🎯 "שתיים שהן ארבע": הדם הגיע לארבעת צידי המזבח, ושאר הדם נשפך על היסוד הדרומי', '🎯 "Two that are four": the blood reached all four sides, and the rest was poured on the southern yesod'), 'done');
     await c.sleep(1200);
@@ -434,10 +448,17 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     const s = c.spot(b.swCorner.x, b.swCorner.y - 0.5, b.swCorner.z, [2.5, 5, 2.5]);
     await c.press(s, L('מתנה אחת', 'One gift of blood'), L('לכו אל הפינה הדרומית-מערבית, שיש תחתיה יסוד, וזרקו מתנה אחת', 'Go to the south-west corner, where the yesod is below, and throw the blood once'), { where: P.swStand, range: 7, look: b.swCorner });
     c.feel('fling');
-    await flyDrops(life, mizrak.getWorldPosition(new Vector3()).add(new Vector3(0, 0.2, 0)), b.swCorner, { color: 0x7a0b0d, count: 30, arc: 0.8, spread: 0.5, ms: 500 });
-    b.swMarks[0].show(350);
+    await flyDrops(life, mizrak.getWorldPosition(new Vector3()).add(new Vector3(0, 0.2, 0)), b.swCorner, {
+      color: 0x7a0b0d,
+      count: 30,
+      arc: 0.5,
+      ms: 280,
+      onLand: () => {
+        b.swMarks[0].show(60);
+        c.chime(0.2, 'blood');
+      },
+    });
     c.drop();
-    c.chime(0.2, 'blood');
     await k.cutUp(c, EATEN);
     await onFire(c, eimurimModel('sheep', false), takeEimurim, L('להקטיר את האימורים', 'Burn the eimurim'));
     c.say(eaten, 'done');
@@ -448,6 +469,11 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
    * Carry something up the kevesh and offer it on the fire. Flesh is thrown, from the end of the kevesh
    * (throw.ts); flour and a kometz are put on the fire from beside it (`how`).
    */
+  /** Salt over what is in the hands. */
+  const salt = async (c: Ctx) => {
+    c.chime(0.25, 'salt');
+    await sprinkleSalt(life, () => life.tools.hands.localToWorld(new Vector3(0, -0.42, -1)));
+  };
   const onFire = async (c: Ctx, model: Object3D, take: { what: Label; at: Spot; table?: Object3D } | null, label: Label, how: 'throw' | 'put' = 'throw') => {
     if (take) {
       const table = take.table ?? k.tableParts;
@@ -457,9 +483,19 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     }
     c.carry(model, { position: new Vector3(0, -0.55, -1.0) });
     const thrown = how === 'throw';
+    if (thrown) {
+      // the limbs are salted on the kevesh, on the way up (Rambam, Issurei Mizbeach 5:13)
+      const on = P.keveshParts;
+      await c.go(on, L('עלו בכבש. בחצי התחתון שלו, בצד המערבי, מולחים לפני ההקטרה', 'Go up the kevesh. On its lower half, on the west side, it is salted before it is burnt'), 2.5);
+      const heap = c.spot(on.x + 1.4, on.y + 0.6, on.z - 1.8, [5, 4, 5]);
+      await c.press(heap, L('למלוח', 'Salt it'), L('מלחו את מה שבידכם. לחצו E', 'Salt what you are holding. Press E'), { where: on, range: 8 });
+      await salt(c);
+      c.say(L('🧂 "על כל קרבנך תקריב מלח"', '🧂 "With all your offerings you shall offer salt"'), 'done');
+    }
     const from = thrown ? P.keveshHead : P.byFire;
     await c.go(from, L('עלו בכבש אל האש', 'Walk up the kevesh to the fire'), thrown ? 2.5 : 4);
     await c.press(mizbeach, label, L('הביטו באש ולחצו E', 'Look at the fire and press E'), { where: from, range: thrown ? 20 : 12, enabled: () => life.eye.distanceTo(fire) < (thrown ? 18 : 10), look: fire });
+    if (!thrown) await salt(c); // the kometz and the menachot: on top of the Mizbeach
     const flying = thrown ? throwOnFire(life, model, fire) : null;
     c.drop();
     await flying;
@@ -848,8 +884,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         const mizrak = holdMizrak(c);
         await onKarnot(c, mizrak);
         c.feel('pour');
-        await flyDrops(life, mizrak.getWorldPosition(new Vector3()), k.blood.pool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, spread: 0.3, ms: 600, stream: true });
-        k.blood.pool.show(500);
+        await flyDrops(life, mizrak.getWorldPosition(new Vector3()), k.blood.pool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, ms: 500, stream: true, onLand: () => k.blood.pool.show(500) });
         c.drop();
         c.say(L('🩸 הדם על ארבע הקרנות, ושאר הדם על היסוד הדרומי', '🩸 Blood on all four karnot, and the rest on the southern yesod'), 'done');
         await c.sleep(1200);
@@ -935,16 +970,22 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
           const box = c.spot(h.at.x, h.at.y - 0.4, h.at.z, [0.6, 0.8, 0.6]);
           await c.press(box, L(`מתן דם על הקרן ה${h.he}`, `Blood on the ${h.en} keren`), L('לכו אל מזבח הזהב ותנו מהדם באצבע על קרנותיו', 'Go to the golden Mizbeach and put blood on its karnot with your finger'), { where: hzSpot, range: 6, look: h.at });
           c.feel('flick');
-          await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, { color: 0x7a0b0d, count: 6, arc: 0.05, spread: 0.05, ms: 250 });
-          h.mark.show(250);
-          c.chime(0.15, 'blood');
+          await flyDrops(life, mizrak.getWorldPosition(new Vector3()), h.side(life.eye).at, {
+            color: 0x7a0b0d,
+            count: 6,
+            arc: 0.03,
+            ms: 130,
+            onLand: () => {
+              h.mark.show(50);
+              c.chime(0.15, 'blood');
+            },
+          });
         }
         const west = S(cx - k.hs - 2, cz, 90, y0);
         const sp = c.spot(cx - k.hs - 0.5, y0, cz, [1.5, 2, 3]);
         await c.press(sp, L('שפיכת השירים', 'Pour out the rest'), L('צאו אל המזבח החיצון ושפכו את שאר הדם על היסוד המערבי', 'Go out to the outer Mizbeach and pour the rest of the blood on the western yesod'), { where: west, range: 7, look: westPool.position });
         c.feel('pour');
-        await flyDrops(life, mizrak.getWorldPosition(new Vector3()), westPool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, spread: 0.3, ms: 600, stream: true });
-        westPool.show(500);
+        await flyDrops(life, mizrak.getWorldPosition(new Vector3()), westPool.position, { color: 0x7a0b0d, count: 26, arc: 0.3, ms: 500, stream: true, onLand: () => westPool.show(500) });
         c.drop();
         lamb.visible = false; // (a chatat that is burnt is not flayed: Rambam, Ma'aseh HaKorbanot 5:18)
         // its eimurim, like those of shelamim, but no alyah: it is a bull (Vayikra 4:8–10)
@@ -986,6 +1027,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await bird.throwCrop(c, cropModel(), new Vector3(ds.x, ds.y + 0.05, ds.z));
         // the Kohen on the sovev threw the head and then the body on the fires (Zevachim 6:5)
         await c.press(mizbeach, L('להעלות את העוף על האש', 'Put the bird on the fire'), L('זרקו מכאן את הראש ואת הגוף אל האש שבראש המזבח. הביטו באש ולחצו E', 'Throw the head and the body from here to the fire on top of the Mizbeach. Look at the fire and press E'), { where: olahStand, range: 30, look: fire });
+        await salt(c); // the bird olah too is salted up here
         const thrown = bird.forFire();
         c.drop();
         c.chime(0.2, 'whoosh', false);

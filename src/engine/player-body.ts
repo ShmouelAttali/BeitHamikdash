@@ -1,6 +1,6 @@
 import { Object3D, Vector3, type Camera } from 'three';
 import { cinema } from './cinema';
-import { ownHands, type OwnHand } from '../scenario/hands';
+import { FIST, ownHands, PALM, type OwnHand } from '../scenario/hands';
 import { Person, type HandAt } from '../world/people';
 import { EYE_HEIGHT } from './controls';
 
@@ -95,16 +95,26 @@ export class PlayerBody {
     }
     p.update(dt);
     p.afterAnimation(dt);
+    for (const side of [1, -1] as const) {
+      const h = want[side];
+      if (h && p.palmOf(side, h.real.at) && p.turnOf(side, h.real.turn)) h.real.at.sub(PALM.clone().applyQuaternion(h.real.turn));
+      const thing = h?.carries;
+      const held = thing?.parent && p.palmOf(side, new Vector3(), h!.round ? 'fist' : 'palm');
+      if (!h || !thing?.parent || !held) continue;
+      const to = h.localToWorld((h.round ? FIST : PALM).clone());
+      thing.position.copy(thing.parent.worldToLocal(held)).sub(thing.parent.worldToLocal(to));
+    }
     p.foldHead();
   }
 
   private place(h: OwnHand): HandAt {
     h.updateWorldMatrix(true, false);
     return {
-      at: h.localToWorld(new Vector3(0, -0.045, -0.13)),
+      at: h.localToWorld(PALM.clone()),
       fingers: new Vector3(0, 0, -1).transformDirection(h.matrixWorld),
       palm: new Vector3(0, -1, 0).transformDirection(h.matrixWorld),
       pose: h.pose,
+      round: h.round ? new Vector3(1, 0, 0).transformDirection(h.matrixWorld) : undefined,
     };
   }
 }

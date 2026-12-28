@@ -97,7 +97,7 @@ export async function watchTamid(c: Ctx, k: MoreKit, mizrak: (full?: boolean) =>
     if (thrown > 0.3 && !gone) {
       gone = true;
       bowl.getObjectByName('blood')!.visible = false;
-      void liquid(life, bowl.position.clone(), corner, { color: 0x6a0a0c, ms: 420, arc: 0.4, width: 0.06, onLand: () => k.blood.neMarks.forEach((m) => m.show()) });
+      void liquid(life, bowl.position.clone(), corner, { color: 0x6a0a0c, ms: 420, arc: 0.4, width: 0.06, onLand: () => k.blood.neMarks.forEach((m) => m.show(60)) });
     }
   };
   void thrower.walkTo(corner.x + 2.1, corner.z - 2.3).then(() => {

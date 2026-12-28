@@ -4,13 +4,15 @@ import type { Layout } from './temple';
 import { DUCHAN, LEVELS } from './measurements';
 import { buildInstruments, whoPlays } from './instruments';
 import { lambModel } from './animals';
+import { boxesOf, buildLeviimDay } from './leviim-day';
 
 /**
  * Where the people stand, in free roam and during the quests. The player does the avodah,
  * so nobody stands where the player works (the Mizbeach, the kevesh, the slaughter rings, the
  * Heichal); the crowds keep to the edges of the courts:
  *
- *   - the Levi'im on the Duchan, at least twelve (Arachin 2:3), facing the people
+ *   - the Levi'im on the Duchan at the song, at least twelve (Arachin 2:3), facing the people; between
+ *     the songs they are about in Ezrat Nashim (leviim-day.ts)
  *   - only the Ma'amad in Ezrat Yisrael, behind the Duchan, on a weekday (Ta'anit 4:2)
  *   - people in Ezrat Nashim, some waiting with korbanot by the steps to the Nikanor Gate
  *   - Kohanim at their chores along the walls of Ezrat Kohanim (not here: azaraWork.ts, workers.ts)
@@ -34,7 +36,9 @@ export interface Crowds {
   bowFor(seconds: number): void;
   /** The Levi'im take up their instruments and play (or put them down); with `pipes`, the chalilim too. */
   play(on: boolean, pipes?: boolean): void;
-  update(dt: number): void;
+  /** The Levi'im are wanted on the Duchan (the song is near), or may go. `atOnce`: they are there already. */
+  gather(on: boolean, atOnce?: boolean): void;
+  update(dt: number, eye: Vector3): void;
   /** Free spots the player should keep clear: none of the crowds stand there. */
   colliders: Box3[];
   /**
@@ -52,7 +56,7 @@ export interface Crowds {
   readonly moked: Crowd;
 }
 
-export function buildCrowds(L: Layout, ground: (x: number, z: number) => number, o: { low?: boolean; avoid?: { x: number; z: number; r: number }[]; solid?: Box3[] } = {}): Crowds {
+export function buildCrowds(L: Layout, ground: (x: number, z: number) => number, o: { low?: boolean; /** The Levi'im came to the Duchan (they are in the way there), or left it. */ onDuchan?: (boxes: Box3[]) => void; avoid?: { x: number; z: number; r: number }[]; solid?: Box3[] } = {}): Crowds {
   const rnd = seeded(5);
   setCrowdShadows(!o.low);
   const thin = o.low ? 0.5 : 1;
@@ -99,6 +103,8 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const pipers = new Crowd('chalilim', pip, ['play'], 12);
   const chalilim = buildInstruments(pip, pipers);
   const benArza = lev.find((p) => p.plays === 'tziltzal')!;
+  const day = buildLeviimDay(L, ground, [...lev, ...pip], free);
+  day.begin([leviim, pipers], (on) => o.onDuchan?.(on ? boxesOf([...lev, ...pip]) : []));
 
   /**
    * People standing together in small groups, talking, each facing the middle of his group, with
@@ -150,7 +156,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
 
   // --- Ezrat Nashim: people about in groups, more of them near the 15 steps and the Nikanor Gate ---
   const ch = 40; // the corner chambers
-  const enKeep = (_x: number, z: number) => Math.abs(z - L.C) > 5;
+  const enKeep = (x: number, z: number) => Math.abs(z - L.C) > 5 && !day.keepOut(x, z);
   const en = groups(L.ENW + 5, L.ENW + 40, L.ZN + ch + 3, L.ZS - ch - 3, 6.5, LEVELS.ezratNashim, enKeep, 0.8)
     .concat(groups(L.ENW + 48, L.ENE - 10, L.ZN + 10, L.ZS - 10, 12, LEVELS.ezratNashim, enKeep, 0.5));
   // women and men in Ezrat Nashim; each group all women or all men
@@ -167,7 +173,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   for (const [dz, n] of [[-9, 2], [-15, 1], [-21, 2], [9, 1], [14, 2], [20, 1]] as const) {
     const x = L.ENW + 6 + (rnd() - 0.5) * 2;
     const z = L.C + dz + (rnd() - 0.5) * 1.5;
-    if (!free(x, z, LEVELS.ezratNashim)) continue;
+    if (!free(x, z, LEVELS.ezratNashim) || day.keepOut(x, z)) continue;
     for (let k = 0; k < n; k++) en.push(at(x + k * 0.9, z + k * 0.8, 180 + (rnd() - 0.5) * 40, 'yisrael', undefined, LEVELS.ezratNashim));
     lambs.push({ x: x - 1.1, z: z - 0.6, yaw: 180 + (rnd() - 0.5) * 50 });
   }
@@ -188,7 +194,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
       const x = L.ENW + 6 + rnd() * (L.ENE - L.ENW - 12);
       const z = L.ZN + 8 + rnd() * (L.ZS - L.ZN - 16);
       const inCorner = (x < L.ENW + ch || x > L.ENE - ch) && (z < L.ZN + ch || z > L.ZS - ch);
-      if (inCorner || !free(x, z, LEVELS.ezratNashim)) continue;
+      if (inCorner || !free(x, z, LEVELS.ezratNashim) || day.keepOut(x, z)) continue;
       if (from && en.some((p) => toSegment(p.x, p.z, from.x, from.z, x, z) < 1.2)) continue;
       if (!from && en.some((p) => Math.hypot(p.x - x, p.z - z) < 1.5)) continue;
       return { x, z };
@@ -266,7 +272,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   const group = new Group();
   group.name = 'people';
   for (const c of all) group.add(c.group);
-  group.add(instruments.group, chalilim.group);
+  group.add(instruments.group, chalilim.group, day.group);
   for (const l of lambs) {
     const m = lambModel();
     m.position.set(l.x, LEVELS.ezratNashim, l.z);
@@ -278,7 +284,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
 
   // people stand in the way: a small box round each standing person in the courts
   const colliders: Box3[] = [];
-  for (const p of [...ey, ...en, ...lev, ...pip]) {
+  for (const p of [...ey, ...en]) {
     colliders.push(new Box3(new Vector3(p.x - 0.5, p.y, p.z - 0.5), new Vector3(p.x + 0.5, p.y + 3.6, p.z + 0.5)));
   }
 
@@ -324,6 +330,21 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   // everyone in the courts bows when the people bow, the Kohanim too (the Levi'im go on singing)
   const people = [ezratYisrael, ezratNashim];
   let bowing = 0;
+  /** The song goes on; they play already; how long they are waited for (s). */
+  let playing = false;
+  let performing = false;
+  let withPipes = false;
+  let late = 0;
+  const LATE = 5;
+  const perform = (on: boolean) => {
+    performing = on;
+    const pipes = on && withPipes;
+    leviim.setPose(on ? 'play' : null);
+    instruments.group.visible = on;
+    pipers.setPose(pipes ? 'play' : null);
+    chalilim.group.visible = pipes;
+    pluckStrings(true);
+  };
   const crowds: Crowds = {
     group,
     all,
@@ -351,6 +372,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     },
     festival(on) {
       full = on;
+      day.gather(on, on); // the song comes again and again
       if (on && !feast) feast = buildFeast();
       if (!feast) return;
       for (const c of feast) {
@@ -362,14 +384,26 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
       // the Ma'amad's rows are inside the full court
       ezratYisrael.group.visible = !on;
     },
-    play(on, pipes = false) {
-      leviim.setPose(on ? 'play' : null);
-      instruments.group.visible = on;
-      pipers.setPose(on && pipes ? 'play' : null);
-      chalilim.group.visible = on && pipes;
-      pluckStrings(true);
+    gather(on, atOnce) {
+      if (on || (!playing && !full)) day.gather(on, atOnce);
     },
-    update(dt) {
+    play(on, pipes = false) {
+      playing = on;
+      withPipes = pipes;
+      late = 0;
+      day.gather(on || full);
+      if (!on) perform(false);
+    },
+    update(dt, eye) {
+      day.update(dt, eye);
+      // the song begins as soon as all are in their places; those who are far come at once in the end
+      if (playing && !performing) {
+        late += dt;
+        if (day.ready || late > LATE) {
+          day.gather(true, true);
+          perform(true);
+        }
+      }
       instruments.update();
       chalilim.update();
       // while the people bow, the walkers stop where they are
@@ -393,6 +427,11 @@ export function bowDown(seconds = 6): void {
 /** The courts full, as on a festival (Yom Kippur), or back to an ordinary day. */
 export function festivalCrowd(on: boolean): void {
   current?.festival(on);
+}
+
+/** The magrefah is thrown: the Levi'im hear it, and run to the Duchan (Tamid 5:6). */
+export function callLeviim(): void {
+  current?.gather(true);
 }
 
 /** The Levi'im take up their instruments and play, or put them down (for a song with no recording, e.g. Haazinu). */
