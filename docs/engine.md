@@ -64,9 +64,10 @@ All sounds are generated in code for now (no downloads), and each can be
 replaced by a recording with `life.audio.loadSample(name, url)` (`fire`,
 `gate`, `door`, `chime`).
 
-- Ambience: songbirds, doves (no wind), and people talking and saying Tehillim
-  (`public/sounds/talk.m4a` and `prayer.m4a`, made by `scripts/build_background_voices.py`). How much of
-  each is heard depends on how many people are within 14 amot (nobody near: silence), the place, the time of day and a full court (`src/world/murmur.ts`); they hush
+- Ambience: songbirds, doves (no wind), and the people (`src/world/murmur.ts`): every voice comes from the mouth of
+  one certain person, stronger the nearer you are. Pairs in Ezrat Nashim talk, line and answer; men on their
+  own and the Ma'amad say Tehillim. Only the nearest few are heard, never the same words or the same voice from two places at once
+  (`public/sounds/murmur/`, made by `scripts/build_murmurs.py`, fetched when needed). They hush
   while a line is read aloud or the Levi'im sing.
 - Touch: the VR controllers (or the phone) rumble shortly at what the player's own hands do: a vessel
   taken, parts thrown on the fire, a trumpet blown (`src/engine/haptics.ts`). In a step, `c.chime(v, sound)`

@@ -90,11 +90,13 @@ const lodOf = (l: Look): ModelName => (hasModel(`${l}-lod` as ModelName) ? (`${l
  */
 function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: boolean, cloth = 0xffffff, sash = 0xffffff, motion: Motion | null = null): MeshStandardMaterial {
   const m = base.clone();
-  if (dress === 'kohen' && !motion) return m;
+  // a Kohen's garments stay as they are, but for the lesser ones he takes the ash out in (scenario/ash-kohanim.ts)
+  const own = dress === 'kohen' && (!!motion || cloth === 0xffffff);
+  if (own && !motion) return m;
   const uCloth = { value: new Color(cloth) };
   const uSash = { value: new Color(sash) };
   m.onBeforeCompile = (s) => {
-    if (dress === 'kohen') {
+    if (own) {
       if (motion) vatShader(s, motion, true);
       return;
     }
@@ -133,7 +135,7 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
       );
     if (motion) vatShader(s, motion, true);
   };
-  m.customProgramCacheKey = () => `dress-${dress}-${instanced}-${motion ? motion.id : 0}`;
+  m.customProgramCacheKey = () => `dress-${own ? 'own' : dress}-${instanced}-${motion ? motion.id : 0}`;
   return m;
 }
 
@@ -937,6 +939,11 @@ const _thingQ = new Quaternion();
 const _hq = new Quaternion();
 const _bq = new Quaternion();
 
+/** While the opening flies past them: only those made ready (Person.readyFull) turn into their full model. */
+let onlyReady = false;
+export function swapOnlyReady(on: boolean): void {
+  onlyReady = on;
+}
 /** Where the player's eyes are: people standing near turn their heads to look at you. */
 let eyes: (() => Vector3) | null = null;
 export function setPeopleGaze(f: () => Vector3): void {
@@ -1251,6 +1258,14 @@ export class Person {
     this.idle!.weight = 1 - this.walkW;
   }
 
+  /** Put the full model on now, so that coming near him later doesn't stop the picture while it is made. */
+  readyFull(): void {
+    const d = this.detail;
+    if (!d || d.near) return;
+    d.near = true;
+    this.wear(d.full);
+  }
+
   /** Light people far off, full ones near: swap when you cross about a dozen amot. */
   private pickDetail(): void {
     const d = this.detail;
@@ -1259,7 +1274,7 @@ export class Person {
     this.root.getWorldPosition(_hp);
     const dist = Math.hypot(_hp.x - eye.x, _hp.z - eye.z);
     const near = d.near ? dist < 16 : dist < 12;
-    if (near === d.near) return;
+    if (near === d.near || (near && onlyReady && !this.bodies.has(d.full))) return;
     d.near = near;
     this.wear(near ? d.full : d.light);
   }

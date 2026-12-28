@@ -483,7 +483,7 @@ export function buildLishkot(L: Layout): Lishkot {
     const fire = new Object3D();
     fire.name = 'anchor:moked-fire';
     fire.position.set(cx, fl + 0.5, cz + 2);
-    fire.userData.fx = { type: 'fire', width: 1.6, depth: 1.6, height: 1.8, smoke: 20 };
+    fire.userData.fx = { type: 'fire', width: 1.6, depth: 1.6, height: 1.8, smoke: 20, indoor: true };
     g.add(fire);
     // four small chambers in the corners, opening into the hall
     const rw = 10;
@@ -625,7 +625,7 @@ export function buildLishkot(L: Layout): Lishkot {
       const f = new Object3D();
       f.name = 'anchor:nazir-fire';
       f.position.set(p.x, y + 0.2, p.z);
-      f.userData.fx = { type: 'fire', width: 1.2, depth: 1.2, height: 1, smoke: 10 };
+      f.userData.fx = { type: 'fire', width: 1.2, depth: 1.2, height: 1, smoke: 10, indoor: true };
       g.add(f);
       // a nazir stirring his shelamim, another waiting with the ram's foreleg (Nazir 6:8)
       worker(g, 'stir', p.x, y, p.z - 2.7, -90, 'yisrael'); // on the north: the player's nazir stands on the west (korbanot-day.ts)

@@ -1,4 +1,4 @@
-import { Box3, CircleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Camera } from 'three';
+import { Box3, BoxGeometry, CircleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Camera } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Guide } from '../engine/activities';
 import type { Interactable, Label } from '../engine/interact';
@@ -24,6 +24,7 @@ import { FRESH_LOGS, throwOnFire } from './throw';
 import { BIRKAT_LENGTH, PESUKIM, birkatVoices } from './birkat';
 import { blessingHands, FIST, fistAt, ownHand, palmAt, payisHand, raiseIn } from './hands';
 import { ashBed, ashHeap, ashMound, ashPuff, charcoal } from './ash';
+import { AshKohanim, looseAsh, ownRake, rakeScene } from './ash-kohanim';
 import { SHIR_SHEL_YOM, type Role } from './roles';
 import type { Ctx, Spot, StepDef, Zones } from './runner';
 import { moreSteps } from './more-steps';
@@ -299,12 +300,73 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const freshSmall = freshLogs(4, 2, 0.16);
   freshSmall.position.set(second.x, topY + 1, second.z);
   let raked = false;
+  // Nobody walks through the tapuach, as nobody walks into a fire: four unseen boxes, turned across one
+  // another into eight sides, well above a step's height, that grow and shrink with it. (Not in the scene: only the physics know them.)
+  const heapBlock = new Group();
+  heapBlock.position.copy(heap.position);
+  heapBlock.scale.setScalar(heap.scale.x + 0.1);
+  if (tapuachAsh) {
+    for (const turn of [0, 1, 2, 3]) {
+      const box = new Mesh(new BoxGeometry(2, 2.4, 2 * Math.tan(Math.PI / 8)));
+      box.rotation.y = (turn * Math.PI) / 4;
+      heapBlock.add(box);
+      box.updateWorldMatrix(true, false);
+      life.physics.addMesh(box, 'solid', 'stone', true);
+    }
+  }
+  /** How big the tapuach is: across and up, times the world's own heap. */
+  const setHeap = (wide: number, high: number) => {
+    if (tapuachAsh && tapuachScale) tapuachAsh.scale.set(tapuachScale.x * wide, tapuachScale.y * high, tapuachScale.z * wide);
+    heap.scale.set(heapScale.x * wide, heapScale.y * high, heapScale.z * wide);
+    heapBlock.scale.setScalar(heap.scale.x + 0.1);
+  };
+  // The tapuach grows from morning to morning, till there is no room for the ma'arachah; then the ash is
+  // taken out, which was no duty of every day (Rashi, Vayikra 6:4). ASSUMPTION: every fourth morning here,
+  // and that on Shabbat it is left for another day.
+  const HEAPS = [[0.75, 0.6], [0.9, 0.85], [1.05, 1.15], [1.22, 1.65]] as const;
+  const BIG = HEAPS.length - 1;
+  const HEAP_DAY = 'tapuach-day';
+  const heapDay = (): number => {
+    if (new URLSearchParams(location.search).get('tapuach') === 'big') return BIG; // for testing
+    try {
+      return Math.min(BIG, Math.max(0, Number(localStorage.getItem(HEAP_DAY) ?? BIG - 1) || 0));
+    } catch {
+      return BIG - 1;
+    }
+  };
+  let day = heapDay();
+  let takingOut = false; // this morning the ash is taken out
+  /** The ash raked up onto the tapuach, by k (0..1). */
+  const rakeBy = (k: number) => {
+    topAsh.scale.set(1 - 0.3 * k, 1 - 0.4 * k, 1 - 0.3 * k);
+    const [wide, high] = HEAPS[day];
+    setHeap(wide * (1 + 0.08 * k), high * (1 + 0.15 * k));
+  };
+  /** And of the big one, how much was taken out (0..1). ASSUMPTION: what is left; it isn't said that it was emptied to the end. */
+  const takeBy = (k: number) => {
+    const [[w0, h0], [w1, h1]] = [HEAPS[BIG], HEAPS[0]];
+    setHeap(w0 * 1.08 + (w1 - w0 * 1.08) * k, h0 * 1.15 + (h1 - h0 * 1.15) * k);
+  };
   const rake = () => {
     raked = true;
-    topAsh.scale.set(0.7, 0.6, 0.7);
-    if (tapuachAsh && tapuachScale) tapuachAsh.scale.set(tapuachScale.x * 1.08, tapuachScale.y * 1.15, tapuachScale.z * 1.08);
-    heap.scale.set(heapScale.x * 1.08, heapScale.y * 1.15, heapScale.z * 1.08);
+    rakeBy(1);
+    if (takingOut) takeBy(1);
   };
+  const nextDay = () => {
+    try {
+      localStorage.setItem(HEAP_DAY, String(day < BIG ? day + 1 : takingOut ? 0 : BIG));
+    } catch {
+      // not kept: the tapuach is the same tomorrow
+    }
+  };
+  const southGate = find('item:gate-hamayim');
+  const gateAt = southGate ? new Box3().setFromObject(southGate).getCenter(new Vector3()) : new Vector3(cx - 12, y0, Lo.ZS);
+  const ashKohanim = new AshKohanim(life, helpers, w.ground, {
+    heap: tapuachP.clone(),
+    head: new Vector3(cx, topY, zSouth - 0.5),
+    foot: new Vector3(cx, y0, keveshFootZ),
+    gate: new Vector3(gateAt.x, y0, Lo.ZS - 2),
+  });
 
   // the lamb, which the player pulls on a rope to the rings (for some korbanot a ram takes its place)
   const lamb = new Group();
@@ -722,6 +784,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const update = (dt: number) => {
     helpers.update();
     flayers.update(dt);
+    ashKohanim.update(dt);
     if (!lamb.visible) {
       unbind();
       return;
@@ -912,8 +975,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       id: 'deshen',
       title: L('תרומת הדשן', 'Terumat hadeshen'),
       about: L(
-        'הכהן לוקח מחתת כסף, עולה לראש המזבח, חותה מן האפר שבאמצע ויורד. את האפר הוא מניח על הרצפה, מזרחית לכבש.',
-        'The Kohen takes a silver machta, goes up to the top of the Mizbeach, scoops some ash from the middle and comes down. He puts the ash on the floor, east of the kevesh.',
+        'הכהן לוקח מחתת כסף, עולה לראש המזבח, חותה מן האפר שבאמצע ויורד. את האפר הוא מניח על הרצפה, מזרחית לכבש. זה לא ניקיון: מרימים רק מחתה אחת, וזו מצווה בכל יום.',
+        'The Kohen takes a silver machta, goes up to the top of the Mizbeach, scoops some ash from the middle and comes down. He puts the ash on the floor, east of the kevesh. This is not cleaning: only one panful is lifted, and it is a mitzvah every day.',
       ),
       source: L('תמיד א, ד; ויקרא ו, ג', 'Tamid 1:4; Vayikra 6:3'),
       serve: async (c) => {
@@ -943,16 +1006,39 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       id: 'maarachah',
       title: L('סידור המערכה', 'Arranging the fire'),
       about: L(
-        'הכהנים גורפים את האפר אל התפוח, תל אפר גדול באמצע המזבח. אחר כך מסדרים עצים: מערכה גדולה לקרבנות, ומערכה שנייה קטנה לגחלים של הקטורת.',
-        'The Kohanim rake the ash onto the tapuach, a big mound of ash in the middle of the Mizbeach. Then they arrange the wood: a big fire for the korbanot, and a second small one for the ketoret coals.',
+        'הכהנים עולים עם מגרפות, וגורפים את האפר אל התפוח, תל אפר גדול באמצע המזבח. כשהתפוח גדול מדי, מוציאים את הדשן אל מחוץ לעיר. אחר כך מסדרים עצים: מערכה גדולה לקרבנות, ומערכה שנייה קטנה לגחלים של הקטורת.',
+        'The Kohanim go up with magrefot and rake the ash onto the tapuach, a big mound of ash in the middle of the Mizbeach. When the tapuach is too big, the ash is taken out of the city. Then they arrange the wood: a big fire for the korbanot, and a second small one for the ketoret coals.',
       ),
-      source: L('תמיד ב, ב–ה; מידות ב, ה', 'Tamid 2:2–5; Middot 2:5'),
+      source: L('תמיד ב, א–ה; תמיד ה, ה; ויקרא ו, ד; מידות ב, ה', 'Tamid 2:1–5; Tamid 5:5; Vayikra 6:4; Middot 2:5'),
       serve: async (c) => {
         // stand on the west side of the ash pile, away from the fire on the east (Tamid 2:4)
         const tp = S(tapuachP.x - 5, tapuachP.z, -90, topY);
+        // his brothers saw that he had come down, and came running with the magrefot (Tamid 2:1)
+        takingOut = day === BIG && life.music?.day !== 6;
+        ashKohanim.come(takingOut);
+        c.onEnd(() => ashKohanim.clear());
+        const heapR = heap.scale.x;
+        const loose = looseAsh(tapuachP, heapR);
+        props.add(loose);
+        c.onEnd(() => loose.removeFromParent());
+        c.carry(ownRake(), { position: new Vector3() });
+        c.say(L('אחיכם הכהנים רצים לעלות אתכם, וגם בידיכם מגרפה', 'Your brothers the Kohanim run to go up with you, and you hold a magrefah too'));
         await c.go(tp, L('עלו שוב לראש המזבח', 'Go back up to the top of the Mizbeach'), 4);
         await c.press(tapuach ?? tapuachModel ?? mizbeach, L('לגרוף את האפר אל התפוח', 'Rake the ash onto the tapuach'), L('הביטו בתל האפר ולחצו E', 'Look at the mound of ash and press E'), { where: tp, range: 10 });
-        rakeUp(c);
+        ashKohanim.hurry();
+        // three long pushes, seen from your own eyes
+        c.drop();
+        await rakeScene(life, c, tapuachP, heapR, loose, rakeBy, () => c.chime(0.2, 'ash'));
+        rakeBy(1);
+        if (tapuach) tapuach.scale.setScalar(1.25);
+        raked = true;
+        nextDay();
+        if (takingOut) {
+          // (those who rake go on till the talk is over)
+          await c.talk({ who: L('כהן', 'A Kohen'), icon: '🏺', text: L('התפוח גדול, ואין מקום למערכה. לבשנו בגדים פחותים, ואנחנו מורידים את הדשן בפסכתר, כלי נחושת גדול, ומוציאים אותו אל מחוץ לעיר, למקום טהור.', 'The tapuach is big, and there is no room for the fire. We have put on lesser garments, and we bring the ash down in the psachter, a big copper vessel, and take it out of the city, to a clean place.') });
+          ashKohanim.takeOut(takeBy, () => takeBy(1));
+        }
+        ashKohanim.leave();
         // the logs come from Lishkat Dir HaEtzim, where they were checked for worms (sources.ts)
         const ws = S(src.woodSpot.x, src.woodSpot.z, src.woodYaw);
         const woodHint = src.woodFromDir
@@ -1902,8 +1988,10 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     if (tapuach) tapuach.scale.setScalar(1);
     raked = false;
     topAsh.scale.set(1, 1, 1);
-    if (tapuachAsh && tapuachScale) tapuachAsh.scale.copy(tapuachScale);
-    heap.scale.copy(heapScale);
+    ashKohanim.clear();
+    takingOut = false;
+    day = heapDay();
+    setHeap(HEAPS[day][0], HEAPS[day][1]);
     freshBig.visible = freshSmall.visible = false;
     onRope.release();
     lamb.visible = false;

@@ -37,6 +37,11 @@ export function settingsFor(tier: QualityTier): QualitySettings {
   return SETTINGS[tier];
 }
 
+/** The lowest share of the full resolution to go down to. */
+export const LOWEST = 0.5;
+/** A frame that takes longer than this (s) is too slow. */
+export const TOO_SLOW = 1 / 40;
+
 /**
  * Watches frame times. If the device can't keep up, lowers the render
  * resolution first (invisible to most kids) before dropping a whole tier.
@@ -48,6 +53,9 @@ export class AdaptiveResolution {
   /** The highest scale to try: lowered once a step up turned out too slow, so it doesn't go up and down forever. */
   private ceiling = 1;
   private raised = false;
+  /** It never goes below this: the opening asks for a sharp picture. */
+  floor = LOWEST;
+  tooSlow = TOO_SLOW;
 
   constructor(private onScale: (scale: number) => void) {}
 
@@ -61,10 +69,10 @@ export class AdaptiveResolution {
     const avg = this.samples.reduce((a, b) => a + b, 0) / this.samples.length;
     this.samples = [];
     let next = this.scale;
-    if (avg > 1 / 40 && this.scale > 0.5) {
+    if (avg > this.tooSlow && this.scale > this.floor) {
       // too slow right after a step up: go back to where it ran well, and stay there
-      if (this.raised) this.ceiling = Math.max(0.5, this.scale - 0.1);
-      next = this.raised ? this.ceiling : Math.max(0.5, this.scale - 0.15);
+      if (this.raised) this.ceiling = Math.max(this.floor, this.scale - 0.1);
+      next = this.raised ? this.ceiling : Math.max(this.floor, this.scale - 0.15);
       this.raised = false;
     } else if (avg < 1 / 58 && this.scale < this.ceiling) {
       next = Math.min(this.ceiling, this.scale + 0.1);

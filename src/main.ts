@@ -1,5 +1,5 @@
 import './style.css';
-import { Box3, Object3D, Timer } from 'three';
+import { Box3, Frustum, Matrix4, Object3D, Timer, Vector3 } from 'three';
 import { Stage } from './engine/stage';
 import { PlayerBody } from './engine/player-body';
 import { cinema } from './engine/cinema';
@@ -9,14 +9,17 @@ import * as peopleKit from './world/people';
 import { sampleHand } from './world/personHands';
 import { songNear } from './scenario/scenarios';
 import { buildCrowds } from './world/crowds';
-import { murmurAt, peopleNear } from './world/murmur';
-import { momentOf, PassingWords } from './world/passing';
+import { Murmurs } from './world/murmur';
+import { isSilent, momentOf, PassingWords } from './world/passing';
 import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
 import { XRMode, headsetBrowser } from './engine/xr';
 import { addVrButtons } from './ui/vr-button';
-import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
+import { AdaptiveResolution, LOWEST, TOO_SLOW, detectTier, isTouchDevice } from './engine/quality';
+import { LEVELS } from './world/measurements';
+import { SteadyPace } from './engine/pace';
 import { Experience } from './engine/experience';
+import { blockHearthLight } from './engine/fx/fire';
 import { Daylight } from './engine/daylight';
 import { LightShafts } from './engine/fx/shafts';
 import { Hud } from './ui/hud';
@@ -46,7 +49,8 @@ import { prepareTextures } from './world/textures';
 import { waterTime } from './world/water';
 import { loadBroke, loadDone, loadFailed, loadGate, loadProgress, loadStep } from './ui/loading';
 import { Intro } from './ui/intro';
-import { buildIntroCrowd } from './ui/intro-crowd';
+import { buildIntroCrowd, buildIntroNashim } from './ui/intro-crowd';
+import { buildIntroAvodah, type IntroAvodah } from './ui/intro-avodah';
 import { addPauseMenu, setFrozen } from './ui/pause-menu';
 import { lang } from './ui/i18n';
 import { haptics } from './engine/haptics';
@@ -104,6 +108,10 @@ const sticks = touch ? addTouchSticks(player) : null;
 // The opening: a flight in over the Mikdash with music, then the title, then the scenario cards.
 const intro = Intro.wanted() ? new Intro(stage.camera, life.audio, daylight, { touch, showMenu: () => hud.showOverlay(true) }) : null;
 if (intro) {
+  // The flight is there to be looked at, and drawing fewer pixels hardly makes it faster on a computer (its time goes
+  // to the many people and the shadows): it stays sharp, at least one drawn pixel to a pixel of the page.
+  if (tier === 'high' || tier === 'ultra') adaptive.floor = Math.max(0.85, Math.min(1, 1 / devicePixelRatio));
+  stage.limitShadows(4096);
   hud.showOverlay(false);
   // a click on the loading screen already lets the browser play the music (then no "enter" is needed)
   for (const ev of ['pointerdown', 'click'] as const) document.getElementById('loading')?.addEventListener(ev, () => life.audio.unlock());
@@ -237,6 +245,7 @@ const build = async () => {
     const n = groups.map((g) => mergeStatic(g)).reduce((a, r) => ({ before: a.before + r.before, after: a.after + r.after }), { before: 0, after: 0 });
     console.info(`mergeStatic: ${n.before} meshes -> ${n.after}`);
   }
+  for (const g of [temple.group, lishkot.group]) blockHearthLight(g);
   let sandboxSpawn: { x: number; z: number; yaw: number } | null = null;
   if (new URLSearchParams(location.search).has('sandbox')) {
     const { buildSandbox } = await import('./sandbox/sandbox');
@@ -306,9 +315,9 @@ const build = async () => {
   }
   const workers = azaraWork ? buildWorkers([lishkot.group, temple.group, azaraWork.group], (x, z) => player.ground(x, z)) : null;
   if (workers) stage.scene.add(workers.group);
-  if (crowds) life.murmur = (p) => murmurAt(temple.layout, p, peopleNear(p, new Set([...crowds.all, ...crowds.people]), people), daylight.elevation, crowds.full);
-  const passing = crowds ? new PassingWords(life.audio, crowds) : null;
-  Object.assign(window, { crowds, trumpeters, peopleKit, passing });
+  const murmurs = crowds ? new Murmurs(life.audio, life.ambience.people, crowds, stage.tier === 'low') : null;
+  const passing = crowds ? new PassingWords(life.audio, crowds, (who) => murmurs?.voiceOf(who)) : null;
+  Object.assign(window, { crowds, trumpeters, peopleKit, passing, murmurs });
   // Things to do: tools, activities, the way into the Kodesh HaKodashim.
   const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });
   setupParochetPassage(life, player, guide, temple.layout);
@@ -358,6 +367,15 @@ const build = async () => {
   await loadStep('ready');
   let many: ReturnType<typeof buildIntroCrowd> | null = null;
   let manyUp = 0;
+  /** How long all the people of the opening stay down (s): till the camera has passed over them. */
+  const BOW = 8;
+  let nashim: ReturnType<typeof buildIntroNashim> | null = null;
+  let avodah: IntroAvodah | null = null;
+  // where the crowd of Ezrat Nashim stands: in the flight they are drawn only while that is in view
+  const { ENW, ENE, ZN, ZS } = temple.layout;
+  const nashimBox = new Box3(new Vector3(ENW, LEVELS.ezratNashim, ZN), new Vector3(ENE, LEVELS.ezratNashim + 5, ZS));
+  const view = new Frustum();
+  const viewMatrix = new Matrix4();
   if (intro) {
     // For the opening: the Mizbeach's smoke as a tall, thick pillar, rising straight (Avot 5:5),
     // already full when the flight begins; and at the trumpets all the people in the Azara bow (Tamid 7:3).
@@ -367,24 +385,51 @@ const build = async () => {
     // and Ezrat Yisrael full of people, as on a festival (the game itself shows a weekday)
     many = crowds ? buildIntroCrowd(temple.layout) : null;
     if (many) stage.scene.add(many.group);
-    if (crowds) crowds.maamad.group.visible = false; // the full rows stand in their places too
+    if (crowds) {
+      // many in Ezrat Nashim as well (a slow device keeps its weekday few), and the Levi'im at the song on the Duchan
+      if (stage.tier !== 'low') stage.scene.add((nashim = buildIntroNashim(temple.layout, crowds.nashim.places)).group);
+      crowds.gather(true, true);
+      crowds.play(true, true);
+      // the full rows stand in their places too
+      crowds.maamad.group.visible = false;
+      // and the Kohanim at the avodah, the Kohen Gadol offering at the top of the kevesh
+      if (fire) avodah = buildIntroAvodah(life, temple.layout, (x, z) => player.ground(x, z), fire.getWorldPosition(new Vector3()), stage.tier === 'low');
+    }
     intro.onEnd = () => {
+      adaptive.floor = LOWEST;
+      peopleKit.swapOnlyReady(false);
+      stage.limitShadows(Infinity);
       if (pillar) pillar.visible = false;
       many?.group.removeFromParent();
+      avodah?.end();
+      avodah = null;
+      nashim?.group.removeFromParent();
+      crowds?.play(false);
       if (crowds) crowds.maamad.group.visible = !crowds.full;
     };
-    intro.onTrumpets = trumpetersBlow;
+    intro.onTrumpets = (seconds) => {
+      trumpetersBlow(seconds);
+      // the strings rest while the trumpets blow
+      peopleKit.pluckStrings(false);
+      window.setTimeout(() => intro.active && peopleKit.pluckStrings(true), (seconds + 1) * 1000);
+    };
     intro.onBow = () => {
-      crowds?.bowFor(6);
+      crowds?.bowFor(BOW);
       many?.setPose('bow');
-      if (many) manyUp = peopleKit.motionClock.time.value + 6; // they get up with everyone else
+      if (many) manyUp = peopleKit.motionClock.time.value + BOW; // they get up with everyone else
     };
   }
   // Everything is in the scene: prepare the picture now, behind the loading screen, so nothing
   // stops after the click that enters.
   const hand = sampleHand();
   if (hand) stage.scene.add(hand);
-  await stage.warmUp((f) => loadProgress('ready', f)).catch((e) => console.warn('warm-up', e));
+  if (intro) {
+    // those the flight comes near have their full model on already
+    for (const p of people) if (/^(trumpeters|intro-avodah)$/.test(p.root.parent?.name ?? '')) p.readyFull();
+    peopleKit.swapOnlyReady(true);
+  }
+  const soon = intro ? stage.scene.children.filter((o) => /^(people|trumpeters|workers|intro-avodah)/.test(o.name)) : [];
+  await stage.warmUp((f) => loadProgress('ready', f), soon).catch((e) => console.warn('warm-up', e));
   hand?.removeFromParent();
   hud.setReady();
   // The opening plays with music: browsers allow sound only after a tap, so unless one came
@@ -405,8 +450,10 @@ const build = async () => {
   let frames = 0;
   let acc = 0;
   let fpsNow = 0;
-  stage.renderer.setAnimationLoop(() => {
-    timer.update();
+  const pace = new SteadyPace();
+  stage.renderer.setAnimationLoop((now) => {
+    if (intro?.active && !xr.presenting && !pace.due(now)) return; // the flight at an even pace
+    timer.update(xr.presenting ? undefined : now); // the screen's own time: the steps are then as even as its pictures
     const dt = timer.getDelta();
     if (pause.mode() === 'pause') {
       // the game stands still behind the pause menu
@@ -424,12 +471,23 @@ const build = async () => {
     updatePeople(dt);
     const near = songNear(tamid.playing, tamid.runner.state?.step.id);
     if (near !== null) crowds?.gather(near, tamid.playing === 'pesach');
-    crowds?.update(dt, player.position);
+    // (in the opening it is the camera that is among them)
+    const among = intro?.active ? stage.camera.position : player.position;
+    crowds?.update(dt, among);
     if (many && manyUp > 0 && peopleKit.motionClock.time.value >= manyUp) {
       manyUp = 0;
       many.setPose(null);
     }
-    workers?.update(dt, player.position);
+    workers?.update(dt, among);
+    if (intro?.active) {
+      avodah?.update(intro.time, among);
+      if (nashim) {
+        const cam = stage.camera;
+        cam.updateMatrixWorld();
+        view.setFromProjectionMatrix(viewMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+        nashim.group.visible = view.intersectsBox(nashimBox);
+      }
+    }
     updateModelAnimations(dt);
     afterPeopleAnimation(dt);
     daylight.update(dt);
@@ -447,11 +505,20 @@ const build = async () => {
       hush: !!intro?.active || cinema.active || ended || life.reading || !!life.music?.isPlaying || tamid.runner.talk.open,
       sun: daylight.elevation,
     });
+    murmurs?.update(dt, life.eye, {
+      sun: daylight.elevation,
+      weekday: !tamid.playing || tamid.playing === 'weekday',
+      noTalk: isSilent(tamid.runner.state?.step.id),
+      passing: passing?.now ?? null,
+    });
     if (!intro?.active && !cinema.active && !xr.presenting) explorer.update();
     if (xr.presenting) xr.update(fpsNow);
     stage.followSun(intro?.active ? intro.focus : player.position);
     stage.render();
-    if (!xr.presenting) adaptive.update(dt); // the headset keeps its own resolution
+    if (!xr.presenting) {
+      adaptive.tooSlow = intro?.active && pace.slowed ? 1 / 27 : TOO_SLOW; // 30 a second is then what it should be
+      adaptive.update(dt); // the headset keeps its own resolution
+    }
     frames++;
     acc += dt;
     if (acc > 0.5) {

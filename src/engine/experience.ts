@@ -1,7 +1,7 @@
 import { Box3, BoxGeometry, BufferGeometry, Mesh, MeshBasicMaterial, Object3D, Raycaster, Vector3, type Camera, type Scene } from 'three';
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
 import { AudioEngine, type PositionalSound, type Space } from './audio/engine';
-import { Ambience, type Murmur } from './audio/ambience';
+import { Ambience } from './audio/ambience';
 import { LeviimMusic } from './audio/music';
 import type { PlayerController } from './controls';
 import { Cloth, type ClothOptions } from './fx/cloth';
@@ -71,8 +71,6 @@ export class Experience {
   reading = false;
   /** Stop reading aloud (the scenario sets it): other voices are about to be heard. */
   stopReading?: () => void;
-  /** What is heard of the people where the camera is (main.ts sets it). */
-  murmur: ((p: Vector3) => Murmur) | null = null;
   /**
    * Everything has its time (the scenario sets these, src/scenario/index.ts): may the player start and stop
    * the Levi'im's song himself, open or shut this door, and go in between the Parochot?
@@ -331,7 +329,6 @@ export class Experience {
     if (this.spaceTimer <= 0) {
       this.spaceTimer = 0.3;
       this.audio.setSpace(this.detectSpace());
-      if (this.murmur) this.ambience.setMurmur(this.murmur(this.eye));
       this.ambience.setHush(this.reading ? 0.35 : this.music?.isPlaying ? 0.25 : 1);
     }
   }

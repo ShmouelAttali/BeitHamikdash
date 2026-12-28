@@ -1,40 +1,21 @@
 import type { AudioEngine } from './engine';
 
-/** How much is heard of people talking and of people praying, 0..1 each. */
-export interface Murmur {
-  talk: number;
-  prayer: number;
-}
-
-/** The loops of scripts/build_background_voices.py: LOOP seconds, with PAD of the other end round them. */
-const LOOP = 48;
-const PAD = 0.5;
-const VOICES = { talk: 0.12, prayer: 0.12 } as const; // the level at 1
-
 /**
- * The background sound of Har HaBayit: birds and doves, people talking and people saying
- * Tehillim (recorded, several over each other). No wind: any steady noise under the
- * voices soon becomes tiring.
+ * The background sound of Har HaBayit: birds and doves, and the way out for the voices of the people
+ * (world/murmur.ts). No wind: any steady noise under the voices soon becomes tiring.
  */
 export class Ambience {
-  private gains: Record<keyof typeof VOICES, GainNode>;
   /** Everybody together: goes down while a line is read aloud or the Levi'im sing. */
-  private people: GainNode;
+  readonly people: GainNode;
   private birdsGain: GainNode;
   private timers: number[] = [];
   private running = false;
-  private now: Murmur = { talk: 0, prayer: 0 };
 
   constructor(private audio: AudioEngine) {
     const c = audio.ctx;
     this.birdsGain = c.createGain();
     this.people = c.createGain();
-    this.gains = { talk: c.createGain(), prayer: c.createGain() };
     this.birdsGain.gain.value = 0.5;
-    for (const g of Object.values(this.gains)) {
-      g.gain.value = 0;
-      g.connect(this.people);
-    }
     for (const g of [this.people, this.birdsGain]) g.connect(audio.ambient);
   }
 
@@ -42,21 +23,9 @@ export class Ambience {
     if (this.running) return;
     this.running = true;
     this.audio.whenReady(() => {
-      void this.startVoices('talk');
-      void this.startVoices('prayer');
       this.scheduleBirds();
       this.scheduleDoves();
     });
-  }
-
-  /** What is heard where the player is now (see world/murmur.ts). Changes softly. */
-  setMurmur(m: Murmur): void {
-    const t = this.audio.ctx.currentTime;
-    for (const k of ['talk', 'prayer'] as const) {
-      if (Math.abs(m[k] - this.now[k]) > 0.005) this.gains[k].gain.setTargetAtTime(m[k] * VOICES[k], t, 1);
-      else m[k] = this.now[k];
-    }
-    this.now = { ...m };
   }
 
   /** The people hush (1 = as usual, 0 = silent). */
@@ -66,22 +35,6 @@ export class Ambience {
 
   setBirds(level: number): void {
     this.birdsGain.gain.setTargetAtTime(level * 0.5, this.audio.ctx.currentTime, 1);
-  }
-
-  /** One of the recorded loops. If it doesn't load, there are simply no voices. */
-  private async startVoices(name: keyof typeof VOICES): Promise<void> {
-    try {
-      await this.audio.loadSample(name, `${import.meta.env.BASE_URL}sounds/${name}.m4a`);
-    } catch {
-      return;
-    }
-    const src = this.audio.ctx.createBufferSource();
-    src.buffer = this.audio.buffer(name)!;
-    src.loop = true;
-    src.loopStart = PAD;
-    src.loopEnd = PAD + LOOP;
-    src.connect(this.gains[name]);
-    src.start(0, PAD + Math.random() * LOOP);
   }
 
   private scheduleBirds(): void {
