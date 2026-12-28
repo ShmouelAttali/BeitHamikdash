@@ -122,17 +122,16 @@ export function buildLishkot(L: Layout): Lishkot {
     // door to the kodesh, facing the Azara court
     b.wall(x0, x1, fl, top, z1 - 1, z1, stone, TILE, [{ at: cx, width: 6, bottom: fl, top: fl + 9 }]);
     b.wall(x0, x0 + 1, fl, top, z0, z1, stone, TILE);
-    b.wall(x1 - 1, x1, fl, top, z0, z1, stone, TILE);
-    // door to the chol, out onto Har HaBayit, with steps down
-    b.wall(x0, x1, fl, top, z0, z0 + 1, stone, TILE, [{ at: cx, width: 5, bottom: fl, top: fl + 8 }]);
+    // door to the chol, in the side of its outer half, onto the raised Cheil (temple.ts).
+    // ASSUMPTION: on which side; the source says only a door to each (Rambam 5:17).
+    const doorZ = wallOut - 5;
+    b.wall(x1 - 1, x1, fl, top, z0, z1, stone, TILE, [{ at: doorZ, width: 4, bottom: fl, top: fl + 8 }]);
+    b.wall(x0, x1, fl, top, z0, z0 + 1, stone, TILE);
     b.box(x0, x1, top, top + 1, z0, z1, stone, TILE, false);
     // the outer half stands on a stone platform over the Cheil, level with the Azara floor
     b.box(x0, x1, 0, fl, z0, wallOut, stone, TILE);
     b.zone(x0 + 1, x1 - 1, z0 + 1, z1 - 1, fl);
-    b.box(cx - 2.5, cx + 2.5, fl - 0.01, fl, z0 - 0.01, z0 + 1, stone, TILE, false);
-    b.zone(cx - 2.5, cx + 2.5, z0, z0 + 1, fl);
-    const run = (fl / 0.5) * 0.6;
-    b.steps(cx - 3, cx + 3, z0 - run, z0, 0, Math.round(fl / 0.5), 0.5, '+z', stone, TILE);
+    b.zone(x1 - 1, x1, doorZ - 2, doorZ + 2, fl);
     const g = item('lishkat-hagazit');
     // "rashei pasifasin": a line of marker stones across the floor where kodesh ends (Rambam 5:10)
     const marker = new MeshStandardMaterial({ color: 0x6d6255, roughness: 0.8 });
@@ -455,7 +454,7 @@ export function buildLishkot(L: Layout): Lishkot {
     b.wall(x0, x0 + t, fl, top, z0, z1, stone, TILE);
     b.wall(x1 - t, x1, fl, top, z0, z1, stone, TILE);
     // two doors: the small gate into the Azara (above), and one out to the Cheil (Rambam 5:9),
-    // with steps down to Har HaBayit
+    // which is raised here to the height of the Azara's floor (temple.ts)
     b.wall(x0, x1, fl, top, z0, z0 + t, stone, TILE, [{ at: cx, width: 4, bottom: fl, top: fl + 7 }]);
     // the outer half stands on a platform across the Cheil, level with the Azara floor,
     // hollowed under the north-west corner room for Beit HaTevilah (below)
@@ -466,10 +465,6 @@ export function buildLishkot(L: Layout): Lishkot {
     b.box(hx0, hx1, 0, fl, z0, hz0, stone, TILE);
     b.zone(x0 + t, x1 - t, z0 + t, z1 - t, fl);
     b.zone(cx - 2, cx + 2, z0, z0 + t, fl);
-    {
-      const n = Math.round(fl / 0.5);
-      b.steps(cx - 2.5, cx + 2.5, z0 - n * 0.6, z0, 0, n, 0.5, '+z', stone, TILE);
-    }
     // the dome (a vault): it was built "kippah"; seen from inside too
     const vaultStone = stone.clone();
     vaultStone.side = DoubleSide;
