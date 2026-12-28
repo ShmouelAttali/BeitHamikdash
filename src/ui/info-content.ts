@@ -67,10 +67,10 @@ export const ITEMS: Record<string, InfoEntry> = {
   cheil: {
     name: { he: 'החיל והסורג', en: 'The Cheil and the Soreg' },
     text: {
-      he: 'בתוך הר הבית היה סורג, גדר נמוכה של עשרה טפחים, ומעבר לו החיל, רצועה של עשר אמות מסביב לעזרה. גויים וטמאי מת לא נכנסו מכאן והלאה. מלכי יון פרצו בסורג שלוש עשרה פרצות. כשחזרו וגדרו אותן, תקנו חכמים להשתחוות כנגד כל פרצה, שלוש עשרה השתחוויות. את הפרצות המתוקנות תוכלו לזהות לפי הגדר הבהירה והאטומה, ולפני כל אחת אבן נמוכה שעליה משתחווים.',
-      en: 'Inside Har HaBayit stood the Soreg, a low fence ten tefachim high, and beyond it the Cheil, a strip ten amot wide around the courts. Gentiles and people impure from a dead body could go no further. The Greek kings broke thirteen breaches in the Soreg. When they were closed again, the Sages ordained a bow facing each one: thirteen bows. You can spot the repaired breaches by their pale, solid fence, with a low stone in front of each where people bowed.',
+      he: 'בתוך הר הבית היה סורג, גדר נמוכה של עשרה טפחים, ומעבר לו החיל, רצועה של עשר אמות מסביב לעזרה. שערי העזרה ובית המוקד נפתחו אל החיל, ולכן כאן, בצפון, בדרום ובמערב, הוא רחבה בגובה רצפת העזרה, ויורדים ממנה להר הבית במדרגות רחבות עם משטחי מנוחה. צורת המדרגות והגובה הם השערה. גויים וטמאי מת לא נכנסו מכאן והלאה. מלכי יון פרצו בסורג שלוש עשרה פרצות. כשחזרו וגדרו אותן, תקנו חכמים להשתחוות כנגד כל פרצה, שלוש עשרה השתחוויות. את הפרצות המתוקנות תוכלו לזהות לפי הגדר הבהירה והאטומה, ולפני כל אחת אבן נמוכה שעליה משתחווים.',
+      en: 'Inside Har HaBayit stood the Soreg, a low fence ten tefachim high, and beyond it the Cheil, a strip ten amot wide around the courts. The gates of the Azara and Beit HaMoked opened onto the Cheil, so here, on the north, south and west, it is a walk level with the Azara floor, and broad steps with landings lead down from it to Har HaBayit. The form and height of the steps are a guess. Gentiles and people impure from a dead body could go no further. The Greek kings broke thirteen breaches in the Soreg. When they were closed again, the Sages ordained a bow facing each one: thirteen bows. You can spot the repaired breaches by their pale, solid fence, with a low stone in front of each where people bowed.',
     },
-    source: 'מידות ב, ג; רמב"ם בית הבחירה ה, ג; ז, טז',
+    source: 'מידות א, ה; א, ז; ב, ג; רמב"ם בית הבחירה ה, ג; ז, טז',
   },
   'beit-hanitzotz': {
     name: { he: 'בית הניצוץ', en: 'Beit HaNitzotz' },

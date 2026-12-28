@@ -47,6 +47,8 @@ export interface Layout {
   wallT: number;
   /** x ranges of the two chambers built through the Azara wall (south: Gazit, north: Moked) */
   gazitX: [number, number]; mokedX: [number, number];
+  /** the raised Cheil round the Azara: its edges (the north one lies further out west of `jog`), and how far its steps reach */
+  walk: { x0: number; x1: number; jog: number; zMoked: number; z0: number; z1: number; steps: number };
 }
 
 function pbrMat(set: PbrSet, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial {
@@ -318,33 +320,109 @@ export function buildTemple(): Temple {
       open: [] },
   ];
   const azFloor = L.ezratKohanim;
-  // outside, each gate has a landing and a stair down along the wall to the Har HaBayit.
-  // ASSUMPTION: the stairs; the Mishnah gives the gates but not how one climbed to them.
-  const stairRun = 0.7;
-  const stairCount = Math.round(azFloor / L.stepRise);
-  const stairDir: Record<string, 1 | -1> = { 'gate-hanitzotz': 1, 'gate-hakorban': 1, 'gate-hamayim': -1, 'gate-habechorot': 1, 'gate-hadelek': -1 };
+  // outside, the gates open onto the raised Cheil (below)
   for (const { z0, face, north, gates: gs, open } of sides) {
     b.wall(AW - t, AE + t, 0, azTop, z0, z0 + t, stone, STONE_TILE, [
       ...open, ...gs.map((g) => ({ at: g.x, width: gate.width, bottom: azFloor, top: azFloor + gate.height })),
     ]);
-    const outZ0 = north ? z0 - 6 : z0 + t; // the 6-amah strip outside the wall
-    const outZ1 = outZ0 + 6;
     for (const { x: gx, id } of gs) {
       // passage through the wall
       b.box(gx - gate.width / 2 + 0.05, gx + gate.width / 2 - 0.05, 0, azFloor + 0.06, z0 - 0.05, z0 + t + 0.05, floor, FLOOR_TILE, false);
       b.zone(gx - gate.width / 2, gx + gate.width / 2, z0, z0 + t, azFloor);
-      // landing and stair
-      b.box(gx - gate.width / 2, gx + gate.width / 2, 0, azFloor, outZ0, outZ1, stone, STONE_TILE);
-      b.zone(gx - gate.width / 2, gx + gate.width / 2, outZ0, outZ1, azFloor);
       frames(true, z0, z0 + t, gx, azFloor);
-      const d = stairDir[id];
-      const sx0 = d > 0 ? gx + gate.width / 2 : gx - gate.width / 2 - stairCount * stairRun;
-      const sx1 = sx0 + stairCount * stairRun;
-      b.steps(sx0, sx1, outZ0, outZ1, 0, stairCount, L.stepRise, d > 0 ? '-x' : '+x', floor, FLOOR_TILE);
       addGate(gateDoors(id, gx, azFloor + 0.06, north ? face - 0.3 : face + 0.3, gate.width, gate.height, north ? '+z' : '-z', goldDoor, false));
     }
   }
   b.wall(AW - t, AW, 0, azTop, ZN, ZS, stone, STONE_TILE);
+
+  // ============ The Cheil round the Azara: a raised walk, and broad steps down from it ============
+  // (see CHEIL in measurements.ts for the sources and what is an ASSUMPTION)
+  const walkW = AW - t - CHEIL.width; // its west edge
+  const walkE = ENW; // it ends where Ezrat Nashim begins, whose own gates have their 12 steps
+  const mokedOut = ZN - t - BIG_LISHKOT.outside; // the outer faces of the two halls built through the wall
+  const gazitOut = ZN - t - BIG_LISHKOT.gazit.outside;
+  const northEdge = ZN - t - CHEIL.width;
+  const northEdgeMoked = mokedOut - CHEIL.width; // further out, round Beit HaMoked
+  const jog = AW + 72; // (past Sha'ar HaKorban)
+  const southEdge = ZS + t + CHEIL.width;
+  // the steps, from the walk's edge outward: how far each tread's outer end is, and how high it lies
+  const treads: { from: number; to: number; y: number }[] = [];
+  {
+    let u = 0;
+    let y = azFloor;
+    CHEIL.flights.forEach((n, i) => {
+      for (let k = 0; k < n; k++) {
+        y -= L.stepRise;
+        // the last step of a flight is its landing (of the lowest, the ground)
+        const deep = k < n - 1 ? L.stepDepth : i < CHEIL.flights.length - 1 ? CHEIL.landing : 0;
+        if (deep) treads.push({ from: u, to: u + deep, y });
+        u += deep;
+      }
+    });
+  }
+  const stepsOutBy = treads[treads.length - 1].to;
+  const levelAt = (u: number) => (u <= 0 ? azFloor : treads.find((s) => u <= s.to)?.y ?? 0);
+  {
+    const pave = (x0: number, x1: number, z0: number, z1: number) =>
+      b.box(x0, x1, azFloor - 1, azFloor, z0, z1, dressed, 12, false);
+    // a side of the walk and its steps: `out` is the way down (-1 north, 1 south); `clear` is a hall
+    // that stands in the steps, up to its outer face
+    const side = (x0: number, x1: number, edge: number, out: 1 | -1, clear?: { x0: number; x1: number; z: number }) => {
+      const g = Builder.grow();
+      const strip = (a0: number, a1: number, s: { from: number; to: number; y: number }) => {
+        const p = edge + out * s.from;
+        const q = edge + out * s.to;
+        b.box(a0, a1, s.y - 1, s.y, Math.min(p, q), Math.max(p, q), dressed, 12, false, g);
+      };
+      for (const s of treads) {
+        if (clear && s.from < Math.abs(clear.z - edge)) {
+          strip(x0, clear.x0, s);
+          strip(clear.x1, x1, s);
+          if (s.to > Math.abs(clear.z - edge)) strip(clear.x0, clear.x1, { ...s, from: Math.abs(clear.z - edge) });
+        } else strip(x0, x1, s);
+      }
+      const far = edge + out * stepsOutBy;
+      b.zone(x0, x1, Math.min(edge, far), Math.max(edge, far), (_x, z) => levelAt((z - edge) * out));
+    };
+    // a wall closing the end of the steps, going down with them, so no edge is open
+    const cheek = (x0: number, x1: number, z0: number, edge: number, out: 1 | -1) => {
+      const g = Builder.grow();
+      const put = (p: number, q: number, y: number) =>
+        b.box(x0, x1, 0, y + CHEIL.parapet, Math.min(p, q), Math.max(p, q), stone, STONE_TILE, true, g);
+      put(z0, edge, azFloor);
+      // (four treads to a block)
+      for (let i = 0; i < treads.length;) {
+        let j = i;
+        while (j + 1 < treads.length && j - i < 3 && treads[j].to - treads[j].from < CHEIL.landing) j++;
+        put(edge + out * treads[i].from, edge + out * treads[j].to, treads[i].y);
+        i = j + 1;
+      }
+    };
+    // north, round Beit HaMoked (whose own floor and Beit HaTevilah under it are in lishkot.ts)
+    pave(walkW, mokedX[0], northEdgeMoked, ZN - t);
+    pave(mokedX[0], mokedX[1], northEdgeMoked, mokedOut);
+    pave(mokedX[1], jog, northEdgeMoked, ZN - t);
+    b.zone(walkW, jog, northEdgeMoked, ZN - t, azFloor);
+    side(walkW, jog, northEdgeMoked, -1);
+    // north, from there to the end, with Lishkat HaGazit standing in it
+    pave(jog, gazitX[0], northEdge, ZN - t);
+    pave(gazitX[1], walkE, northEdge, ZN - t);
+    b.zone(jog, walkE, northEdge, ZN - t, azFloor);
+    side(jog, walkE, northEdge, -1, { x0: gazitX[0], x1: gazitX[1], z: gazitOut });
+    // south, all along
+    pave(walkW, walkE, ZS + t, southEdge);
+    b.zone(walkW, walkE, ZS + t, southEdge, azFloor);
+    side(walkW, walkE, southEdge, 1);
+    // west: no gate here, so no steps; a parapet over the wall that holds the walk up
+    pave(walkW, AW - t, ZN - t, ZS + t);
+    b.zone(walkW, AW - t, ZN - t, ZS + t, azFloor);
+    b.box(walkW - 1, walkW, 0, azFloor + CHEIL.parapet, northEdgeMoked, southEdge, stone, STONE_TILE);
+    cheek(walkW - 1, walkW, northEdgeMoked, northEdgeMoked, -1);
+    cheek(walkW - 1, walkW, southEdge, southEdge, 1);
+    cheek(jog - 1, jog, northEdge, northEdgeMoked, -1);
+    cheek(walkE, walkE + 1, ZN - t, northEdge, -1);
+    cheek(walkE, walkE + 1, ZS + t, southEdge, 1);
+  }
   // chambers under Ezrat Yisrael, opening into Ezrat Nashim, where the Levi'im kept their
   // kinorot, nevalim, metziltayim and all the instruments of song (Rambam 6:6; Middot 2:6).
   // ASSUMPTION: two chambers, one each side of the 15 steps, and their size.
@@ -705,17 +783,16 @@ export function buildTemple(): Temple {
   cheil.name = 'item:cheil';
   b.group.add(cheil);
   gates.cheil = cheil; // listed with the gates so the explorer gives it an info card
-  const sx0 = AW - t - CHEIL.width;
+  // it goes round outside the steps of the raised Cheil, so on the way in one first passes the Soreg
+  const sx0 = walkW - 3;
   const sx1 = ENE + t + CHEIL.width;
-  const sz0 = ZN - t - CHEIL.width;
-  const sz1 = ZS + t + CHEIL.width;
+  const sz0 = northEdgeMoked - stepsOutBy - 3;
+  const sz1 = southEdge + stepsOutBy + 3;
   const opening = 8; // gap opposite the main gate
-  // Lishkat HaGazit's chol half, and the steps down from Beit HaMoked's door to the Cheil,
-  // cross the line of the Soreg on the north
-  const gazitGap: [number, number] = [gazitX[0] - 0.3, gazitX[1] + 0.3];
-  const mokedCx = (mokedX[0] + mokedX[1]) / 2;
-  const mokedGap: [number, number] = [mokedCx - 3, mokedCx + 3];
-  const northGap = (x: number) => (x > gazitGap[0] && x < gazitGap[1]) || (x > mokedGap[0] && x < mokedGap[1]);
+  // ways in on the north and south too, before the steps. ASSUMPTION: where they were.
+  const gapN = AW + 62; // opposite Sha'ar HaKorban
+  const gapS = xYisrael - 42; // opposite Sha'ar HaMayim
+  const half = 5;
   // the 13 repaired breaches, spread around the four sides (ASSUMPTION: where they were)
   const BREACH = 3;
   const breaches: { x: number; z: number; alongX: boolean }[] = [];
@@ -730,8 +807,8 @@ export function buildTemple(): Temple {
   const posts: Vector3[] = [];
   const spacing = 0.6;
   for (let x = sx0; x <= sx1; x += spacing) {
-    if (!northGap(x) && !inBreach(x, sz0)) posts.push(new Vector3(x, 0, sz0));
-    if (!inBreach(x, sz1)) posts.push(new Vector3(x, 0, sz1));
+    if (Math.abs(x - gapN) > half && !inBreach(x, sz0)) posts.push(new Vector3(x, 0, sz0));
+    if (Math.abs(x - gapS) > half && !inBreach(x, sz1)) posts.push(new Vector3(x, 0, sz1));
   }
   for (let z = sz0 + spacing; z < sz1; z += spacing) {
     if (!inBreach(sx0, z)) posts.push(new Vector3(sx0, 0, z));
@@ -747,10 +824,10 @@ export function buildTemple(): Temple {
   // rails
   const railH = CHEIL.soregHeight;
   for (const [x0, x1, z0, z1] of [
-    [sx0, mokedGap[0], sz0 - 0.1, sz0 + 0.1],
-    [mokedGap[1], gazitGap[0], sz0 - 0.1, sz0 + 0.1],
-    [gazitGap[1], sx1, sz0 - 0.1, sz0 + 0.1],
-    [sx0, sx1, sz1 - 0.1, sz1 + 0.1],
+    [sx0, gapN - half, sz0 - 0.1, sz0 + 0.1],
+    [gapN + half, sx1, sz0 - 0.1, sz0 + 0.1],
+    [sx0, gapS - half, sz1 - 0.1, sz1 + 0.1],
+    [gapS + half, sx1, sz1 - 0.1, sz1 + 0.1],
     [sx0 - 0.1, sx0 + 0.1, sz0, sz1],
     [sx1 - 0.1, sx1 + 0.1, sz0, C - opening],
     [sx1 - 0.1, sx1 + 0.1, C + opening, sz1],
@@ -785,6 +862,7 @@ export function buildTemple(): Temple {
     cell, innerHalf: iw, azaraFloor: L.ezratKohanim, heichalFloor: fl,
     ENW, ENE, soreg: { x0: sx0, x1: sx1, z0: sz0, z1: sz1 },
     wallT: t, gazitX, mokedX,
+    walk: { x0: walkW, x1: walkE, jog, zMoked: northEdgeMoked, z0: northEdge, z1: southEdge, steps: stepsOutBy },
   };
 
   return {

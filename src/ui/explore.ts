@@ -307,6 +307,14 @@ export class Explorer {
     c.setLineDash([8, 6]);
     r(s.x0, s.z0, s.x1, s.z1, '#e2d5ba', '#8a6a48');
     c.setLineDash([]);
+    // the raised Cheil round the Azara, and its steps
+    const w = L.walk;
+    r(w.x0, w.zMoked - w.steps, w.jog, L.C, '#dccfb4');
+    r(w.jog, w.z0 - w.steps, w.x1, L.C, '#dccfb4');
+    r(w.x0, L.C, w.x1, w.z1 + w.steps, '#dccfb4');
+    r(w.x0, w.zMoked, w.jog, L.C, '#d3c5a7');
+    r(w.jog, w.z0, w.x1, L.C, '#d3c5a7');
+    r(w.x0, L.C, w.x1, w.z1, '#d3c5a7');
     r(L.AE + 5, L.ZN, L.ENE, L.ZS, '#d9cbb0', '#7a6a50'); // Ezrat Nashim
     r(L.AW, L.ZN, L.AE, L.ZS, '#d2c3a5', '#6a5a40'); // Azara
     r(L.xYisrael, L.ZN, L.AE, L.ZS, '#cdbd9c'); // Ezrat Yisrael
@@ -375,9 +383,10 @@ export class Explorer {
     img.getContext('2d')!.drawImage(this.plan, (V.x0 + 250) * k, (V.z0 + 250) * k, img.width, img.height, 0, 0, img.width, img.height);
     wrap.appendChild(img);
     Object.entries(this.points).forEach(([id, p], i) => {
+      if (!PLACES[id]) return; // a scenario's own starting place, not one of the map's
       const b = document.createElement('button');
       b.className = `map-pin ${i % 2 ? 'below' : 'above'}`;
-      b.innerHTML = `<span>${PLACES[id]?.[l] ?? id}</span>`;
+      b.innerHTML = `<span>${PLACES[id][l]}</span>`;
       b.style.left = `${((p.x - V.x0) / (V.x1 - V.x0)) * 100}%`;
       b.style.top = `${((p.z - V.z0) / (V.z1 - V.z0)) * 100}%`;
       b.addEventListener('click', (e) => {

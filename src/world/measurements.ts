@@ -119,7 +119,21 @@ export const LEVELS = {
 };
 
 /** The Cheil: 10 amot inside the Soreg; the Soreg was 10 tefachim high. (Middot 2:3) */
-export const CHEIL = { width: 10, soregHeight: 10 / 6 };
+export const CHEIL = {
+  width: 10,
+  soregHeight: 10 / 6,
+  /**
+   * North, south and west of the Azara the Cheil is a raised walk, level with the Azara's floor, so
+   * that its gates, Beit HaMoked and Beit HaNitzotz open straight onto it ("a door to the Cheil",
+   * Middot 1:5, 1:7). Broad steps go down from it to Har HaBayit, a few at a time.
+   * ASSUMPTION: its height there, the flights and landings, the parapets, and that it goes round
+   * Beit HaMoked. (Josephus, Wars 5:5:2, tells of steps all round, a level walk of ten amot, and
+   * then the gates, and no gate on the west; his numbers are not the Mishnah's.)
+   */
+  flights: [10, 11, 11],
+  landing: 3,
+  parapet: 2,
+};
 
 /**
  * The Heichal building: 100 × 100 × 100, narrow behind and wide in front "like a lion". (Middot 4:6–7)
