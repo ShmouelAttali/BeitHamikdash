@@ -22,12 +22,11 @@ const U = {
   hintCost: L('רמז מוריד חצי מהנקודות', 'A hint costs half the points'),
   accuracy: L('דיוק', 'Accuracy'),
   speed: L('זריזות', 'Speed'),
-  runs: L('ריצה על הכבש', 'Running on the kevesh'),
   time: L('זמן', 'Time'),
   best: L('השיא שלכם', 'Your best'),
   table: L('השיאים במכשיר הזה', 'The best on this device'),
   record: L('🏅 שיא חדש!', '🏅 A new best!'),
-  learned: L('מה למדנו מהטעויות', 'What the mistakes teach'),
+  learned: L('לזכור לפעם הבאה', 'To remember next time'),
   clean: L('בלי אף טעות!', 'Not a single mistake!'),
   again: L('עוד פעם', 'Again'),
   menu: L('למסך הראשי', 'To the main screen'),
@@ -105,18 +104,18 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
       <ol class="es-steps">${contest.results
         .map((s) => {
           const q = stepPoints(s);
-          return `<li><span>${t(title(s.id) ?? U.step)}<small>${t(U.accuracy)} ${q.accuracy} · ${t(U.speed)} ${q.speed}${q.penalty ? ` · ${t(U.runs)} <span dir="ltr">−${q.penalty}</span>` : ''} · <span dir="ltr">${clock(s.seconds)}</span></small></span><b>${q.total}</b></li>`;
+          return `<li><span>${t(title(s.id) ?? U.step)}<small>${t(U.accuracy)} ${q.accuracy} · ${t(U.speed)} ${q.speed} · <span dir="ltr">${clock(s.seconds)}</span></small></span><b>${q.total}</b></li>`;
         })
         .join('')}</ol>
       ${
-        contest.mistakes.length
-          ? `<h3>${t(U.learned)}</h3><ul class="es-steps">${contest.mistakes.map((m) => `<li><i>✋</i><span>${t(m.text)}<small>📜 ${t(m.source)}</small></span></li>`).join('')}</ul>`
+        contest.learned.length
+          ? `<h3>${t(U.learned)}</h3><ul class="es-steps ce-learned">${contest.learned.map((m) => `<li><i>📖</i><span>${t(m.text)}<small>${t(m.source)}</small></span></li>`).join('')}</ul>`
           : contest.results.every((s) => s.checks.every((c) => !c.misses)) ? `<p class="es-done">${t(U.clean)}</p>` : ''
       }
       <div class="ce-table"></div>
       </div>
       <div class="es-buttons">
-        <button class="go" data-a="again">${icon('again')}<span>${t(U.again)}</span></button>
+        <button${end.board ? '' : ' class="go"'} data-a="again">${icon('again')}<span>${t(U.again)}</span></button>
         <button data-a="menu">${icon('scroll')}<span>${t(U.menu)}</span></button>
       </div>`;
     // (names are people's own words: put in as text)
@@ -146,7 +145,10 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
         else o.menu();
       }),
     );
-    if (end.board) panel.querySelector('.es-stats')!.after(end.board.render());
+    if (end.board) {
+      panel.querySelector('.es-stats')!.after(end.board.render());
+      panel.querySelector('.es-buttons')!.prepend(end.board.foot());
+    }
   };
   const showEnd = () => {
     const p = contest.points;

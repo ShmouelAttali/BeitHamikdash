@@ -34,9 +34,10 @@ interface Answer {
 const L = (he: string, en: string): Label => ({ he, en });
 const U = {
   title: L('לוח התוצאות', 'The results board'),
-  send: L('לשלוח ללוח המשותף', 'Send to the shared board'),
-  seen: L('השם והניקוד יופיעו לכל מי שנכנס לאתר. עדיף כינוי או שם פרטי בלבד.', 'The name and points will be seen by everyone who visits the site. A nickname or first name alone is best.'),
+  send: L('לשלוח ללוח התוצאות', 'Send to the results board'),
+  seen: L('כל מי שנכנס לאתר יראה אותו, אז עדיף כינוי או שם פרטי', 'Everyone who visits the site will see it, so a nickname or first name is best'),
   as: L('השם שיופיע', 'The name shown'),
+  sent: L('התוצאה נשלחה', 'The result was sent'),
   sending: L('שולחים…', 'Sending…'),
   loading: L('טוענים…', 'Loading…'),
   failed: L('לא הצלחנו להגיע ללוח התוצאות.', 'The results board could not be reached.'),
@@ -88,40 +89,50 @@ function list(top: Row[]): HTMLElement {
   return ol;
 }
 
-/** On the end screen: to send this run, and then the board with one's own place in it. `null` when it isn't a whole run. */
-export function boardSection(results: StepResult[]): { render: () => HTMLElement } | null {
+/**
+ * On the end screen: to send this run (`foot`, among the buttons), and once it is sent the board with one's own
+ * place in it (`render`). `null` when it isn't a whole run.
+ */
+export function boardSection(results: StepResult[]): { render: () => HTMLElement; foot: () => HTMLElement } | null {
   if (!hasBoard() || results.length !== COURSE.length || !player()) return null;
   // (what was done and who did it, as they are now: the same run sent again is known by its id)
-  const sent = { name: player()!.name, player: playerId(), run: crypto.getRandomValues(new Uint32Array(3)).join('-'), course: COURSE.join(), results: structuredClone(results) };
+  const sent = { name: player()!.name, player: playerId(), run: crypto.getRandomValues(new Uint32Array(3)).join('-'), course: COURSE.join(), results: results.map((r) => ({ ...structuredClone(r), runs: 0 })) }; // (`runs`: the script in the sheet still asks for it)
   let state: 'ask' | 'sending' | 'failed' | Answer = 'ask';
   let box = el('div');
+  let foot = el('div');
   const send = async () => {
     state = 'sending';
     paint();
     state = await call(sent).catch(() => 'failed' as const);
     paint();
+    if (typeof state === 'object') box.scrollIntoView({ block: 'start' });
   };
   const paint = () => {
+    if (typeof state === 'object') {
+      box.replaceChildren(el('h3', '', `🏆 ${t(U.title)}`), list(state.top));
+      foot.replaceChildren(...(state.place ? [el('p', 'es-done', `🏆 ${t(U.place)} ${state.place} ${t(U.of)} ${state.of}`), el('p', 'es-sub', `${t(U.best)}: ${state.best}`)] : [el('p', 'es-done', t(U.sent))]));
+      return;
+    }
+    box.replaceChildren();
+    const note = el('p', 'es-sub', `${t(U.as)}: `);
     const name = el('b', '', sent.name);
     name.dir = 'auto';
-    box.replaceChildren(el('h3', '', `🏆 ${t(U.title)}`));
-    if (state === 'sending') box.append(el('p', 'es-sub', t(U.sending)));
-    else if (typeof state === 'object') {
-      if (state.place) box.append(el('p', 'es-done', `${t(U.place)} ${state.place} ${t(U.of)} ${state.of}`), el('p', 'es-sub', `${t(U.best)}: ${state.best}`));
-      box.append(list(state.top));
-    } else {
-      const as = el('p', 'es-sub', `${t(U.as)}: `);
-      as.append(name);
-      if (state === 'failed') box.append(el('p', 'es-sub', t(U.failed)));
-      box.append(as, el('p', 'es-sub', t(U.seen)), button(t(state === 'failed' ? U.retry : U.send), 'cb-send', () => void send()));
-    }
+    note.append(name, `. ${t(U.seen)}`);
+    const go = button(state === 'sending' ? t(U.sending) : `🏆 ${t(state === 'failed' ? U.retry : U.send)}`, 'go cb-send', () => void send());
+    go.disabled = state === 'sending';
+    foot.replaceChildren(state === 'failed' ? el('p', 'es-sub', t(U.failed)) : note, go);
   };
   return {
     render: () => {
       box = el('div', 'contest-board');
-      box.setAttribute('aria-live', 'polite');
       paint();
       return box;
+    },
+    foot: () => {
+      foot = el('div', 'cb-foot');
+      foot.setAttribute('aria-live', 'polite');
+      paint();
+      return foot;
     },
   };
 }

@@ -6,8 +6,6 @@
 
 /** Most points a step gives for speed, and only when nothing in it went wrong. */
 export const SPEED_MAX = 25;
-/** Points lost each time one runs on the kevesh, up or down. */
-export const RUN_COST = 10;
 
 export interface CheckResult {
   id: string;
@@ -24,14 +22,11 @@ export interface StepResult {
   seconds: number;
   /** Done in this time or less, it gets all the points for speed. */
   par: number;
-  /** Times one ran on the kevesh. */
-  runs: number;
 }
 
 export interface Points {
   accuracy: number;
   speed: number;
-  penalty: number;
   total: number;
 }
 
@@ -43,15 +38,14 @@ export function stepPoints(s: StepResult): Points {
   const clean = s.checks.length > 0 && s.checks.every((c) => c.misses === 0);
   // all of it up to par, nothing from twice as long
   const speed = clean ? Math.round(SPEED_MAX * Math.max(0, Math.min(1, 2 - s.seconds / s.par))) : 0;
-  const total = Math.max(0, accuracy + speed - s.runs * RUN_COST);
-  return { accuracy, speed, penalty: accuracy + speed - total, total };
+  return { accuracy, speed, total: accuracy + speed };
 }
 
 export function totalPoints(steps: StepResult[]): Points {
-  const sum: Points = { accuracy: 0, speed: 0, penalty: 0, total: 0 };
+  const sum: Points = { accuracy: 0, speed: 0, total: 0 };
   for (const s of steps) {
     const p = stepPoints(s);
-    for (const k of ['accuracy', 'speed', 'penalty', 'total'] as const) sum[k] += p[k];
+    for (const k of ['accuracy', 'speed', 'total'] as const) sum[k] += p[k];
   }
   return sum;
 }

@@ -211,6 +211,13 @@ def lines() -> dict:
                 he, en = without_press(he, 'he'), without_press(en, 'en')
             out['he'].add(he)
             out['en'].add(en)
+    # of the contest only what is marked to be read aloud: aloud(L('…', '…'))
+    for f in sorted(glob.glob(str(ROOT / 'src' / 'contest' / '*.ts'))):
+        src = Path(f).read_text(encoding='utf-8')
+        for m in PAIR.finditer(src):
+            if (enclosing_call(src, m.start()) or ('',))[0] == 'aloud':
+                out['he'].add(unescape(m.group(1) if m.group(1) is not None else m.group(2)))
+                out['en'].add(unescape(m.group(3) if m.group(3) is not None else m.group(4)))
     return {l: {norm(t) for t in v if norm(t)} for l, v in out.items()}
 
 

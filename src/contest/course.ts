@@ -1,4 +1,4 @@
-import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, TorusGeometry, Vector3 } from 'three';
+import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, TorusGeometry, Vector3 } from 'three';
 import type { Label } from '../engine/interact';
 import type { Experience } from '../engine/experience';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
@@ -7,7 +7,6 @@ import { bundleModel, cupModel } from '../scenario/models';
 import type { Choice, Ctx, Spot, StepDef } from '../scenario/runner';
 import type { MorningKit } from '../scenario/tamid';
 import { carryJug } from '../scenario/wine';
-import { callLeviim } from '../world/crowds';
 import type { Check, Contest, Device, Told } from './contest';
 
 /**
@@ -19,10 +18,12 @@ import type { Check, Contest, Device, Told } from './contest';
 
 const L = (he: string, en: string): Label => ({ he, en });
 const TAMID: Label = L('תמיד א, ד', 'Tamid 1:4');
+/** Read aloud: scripts/build_voice.py makes a recording of what is said through this. */
+const aloud = (l: Label): Label => l;
 
 /**
  * Seconds on the clock for all the points of speed. NOT TRIED YET with real players: about twice what the
- * ways take without stopping, running where one may and walking on the kevesh (measured, in amot: from the
+ * ways take without stopping, running, and walking on the kevesh (one may run there too now; measured, in amot: from the
  * Lishkat HaGazit to the Kiyor 76; from the foot of the kevesh to the wood 209 and to the lambs 237; from the
  * Ulam to the oil 154 and to the ketoret 137).
  */
@@ -95,10 +96,11 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
       serve: async (c) => {
         k.layMachta();
         contest.step('z-kiyor', PAR['z-kiyor'], L('תרומת הדשן', 'Terumat hadeshen'));
-        await contest.tell(c, {
-          who: L('הממונה', 'The memuneh'),
-          icon: '🎉',
-          text: L('זכיתם בתרומת הדשן! מכאן אתם לבד. מה עושים קודם?', 'You won terumat hadeshen! From here you are on your own. What comes first?'),
+        contest.tell({
+          // (what Gevini the crier called out in the Mikdash: Yoma 20b)
+          who: L('גביני הכרוז', 'Gevini the crier'),
+          icon: '📣',
+          text: aloud(L('"עמדו כהנים לעבודתכם!"', '"Kohanim, stand to your avodah!"')),
         });
         const wash: Choice[] = k.kiyor ? [{ id: 'kiyor', object: k.kiyor, label: L('לרחוץ ידיים ורגליים', 'Wash hands and feet') }] : [];
         await contest.decide(c, {
@@ -109,6 +111,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
           wrong: { machta: washFirst, fire: washFirst, tapuach: washFirst },
           tools: { machta: 'machta' },
           hint: L('לפני שנוגעים בכלי, הכהן צריך להתקדש', 'Before he touches a vessel, a Kohen has to sanctify himself'),
+          learn: { text: L('לפני כל עבודה, ועוד לפני שנוגעים בכלי, הכהן מקדש ידיים ורגליים מן הכיור.', 'Before any avodah, and before he touches a vessel, a Kohen washes his hands and feet from the Kiyor.'), source: TAMID },
           show: { text: L('לכו אל הכיור, בין האולם למזבח, ורחצו ידיים ורגליים', 'Go to the Kiyor, between the Ulam and the Mizbeach, and wash your hands and feet'), where: k.spots.kiyor },
         });
       },
@@ -136,6 +139,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
           },
           tools: { machta: 'other' },
           hint: L('חותים בכלי של כסף. הוא מונח למטה, ליד הכבש', 'One scoops with a vessel of silver. It lies below, by the kevesh'),
+          learn: { text: L('את תרומת הדשן חותים במחתה של כסף. היא מונחת בפינה שבין הכבש למזבח, ממערב לכבש.', 'Terumat hadeshen is scooped with a silver machta. It lies in the corner between the kevesh and the Mizbeach, west of the kevesh.'), source: TAMID },
           show: { text: L('קחו את מחתת הכסף מן הפינה שבין הכבש למזבח, ממערב לכבש', 'Take the silver machta from the corner between the kevesh and the Mizbeach, west of the kevesh'), where: k.spots.machta },
         });
         k.holdMachta(c);
@@ -151,6 +155,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
             },
           },
           hint: L('עלו לראש המזבח, וחתו מן המקום שבו האש כבר שרפה היטב', 'Go up to the top of the Mizbeach, and scoop where the fire has burnt things through'),
+          learn: { text: L('את תרומת הדשן חותים מן הגחלים הפנימיות שבתוך האש, אלה שכבר נשרפו היטב, ולא מן התפוח, ערימת האפר שבאמצע המזבח.', 'Terumat hadeshen is scooped from the inner coals of the fire, the ones that have burnt through, and not from the tapuach, the heap of ash in the middle of the Mizbeach.'), source: TAMID },
           show: { text: L('עלו בכבש לראש המזבח, וחתו מתוך האש', 'Go up the kevesh to the top of the Mizbeach, and scoop from inside the fire'), where: k.spots.fire },
         });
         await contest.off(k.scoopAsh(c));
@@ -170,12 +175,12 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
             tapuach: { text: L('לא על התפוח. "ושמו אצל המזבח": על הרצפה, ליד המזבח', 'Not on the tapuach. "And put it beside the Mizbeach": on the floor, by the Mizbeach'), source: L('ויקרא ו, ג; תמיד א, ד', 'Vayikra 6:3; Tamid 1:4') },
           },
           hint: L('רדו אל הרצפה. המקום הוא ליד הכבש, בצד שממנו זורחת השמש', 'Go down to the floor. The place is beside the kevesh, on the side where the sun rises'),
+          learn: { text: L('את תרומת הדשן מניחים על רצפת העזרה ליד המזבח: ממזרח לכבש, במרחק שלושה טפחים ממנו.', 'The terumat hadeshen is put down on the floor of the Azara by the Mizbeach: east of the kevesh, three tefachim from it.'), source: L('ויקרא ו, ג; תמיד א, ד', 'Vayikra 6:3; Tamid 1:4') },
           show: { text: L('רדו מן הכבש, והניחו את הדשן על הרצפה ממזרח לכבש', 'Go down the kevesh, and put the ash on the floor east of the kevesh'), where: k.spots.deshen },
         });
         const at = before();
         // (not on the small kevesh that runs along its east)
         await contest.off(k.putAsh(c, { x: Math.max(k.kevesh.clear + 0.8, at.x), z: at.z }));
-        await contest.off(c.sleep(1200));
       },
     },
     ...more(),
@@ -189,9 +194,9 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
       const { title, about, source } = by(id);
       return { id: `z-${id}`, title, about, source, serve, result };
     };
-    const begin = async (c: Ctx, id: string, goal: Label, said: Label) => {
+    const begin = (id: string, goal: Label, said: Label) => {
       contest.step(`z-${id}`, PAR[`z-${id}`], goal);
-      await contest.tell(c, { who: L('הממונה', 'The memuneh'), icon: '📣', text: said });
+      contest.tell({ who: L('הממונה', 'The memuneh'), icon: '📣', text: said });
     };
     const told = (he: string, en: string, source: Label): Told => ({ text: L(he, en), source });
     /** Something to do in which nothing can go wrong, but a hint can be asked for. */
@@ -211,7 +216,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
       o.traverse((q) => (q.userData.collision = 'none'));
       life.scene.add(o);
       o.updateMatrixWorld(true);
-      c.onEnd(() => o.removeFromParent());
+      contest.linger(c, () => o.removeFromParent());
       return o;
     };
     const { x: mx, z: mz, wall } = k.middle;
@@ -219,7 +224,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
     // ---------- the fire ----------
     const maarachah = async (c: Ctx) => {
       const id = 'maarachah';
-      await begin(c, id, by(id).title, L('הדשן במקומו. עכשיו מכינים את האש של המזבח ליום חדש.', 'The ash is in its place. Now the fire of the Mizbeach is made ready for a new day.'));
+      begin(id, by(id).title, L('הדשן במקומו. עכשיו מכינים את האש של המזבח ליום חדש.', 'The ash is in its place. Now the fire of the Mizbeach is made ready for a new day.'));
       const { fire, tapuach } = above(c);
       const GOOD = L('לקחת מן הערימה שליד הפתח', 'Take from the stack by the door');
       const BAD = L('לקחת מן העצים שהונחו בצד', 'Take from the logs put aside');
@@ -234,6 +239,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'rake',
         wrong: { wood: rakeFirst, wormy: rakeFirst },
         hint: L('לפני שמוסיפים עצים, מפנים את מה שנשרף בלילה', 'Before wood is added, what burnt in the night is cleared away'),
+        learn: { text: L('כשמסדרים את המערכה בבוקר, קודם גורפים את האפר אל התפוח, ורק אחר כך מעלים עצים חדשים למזבח.', 'When the ma\'arachah is laid in the morning, first the ash is raked onto the tapuach, and only then is new wood brought up to the Mizbeach.'), source: L('תמיד ב, א–ג', 'Tamid 2:1–3') },
         show: { text: L('עלו לראש המזבח, וגרפו את האפר אל התפוח', 'Go up to the top of the Mizbeach, and rake the ash onto the tapuach'), where: k.spots.tapuach },
       });
       k.rake(c);
@@ -244,6 +250,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'wood',
         wrong: { wormy: told('העצים האלה הונחו בצד כי נמצאה בהם תולעת. עץ כזה פסול למזבח', 'These logs were put aside because a worm was found in them. Such wood is unfit for the Mizbeach', L('מידות ב, ה', 'Middot 2:5')) },
         hint: L('העצים בלשכת דיר העצים, בפינה הצפונית־מזרחית של עזרת הנשים. לא כל עץ שם כשר', 'The wood is in Lishkat Dir HaEtzim, in the north-east corner of Ezrat Nashim. Not every log there is fit'),
+        learn: { text: L('למזבח לוקחים רק עצים שנבדקו, מלשכת דיר העצים שבעזרת הנשים. עץ שנמצאה בו תולעת פסול למזבח.', 'Only checked wood is taken for the Mizbeach, from Lishkat Dir HaEtzim in Ezrat Nashim. A log in which a worm was found is unfit for it.'), source: L('מידות ב, ה', 'Middot 2:5') },
         show: { text: L('קחו עצים בדוקים מן הערימה שליד הפתח של לשכת דיר העצים', 'Take checked logs from the stack by the door of Lishkat Dir HaEtzim'), where: k.spots.wood },
       });
       c.carry(k.logs(), { position: new Vector3(0, -0.55, -0.9) });
@@ -266,6 +273,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'great',
         wrong: { sw: early, se: early, nw: early, ne: early },
         hint: L('יש שתי מערכות, גדולה וקטנה. מתחילים בזו שעליה שורפים את הקרבנות', 'There are two fires, a great one and a small one. One begins with the one the korbanot are burnt on'),
+        learn: { text: L('על המזבח מסדרים קודם את המערכה הגדולה, שעליה שורפים את הקרבנות, ואחריה את המערכה השנייה, שממנה לוקחים גחלים לקטורת.', 'On the Mizbeach the great ma\'arachah, on which the korbanot are burnt, is laid first, and after it the second ma\'arachah, from which the coals for the ketoret are taken.'), source: L('תמיד ב, ד–ה', 'Tamid 2:4–5') },
         show: { text: L('עלו לראש המזבח, וסדרו עצים במערכה הגדולה', 'Go up to the top of the Mizbeach, and lay wood on the great ma\'arachah'), where: k.spots.fire },
       });
       k.freshWood('great');
@@ -278,18 +286,18 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'sw',
         wrong: { se: place, nw: place, ne: place },
         hint: L('ממנה לוקחים גחלים לקטורת. היא בצד שקרוב להיכל', 'The coals for the ketoret come from it. It is on the side near the Heichal'),
+        learn: { text: L('את המערכה השנייה, של גחלי הקטורת, מסדרים בראש המזבח ליד הקרן המערבית־דרומית, משוכה ממנה לצפון ארבע אמות.', 'The second ma\'arachah, for the coals of the ketoret, is laid on top of the Mizbeach by the south-west corner, four amot north of it.'), source: L('תמיד ב, ה', 'Tamid 2:5') },
         show: { text: L('סדרו את המערכה השנייה ליד הקרן הדרומית־מערבית', 'Lay the second ma\'arachah by the south-west corner'), where: k.spots.second },
       });
       k.freshWood('second');
       c.drop();
       c.chime(0.2, 'wood');
-      await contest.off(c.sleep(900));
     };
 
     // ---------- the lamb ----------
     const lamb = async (c: Ctx) => {
       const id = 'lamb';
-      await begin(c, id, by(id).title, L('זכיתם גם בפייס השני, והאיר המזרח! צאו והביאו טלה לתמיד. במקדש התחלקו כהנים שונים בעבודות. כאן אתם עושים את כולן.', 'You won the second payis too, and the east is lit! Go and bring a lamb for the Tamid. In the Mikdash different Kohanim shared the avodot. Here you do them all.'));
+      begin(id, by(id).title, L('זכיתם גם בפייס השני, והאיר המזרח! צאו והביאו טלה לתמיד. במקדש התחלקו כהנים שונים בעבודות. כאן אתם עושים את כולן.', 'You won the second payis too, and the east is lit! Go and bring a lamb for the Tamid. In the Mikdash different Kohanim shared the avodot. Here you do them all.'));
       k.lambWaits(c);
       const FETCH = L('להביא מכאן טלה', 'Fetch a lamb from here');
       const M6 = L('מידות א, ו', 'Middot 1:6');
@@ -308,6 +316,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
           mikveh: told('מן הלשכה הזאת יורדים לבית הטבילה', 'From this chamber one goes down to the house of immersion', M6),
         },
         hint: L('לשכת הטלאים היא אחת מארבע הלשכות שבבית המוקד, בצפון העזרה', 'The lamb room is one of the four chambers in the Beit HaMoked, on the north of the Azara'),
+        learn: { text: L('את הטלה של התמיד מביאים מלשכת הטלאים, אחת מארבע הלשכות שבפינות בית המוקד.', 'The lamb of the Tamid is brought from the lamb room, one of the four chambers in the corners of the Beit HaMoked.'), source: L('תמיד ג, ג; מידות א, ו', 'Tamid 3:3; Middot 1:6') },
         show: { text: L('לכו ללשכת הטלאים, בפינה הדרומית־מערבית של בית המוקד', 'Go to the lamb room, in the south-west corner of the Beit HaMoked'), where: k.spots.lamb },
       });
       // the cup and the rope wait on two stands in the hall by the doorway (ASSUMPTION: their places)
@@ -347,6 +356,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: ['check', 'drink'],
         wrong: { pull: uncheck },
         hint: L('עוד לא מוליכים אותו. יש שני דברים לעשות לפני כן', 'It isn\'t led away yet. Two things are done before that'),
+        learn: { text: L('לפני שמוליכים את הטלה של התמיד לשחיטה, בודקים אותו שוב לאור האבוקות שאין בו מום, ומשקים אותו בכוס של זהב.', 'Before the lamb of the Tamid is led to the shechita, it is checked again for blemishes by the light of the torches, and given water from a gold cup.'), source: T34 },
         show: showBoth,
       });
       await doIt(one);
@@ -358,6 +368,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: other,
         wrong: { pull: other === 'drink' ? thirsty : uncheck },
         hint: other === 'drink' ? L('אולי הוא צמא', 'Perhaps it is thirsty') : L('האם הוא כשר לקרבן?', 'Is it fit for a korban?'),
+        learn: { text: L('לפני שמוליכים את הטלה של התמיד לשחיטה, בודקים אותו שוב לאור האבוקות שאין בו מום, ומשקים אותו בכוס של זהב.', 'Before the lamb of the Tamid is led to the shechita, it is checked again for blemishes by the light of the torches, and given water from a gold cup.'), source: T34 },
         show: showBoth,
       });
       await doIt(other);
@@ -380,6 +391,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
           else: told('לא כאן. מוליכים אותו אל הטבעות שבבית המטבחיים, מצפון למזבח', 'Not here. It is led to the rings of the Beit HaMitbachayim, north of the Mizbeach', L('תמיד ג, ה', 'Tamid 3:5')),
         },
         hint: L('התמיד הוא קודשי קודשים. באיזה צד של המזבח שוחטים אותו?', 'The Tamid is of the holiest korbanot. On which side of the Mizbeach is it slaughtered?'),
+        learn: { text: L('את הטלה של התמיד מוליכים אל הטבעות שבבית המטבחיים, מצפון למזבח, ושם שוחטים אותו.', 'The lamb of the Tamid is led to the rings in the Beit HaMitbachayim, north of the Mizbeach, and slaughtered there.'), source: L('תמיד ג, ה; ד, א', 'Tamid 3:5; 4:1') },
         show: { text: L('הוליכו את הטלה אל הטבעות, מצפון למזבח', 'Lead the lamb to the rings, north of the Mizbeach'), where: r },
       });
       await contest.off(k.lambToRing(c));
@@ -388,10 +400,12 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
     // ---------- the gates ----------
     const gates = async (c: Ctx) => {
       const id = 'gates';
-      await begin(c, id, L('פתיחת שער ההיכל', 'Opening the gate of the Heichal'), L('הטלה מוכן, אבל לא שוחטים לפני שנפתח השער הגדול של ההיכל. המפתח בידכם, וחברכם מחכה באולם עם נר.', 'The lamb is ready, but it isn\'t slaughtered before the great gate of the Heichal is open. You have the key, and your friend waits in the Ulam with a lamp.'));
+      begin(id, L('פתיחת שער ההיכל', 'Opening the gate of the Heichal'), L('הטלה מוכן, אבל לא שוחטים לפני שנפתח השער הגדול של ההיכל. המפתח בידכם, וחברכם מחכה באולם עם נר.', 'The lamb is ready, but it isn\'t slaughtered before the great gate of the Heichal is open. You have the key, and your friend waits in the Ulam with a lamp.'));
       const g = k.gate;
-      k.trumpeters(c);
-      const friend = k.gateFriend(c, g.outside + 3, g.z);
+      // (they are still there for a little while after the gate is open)
+      const staying: Ctx = { ...c, onEnd: (f) => contest.linger(c, f, 7) };
+      k.trumpeters(staying);
+      const friend = k.gateFriend(staying, g.outside + 3, g.z);
       const KEY = L('לפתוח את הפשפש במפתח', 'Open the small door with the key');
       const nz = k.spots.pishpash.z;
       const small: Choice[] = [
@@ -406,6 +420,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: ['north', 'south'],
         wrong: { outside: told('את השער הגדול פותחים מבפנים: שם הנגר והפותחות', 'The great gate is opened from inside: the bolt and the locks are there', L('תמיד ג, ז', 'Tamid 3:7')) },
         hint: L('השער הגדול נעול מבפנים. איך נכנסים?', 'The great gate is locked from inside. How does one get in?'),
+        learn: { text: L('את השער הגדול של ההיכל פותחים מבפנים. הכהן נכנס בפשפש הצפוני אל התא, ומן התא אל ההיכל, ושם מסיר את הנגר ואת הפותחות ופותח.', 'The great gate of the Heichal is opened from inside. The Kohen goes in by the northern small door to the cell, and from the cell to the Heichal, and there he takes away the bolt and the locks and opens it.'), source: L('תמיד ג, ז', 'Tamid 3:7') },
         show: byNorth,
       });
       await contest.decide(
@@ -417,14 +432,14 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
           right: 'north',
           wrong: { south: told('בפשפש הדרומי לא נכנס אדם מעולם', 'No one ever went in by the southern small door', L('תמיד ג, ז; מידות ד, ב', 'Tamid 3:7; Middot 4:2')) },
           hint: L('יש שני פשפשים, ובאחד מהם לא נכנס אדם מעולם', 'There are two small doors, and by one of them no one ever went in'),
+          learn: { text: L('לשער הגדול של ההיכל יש שני פשפשים, אחד בצפון ואחד בדרום. נכנסים בצפוני. בדרומי לא נכנס אדם מעולם.', 'The great gate of the Heichal has two small doors, one on the north and one on the south. One goes in by the northern one. By the southern one no one ever went in.'), source: L('תמיד ג, ז; מידות ד, ב', 'Tamid 3:7; Middot 4:2') },
           show: byNorth,
         },
         door,
       );
       life.doors.find((d) => d.pair === 'pishpash')?.set(true);
       c.feel('door');
-      let there = false;
-      void k.friendLeads(c, friend).then(() => (there = true), () => undefined); // (stopped: he is taken away)
+      void k.friendLeads(c, friend).catch(() => undefined); // (stopped: he is taken away)
       await act(
         c,
         'open',
@@ -432,17 +447,16 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         L('לכו אחרי חברכם אל התא, ומן התא אל ההיכל, ופתחו את השער מבפנים', 'Follow your friend into the cell, and from the cell into the Heichal, and open the gate from inside'),
         k.spots.insideGate,
       );
-      await contest.off(c.until(() => there));
+      // (whoever is quick needn't wait for his friend)
       k.openHeichal();
-      await contest.off(c.sleep(1500));
-      await contest.off(k.gateBlasts(c));
+      void k.gateBlasts(c).catch(() => undefined);
     };
 
     // ---------- the golden Mizbeach and the Menorah ----------
     const neirot = async (c: Ctx) => {
       const id = 'neirot5';
       const { hazahav, menorah } = k;
-      await begin(c, id, L('דישון והטבה בהיכל', 'Clearing and tending in the Heichal'), L('השער פתוח! עכשיו העבודה בתוך ההיכל: מזבח הזהב והמנורה.', 'The gate is open! Now to the avodah inside the Heichal: the golden Mizbeach and the Menorah.'));
+      begin(id, L('דישון והטבה בהיכל', 'Clearing and tending in the Heichal'), L('השער פתוח! עכשיו העבודה בתוך ההיכל: מזבח הזהב והמנורה.', 'The gate is open! Now to the avodah inside the Heichal: the golden Mizbeach and the Menorah.'));
       if (!hazahav || !menorah) return;
       const CARE = L('להיטיב את הנרות', 'Tend the lamps');
       const lamps: Choice = { id: 'lamps', object: menorah, label: CARE, range: 8 };
@@ -454,8 +468,9 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'altar',
         wrong: { lamps: told('קודם מדשנים את המזבח הפנימי, ואחר כך את המנורה', 'First the inner Mizbeach is cleared, and then the Menorah', S39) },
         tools: { kuz: 'oil' },
-        does: { oil: () => contest.tell(c, { who: L('אלעזר, כהן ותיק מבית האב', 'Elazar, an older Kohen of your beit av'), icon: '💬', text: L('עוד לא צריך את השמן', 'The oil isn\'t needed yet') }) },
+        does: { oil: () => contest.tell({ who: L('אלעזר, כהן ותיק מבית האב', 'Elazar, an older Kohen of your beit av'), icon: '💬', text: L('עוד לא צריך את השמן', 'The oil isn\'t needed yet') }) },
         hint: L('שניים נכנסים להיכל: אחד למזבח ואחד למנורה. מי נזכר ראשון?', 'Two go into the Heichal: one to the Mizbeach and one to the Menorah. Which is named first?'),
+        learn: { text: L('בעבודת הבוקר שבתוך ההיכל, קודם מדשנים את מזבח הזהב, ואחר כך מטיבים את נרות המנורה.', 'In the morning avodah inside the Heichal, first the golden Mizbeach is cleared of its ash, and then the lamps of the Menorah are tended.'), source: S39 },
         show: { text: L('היכנסו להיכל, ודשנו את מזבח הזהב', 'Go into the Heichal, and clear the ash from the golden Mizbeach'), where: k.spots.hazahav },
       });
       c.chime(0.2, 'ash');
@@ -468,24 +483,36 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         wrong: { lamps: told('במה תמלאו את הנרות? השמן בלשכת בית שמניה', 'What will you fill the lamps with? The oil is in Lishkat Beit HaShemaniyah', L('מידות ב, ה', 'Middot 2:5')) },
         tools: { kuz: 'kuz' },
         hint: L('צריך שמן. הוא נשמר באחת מארבע הלשכות של עזרת הנשים', 'Oil is needed. It is kept in one of the four chambers of Ezrat Nashim'),
+        learn: { text: L('להטבת הנרות צריך שמן. השמן נשמר בלשכת בית שמניה, בפינה הדרומית־מערבית של עזרת הנשים.', 'Oil is needed to tend the lamps. It is kept in Lishkat Beit HaShemaniyah, in the south-west corner of Ezrat Nashim.'), source: L('מידות ב, ה', 'Middot 2:5') },
         show: { text: L('קחו את כוז השמן מלשכת בית שמניה, בפינה הדרומית־מערבית של עזרת הנשים', 'Take the jug of oil from Lishkat Beit HaShemaniyah, in the south-west corner of Ezrat Nashim'), where: k.spots.oil },
       });
       outOf(c, 'kuz');
       c.carry(kuzModel(), { position: new Vector3(0.14, -0.42, -0.9), rotation: [0, Math.PI / 2 + 0.3, 0.15] });
       c.chime(0.2, 'take');
-      contest.setGoal(L('הטבת הנרות. כשמסיימים, מניחים את הכוז לפני המנורה', 'Tending the lamps. When done, the jug is put down before the Menorah'));
+      contest.setGoal(L('הטבת הנרות. בסיום מניחים את הכוז על האבן שלפני המנורה', 'Tending the lamps. When done, the jug is put on the stone before the Menorah'));
       let n = 0;
       const flames = life.menorahFlames.get(menorah) ?? [];
       const next = async () => {
         const lamp = flames[n++];
         if (!lamp) return;
+        shade.visible = true;
         lamp.lit = false; // out with the old wick and oil
         c.onEnd(() => (lamp.lit = true));
         await c.sleep(700);
         lamp.lit = true;
         c.chime(0.25, 'flame');
       };
-      const m = k.spots.menorah;
+      // "and he put the kuz on the second step" (Tamid 3:9): its place there is seen from the first lamp on
+      const step2 = at('anchor:tool-kuz') ?? new Vector3(k.spots.menorah.x, k.spots.menorah.y + 0.8, k.spots.menorah.z);
+      const shade = kuzModel(false);
+      shade.traverse((o) => {
+        if (o instanceof Mesh) o.material = new MeshBasicMaterial({ color: 0xa8640c, transparent: true, opacity: 0.6, depthWrite: false });
+      });
+      shade.visible = false;
+      shade.position.copy(step2);
+      life.scene.add(shade);
+      shade.updateMatrixWorld(true);
+      c.onEnd(() => shade.removeFromParent());
       const many = told('עוצרים אחרי חמישה נרות. את השניים הנותרים מטיבים אחר כך', 'One stops after five lamps. The two that are left are tended later', L('תמיד ג, ט; ו, א', 'Tamid 3:9; 6:1'));
       const few = told('עוד לא. בפעם הזאת מטיבים חמישה נרות', 'Not yet. This time five lamps are tended', S39);
       await contest.decide(c, {
@@ -493,24 +520,25 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         points: 35,
         choices: [
           { id: () => (n < 5 ? 'next' : 'six'), object: menorah, label: L('להיטיב נר', 'Tend a lamp'), range: 8 },
-          { id: () => (n < 5 ? 'few' : 'five'), object: c.spot(m.x + 1.2, m.y, m.z + 3.6, [2, 2.4, 2]), label: L('סיימתי: להניח כאן את הכוז', 'Done: put the jug down here'), range: 7, enabled: () => n > 0 },
+          { id: () => (n < 5 ? 'few' : 'five'), object: c.spot(step2.x, step2.y - 0.75, step2.z - 0.55, [0.9, 1.5, 1.9]), label: L('סיימתי: להניח את הכוז על המעלה השנייה', 'Done: put the jug on the second step'), range: 7, enabled: () => n > 0 },
         ],
         right: 'five',
         wrong: { six: many, few },
         does: { next },
         hint: L('לא מטיבים עכשיו את כל שבעת הנרות', 'Not all seven lamps are tended now'),
-        show: { text: L('היטיבו חמישה נרות, והניחו את הכוז לפני המנורה', 'Tend five lamps, and put the jug down before the Menorah'), where: m },
+        learn: { text: L('בבוקר מטיבים קודם חמישה מנרות המנורה, ומניחים את הכוז על המעלה השנייה של האבן שלפניה. את שני הנרות שנשארו מטיבים אחר כך.', 'In the morning five of the lamps of the Menorah are tended first, and the kuz is put on the second step of the stone before it. The two lamps that are left are tended later.'), source: L('תמיד ג, ט; ו, א', 'Tamid 3:9; 6:1') },
+        show: { text: L('היטיבו חמישה נרות, והניחו את הכוז על המעלה השנייה של האבן שלפני המנורה', 'Tend five lamps, and put the jug on the second step of the stone before the Menorah'), where: k.spots.menorah },
       });
       c.drop();
-      put(c, kuzModel(), m.x + 1.2, m.y, m.z + 3.6);
-      await contest.off(c.sleep(900));
+      k.kuzAtMenorah();
+      c.chime(0.2, 'take');
     };
 
     // ---------- the shechita and the blood ----------
     const dam = async (c: Ctx) => {
       const id = 'shechita';
       k.lambInRing();
-      await begin(c, id, by(id).title, L('השער פתוח, ואפשר לשחוט את התמיד. הטלה מחכה לכם בטבעת.', 'The gate is open, and the Tamid may be slaughtered. The lamb waits for you in its ring.'));
+      begin(id, by(id).title, L('השער פתוח, ואפשר לשחוט את התמיד. הטלה מחכה לכם בטבעת.', 'The gate is open, and the Tamid may be slaughtered. The lamb waits for you in its ring.'));
       await act(c, 'shechita', { id: 'shechita', object: k.lamb, label: L('שחיטה', 'Shechita'), range: 6, hit: [1.8, 2.6, 1.8] }, L('חזרו אל הטלה, בטבעות שמצפון למזבח', 'Go back to the lamb, at the rings north of the Mizbeach'), k.spots.ring);
       await contest.off(k.slaughter(c));
       const blood = k.takeBlood(c);
@@ -527,6 +555,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'ne',
         wrong: { se: start, sw: start, nw: start },
         hint: L('זורקים על שתי קרנות. מתחילים בצד צפון', 'It is thrown on two corners. One begins on the north side'),
+        learn: { text: L('את דם התמיד זורקים על שתי קרנות של המזבח: קודם על הקרן המזרחית־צפונית, ואחר כך על המערבית־דרומית, שמולה באלכסון. כך הדם נוגע בכל ארבעת הצדדים.', 'The blood of the Tamid is thrown on two corners of the Mizbeach: first on the north-east corner, and then on the south-west one, across from it. So the blood touches all four sides.'), source: L('תמיד ד, א; זבחים ה, ד', 'Tamid 4:1; Zevachim 5:4') },
         show: { text: L('זרקו את הדם על הקרן הצפונית־מזרחית', 'Throw the blood on the north-east corner'), where: k.spots.ne },
       });
       await contest.off(blood.throwAt(k.corners.ne.at, k.corners.ne.marks, 0.55));
@@ -538,6 +567,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'sw',
         wrong: { ne: across, se: across, nw: across },
         hint: L('כבר נגעתם בצפון ובמזרח. באיזו קרן נוגעים בשני הצדדים שנשארו?', 'You touched the north and the east. Which corner touches the two sides that are left?'),
+        learn: { text: L('את דם התמיד זורקים על שתי קרנות של המזבח: קודם על הקרן המזרחית־צפונית, ואחר כך על המערבית־דרומית, שמולה באלכסון. כך הדם נוגע בכל ארבעת הצדדים.', 'The blood of the Tamid is thrown on two corners of the Mizbeach: first on the north-east corner, and then on the south-west one, across from it. So the blood touches all four sides.'), source: L('תמיד ד, א; זבחים ה, ד', 'Tamid 4:1; Zevachim 5:4') },
         show: { text: L('זרקו את הדם על הקרן הדרומית־מערבית', 'Throw the blood on the south-west corner'), where: k.spots.sw },
       });
       await contest.off(blood.throwAt(k.corners.sw.at, k.corners.sw.marks, 0.2));
@@ -551,18 +581,19 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'south',
         wrong: { west: base, north: base },
         hint: L('שופכים אותם על היסוד, לא רחוק מכאן', 'It is poured on the yesod, not far from here'),
+        learn: { text: L('אחרי הזריקה, את שיירי הדם של התמיד שופכים על היסוד הדרומי של המזבח.', 'After the throwing, the rest of the blood of the Tamid is poured on the southern yesod of the Mizbeach.'), source: D41 },
         show: { text: L('שפכו את שיירי הדם על היסוד, בצד הדרומי של המזבח', 'Pour the rest of the blood on the yesod, on the south side of the Mizbeach'), where: k.spots.yesod },
       });
       await contest.off(blood.pourRest());
       c.drop();
-      await contest.off(k.cutUp(c));
+      void k.cutUp(c).catch(() => undefined); // (they go on with it by themselves)
     };
 
     // ---------- the parts, on the kevesh ----------
     const evarim = async (c: Ctx) => {
       const id = 'evarim';
       k.partsReady();
-      await begin(c, id, L('הולכת האיברים', 'Carrying the parts'), L('חלקי הקרבן מוכנים על שולחן השיש. הוליכו אותם אל הכבש.', 'The parts of the korban are ready on the marble table. Carry them to the kevesh.'));
+      begin(id, L('הולכת האיברים', 'Carrying the parts'), L('חלקי הקרבן מוכנים על שולחן השיש. הוליכו אותם אל הכבש.', 'The parts of the korban are ready on the marble table. Carry them to the kevesh.'));
       await act(c, 'take', { id: 'take', object: k.tableParts, label: L('לקחת את האיברים', 'Pick up the parts'), range: 7, hit: [3, 3, 2] }, L('קחו את האיברים משולחן השיש, מצפון לטבעות', 'Take the parts from the marble table, north of the rings'), k.spots.partsTable);
       k.tableParts.visible = false;
       c.carry(bundleModel(3), { position: new Vector3(0, -0.6, -1.0) });
@@ -587,6 +618,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
           east: told('בצד השני. מניחים אותם במערבו של הכבש', 'On the other side. They are laid on the west of the kevesh', D43),
         },
         hint: L('לא מעלים אותם עדיין עד למעלה', 'They aren\'t taken all the way up yet'),
+        learn: { text: L('את איברי התמיד מניחים בינתיים על הכבש: מחציו ולמטה, בצד המערבי שלו.', 'The parts of the Tamid are laid meanwhile on the kevesh: from its middle down, on its west side.'), source: D43 },
         show: { text: L('הניחו את האיברים בחצי התחתון של הכבש, בצד המערבי', 'Lay the parts on the lower half of the kevesh, on its west side'), where: k.spots.keveshParts },
       });
       c.drop();
@@ -607,6 +639,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'salt',
         wrong: { up: told('לפני שמעלים אותם מולחים אותם: "על כל קרבנך תקריב מלח"', 'Before they are taken up they are salted: "with all your korbanot you shall offer salt"', L('ויקרא ב, יג; תמיד ד, ג', 'Vayikra 2:13; Tamid 4:3')) },
         hint: L('משהו חסר, ובלעדיו לא מקריבים שום קרבן', 'Something is missing, without which no korban is offered'),
+        learn: { text: L('לפני שמעלים את איברי הקרבן אל האש, מולחים אותם: "על כל קרבנך תקריב מלח".', 'Before the parts of a korban are taken up to the fire they are salted: "with all your korbanot you shall offer salt".'), source: L('ויקרא ב, יג; תמיד ד, ג', 'Vayikra 2:13; Tamid 4:3') },
         show: { text: L('מלחו את האיברים', 'Salt the parts'), where: p },
       });
       await contest.off(k.saltParts(c));
@@ -616,9 +649,9 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
     const ketoret = async (c: Ctx) => {
       const id = 'ketoret';
       const { hazahav } = k;
-      await begin(c, id, L('הקטורת', 'The ketoret'), L('אמרנו קריאת שמע, והיה פייס שלישי: זכיתם בקטורת! מתחילים מן הגחלים.', 'We said Shema, and there was a third payis: you won the ketoret! It begins with the coals.'));
+      begin(id, L('הקטורת', 'The ketoret'), L('אמרנו קריאת שמע, והיה פייס שלישי: זכיתם בקטורת! מתחילים מן הגחלים.', 'We said Shema, and there was a third payis: you won the ketoret! It begins with the coals.'));
       if (!hazahav) return;
-      const later = (he: string, en: string) => () => contest.tell(c, { who: L('אלעזר, כהן ותיק מבית האב', 'Elazar, an older Kohen of your beit av'), icon: '💬', text: L(he, en) });
+      const later = (he: string, en: string) => () => contest.tell({ who: L('אלעזר, כהן ותיק מבית האב', 'Elazar, an older Kohen of your beit av'), icon: '💬', text: L(he, en) });
       const machta = life.tools.get('machta');
       const mp = machta?.home.getWorldPosition(new Vector3()) ?? new Vector3(k.kevesh.clear + 2, k.floorY, k.kevesh.foot - 3);
       await contest.decide(c, {
@@ -641,7 +674,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
       const FILL = L('למלא כאן את המחתה בגחלים', 'Fill the machta with coals here');
       await contest.decide(c, {
         id: 'coals',
-        points: 40,
+        points: 55,
         choices: [
           { id: 'great', object: above(c).fire, label: FILL, range: 9, enabled: onTop },
           { id: 'second', object: c.spot(k.second.x, k.topY, k.second.z, [2.4, 3, 2.4]), label: FILL, range: 7, enabled: onTop },
@@ -649,29 +682,21 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'second',
         wrong: { great: told('לא מן המערכה הגדולה. לקטורת יש מערכה משלה', 'Not from the great ma\'arachah. The ketoret has a fire of its own', L('תמיד ב, ה', 'Tamid 2:5')) },
         hint: L('בבוקר סידרתם שתי מערכות. אחת מהן היא לקטורת', 'In the morning you laid two fires. One of them is for the ketoret'),
+        learn: { text: L('את הגחלים לקטורת לוקחים במחתה של כסף מן המערכה השנייה, זו שליד הקרן המערבית־דרומית, ולא מן המערכה הגדולה.', 'The coals for the ketoret are taken with a silver machta from the second ma\'arachah, the one by the south-west corner, and not from the great one.'), source: L('תמיד ב, ה; ה, ה', 'Tamid 2:5; 5:5') },
         show: { text: L('מלאו את המחתה בגחלים מן המערכה השנייה, בקרן הדרומית־מערבית', 'Fill the machta from the second ma\'arachah, by the south-west corner'), where: k.spots.second },
       });
       if (coals) coals.visible = true;
       c.chime(0.4, 'coals');
-      const mg = find('item:magrefah');
-      const mgAt = k.spots.magrefah;
-      await contest.decide(c, {
-        id: 'magrefah',
-        points: 30,
-        choices: [
-          { id: 'magrefah', object: mg ?? c.spot(mgAt.x - 2, mgAt.y, mgAt.z, [2, 3.5, 2]), label: L('לזרוק את המגרפה', 'Throw the magrefah'), range: 8, hit: mg ? [2, 3.5, 2] : undefined },
-          { id: 'spread', object: hazahav, label: L('לתת את הגחלים על מזבח הזהב', 'Put the coals on the golden Mizbeach'), range: 7, hit: [1.6, 3, 1.6] },
-        ],
-        right: 'magrefah',
-        wrong: { spread: told('כשמגיעים בין האולם למזבח זורקים קודם את המגרפה. קולה קורא לכהנים וללויים לבוא', 'On coming between the Ulam and the Mizbeach the magrefah is thrown first. Its sound calls the Kohanim and the Levi\'im to come', L('תמיד ה, ו', 'Tamid 5:6')) },
-        tools: { kaf: 'kaf' },
-        does: { kaf: later('הגחלים עוד בידיכם', 'The coals are still in your hands') },
-        hint: L('לפני שנכנסים להיכל, צריך לקרוא לכולם. מה נשמע בכל ירושלים?', 'Before you go into the Heichal, everyone has to be called. What was heard in all of Yerushalayim?'),
-        show: { text: L('זרקו את המגרפה, בין האולם למזבח', 'Throw the magrefah, between the Ulam and the Mizbeach'), where: mg ? { x: at('item:magrefah')!.x + 2.5, z: at('item:magrefah')!.z, y: k.floorY } : mgAt },
-      });
-      life.audio.play('magrefah', 2);
-      c.feel('magrefah');
-      callLeviim();
+      // "one took the magrefah and threw it" (Tamid 5:6): another Kohen, as you come by with the coals
+      const thrown = k.magrefahKohen(c);
+      void c
+        .until(() => {
+          const p = life.eye;
+          return onFloor() && (p.x < thrown.at.x || Math.hypot(p.x - thrown.at.x, p.z - thrown.at.z) < 16);
+        })
+        .then(thrown.throwIt)
+        .then(() => c.say(L('💥 אחד הכהנים זרק את המגרפה! קולה קורא לכהנים וללויים לבוא', '💥 One of the Kohanim threw the magrefah! Its sound calls the Kohanim and the Levi\'im to come'), 'note'))
+        .catch(() => undefined);
       const onIt: Choice = { id: 'spread', object: hazahav, label: L('לתת את הגחלים על מזבח הזהב', 'Put the coals on the golden Mizbeach'), range: 7, hit: [1.6, 3, 1.6] };
       await act(c, 'spread', onIt, L('הביאו את הגחלים אל מזבח הזהב, בתוך ההיכל', 'Bring the coals to the golden Mizbeach, inside the Heichal'), k.spots.hazahav);
       c.drop();
@@ -682,15 +707,19 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
       const A = L('יומא ג, יא; שקלים ה, א', 'Yoma 3:11; Shekalim 5:1');
       await contest.decide(c, {
         id: 'kaf',
-        points: 30,
-        choices: bread ? [{ id: 'lechem', object: c.spot(bread.x, bread.y, bread.z, [3, 6, 2]), label: FROM, range: 7 }] : [],
+        points: 45,
+        choices: [
+          ...(bread ? [{ id: 'lechem', object: c.spot(bread.x, bread.y, bread.z, [3, 6, 2]), label: FROM, range: 7 }] : []),
+          ...(k.oilAt ? [{ id: 'oil', object: c.spot(k.oilAt.x, k.oilAt.y - 0.5, k.oilAt.z, [1.6, 2, 1.6]), label: FROM, range: 6 }] : []),
+        ],
         right: 'kaf',
         wrong: {
           lechem: told('כאן עושים את לחם הפנים. את הקטורת מכינים בבית אבטינס', 'Here the Lechem HaPanim is made. The ketoret is made in Beit Avtinas', A),
           oil: told('כאן שומרים את השמן. את הקטורת מכינים בבית אבטינס', 'Here the oil is kept. The ketoret is made in Beit Avtinas', A),
         },
-        tools: { kaf: 'kaf', kuz: 'oil' },
+        tools: { kaf: 'kaf' },
         hint: L('הקטורת נקראת על שם המשפחה שידעה להכין אותה', 'The place of the ketoret is named after the family that knew how to make it'),
+        learn: { text: L('את הקטורת מכינים בבית אבטינס, בצד הדרומי של העזרה, ומשם מביאים אותה בכף אל מזבח הזהב.', 'The ketoret is made in Beit Avtinas, on the south side of the Azara, and from there it is brought in the kaf to the golden Mizbeach.'), source: A },
         show: { text: L('קחו את הכף עם הקטורת מבית אבטינס, בצד הדרומי של העזרה', 'Take the kaf of ketoret from Beit Avtinas, on the south side of the Azara'), where: k.spots.avtinas },
       });
       outOf(c, 'kaf');
@@ -701,7 +730,6 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
       life.audio.play('sizzle', 0.45);
       c.feel('sizzle');
       k.ketoretCloud();
-      await contest.off(c.sleep(2500));
     };
 
     // ---------- onto the fire, and the wine ----------
@@ -709,7 +737,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
       const id = 'haktarah';
       k.parts.visible = true;
       k.jugAtCorner();
-      await begin(c, id, L('סיום התמיד', 'Finishing the Tamid'), L('הקטורת עלתה, והעם התברך. נשארו האיברים שעל הכבש, והיין שבראש המזבח.', 'The ketoret has gone up, and the people were blessed. What is left are the parts on the kevesh, and the wine on top of the Mizbeach.'));
+      begin(id, L('סיום התמיד', 'Finishing the Tamid'), L('הקטורת עלתה, והעם התברך. נשארו האיברים שעל הכבש, והיין שבראש המזבח.', 'The ketoret has gone up, and the people were blessed. What is left are the parts on the kevesh, and the wine on top of the Mizbeach.'));
       const wine: Choice = { id: 'wine', object: k.wineJug, label: L('לקחת את היין', 'Take the wine'), range: 6, hit: [1, 1.6, 1], enabled: onTop };
       await contest.decide(c, {
         id: 'order',
@@ -718,6 +746,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'parts',
         wrong: { wine: told('קודם מעלים את האיברים על האש, ואחר כך מנסכים את היין', 'First the parts go up on the fire, and then the wine is poured', L('תמיד ז, ג', 'Tamid 7:3')) },
         hint: L('הניסוך בא בסוף', 'The nesech comes last'),
+        learn: { text: L('בסוף התמיד קודם מעלים את האיברים על האש, ורק אחר כך מנסכים את היין.', 'At the end of the Tamid the parts go up on the fire first, and only then is the wine poured.'), source: L('תמיד ז, ג', 'Tamid 7:3') },
         show: { text: L('קחו את האיברים שעל הכבש', 'Pick up the parts on the kevesh'), where: k.spots.keveshParts },
       });
       k.parts.visible = false;
@@ -748,6 +777,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
         right: 'east',
         wrong: { west: told('הספל המערבי הוא של המים, לניסוך המים בסוכות. של היין הוא המזרחי', 'The western cup is for water, for the pouring of the water on Sukkot. The eastern one is for wine', L('סוכה ד, ט', 'Sukkah 4:9')) },
         hint: L('בקרן יש שני ספלים: אחד ליין, ואחד למים של סוכות', 'There are two cups at the corner: one for wine, and one for the water of Sukkot'),
+        learn: { text: L('בקרן המערבית־דרומית של המזבח יש שני ספלים. את היין מנסכים בספל המזרחי. המערבי הוא של המים, לניסוך המים בסוכות.', 'At the south-west corner of the Mizbeach there are two cups. The wine is poured into the eastern one. The western one is for water, for the pouring of the water on Sukkot.'), source: L('סוכה ד, ט', 'Sukkah 4:9') },
         show: { text: L('נסכו את היין בספל המזרחי', 'Pour the wine into the eastern cup'), where: k.spots.wine },
       });
       await contest.off(k.pour(c, jug));

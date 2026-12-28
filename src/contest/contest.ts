@@ -1,5 +1,4 @@
 import { cinema } from '../engine/cinema';
-import type { Experience } from '../engine/experience';
 import type { Label } from '../engine/interact';
 import { isTouchDevice } from '../engine/quality';
 import { headsetBrowser } from '../engine/xr';
@@ -43,12 +42,10 @@ export interface Check {
   /** A vessel of another avodah was reached for (its tool's id): the wrong it counts as. */
   tools?: Record<string, string>;
   hint: Label;
+  /** The whole of it in full sentences, for the end screen: it is read there without the place before one's eyes. */
+  learn?: Told;
   /** After two misses: what to do, and where. */
   show: { text: Label; where: Spot };
-}
-
-export interface Mistake extends Told {
-  step: string;
 }
 
 /** What was done and when, in seconds on the clock from the start. */
@@ -59,43 +56,34 @@ export interface Entry {
   what: string;
 }
 
-/** Where one may not run: on the kevesh. */
-export type OnKevesh = (x: number, y: number, z: number) => boolean;
-
-/** Faster than this is running (amot a second; a walk is 4). */
-const RUNNING = 5.5;
-/** Running for less than this (seconds) is let pass: one slows down at the foot of the kevesh. */
-const GRACE = 0.35;
+/** The same wrong thing again so soon (ms) is one press too many, not another try. */
+const AGAIN = 1500;
 
 const WHO = L('אלעזר, כהן ותיק מבית האב', 'Elazar, an older Kohen of your beit av');
-const RUN_NOTE = L('על הכבש עולים ויורדים בנחת, בלי לרוץ', 'On the kevesh one goes up and down calmly, without running');
 
 export class Contest {
   /** The steps done, and the one being done (the last). */
   results: StepResult[] = [];
-  mistakes: Mistake[] = [];
+  /** What there is to learn from the misses, each thing once. */
+  learned: Told[] = [];
   log: Entry[] = [];
   /** What the step is for: said to the player, but not how. */
   goal: Label | null = null;
-  /** What the player was shown to do, after two misses. */
+  /** The hint he asked for, or what he was shown to do after two misses: it stays on the screen. */
   shown: Label | null = null;
   /** Something changed that is seen (contest-ui.ts). */
   onChange?: () => void;
-  onNote?: (text: Label, kind: 'done' | 'note') => void;
 
   private on = false;
   private check: Check | null = null;
   private outside: string | null = null;
   /** Things that play by themselves now: the clock waits for them. */
   private holds = 0;
-  private last: { x: number; z: number } | null = null;
-  private fast = 0;
-  private ranHere = false;
+  /** Things of a step that is over, to be put away a little later. */
+  private later: { left: number; f: () => void }[] = [];
 
   constructor(
-    private life: Experience,
     private runner: ScenarioRunner,
-    private onKevesh: OnKevesh,
   ) {}
 
   get active(): boolean {
@@ -104,9 +92,9 @@ export class Contest {
   get seconds(): number {
     return this.results.reduce((a, r) => a + r.seconds, 0);
   }
-  /** The clock stands: someone talks, or something plays by itself. */
+  /** The clock stands: something plays by itself. (Not while someone talks: one goes on meanwhile.) */
   get waiting(): boolean {
-    return this.holds > 0 || this.runner.talk.open || cinema.active;
+    return this.holds > 0 || cinema.active;
   }
   private get now(): StepResult | undefined {
     return this.results[this.results.length - 1];
@@ -114,7 +102,7 @@ export class Contest {
 
   begin(): void {
     this.results = [];
-    this.mistakes = [];
+    this.learned = [];
     this.log = [];
     this.on = true;
     this.runner.player.onFoot = true;
@@ -126,13 +114,12 @@ export class Contest {
     this.on = false;
     this.runner.player.onFoot = false;
     this.clear();
-    this.life.standStill(false);
   }
 
   private clear(): void {
-    this.check = this.outside = this.shown = this.last = null;
-    this.holds = this.fast = 0;
-    this.ranHere = false;
+    this.check = this.outside = this.shown = null;
+    this.holds = 0;
+    for (const x of this.later.splice(0)) x.f();
     this.onChange?.();
   }
 
@@ -141,7 +128,7 @@ export class Contest {
     // (anything a step before it held was let go when it ended)
     this.holds = 0;
     this.goal = goal;
-    this.results.push({ id, checks: [], seconds: 0, par: par[device()], runs: 0 });
+    this.results.push({ id, checks: [], seconds: 0, par: par[device()] });
     this.write('begin');
     this.onChange?.();
   }
@@ -160,6 +147,7 @@ export class Contest {
     let picked = '';
     const r: CheckResult = { id: check.id, points: check.points, misses: 0 };
     const step = this.now!;
+    let last = { pick: '', at: -AGAIN };
     this.check = check;
     this.outside = null;
     for (;;) {
@@ -176,6 +164,11 @@ export class Contest {
       first = undefined;
       picked = pick;
       if (rights.includes(pick)) break;
+      const now = performance.now();
+      if (!check.does?.[pick]) {
+        if (pick === last.pick && now - last.at < AGAIN) continue;
+        last = { pick, at: now };
+      }
       this.write(pick);
       if (check.does?.[pick]) {
         await this.off(Promise.resolve(check.does[pick]()));
@@ -184,19 +177,21 @@ export class Contest {
       if (pick === 'hint') {
         if (lost) continue; // (it is on the screen)
         r.misses++;
-        await this.tell(c, { who: WHO, icon: '💬', text: r.misses < 2 ? check.hint : check.show.text });
+        this.shown = r.misses < 2 ? check.hint : check.show.text;
+        this.tell({ who: WHO, icon: '💬', text: this.shown });
       } else {
         const why = check.wrong[pick];
         if (!why) continue;
         if (!lost) {
           r.misses++;
-          this.mistakes.push({ ...why, step: step.id });
           c.feel('door');
         }
-        await this.tell(c, { who: WHO, icon: '✋', text: withSource(why) });
-        if (!lost && r.misses >= 2) await this.tell(c, { who: WHO, icon: '💬', text: check.show.text });
+        // (after two misses, what to do is on the screen above and stays there)
+        if (r.misses >= 2) this.shown = check.show.text;
+        this.tell({ who: WHO, icon: '✋', text: withSource(why) });
       }
-      if (r.misses >= 2) this.shown = check.show.text;
+      const l = check.learn;
+      if (l && !this.learned.some((x) => x.text.he === l.text.he)) this.learned.push(l);
       this.onChange?.();
     }
     this.write(picked);
@@ -216,14 +211,15 @@ export class Contest {
     }
   }
 
-  /** Said to the player, who stands and listens; the clock waits. */
-  async tell(c: Ctx, line: Line): Promise<void> {
-    this.life.standStill(true);
-    try {
-      await c.talk(line);
-    } finally {
-      this.life.standStill(false);
-    }
+  /** Said to the player while he goes on: nothing waits for it, and the next thing said takes its place. */
+  tell(line: Line): void {
+    this.runner.talk.close();
+    void this.runner.talk.say(line);
+  }
+
+  /** `f` when this step has been over for `seconds`: what is still before his eyes doesn't vanish as he goes. */
+  linger(c: Ctx, f: () => void, seconds = 15): void {
+    c.onEnd(() => void (this.on ? this.later.push({ left: seconds, f }) : f()));
   }
 
   /** The player asks for a hint: it counts as a miss. */
@@ -244,33 +240,15 @@ export class Contest {
   update(dt: number): void {
     const step = this.now;
     if (!this.on || !step) return;
-    if (this.waiting || !this.runner.active) {
-      this.last = null;
-      return;
+    for (const x of [...this.later]) {
+      if ((x.left -= dt) > 0) continue;
+      this.later.splice(this.later.indexOf(x), 1);
+      x.f();
     }
+    if (this.waiting || !this.runner.active) return;
     // (after a hidden tab, one frame may be very long)
     dt = Math.min(dt, 0.25);
     step.seconds += dt;
-
-    const p = this.runner.player.position;
-    const here = this.onKevesh(p.x, p.y, p.z);
-    if (here && this.last && dt > 0) {
-      const v = Math.hypot(p.x - this.last.x, p.z - this.last.z) / dt;
-      this.fast = v > RUNNING ? this.fast + dt : 0;
-      if (this.fast > GRACE && !this.ranHere) {
-        // once each time up or down
-        this.ranHere = true;
-        step.runs++;
-        this.write('ran');
-        this.onNote?.(RUN_NOTE, 'note');
-        this.onChange?.();
-      }
-    }
-    if (!here) {
-      this.fast = 0;
-      this.ranHere = false;
-    }
-    this.last = { x: p.x, z: p.z };
   }
 
   get points() {

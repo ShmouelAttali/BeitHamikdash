@@ -14,7 +14,7 @@ scripts/voice-he.json holds every line, by its key (voiceKey in src/scenario/voi
             before it was aged); null = not heard yet
   units     its sentences: `text` with full nikud and punctuation, `ipa` (ˈ before the stressed
             vowel; as many words as the text), `say` where the voice needs other phonemes than
-            the correct ones, `seed` of the chosen take, `cut` [from, to] seconds taken out
+            the correct ones, `seed` of the chosen take, `speed` where it isn't the voice's own, `cut` [from, to] seconds taken out
 
 A line that two people say in turn (Elazar, and Yehudah on erev Pesach) has a second entry whose
 key ends in -yehudah, with its own voice and recording (Voice.speaker in voice.ts).
@@ -73,7 +73,7 @@ def engine():
             own = OWN / f'{voice}.json'
             styles[voice] = load_voice_style([str(own if own.exists() else b / 'voices' / f'{voice}.json')])
         np.random.seed(seed)
-        w, _ = tts(u.get('say', u['ipa']), lang='he', style=styles[voice], total_step=10, speed=SPEED.get(voice, 1.0),
+        w, _ = tts(u.get('say', u['ipa']), lang='he', style=styles[voice], total_step=10, speed=u.get('speed', SPEED.get(voice, 1.0)),
                    text_is_phonemes=True, silence_duration=.25)
         return finish(np.asarray(w).reshape(-1), tts.sample_rate, u.get('cut') if seed == u.get('seed') else None)
     return say, tts.sample_rate
