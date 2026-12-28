@@ -41,6 +41,7 @@ import { buildLishkot } from './world/lishkot';
 import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { shadeUlam } from './world/ulamShade';
 import { loadPhotos } from './world/photoTextures';
+import { prepareTextures } from './world/textures';
 import { loadBroke, loadDone, loadFailed, loadGate, loadProgress, loadStep } from './ui/loading';
 import { Intro } from './ui/intro';
 import { buildIntroCrowd } from './ui/intro-crowd';
@@ -200,9 +201,11 @@ const build = async () => {
   };
   const [photosMissing, modelsMissing] = await Promise.all([
     loadPhotos((done, total) => loadProgress('textures', done / total)).then(arrived('textures')),
-    loadModels((f) => loadProgress('models', f)).then(arrived('models')),
+    // (not in a headset: there the people stand close, and its picture is as sharp as a computer's)
+    loadModels(touch && !headsetBrowser && (tier === 'low' || tier === 'medium'), (f) => loadProgress('models', f)).then(arrived('models')),
     intro?.load(),
     life.audio.prepare(), // while the downloads run, not on the click that enters
+    prepareTextures(),
   ]);
   if (photosMissing + modelsMissing > MISSING_OK) return loadBroke(true);
   await loadStep('temple');

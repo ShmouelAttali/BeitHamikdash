@@ -10,6 +10,16 @@ export interface PbrSet {
   normalMap: Texture;
 }
 
+/** Each picture is made once: whoever asks again gets the same one (clonePbr it to change its settings). */
+function once(make: (size?: number) => PbrSet): (size?: number) => PbrSet {
+  const made = new Map<number | undefined, PbrSet>();
+  return (size) => {
+    let t = made.get(size);
+    if (!t) made.set(size, (t = make(size)));
+    return t;
+  };
+}
+
 function rng(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
@@ -24,21 +34,30 @@ function rng(seed: number): () => number {
 /** Smooth value noise, tiling with period `p`. */
 function makeNoise(size: number, p: number, seed: number): Float32Array {
   const r = rng(seed);
-  const grid = Array.from({ length: p * p }, () => r());
+  const grid = Float64Array.from({ length: p * p }, () => r());
   const out = new Float32Array(size * size);
+  // where each pixel falls between the grid's points: the same for every row and column
+  const cell = new Uint32Array(size);
+  const next = new Uint32Array(size);
+  const smooth = new Float64Array(size);
+  for (let x = 0; x < size; x++) {
+    const fx = (x / size) * p;
+    const x0 = Math.floor(fx);
+    const tx = fx - x0;
+    cell[x] = x0 % p;
+    next[x] = (x0 + 1) % p;
+    smooth[x] = tx * tx * (3 - 2 * tx);
+  }
   for (let y = 0; y < size; y++) {
+    const r0 = cell[y] * p;
+    const r1 = next[y] * p;
+    const sy = smooth[y];
     for (let x = 0; x < size; x++) {
-      const fx = (x / size) * p;
-      const fy = (y / size) * p;
-      const x0 = Math.floor(fx);
-      const y0 = Math.floor(fy);
-      const tx = fx - x0;
-      const ty = fy - y0;
-      const sx = tx * tx * (3 - 2 * tx);
-      const sy = ty * ty * (3 - 2 * ty);
-      const g = (i: number, j: number) => grid[((j % p) * p + (i % p)) | 0];
-      const a = g(x0, y0) + (g(x0 + 1, y0) - g(x0, y0)) * sx;
-      const b = g(x0, y0 + 1) + (g(x0 + 1, y0 + 1) - g(x0, y0 + 1)) * sx;
+      const i = cell[x];
+      const j = next[x];
+      const sx = smooth[x];
+      const a = grid[r0 + i] + (grid[r0 + j] - grid[r0 + i]) * sx;
+      const b = grid[r1 + i] + (grid[r1 + j] - grid[r1 + i]) * sx;
       out[y * size + x] = a + (b - a) * sy;
     }
   }
@@ -222,7 +241,7 @@ export function terrainTexture(size = 1024): PbrSet {
 }
 
 /** White marble with soft grey-blue veins (Bava Batra 4a describes the Temple's marble as wave-like). */
-export function marbleTexture(size = 1024): PbrSet {
+export const marbleTexture = once((size = 1024): PbrSet => {
   const n = fbm(size, 303, 6, 3);
   const fine = fbm(size, 411, 4, 16);
   const vein = new Float32Array(size * size);
@@ -256,7 +275,7 @@ export function marbleTexture(size = 1024): PbrSet {
     roughnessMap: toTexture(rough, false),
     normalMap: toTexture(normalFromHeight(height, size, 2), false),
   };
-}
+});
 
 /** Same images, with settings of their own (the repeat stays as it was). */
 export function clonePbr(set: PbrSet): PbrSet {
@@ -273,7 +292,7 @@ export function clonePbr(set: PbrSet): PbrSet {
  * stones of the Mizbeach were whole, untouched by iron, and plastered twice a year).
  * Rounded, irregular stones show through the whitewash as soft bumps with shallow joints.
  */
-export function fieldstoneTexture(size = 1024, cells = 9): PbrSet {
+export const fieldstoneTexture = once((size = 1024, cells = 9): PbrSet => {
   const r = rng(907);
   // jittered grid of stone centres, tiling
   const pts: [number, number][] = [];
@@ -336,7 +355,7 @@ export function fieldstoneTexture(size = 1024, cells = 9): PbrSet {
     roughnessMap: toTexture(rough, false),
     normalMap: toTexture(normalFromHeight(height, size, 3), false),
   };
-}
+});
 
 /**
  * The Heichal's walls as Herod built them (Bava Batra 4a): stones of kuchla, shisha and marmara
@@ -344,7 +363,7 @@ export function fieldstoneTexture(size = 1024, cells = 9): PbrSet {
  * hold. The Sages said to leave it without gold, for it looked like the waves of the sea.
  * One tile is `rows` courses high; every other course is set back, and has the bluer stone.
  */
-export function templeCoursesTexture(size = 1024, rows = 8): PbrSet {
+export const templeCoursesTexture = once((size = 1024, rows = 8): PbrSet => {
   const r = rng(4004);
   const grain = fbm(size, 4011, 6, 8);
   const blotch = fbm(size, 4019, 4, 3);
@@ -420,7 +439,7 @@ export function templeCoursesTexture(size = 1024, rows = 8): PbrSet {
     roughnessMap: toTexture(rough, false),
     normalMap: toTexture(normalFromHeight(height, size, 10), false),
   };
-}
+});
 
 /**
  * The kiyor, the carved border that ran around the Heichal at the top of each storey
@@ -428,7 +447,7 @@ export function templeCoursesTexture(size = 1024, rows = 8): PbrSet {
  * 1 amah high: a bead moulding above and below, and rosettes in square panels between.
  * ASSUMPTION: the motif; rosettes are the commonest carving of that time in Jerusalem.
  */
-export function kiyorTexture(size = 512): PbrSet {
+export const kiyorTexture = once((size = 512): PbrSet => {
   const grain = fbm(size, 5011, 5, 8);
   const height = new Float32Array(size * size);
   const band = size / 2; // one amah
@@ -482,14 +501,22 @@ export function kiyorTexture(size = 512): PbrSet {
     roughnessMap: toTexture(rough, false),
     normalMap: toTexture(normalFromHeight(height, size, 8), false),
   };
-}
+});
 
 /**
  * Herodian ashlar as on the Kotel: big blocks of Jerusalem limestone, each with a smooth drafted
  * margin cut around a slightly raised, rougher boss. Courses about 2 amot high.
  */
-export function herodianAshlarTexture(size = 1024): PbrSet {
+export const herodianAshlarTexture = once((size = 1024): PbrSet => {
   return stoneCourses({
     size, rows: 6, minLen: 1.6, maxLen: 4, base: [222, 202, 166], variation: 0.22, margin: 18, grout: 3, seed: 73,
   });
+});
+
+/** Make the pictures the world always needs while the downloads run, when there is nothing else to do. */
+export async function prepareTextures(): Promise<void> {
+  for (const make of [herodianAshlarTexture, marbleTexture, templeCoursesTexture, kiyorTexture, fieldstoneTexture, () => marbleTexture(512)]) {
+    await new Promise((r) => setTimeout(r, 0));
+    make();
+  }
 }

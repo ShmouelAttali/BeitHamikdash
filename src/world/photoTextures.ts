@@ -1,4 +1,4 @@
-import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from 'three';
+import { RepeatWrapping, SRGBColorSpace, Texture, TextureLoader } from 'three';
 import { retry } from '../engine/retry';
 import { PHOTO_REPEAT_Y } from './stoneShader';
 import type { PbrSet } from './textures';
@@ -24,16 +24,47 @@ export type Photo = PbrSet & { size: number };
 
 const cache = new Map<PhotoName, Photo>();
 
+/** (an image tag's picture would be unpacked only when it goes to the graphics card, and hold everything up) */
+const BITMAP: ImageBitmapOptions = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+
+/** Can this browser unpack pictures in the background, turned over as the graphics card wants them? (older Safari can't) */
+async function bitmapsWork(): Promise<boolean> {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 1;
+    c.height = 2;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.fillRect(0, 0, 1, 1); // black above, nothing below
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r));
+    const b = await createImageBitmap(blob!, BITMAP);
+    ctx.clearRect(0, 0, 1, 2);
+    ctx.drawImage(b, 0, 0);
+    return ctx.getImageData(0, 0, 1, 1).data[3] === 0 && ctx.getImageData(0, 1, 1, 1).data[3] === 255;
+  } catch {
+    return false;
+  }
+}
+
 /** Load every photo texture. Resolves even if some fail (the procedural ones are used instead), with how many did. */
 export async function loadPhotos(onProgress?: (done: number, total: number) => void): Promise<number> {
   const loader = new TextureLoader();
+  const bitmaps = await bitmapsWork();
+  const get = async (url: string): Promise<Texture> => {
+    if (!bitmaps) return loader.loadAsync(url);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${url}: ${res.status}`);
+    const t = new Texture(await createImageBitmap(await res.blob(), BITMAP));
+    t.flipY = false; // it is turned over already
+    t.needsUpdate = true;
+    return t;
+  };
   const base = `${import.meta.env.BASE_URL}textures/`;
   const names = Object.keys(PHOTOS) as PhotoName[];
   const total = names.length * 3;
   let done = 0;
   let failed = 0;
   const load = (file: string, srgb: boolean) =>
-    retry(() => loader.loadAsync(base + file)).then((t: Texture) => {
+    retry(() => get(base + file)).then((t) => {
       t.wrapS = t.wrapT = RepeatWrapping;
       if (file.startsWith('sandstone_courses')) t.repeat.y = PHOTO_REPEAT_Y; // wider than it is high
       if (srgb) t.colorSpace = SRGBColorSpace;

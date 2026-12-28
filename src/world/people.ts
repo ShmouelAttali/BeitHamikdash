@@ -26,6 +26,7 @@ import {
   type Material,
 } from 'three';
 import { PersonHands } from './personHands';
+import { skinned, skinSource, type SkinSource } from './skinning';
 import { giveMouth, lipsOnHead, type Mouth } from './personMouth';
 import type { HandPose } from '../scenario/hands';
 import { BOW_SECONDS, BOW_TURN, prostrationPose } from './prostration';
@@ -339,7 +340,7 @@ interface Rig {
   rest: Map<Bone, Quaternion>;
   hips0: Vector3;
   mixer: AnimationMixer | null;
-  shifted?: BufferAttribute;
+  source?: SkinSource;
   /** The model it was made from. */
   name: ModelName;
 }
@@ -447,43 +448,9 @@ function applyPose(r: Rig, pose: Pose): void {
 /** The skinned mesh's positions and normals as posed now, in the model's own (catalogue-sized) space. */
 function skin(r: Rig): { pos: Float32Array; nor: Float32Array } {
   r.root.updateMatrixWorld(true);
-  r.mesh.skeleton.update();
-  const src = r.mesh.geometry;
-  const n = src.attributes.position.count;
-  const pos = new Float32Array(n * 3);
-  const nor = new Float32Array(n * 3);
-  const p = new Vector3();
-  const q = new Vector3();
   const toRoot = new Matrix4().copy(r.root.matrixWorld).invert().multiply(r.mesh.matrixWorld);
-  const srcPos = src.attributes.position;
-  const srcNor = src.attributes.normal;
-  // skinning is linear: skin(p + n) - skin(p) is the turned normal
-  r.shifted ??= (() => {
-    const a = new BufferAttribute(new Float32Array(n * 3), 3);
-    for (let i = 0; i < n; i++) a.setXYZ(i, srcPos.getX(i) + srcNor.getX(i) * 0.01, srcPos.getY(i) + srcNor.getY(i) * 0.01, srcPos.getZ(i) + srcNor.getZ(i) * 0.01);
-    return a;
-  })();
-  for (let i = 0; i < n; i++) {
-    r.mesh.getVertexPosition(i, p);
-    p.applyMatrix4(toRoot);
-    pos[i * 3] = p.x;
-    pos[i * 3 + 1] = p.y;
-    pos[i * 3 + 2] = p.z;
-  }
-  src.setAttribute('position', r.shifted);
-  for (let i = 0; i < n; i++) {
-    r.mesh.getVertexPosition(i, q);
-    q.applyMatrix4(toRoot);
-    q.x -= pos[i * 3];
-    q.y -= pos[i * 3 + 1];
-    q.z -= pos[i * 3 + 2];
-    q.normalize();
-    nor[i * 3] = q.x;
-    nor[i * 3 + 1] = q.y;
-    nor[i * 3 + 2] = q.z;
-  }
-  src.setAttribute('position', srcPos);
-  return { pos, nor };
+  r.source ??= skinSource(r.mesh);
+  return skinned(r.mesh, r.source, toRoot);
 }
 
 /** Where the hands are now, in the model's own space. */
