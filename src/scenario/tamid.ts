@@ -116,6 +116,12 @@ export interface MorningKit {
   menorah: Object3D | null;
   ketoretTop: Vector3;
   ketoretCloud: () => void;
+  /** The kuz is left on the second step of the stone before the Menorah (Tamid 3:9). */
+  kuzAtMenorah: () => void;
+  /** Where the kuz waits in Beit HaShemaniyah. */
+  oilAt: Vector3 | null;
+  /** A Kohen stands between the Ulam and the Mizbeach with the magrefah in his hand, to throw it. */
+  magrefahKohen: (c: Ctx) => { at: Vector3; throwIt: () => Promise<void> };
   // the blood
   slaughter: (c: Ctx) => Promise<void>;
   takeBlood: (c: Ctx) => { throwAt: (corner: Vector3, marks: { show: (ms?: number) => void }[], left: number) => Promise<void>; pourRest: () => Promise<void> };
@@ -886,6 +892,60 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     // on to his own leaf, clear of yours as it swings
     await friend.walkTo(insideGate.x + 0.5, insideGate.z + 4);
     friend.faceTowards(Lo.hallEast, Lo.C + 2);
+  };
+
+  /** "One took the magrefah and threw it" (Tamid 5:6): a Kohen who holds it upright, and throws it down in its place on the floor. */
+  const magrefahKohen = (c: Ctx): { at: Vector3; throwIt: () => Promise<void> } => {
+    const lying = find('item:magrefah');
+    const at = lying ? wp(lying) : new Vector3(between.x - 2, y0, between.z);
+    const kohen = helpers.kohen(at.x + 0.3, at.z + 1.6, 90, 311);
+    c.onEnd(() => kohen.remove());
+    const held = new Group();
+    held.userData.grip = 1.5;
+    if (lying) {
+      // the same one, stood on the end of its handle
+      const m = lying.clone(true);
+      m.traverse((o) => (o.userData.collision = 'none'));
+      m.position.set(0, 1.9, 0);
+      m.rotation.set(0, 0, -Math.PI / 2);
+      m.visible = true;
+      held.add(m);
+      lying.visible = false;
+      c.onEnd(() => (lying.visible = true));
+    }
+    helpers.inHand(kohen, held);
+    kohen.holdUp();
+    return {
+      at,
+      throwIt: async () => {
+        kohen.raiseHand(true);
+        await c.sleep(350);
+        // out of his hand, over, and down flat
+        kohen.held = null;
+        const model = held.children[0];
+        if (lying && model) {
+          life.scene.attach(model);
+          const from = { p: model.position.clone(), q: model.quaternion.clone() };
+          const q = lying.getWorldQuaternion(new Quaternion());
+          const began = performance.now();
+          let k = 0;
+          c.onEnd(() => model.removeFromParent());
+          await c.until(() => {
+            k = Math.min(1, (performance.now() - began) / 420);
+            model.position.lerpVectors(from.p, at, k);
+            model.position.y += Math.sin(k * Math.PI) * 0.9;
+            model.quaternion.slerpQuaternions(from.q, q, k);
+            return k >= 1;
+          });
+          model.removeFromParent();
+          lying.visible = true;
+        }
+        held.removeFromParent();
+        sound('magrefah', 2);
+        callLeviim();
+        kohen.raiseHand(false);
+      },
+    };
   };
 
   /** The mizrak with the blood is in your hands: to throw from it on two corners, and pour out the rest. */
@@ -2191,6 +2251,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       menorah,
       ketoretTop: ketoretAnchor ? wp(ketoretAnchor) : hz,
       ketoretCloud,
+      kuzAtMenorah: () => src.kuzAtMenorah(),
+      oilAt: src.oilAt,
+      magrefahKohen,
       slaughter: slaughterLamb,
       takeBlood,
       corners: { ne: { at: neCorner, marks: neMarks }, sw: { at: swCorner, marks: swMarks } },

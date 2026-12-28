@@ -50,9 +50,7 @@ export function setupScenarios(
   const runner = new ScenarioRunner(life, player, camera, tamid.steps, tamid.zones);
   runner.onSay = (text: Label, kind) => o.say(text[lang()], kind);
   // "Kohanim Zerizim", the contest: its steps are played by the same runner
-  const kv = tamid.kit.kevesh;
-  const contest = new Contest(life, runner, (x, y, z) => x > kv.west && x < kv.east && z > kv.north && z < kv.foot && y > tamid.kit.floorY + 0.4);
-  contest.onNote = (text, kind) => o.say(text[lang()], kind);
+  const contest = new Contest(runner);
   runner.steps.push(...courseSteps(life, tamid.kit, contest, tamid.steps));
   const voice = new Voice();
   // on erev Pesach Yehudah walks with you, not old Elazar: the lines both say are recorded in each one's voice

@@ -23,6 +23,8 @@ export interface Sources {
   /** The kuz was left on the step before the Menorah. */
   kuzAtMenorah(): void;
   kuzIsAtOil(): boolean;
+  /** Where it waits there. */
+  oilAt: Vector3 | null;
   /** Before the stone block in Beit HaShemaniyah, on the side toward the Azara (where the oil and the wine are given out). */
   oilSpot: { x: number; z: number } | null;
   /** The stack of wood for the ma'arachah, and where to stand to take from it. */
@@ -135,6 +137,7 @@ export function setupSources(life: Experience, o: { find: (n: string) => Object3
     kuzAtOil: () => moveKuz(oilHome),
     kuzAtMenorah: () => moveKuz(byMenorah),
     kuzIsAtOil: () => !!kuz && !!oilHome && kuz.home === oilHome,
+    oilAt: oilHome?.getWorldPosition(new Vector3()) ?? null,
     oilSpot,
     woodStack,
     woodSpot: woodFromDir ? { x: wood.x, z: wood.z + 2.4 } : { x: wood.x - 2.2, z: wood.z },

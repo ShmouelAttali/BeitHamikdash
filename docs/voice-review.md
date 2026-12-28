@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 130 of 439 lines.
-- **Not heard yet:** 309. These were only checked by transcribing them.
+- **Approved by ear:** 130 of 440 lines.
+- **Not heard yet:** 310. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -320,3 +320,4 @@ change gets a new key, so it counts as not heard again.
 | 448 | `49dfebacfe70831c` | elazar | עלו בכבש. בחצי התחתון שלו, בצד המערבי, מולחים לפני ההקטרה |  |
 | 449 | `db075e15ce23192b` | elazar | ממצים את דם הראש ואחר כך את דם הגוף על קיר המזבח, מעל החוט |  |
 | 450 | `852100ae34ee01cd` | elazar | זרקו מכאן את הראש ואת הגוף אל האש שבראש המזבח. הביטו באש |  |
+| 451 | `e4ac10dd2c21bae5` | daniel-old | זכיתם בתרומת הדשן! כהנים זריזים, צאו לדרך! |  |

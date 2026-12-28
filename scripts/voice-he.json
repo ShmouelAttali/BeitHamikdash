@@ -7638,5 +7638,24 @@
     "seed": 1
    }
   ]
+ },
+ "e4ac10dd2c21bae5": {
+  "key": "e4ac10dd2c21bae5",
+  "n": 451,
+  "text": "זכיתם בתרומת הדשן! כהנים זריזים, צאו לדרך!",
+  "voice": "daniel-old",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "זְכִיתֶם בִּתְרוּמַת הַדֶּשֶׁן!",
+    "ipa": "zaχˈitem bitʁumˈat hadˈeʃen!",
+    "seed": 1
+   },
+   {
+    "text": "כֹּהֲנִים זְרִיזִים, צְאוּ לַדֶּרֶךְ!",
+    "ipa": "kohanˈim zʁizˈim, tseʔˈu ladˈeʁeχ!",
+    "seed": 5
+   }
+  ]
  }
 }
