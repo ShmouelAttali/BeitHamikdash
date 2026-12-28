@@ -1,5 +1,15 @@
-import { Group, PointLight } from 'three';
+import { Group, PointLight, type Object3D } from 'three';
 import { emberParticles, fireParticles, smokeParticles, type GpuParticles } from './particles';
+
+/** What stands still and stops a hearth's light (walls, not people) is on this layer too. */
+const WALLS_LAYER = 5;
+
+/** Let the still parts of a building stop the light of the fires burning inside it (`indoor`). */
+export function blockHearthLight(building: Object3D): void {
+  if (building.userData.fx?.type === 'door') return; // it moves
+  if (building.castShadow) building.layers.enable(WALLS_LAYER);
+  for (const o of building.children) blockHearthLight(o);
+}
 
 export interface FireOptions {
   /** Size of the burning area (the ma'arachah of wood), amot. */
@@ -11,6 +21,8 @@ export interface FireOptions {
   smoke?: boolean | number;
   /** Light brightness in candela (0 = no light). */
   light?: number;
+  /** Burns in a room: its light stops at the walls (see blockHearthLight). */
+  indoor?: boolean;
 }
 
 /**
@@ -46,6 +58,15 @@ export class FireEffect extends Group {
     if (this.baseLight > 0) {
       this.light = new PointLight(0xff8a3a, this.baseLight, Math.max(30, Math.sqrt(w * d) * 12), 2);
       this.light.position.y = h * 0.5;
+      if (o.indoor) {
+        // Drawn once and kept: walls and hearth stay where they are, so it costs nothing per frame.
+        const { shadow } = this.light;
+        this.light.castShadow = true;
+        shadow.autoUpdate = false;
+        shadow.needsUpdate = true;
+        shadow.mapSize.set(512, 512);
+        shadow.camera.layers.set(WALLS_LAYER);
+      }
       this.add(this.light);
     }
   }

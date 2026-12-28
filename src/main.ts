@@ -19,6 +19,7 @@ import { AdaptiveResolution, LOWEST, TOO_SLOW, detectTier, isTouchDevice } from 
 import { LEVELS } from './world/measurements';
 import { SteadyPace } from './engine/pace';
 import { Experience } from './engine/experience';
+import { blockHearthLight } from './engine/fx/fire';
 import { Daylight } from './engine/daylight';
 import { LightShafts } from './engine/fx/shafts';
 import { Hud } from './ui/hud';
@@ -244,6 +245,7 @@ const build = async () => {
     const n = groups.map((g) => mergeStatic(g)).reduce((a, r) => ({ before: a.before + r.before, after: a.after + r.after }), { before: 0, after: 0 });
     console.info(`mergeStatic: ${n.before} meshes -> ${n.after}`);
   }
+  for (const g of [temple.group, lishkot.group]) blockHearthLight(g);
   let sandboxSpawn: { x: number; z: number; yaw: number } | null = null;
   if (new URLSearchParams(location.search).has('sandbox')) {
     const { buildSandbox } = await import('./sandbox/sandbox');
