@@ -142,6 +142,11 @@ def blocks(src: str, start: str) -> list:
     return spans
 
 
+def blocks_of_list(src: str, name: str) -> list:
+    """Spans of `const name = [ ... ];`."""
+    return [(m.start(), m.end()) for m in re.finditer(r'const ' + name + r' = \[\n.*?\n\s*\];', src, re.S)]
+
+
 def is_read(f: str, src: str, m: re.Match, he: str) -> bool:
     if Path(f).name in UI_FILES:
         return False
@@ -171,6 +176,10 @@ def is_read(f: str, src: str, m: re.Match, he: str) -> bool:
         return False  # shown; its pair (wordsSay, the second Label) is read
     if name == 'you' and arg == 0 and re.match(r'\s*,\s*L\(', src[m.end():]):
         return False  # shown; the second Label is read
+    # a list of lines that is only shown, one after another (Birkat Kohanim: its voices are in birkat.ts)
+    named = [(n, b) for n in re.findall(r'const (\w+) = \[\n', src) for b in blocks_of_list(src, n)]
+    if any(a <= m.start() < b and re.search(r'for \(const \[\w+, (\w+)\] of ' + n + r'\.entries\(\)\) \{\s*c\.say\(\1\b', src[b:b + 200]) for n, (a, b) in named):
+        return False
     loop = re.search(r'for \(const (\w+) of \[[^\]]*$', src[max(0, m.start() - 400):m.start()])
     if loop and re.match(r'[^\]]*\]\)\s*\{\s*c\.say\(' + loop.group(1), src[m.end():]):
         return False  # notes shown one by one

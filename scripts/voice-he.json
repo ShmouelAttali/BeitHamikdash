@@ -7520,5 +7520,123 @@
    }
   ],
   "listen": "hapaʁoχˈot"
+ },
+ "1e1ebf8d3cf4dc38": {
+  "key": "1e1ebf8d3cf4dc38",
+  "n": 444,
+  "text": "העוף בידיים שלכם. עלו בכבש הקטן שממזרח לכבש אל הסובב, ולכו אל הקרן הדרומית-מזרחית. שם",
+  "voice": "elazar",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "הָעוֹף בַּיָּדַיִם שֶׁלָּכֶם.",
+    "ipa": "haʔˈof bajadˈajim ʃelaχˈem.",
+    "seed": 1
+   },
+   {
+    "text": "עֲלוּ בַּכֶּבֶשׁ הַקָּטָן שֶׁמִּמִּזְרָח לַכֶּבֶשׁ אֶל הַסּוֹבֵב, וּלְכוּ אֶל הַקֶּרֶן הַדְּרוֹמִית מִזְרָחִית.",
+    "ipa": "ʔalˈu bakˈeveʃ hakatˈan ʃemimizʁˈaχ lakˈeveʃ ʔˈel hasovˈev, veleχˈu ʔˈel hakˈeʁen hadʁomˈit mizʁaχˈit.",
+    "seed": 1
+   }
+  ]
+ },
+ "b3978c5b054ed579": {
+  "key": "b3978c5b054ed579",
+  "n": 445,
+  "text": "העוף בידיים שלכם. לכו אל הקרן הדרומית-מערבית, למטה, בצד המערבי של המזבח. שם",
+  "voice": "elazar",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "הָעוֹף בַּיָּדַיִם שֶׁלָּכֶם.",
+    "ipa": "haʔˈof bajadˈajim ʃelaχˈem.",
+    "seed": 1
+   },
+   {
+    "text": "לְכוּ אֶל הַקֶּרֶן הַדְּרוֹמִית מַעֲרָבִית, לְמַטָּה, בַּצַּד הַמַּעֲרָבִי שֶׁל הַמִּזְבֵּחַ.",
+    "ipa": "leχˈu ʔˈel hakˈeʁen hadʁomˈit maʔaʁavˈit, lemˈata, batsˈad hamaʔaʁavˈi ʃˈel hamizbˈeaχ.",
+    "seed": 1
+   }
+  ]
+ },
+ "dc446ef7f0cfd052": {
+  "key": "dc446ef7f0cfd052",
+  "n": 446,
+  "text": "מלחו את מה שבידכם",
+  "voice": "elazar",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "מִלְחוּ אֶת מַה שֶּׁבְּיֶדְכֶם.",
+    "ipa": "milχˈu ʔˈet mˈa ʃebejedχˈem.",
+    "seed": 1
+   }
+  ]
+ },
+ "8a7d9e495b3d501e": {
+  "key": "8a7d9e495b3d501e",
+  "n": 447,
+  "text": "הצמידו את צוואר העוף לקיר, ושאר הדם יתמצה אל היסוד",
+  "voice": "elazar",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "הַצְמִידוּ אֶת צַוַּאר הָעוֹף לַקִּיר, וּשְׁאָר הַדָּם יִתְמַצֶּה אֶל הַיְסוֹד.",
+    "ipa": "hatsmˈidu ʔˈet tsavˈaʁ haʔˈof lakˈiʁ, uʃʔˈaʁ hadˈam jitmatsˈe ʔˈel hajesˈod.",
+    "seed": 1
+   }
+  ]
+ },
+ "49dfebacfe70831c": {
+  "key": "49dfebacfe70831c",
+  "n": 448,
+  "text": "עלו בכבש. בחצי התחתון שלו, בצד המערבי, מולחים לפני ההקטרה",
+  "voice": "elazar",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "עֲלוּ בַּכֶּבֶשׁ.",
+    "ipa": "ʔalˈu bakˈeveʃ.",
+    "seed": 1
+   },
+   {
+    "text": "בַּחֲצִי הַתַּחְתּוֹן שֶׁלּוֹ, בַּצַּד הַמַּעֲרָבִי, מוֹלְחִים לִפְנֵי הַהַקְטָרָה.",
+    "ipa": "baχatsˈi hataχtˈon ʃelˈo, batsˈad hamaʔaʁavˈi, molχˈim lifnˈe hahaktaʁˈa.",
+    "seed": 1
+   }
+  ]
+ },
+ "db075e15ce23192b": {
+  "key": "db075e15ce23192b",
+  "n": 449,
+  "text": "ממצים את דם הראש ואחר כך את דם הגוף על קיר המזבח, מעל החוט",
+  "voice": "elazar",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "מְמַצִּים אֶת דַּם הָרֹאשׁ, וְאַחַר כָּךְ אֶת דַּם הַגּוּף, עַל קִיר הַמִּזְבֵּחַ, מֵעַל הַחוּט.",
+    "ipa": "mematsˈim ʔˈet dˈam haʁˈoʃ, veʔaχˈaʁ kˈaχ ʔˈet dˈam haɡˈuf, ʔˈal kˈiʁ hamizbˈeaχ, meʔˈal haχˈut.",
+    "seed": 1
+   }
+  ]
+ },
+ "852100ae34ee01cd": {
+  "key": "852100ae34ee01cd",
+  "n": 450,
+  "text": "זרקו מכאן את הראש ואת הגוף אל האש שבראש המזבח. הביטו באש",
+  "voice": "elazar",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "זִרְקוּ מִכָּאן אֶת הָרֹאשׁ וְאֶת הַגּוּף אֶל הָאֵשׁ שֶׁבְּרֹאשׁ הַמִּזְבֵּחַ.",
+    "ipa": "ziʁkˈu mikˈan ʔˈet haʁˈoʃ veʔˈet haɡˈuf ʔˈel haʔˈeʃ ʃebeʁˈoʃ hamizbˈeaχ.",
+    "seed": 1
+   },
+   {
+    "text": "הַבִּיטוּ בָּאֵשׁ.",
+    "ipa": "habˈitu baʔˈeʃ.",
+    "seed": 1
+   }
+  ]
  }
 }
