@@ -9,6 +9,7 @@ import { sprinkleSalt } from './salt';
 import { callLeviim } from '../world/crowds';
 import { trumpetersAt, trumpetersBlow } from '../world/trumpeters';
 import { smokeParticles } from '../engine/fx/particles';
+import { smokeInHall } from '../engine/fx/shafts';
 import { MIZBEACH as M, SLAUGHTER } from '../world/measurements';
 import type { Layout } from '../world/temple';
 import { lambModel, ramModel } from '../world/animals';
@@ -480,6 +481,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     c.position.copy(wp(ketoretAnchor));
     scene.add(c);
     cloud = { stop: life.addUpdatable(c), obj: c };
+    smokeInHall(40);
     window.setTimeout(() => {
       cloud?.stop();
       cloud?.obj.removeFromParent();

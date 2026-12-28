@@ -18,6 +18,7 @@ import { addVrButtons } from './ui/vr-button';
 import { AdaptiveResolution, detectTier, isTouchDevice } from './engine/quality';
 import { Experience } from './engine/experience';
 import { Daylight } from './engine/daylight';
+import { LightShafts } from './engine/fx/shafts';
 import { Hud } from './ui/hud';
 import { addInteractPrompt, addRescueUi, addSoundButton } from './ui/sound-ui';
 import { addShirPanel } from './ui/shir-ui';
@@ -392,6 +393,12 @@ const build = async () => {
   intro?.begin();
 
   const eyes = new Eyes(stage, temple.layout);
+  // the morning's light in the air of the Heichal
+  const gateOfHeichal = life.doors.filter((d) => d.pair === 'heichal');
+  const shafts = new LightShafts(stage, temple.layout, () => gateOfHeichal.every((d) => d.isOpen));
+  stage.scene.add(shafts);
+  void stage.compile(); // so going in doesn't wait for its shader
+  Object.assign(window, { shafts });
   const trumpetStand = stage.scene.getObjectByName('anchor:tool-chatzotzrah');
   const timer = new Timer();
   let frames = 0;
@@ -426,6 +433,7 @@ const build = async () => {
     afterPeopleAnimation(dt);
     daylight.update(dt);
     eyes.update(dt, life.eye);
+    shafts.update(dt, life.eye);
     tamid.update(dt);
     // the pair on the stand is the one the two Kohanim blow: in the day's story it lies there only when it is yours to take
     if (trumpetStand) trumpetStand.visible = !tamid.runner.state || tamid.runner.state.step.id === 'haktarah';
