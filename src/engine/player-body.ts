@@ -61,8 +61,13 @@ export class PlayerBody {
     const out: Partial<Record<1 | -1, OwnHand>> = {};
     for (const h of ownHands) {
       let o: Object3D | null = h;
-      while (o && o.visible && o.parent) o = o.parent;
-      if (o?.visible && (o as { isScene?: boolean }).isScene) out[h.side] = h;
+      let inHand = !h.carried;
+      while (o && o.visible && o.parent) {
+        o = o.parent;
+        inHand ||= o.name === 'hands';
+      }
+      if (inHand && o?.visible && (o as { isScene?: boolean }).isScene) out[h.side] = h;
+      else if (h.carried) h.carries?.position.set(0, 0, 0); // put down: in its own place again
     }
     return out;
   }

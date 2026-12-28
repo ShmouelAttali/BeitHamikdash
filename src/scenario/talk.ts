@@ -27,6 +27,10 @@ export interface Line {
   by?: Speaker | Speaker[] | null;
   /** The same words as on the step card: on a phone they are only heard (src/ui/phone.css). */
   echo?: boolean;
+  /** Go on the moment it has been said, with no time left to read it over (someone answers at once). */
+  prompt?: boolean;
+  /** Its own sound, begun with the line in place of the voice; tells how loud it is (null: it is over). */
+  sound?: () => (() => number | null) | null;
 }
 
 export interface Answer<T extends string = string> {
@@ -112,10 +116,12 @@ export class Talk {
         : `<div class="more">▸</div>`}`;
     this.el.hidden = false;
     const said = (line.say ? t(line.say) : text).replace(/["“”]/g, '');
-    this.speak(said);
+    const sound = line.sound?.() ?? null;
+    if (!sound) this.speak(said);
     const by = Array.isArray(line.by) ? line.by : line.by ? [line.by] : [];
+    const heard = sound ? sound : by.length || line.prompt ? this.voiceLevel(said) : null;
     if (by.length) {
-      const level = this.voiceLevel(said) ?? this.silentLevel(text.replace(/<[^>]*>/g, ''));
+      const level = heard ?? this.silentLevel(text.replace(/<[^>]*>/g, ''));
       for (const p of by) p.speak(level);
     }
     return new Promise((resolve) => {
@@ -127,16 +133,17 @@ export class Talk {
         this.el.addEventListener('click', () => this.finish(null), { once: true });
         // long enough to read it: about 14 letters a second, at least 3 seconds
         // (time in the pause menu or a hidden tab doesn't count)
-        let left = Math.max(3000, (text.length / 11) * 1000 + 1500);
+        let left = line.prompt ? (text.length / 11) * 1000 + 300 : Math.max(3000, (text.length / 11) * 1000 + 1500);
+        const wait = line.prompt ? 50 : 200;
         let last = performance.now();
         const next = () => {
           const now = performance.now();
           if (!isFrozen()) left -= now - last;
           last = now;
-          if (left <= 0) this.finish(null);
-          else this.timer = window.setTimeout(next, 200);
+          if (line.prompt && heard ? heard() === null : left <= 0) this.finish(null);
+          else this.timer = window.setTimeout(next, wait);
         };
-        this.timer = window.setTimeout(next, 200);
+        this.timer = window.setTimeout(next, wait);
       }
     });
   }

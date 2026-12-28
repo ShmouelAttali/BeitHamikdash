@@ -845,6 +845,7 @@ export class Crowd {
       });
       mesh.geometry.setAttribute('aCloth', new InstancedBufferAttribute(cloth, 3));
       mesh.geometry.setAttribute('aSash', new InstancedBufferAttribute(sash, 3));
+      mesh.userData.who = idx;
       mesh.computeBoundingSphere();
       this.group.add(mesh);
       return mesh;
@@ -883,6 +884,32 @@ export class Crowd {
   }
 
   private pose: Pose | null = null;
+
+  /** Those who stand turn to `at` and listen quietly, nobody talking with his hands; null: again as they were. */
+  listen(at: { x: number; z: number } | null): void {
+    const m = new Matrix4();
+    const q = new Quaternion();
+    const up = new Vector3(0, 1, 0);
+    for (const mesh of this.own) {
+      const idx = mesh.userData.who as number[];
+      const anim = mesh.geometry.getAttribute('aAnim') as InstancedBufferAttribute | undefined;
+      const quiet = anim && motionOf.get(posed('stand', this.looks[idx[0]])!)?.clips.find((c) => !c.talk);
+      if (anim) mesh.userData.anim ??= anim.array.slice();
+      idx.forEach((pi, i) => {
+        const p = this.places[pi];
+        if (p.pose && p.pose !== 'stand') return;
+        const yaw = at ? Math.atan2(-(at.z - p.z), at.x - p.x) : (p.yaw * Math.PI) / 180;
+        const s = this.scales[pi];
+        mesh.setMatrixAt(i, m.compose(new Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, yaw), new Vector3(s, s, s)));
+        if (!anim) return;
+        const was = mesh.userData.anim as Float32Array;
+        if (at && quiet) anim.setXY(i, quiet.row, quiet.frames);
+        else anim.setXY(i, was[i * 3], was[i * 3 + 1]);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (anim) anim.needsUpdate = true;
+    }
+  }
 
   /**
    * Everyone in one of the extra poses at once, or back to their own (null). Bowing is a motion:
@@ -1084,6 +1111,8 @@ export class Person {
   private gaze = 0;
   /** Does he turn his head to look at you when you stand near him? */
   looksAtYou = true;
+  /** What he looks at instead of you (in the world): the one he hands something to. */
+  lookAt: Vector3 | null = null;
   private headFwd: Vector3 | null = null;
 
   /**
@@ -1326,7 +1355,7 @@ export class Person {
   private lookAtEyes(dt: number): void {
     const head = this.bones.Head;
     const crown = this.arm?.t ? this.crown : null;
-    const eye = crown ?? eyes?.();
+    const eye = crown ?? this.lookAt ?? eyes?.();
     if (!head || !eye || !this.headFwd || !this.root.parent) return;
     this.root.updateMatrixWorld(true);
     head.getWorldPosition(_hp);
@@ -1336,7 +1365,7 @@ export class Person {
     // within a neck's turn of where his body faces
     const ahead = Math.atan2(-_d.z, _d.x) - yaw;
     const turn = Math.atan2(Math.sin(ahead), Math.cos(ahead));
-    const atYou = this.looksAtYou && !this.leaning && !this.held && dist < 9 && dist > 0.8 && Math.abs(turn) < 1.6;
+    const atYou = this.lookAt ? Math.abs(turn) < 1.6 : this.looksAtYou && !this.leaning && !this.held && dist < 9 && dist > 0.8 && Math.abs(turn) < 1.6;
     const want = (crown || atYou) && !this.moving && !this.prone ? 1 : 0;
     this.gaze += (want - this.gaze) * Math.min(1, dt * 3);
     if (this.gaze < 0.01) return;

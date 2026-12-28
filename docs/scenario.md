@@ -108,9 +108,12 @@ The Kohen Gadol, in `yom-kippur.ts`, in the Rambam's order (Avodat Yom HaKippuri
 - Five immersions (`tevilah()`): the first in the mikveh of Beit HaMoked (it may be outside the holy place, Rambam 2:3), the rest on the roof of Lishkat HaParvah, up the stair in Lishkat HaMedichin. A linen sheet is spread each time, and a Kohen pours from a golden kiton for each washing (2:5).
 - The everyday steps he does are wrapped with `as()`: the morning Tamid, five lamps (with the golden Mizbeach), ketoret, the last two lamps (the daily order, Yoma 33a), parts; in the afternoon `ba-shechita`, `ba-haktarah`, `ba-ketoret`, `ba-neirot`.
 - The par and the goats are Meshy models (`public/models/par.glb`, `seir.glb`, rigged with a walk); `Beast` walks them. The goat to be sent away is always `seirB`.
-- Into the Kodesh HaKodashim through the engine's Parochet passage; `allowKodesh(true)` lifts the zone rule for the Kohen Gadol only during those steps. The machta and the kaf stay on the Even HaShetiya, with the smoke (sprites), until `yk-hotzaah`.
-- Every sprinkling is counted "one, one and one…" (Yoma 5:3); marks stay before the Even HaShetiya, on the Parochet and on the golden Mizbeach.
-- ASSUMPTIONS: the kalpi east of the rings, the two golden stands by the Parochet, the fourth step counted from the bottom of the Ulam steps, the reading in the middle of Ezrat Nashim, the oath on the ground floor of Beit Avtinas (its upper room isn't built).
+- Into the Kodesh HaKodashim through the engine's Parochet passage; `allowKodesh(true)` lifts the zone rule for the Kohen Gadol only from `goIn()` until he is out again (`goOut()`); at any other time pressing at the Parochet only tells why it is closed. The machta and the kaf stay on the Even HaShetiya, with the smoke (sprites), until `yk-hotzaah`.
+- Every sprinkling is counted "one, one and one…" (Yoma 5:3); the Kohen Gadol counts aloud, the first flick upward and seven downward. Marks stay before the Even HaShetiya, on the Parochet (`Cloth.stain`: they move with it) and on the golden Mizbeach until the day begins again.
+- The viduyim are parted at the Name: each time everyone bows and cries "Baruch Shem" (`baruch-shem.ts`, `scripts/build_baruch_shem.py`), and after the last he ends "titharu".
+- The Sefer Torah goes from hand to hand (`hand-on.ts`); `Crowds.listen()` turns the people to the reader, stops the walkers and clears the middle, `hushed` silences the murmurs.
+- He changes out of the golden garments in his own chamber, after the tenth washing.
+- ASSUMPTIONS: the kalpi east of the rings, the two golden stands by the Parochet, the fourth step counted from the bottom of the Ulam steps, the reading at the west of Ezrat Nashim, he facing the people, and the scroll wrapped in a cloth, the oath on the ground floor of Beit Avtinas (its upper room isn't built).
 
 ## People
 

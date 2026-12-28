@@ -1,4 +1,4 @@
-import { CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { ACHAREI_MOT } from './torah-text';
 
 /**
@@ -12,6 +12,11 @@ import { ACHAREI_MOT } from './torah-text';
 export interface SeferTorah {
   root: Group;
   open(k: number): void;
+  /** How far each roller is now from the middle, and how far below it the middle of its handle is. */
+  readonly apart: number;
+  readonly handle: number;
+  /** The cloth it is wrapped in (its origin at the top; it is on until it is taken off). No bare hand touches the parchment (Shabbat 14a). */
+  cloth: Mesh;
 }
 
 const H = 1.12; // the parchment's height
@@ -79,6 +84,31 @@ function columns(): CanvasTexture {
   return map;
 }
 
+/** A linen cloth round the closed scroll, gathered a little, with a purple band near each end. */
+function wrapping(): Mesh {
+  const tall = H + 0.16;
+  const g = new CylinderGeometry(1, 1, tall, 72, 14, true).translate(0, -tall / 2, 0);
+  const p = g.attributes.position;
+  const color = new Float32Array(p.count * 3);
+  const linen = new Color(0xe9dfc8);
+  const band = new Color(0x5b2a5e);
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getZ(i), p.getX(i));
+    const down = -p.getY(i) / tall;
+    // closer at the middle, where it is tied, and hanging in small folds
+    const r = 1 - 0.1 * Math.exp(-(((down - 0.5) / 0.09) ** 2)) + 0.03 * Math.sin(a * 11 + down * 3) * (0.4 + down);
+    p.setX(i, Math.cos(a) * 0.35 * r);
+    p.setZ(i, Math.sin(a) * 0.235 * r);
+    (Math.abs(down - 0.15) < 0.04 || Math.abs(down - 0.86) < 0.04 || Math.abs(down - 0.5) < 0.04 ? band : linen).toArray(color, i * 3);
+  }
+  g.setAttribute('color', new Float32BufferAttribute(color, 3));
+  g.computeVertexNormals();
+  const m = new Mesh(g, new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: DoubleSide }));
+  m.position.y = tall / 2;
+  m.castShadow = true;
+  return m;
+}
+
 export function seferTorah(): SeferTorah {
   const root = new Group();
   root.name = 'sefer-torah';
@@ -109,11 +139,15 @@ export function seferTorah(): SeferTorah {
   const sheet = new Mesh(new PlaneGeometry(1, H), new MeshStandardMaterial({ map, color: 0xd8d0bc, roughness: 0.9, side: DoubleSide }));
   sheet.position.z = ROLL * 0.9;
   root.add(sheet);
+  const cloth = wrapping();
+  root.add(cloth);
   root.traverse((o) => (o.userData.collision = 'none'));
 
+  let apart = ROLL;
   const open = (k: number) => {
     k = Math.max(0, Math.min(1, k));
     const w = SPAN * k;
+    apart = ROLL + w / 2;
     for (const r of rollers) r.position.x = r.userData.side * (ROLL + w / 2);
     sheet.visible = k > 0.02;
     sheet.scale.x = Math.max(w, 1e-3);
@@ -122,5 +156,5 @@ export function seferTorah(): SeferTorah {
     map.offset.x = (1 - k) / 2;
   };
   open(0);
-  return { root, open };
+  return { root, open, cloth, handle: H / 2 + 0.2, get apart() { return apart; } };
 }

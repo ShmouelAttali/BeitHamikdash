@@ -13,7 +13,8 @@ import type { Layout } from './temple';
  * stand talking. The gatekeepers are other Levi'im, one doesn't do the other's work (Rambam 3:9–10): they stand at
  * the gates and don't go up to sing.
  *
- * On a festival, and all through erev Pesach (the Hallel at each group, Pesachim 5:7), they stay on the Duchan.
+ * All through erev Pesach (the Hallel at each group, Pesachim 5:7) they stay on the Duchan.
+ * When the people bow at the Name on Yom Kippur (Yoma 6:2) they do too, wherever they are.
  *
  * ASSUMPTION: where in Ezrat Nashim they are, how many at each thing, and the way they go up.
  */
@@ -25,6 +26,10 @@ export interface LeviimDay {
   begin(crowds: Crowd[], onDuchan: (on: boolean) => void): void;
   /** They are wanted on the Duchan: they run and come. `atOnce`: they are there already (nobody saw them come). */
   gather(on: boolean, atOnce?: boolean): void;
+  /** Those who are about, and the gatekeepers, fall on their faces with everyone, or get up. (On the Duchan they go on singing.) */
+  bow(down: boolean): void;
+  /** They stop what they are at, turn to `at` and listen; null: they go on with it. */
+  listen(at: { x: number; z: number } | null): void;
   /** Everybody is in his place. */
   readonly ready: boolean;
   update(dt: number, eye: Vector3): void;
@@ -122,7 +127,9 @@ export function buildLeviimDay(L: Layout, ground: (x: number, z: number) => numb
     m.p.place(to.x, up ? m.place.y : floor, to.z, to.yaw);
     if (!up) busy(m);
   };
+  let listening = false;
   const busy = (m: Man) => {
+    if (listening) return;
     if (m.spot.chore === 'talk') m.p.play('Idle_Talking_Loop');
   };
   const go = async (m: Man, up: boolean) => {
@@ -162,7 +169,7 @@ export function buildLeviimDay(L: Layout, ground: (x: number, z: number) => numb
     const { p } = m;
     const way = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(p.root.quaternion).normalize();
     p.root.updateMatrixWorld(true);
-    const still = m.at !== 'chore' || p.isProne;
+    const still = listening || m.at !== 'chore' || p.isProne;
     const s = still ? 0 : Math.sin(t * (2.2 + (i % 3) * 0.5) + i);
     p.put(-1, { at: local(p, k, 0.44, 2.3, -0.36), fingers: way(0.35, 0.9, 0.3), palm: way(-0.2, 0, 1), pose: 'relaxed' });
     p.put(1, { at: local(p, k, 0.55, 2.3 + s * 0.05, 0.12 + s * 0.1), fingers: way(0.15, 0.35, -1), palm: way(-1, 0, -0.1), pose: 'relaxed' });
@@ -216,6 +223,33 @@ export function buildLeviimDay(L: Layout, ground: (x: number, z: number) => numb
         }
       } else wanted = false;
     },
+    bow(down) {
+      men.forEach((m, i) => {
+        if (standIn || (down && m.at !== 'chore') || (!down && !m.p.isProne)) return;
+        void m.p.prostrate(down, 180 + ((i * 7) % 10) - 5, 0.95).then(() => {
+          if (!down && m.at === 'chore') busy(m);
+        });
+      });
+      for (const p of guards) void p.prostrate(down, 180, 0.95);
+    },
+    listen(at) {
+      listening = !!at;
+      if (at && !wanted) {
+        if (standIn) swap(false);
+        // nobody is on his way through the middle of the court
+        for (const m of men) if (m.at !== 'chore') settle(m, false);
+      }
+      for (const m of men) {
+        if (m.at !== 'chore') continue;
+        if (at) {
+          m.p.play('Idle_Loop');
+          m.p.faceTowards(at.x, at.z);
+        } else {
+          m.p.face(m.spot.yaw);
+          busy(m);
+        }
+      }
+    },
     get ready() {
       return men.every((m) => m.at === 'duchan');
     },
@@ -228,7 +262,20 @@ export function buildLeviimDay(L: Layout, ground: (x: number, z: number) => numb
       men.forEach((m, i) => {
         const { p } = m;
         p.root.visible = !standIn && p.root.position.distanceToSquared(eye) < 95 * 95;
-        if (m.kinor && p.root.visible) pluck(m, m.kinor.userData.size ?? 1, i);
+        if (!m.kinor || !p.root.visible) return;
+        const { kinor } = m;
+        kinor.userData.held ??= { at: kinor.position.clone(), turn: kinor.quaternion.clone() };
+        if (p.isProne) {
+          // laid on the floor at his side while he bows
+          p.put(1, null);
+          p.put(-1, null);
+          kinor.position.set(0.5, 0.12, 1.5);
+          kinor.rotation.set(Math.PI / 2, 0, 0.4);
+        } else {
+          kinor.position.copy(kinor.userData.held.at);
+          kinor.quaternion.copy(kinor.userData.held.turn);
+          pluck(m, kinor.userData.size ?? 1, i);
+        }
       });
       for (const p of guards) p.root.visible = p.root.position.distanceToSquared(eye) < 95 * 95;
     },

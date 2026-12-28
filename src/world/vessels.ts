@@ -454,12 +454,28 @@ export function buildVessels(L: Layout): Vessels {
       const water = waterMaterial({ depth: 0.9 });
       for (const s of [-1, 1]) m.add(boxMesh(x - 0.2, x + 0.2, y0, y0 + 6.5, z + s * 2.6 - 0.2, z + s * 2.6 + 0.2, beam));
       m.add(boxMesh(x - 0.2, x + 0.2, y0 + 6.3, y0 + 6.7, z - 2.8, z + 2.8, beam));
-      const wheel = shadowed(new Mesh(new TorusGeometry(0.7, 0.09, 8, 24), bronze));
-      wheel.position.set(x, y0 + 5.9, z);
+      // an axle between the posts with the wheel on it; two ropes are wound round the axle and hold the Kiyor by its rim
+      const axleY = y0 + 5.5;
+      const axleR = 0.13;
+      const axle = shadowed(new Mesh(new CylinderGeometry(axleR, axleR, 5.2, 14).rotateX(Math.PI / 2), beam));
+      axle.position.set(x, axleY, z);
+      m.add(axle);
+      const wheel = joined([
+        new TorusGeometry(0.66, 0.07, 8, 32),
+        new CylinderGeometry(0.2, 0.2, 0.3, 16).rotateX(Math.PI / 2),
+        ...[0, 1, 2, 3].map((i) => new CylinderGeometry(0.035, 0.035, 1.3, 8).rotateZ((i * Math.PI) / 4)),
+      ], bronze);
+      wheel.position.set(x, axleY, z);
       m.add(wheel);
+      const rimY = y0 + 2.92;
       for (const s of [-1, 1]) {
-        const chain = shadowed(new Mesh(new CylinderGeometry(0.03, 0.03, 2.9, 6), bronze));
-        chain.position.set(x, y0 + 4.45, z + s * 1.7);
+        const rope = 0.035;
+        const down = axleR + rope; // it comes off the side of the axle
+        const parts = [0, 1, 2, 3, 4].map((i) => new TorusGeometry(down, rope, 6, 18).translate(0, axleY - rimY, (i - 2) * rope * 1.9) as BufferGeometry);
+        parts.push(new CylinderGeometry(rope, rope, axleY - rimY, 8).translate(down, (axleY - rimY) / 2, 0));
+        parts.push(new TorusGeometry(0.1, 0.035, 8, 18).translate(down, 0, 0)); // the ring in the rim
+        const chain = joined(parts, bronze);
+        chain.position.set(x, rimY, z + s * 1.7);
         m.add(chain);
       }
       // the pool it was let down into, just east of it

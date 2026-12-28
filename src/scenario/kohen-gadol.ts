@@ -48,6 +48,21 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   return p;
 }
 
+/** How high above his feet (at `y`) each point of him is as he stands now, kept with the body itself (attribute standY). */
+function standingHeights(p: Person, y: number): void {
+  const v = new Vector3();
+  p.root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh || mesh.userData.hand) return;
+    const geo = mesh.geometry;
+    if (geo.attributes.standY) return; // (the same man, made the same way)
+    const n = geo.attributes.position.count;
+    const h = new Float32Array(n);
+    for (let i = 0; i < n; i++) h[i] = mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).y - y;
+    geo.setAttribute('standY', new BufferAttribute(h, 1));
+  });
+}
+
 /**
  * Puts his garments on a man made as above, while he still stands as he was made. `stage`: what his root is in
  * (not moved or turned itself). `own`: the player himself: his head isn't seen, and his hands go above his
@@ -56,12 +71,9 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
 export function dressKohenGadol(p: Person, garb: KgGarb, stage: Object3D, own = false): void {
   const { x, y, z } = p.root.position;
   if (own) withoutHead(p);
-  // the dyes are cut at a height above his feet, wherever he walks (up the kevesh too)
-  const uBase = { value: y };
-  p.root.traverse((o) => {
-    if ((o as Mesh).isMesh && !o.userData.hand) o.onBeforeRender = () => (uBase.value = p.root.position.y);
-  });
   p.root.updateMatrixWorld(true);
+  // the dyes are cut at a height on his body as he stands now: when he bends, his face doesn't come into them
+  if (garb === 'white' || garb === 'chol') standingHeights(p, y);
   const bone = (n: string) => p.root.getObjectByName(n);
   const w = (o: Object3D) => o.getWorldPosition(new Vector3());
   // the rig's spine runs Hips -> Spine02 -> Spine01 -> Spine (Spine is the upper chest)
@@ -79,11 +91,10 @@ export function dressKohenGadol(p: Person, garb: KgGarb, stage: Object3D, own = 
       const mat = (mesh.material as MeshStandardMaterial).clone();
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uTop = uTop;
-        sh.uniforms.uBase = uBase;
         sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uBase;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y - uBase;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uTop;').replace(
+          .replace('#include <common>', '#include <common>\nvarying float vStandY;\nattribute float standY;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStandY = standY;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vStandY;\nuniform float uTop;').replace(
           '#include <map_fragment>',
           `#include <map_fragment>
           {
@@ -92,7 +103,7 @@ export function dressKohenGadol(p: Person, garb: KgGarb, stage: Object3D, own = 
             float mn = min(c.r, min(c.g, c.b));
             float sat = (mx - mn) / max(mx, 1e-3);
             // blue, purple and deep red threads (skin is never bluer than green, nor that red)
-            float dyed = (1.0 - step(uTop, vWorldY)) * max(smoothstep(0.5, 0.65, sat) * (1.0 - smoothstep(0.3, 0.4, c.g / max(c.r, 1e-3))), step(c.g, c.b) * smoothstep(0.1, 0.2, sat));
+            float dyed = (1.0 - step(uTop, vStandY)) * max(smoothstep(0.5, 0.65, sat) * (1.0 - smoothstep(0.3, 0.4, c.g / max(c.r, 1e-3))), step(c.g, c.b) * smoothstep(0.1, 0.2, sat));
             float lum = dot(c, vec3(0.3, 0.55, 0.15));
             diffuseColor.rgb = mix(c, vec3(0.86, 0.85, 0.8) * clamp(0.55 + lum, 0.6, 1.0), dyed);
           }`,
@@ -111,12 +122,11 @@ export function dressKohenGadol(p: Person, garb: KgGarb, stage: Object3D, own = 
       const mat = (mesh.material as MeshStandardMaterial).clone();
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uTop = uTop;
-        sh.uniforms.uBase = uBase;
         sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uBase;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y - uBase;');
+          .replace('#include <common>', '#include <common>\nvarying float vStandY;\nattribute float standY;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStandY = standY;');
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uTop;')
+          .replace('#include <common>', '#include <common>\nvarying float vStandY;\nuniform float uTop;')
           .replace(
             '#include <map_fragment>',
             `#include <map_fragment>
@@ -125,7 +135,7 @@ export function dressKohenGadol(p: Person, garb: KgGarb, stage: Object3D, own = 
               float mn = min(c.r, min(c.g, c.b));
               float mx = max(c.r, max(c.g, c.b));
               float sat = (mx - mn) / max(mx, 1e-3);
-              float white = smoothstep(0.1, 0.22, mn) * (1.0 - smoothstep(0.28, 0.4, sat)) * (1.0 - smoothstep(uTop - 0.05, uTop + 0.05, vWorldY));
+              float white = smoothstep(0.1, 0.22, mn) * (1.0 - smoothstep(0.28, 0.4, sat)) * (1.0 - smoothstep(uTop - 0.05, uTop + 0.05, vStandY));
               float lum = dot(c, vec3(0.3, 0.55, 0.15));
               diffuseColor.rgb = mix(c, vec3(${rgb.map((v) => v.toFixed(3)).join(', ')}) * clamp(lum * 1.2, 0.45, 1.0), white);
             }`,

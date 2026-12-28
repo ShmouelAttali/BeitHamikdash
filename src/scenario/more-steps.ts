@@ -382,7 +382,6 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
    * it from the south-east to the south-west (Zevachim 5:3).
    */
   const onKarnot = async (c: Ctx, mizrak: Object3D) => {
-    for (const h of karnot) h.mark.hide();
     for (const [i, h] of karnot.entries()) {
       const s = c.spot(h.at.x, topY, h.at.z, [1.6, 2, 1.6]);
       const hint = i
@@ -412,7 +411,6 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   const twoThatAreFour = async (c: Ctx) => {
     const mizrak = holdMizrak(c);
     const b = k.blood;
-    for (const m of [...b.neMarks, ...b.swMarks, b.pool]) m.hide();
     for (const [corner, marks, stand, he, en] of [
       [b.neCorner, b.neMarks, P.neStand, 'צפונית-מזרחית', 'north-east'],
       [b.swCorner, b.swMarks, P.swStand, 'דרומית-מערבית', 'south-west'],
@@ -444,7 +442,6 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     await slaughter(c, east, where);
     const mizrak = holdMizrak(c);
     const b = k.blood;
-    for (const m of [...b.swMarks, b.pool]) m.hide();
     const s = c.spot(b.swCorner.x, b.swCorner.y - 0.5, b.swCorner.z, [2.5, 5, 2.5]);
     await c.press(s, L('מתנה אחת', 'One gift of blood'), L('לכו אל הפינה הדרומית-מערבית, שיש תחתיה יסוד, וזרקו מתנה אחת', 'Go to the south-west corner, where the yesod is below, and throw the blood once'), { where: P.swStand, range: 7, look: b.swCorner });
     c.feel('fling');
@@ -955,8 +952,6 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
       serve: async (c) => {
         await slaughter(c, north.at, L('הפר ממתין ליד הטבעות, בצפון', 'The bull waits by the rings, in the north'));
         const mizrak = holdMizrak(c);
-        westPool.hide();
-        for (const h of innerKarnot) h.mark.hide();
         const s = c.spot(beforeParochet.x - 2, Lo.heichalFloor, Lo.C, [1, 5, 8]);
         for (let i = 1; i <= 7; i++) {
           await c.press(s, L(`הזאה ${i} מתוך 7`, `Sprinkle ${i} of 7`), L('היכנסו להיכל, עמדו מול הפרוכת ולחצו E כדי להזות', 'Go into the Heichal, stand facing the Parochet and press E to sprinkle'), { where: beforeParochet, range: 9, look: parochetAt });

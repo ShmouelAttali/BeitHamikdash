@@ -525,7 +525,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   deshenAsh.add(ashHeap(0.25, 0.06), charcoal(0.22, 0.22, 8, 7, 0.045));
   deshenAsh.position.y = 0.03;
   deshenAsh.visible = false;
-  deshenMachta.add(deshenAsh);
+  deshenMachta.getObjectByName('coals')!.parent!.add(deshenAsh);
   /** Dip the held machta down and up again, as if scooping. */
   const dip = (o: Object3D, depth = 0.25, ms = 900) =>
     new Promise<void>((done) => {
@@ -784,7 +784,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         machtaStand.top.add(deshenMachta);
         await c.press(deshenMachta, L('לקחת את מחתת הכסף', 'Take the silver machta'), L('קחו את מחתת הכסף. היא מונחת בפינה בין הכבש למזבח, ממערב לכבש', 'Take the silver machta. It lies in the corner between the kevesh and the Mizbeach, west of the kevesh'), { where: machtaStandSpot, hit: [1.4, 2.4, 1.4] });
         // held like the ketoret machta: handle toward you, pan forward
-        c.carry(deshenMachta, { position: new Vector3(0.1, -0.45, -1.0), rotation: [0, -Math.PI / 2 + 0.25, 0] });
+        c.carry(deshenMachta, { position: new Vector3(0.18, -0.5, -1.25), rotation: [0, -Math.PI / 2 + 0.12, 0] });
         await c.go(byFire, L('עלו בכבש לראש המזבח, אל האש', 'Walk up the kevesh to the top of the Mizbeach, to the fire'), 4);
         await c.press(mizbeach, L('חתיית אפר במחתה', 'Scoop ash into the machta'), L('הביטו באש ולחצו E כדי לחתות מן האפר', 'Look at the fire and press E to scoop up some ash'), {
           where: byFire,

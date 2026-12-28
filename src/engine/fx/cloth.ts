@@ -1,4 +1,4 @@
-import { Material, Mesh, PlaneGeometry, type IUniform } from 'three';
+import { Material, Mesh, PlaneGeometry, type Vector3, type IUniform } from 'three';
 
 export interface ClothOptions {
   /** Largest sway at the bottom edge, amot. */
@@ -47,6 +47,24 @@ export class Cloth {
     const patched = mats.map((m) => this.patch(m.clone()));
     mesh.material = Array.isArray(mesh.material) ? patched : patched[0];
     mesh.userData.collision ??= 'none';
+    mesh.userData.cloth = this;
+  }
+
+  /**
+   * Put `mark` (a flat stain, `size` wide) on the cloth itself at `at` (in the cloth's own space), on the side `face`
+   * looks to: it moves with the cloth, which would else sway over it.
+   */
+  stain(mark: Mesh, at: Vector3, face: 1 | -1, size: number): void {
+    const geo = new PlaneGeometry(size, size, 8, 8);
+    if (face < 0) geo.rotateY(Math.PI);
+    geo.translate(at.x, at.y, 0.02 * face);
+    mark.geometry.dispose();
+    mark.geometry = geo;
+    mark.material = this.patch(mark.material as Material);
+    mark.frustumCulled = false; // (the vertices are moved on the GPU)
+    mark.position.set(0, 0, 0);
+    mark.quaternion.identity();
+    this.mesh.add(mark);
   }
 
   private patch(m: Material): Material {

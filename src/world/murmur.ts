@@ -113,7 +113,7 @@ export class Murmurs {
       const day = MathUtils.smoothstep(now.sun, -8, 4);
       const level = (this.crowds.full ? Math.max(day, 0.7) : day) * (now.passing ? 0.45 : 1); // full courts even at night (Yoma 1:8)
       this.bus.gain.setTargetAtTime(level, this.audio.ctx.currentTime, 0.3);
-      this.choose(ear, now, level > 0.01 && this.audio.isUnlocked && !this.crowds.bowing);
+      this.choose(ear, now, level > 0.01 && this.audio.isUnlocked && !this.crowds.bowing && !this.crowds.hushed);
     }
     const t = this.audio.ctx.currentTime;
     for (const s of this.heard) if (!s.loading && t >= s.next) this.speak(s, now, t);

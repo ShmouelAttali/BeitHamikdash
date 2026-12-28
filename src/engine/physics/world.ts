@@ -1,6 +1,7 @@
 import {
   Box3,
   BufferGeometry,
+  DoubleSide,
   FrontSide,
   InstancedMesh,
   Line3,
@@ -324,6 +325,21 @@ export class PhysicsWorld {
     }
     if (out) out.surface = surface;
     return best;
+  }
+
+  /** Is something solid within `reach` of `from`, straight along `dir` (level, of length 1)? */
+  wallAhead(from: Vector3, dir: Vector3, reach: number): boolean {
+    const tx = from.x + dir.x * reach;
+    const tz = from.z + dir.z * reach;
+    for (const e of this.query(Math.min(from.x, tx), Math.min(from.z, tz), Math.max(from.x, tx), Math.max(from.z, tz), this.near)) {
+      if (e.world.max.y < from.y || e.world.min.y > from.y) continue;
+      _ray.origin.copy(from);
+      _ray.direction.copy(dir);
+      _ray.applyMatrix4(e.inv);
+      const at = e.kind === 'box' ? _ray.intersectBox(e.local, _v) : e.bvh!.raycastFirst(_ray, DoubleSide)?.point;
+      if (at && _v.copy(at).applyMatrix4(e.mat).distanceTo(from) <= reach) return true;
+    }
+    return false;
   }
 
   /**

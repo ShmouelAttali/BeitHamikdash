@@ -2,6 +2,7 @@ import './style.css';
 import { Box3, Frustum, Matrix4, Object3D, Timer, Vector3 } from 'three';
 import { Stage } from './engine/stage';
 import { PlayerBody } from './engine/player-body';
+import { BeforeWalls } from './engine/before-walls';
 import { cinema } from './engine/cinema';
 import { loadModels, updateModelAnimations } from './world/models';
 import { afterPeopleAnimation, people, setPeopleGaze, updatePeople } from './world/people';
@@ -345,6 +346,8 @@ const build = async () => {
   // The player's own body, in what he wears now: a Kohen in the white garments, the Kohen Gadol in gold, white
   // or his own clothes, or a Yisrael in his.
   const body = new PlayerBody();
+  const beforeWalls = new BeforeWalls(player.physics);
+  const facing = new Vector3();
   stage.scene.add(body.root);
   const bodyShown = () => {
     const r = tamid.runner.state;
@@ -498,6 +501,7 @@ const build = async () => {
     if (trumpetStand) trumpetStand.visible = !tamid.runner.state || !!tamid.runner.state.step.tools?.includes('chatzotzrah');
     body.root.visible = bodyShown() && !intro?.active && (!cinema.active || cinema.own);
     if (body.root.visible) body.update(dt, player.position, stage.camera);
+    beforeWalls.update(life.eye, stage.camera.getWorldDirection(facing), !xr.presenting && life.tools.hands.children.length > 0, [life.tools.hands, body.root]);
     passing?.update(dt, life.eye, {
       moment: momentOf(tamid.playing, tamid.runner.state?.step.id),
       hush: !!intro?.active || cinema.active || ended || life.reading || !!life.music?.isPlaying || tamid.runner.talk.open,

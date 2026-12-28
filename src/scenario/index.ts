@@ -285,6 +285,7 @@ export function setupScenarios(
   // Only the Kohen Gadol goes in to the Kodesh HaKodashim, in the steps of Yom Kippur that open it.
   const kodesh = { x: (world.layout.kkWest + world.layout.kkEast) / 2, z: world.layout.C };
   life.mayEnterKodesh = () => !runner.state || !tamid.zones.forbidden(runner.state.role.id, kodesh.x, kodesh.z);
+  life.tellKodeshShut = () => !!runner.state && !runner.state.sub?.target;
 
   life.mayUseDoor = (door) => {
     const s = runner.state;
