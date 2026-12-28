@@ -178,6 +178,11 @@ export class AudioEngine {
     this.buffers.set(name, await this.ctx.decodeAudioData(data));
   }
 
+  /** Let a recording go, to free its memory. */
+  forget(name: string): void {
+    this.buffers.delete(name);
+  }
+
   buffer(name: string): AudioBuffer | undefined {
     return this.buffers.get(name);
   }
@@ -238,12 +243,13 @@ export class AudioEngine {
    * A sound that comes from an object in the world and follows it.
    * `loop` keeps it playing (a fire); otherwise it plays once (a gate).
    */
-  playAt(object: Object3D, name: string, o: { loop?: boolean; volume?: number; refDistance?: number; bus?: GainNode } = {}): PositionalSound | null {
+  playAt(object: Object3D, name: string, o: { loop?: boolean; volume?: number; refDistance?: number; bus?: GainNode; rate?: number } = {}): PositionalSound | null {
     const b = this.buffers.get(name);
     if (!b || !this.unlocked) return null;
     const src = this.ctx.createBufferSource();
     src.buffer = b;
     src.loop = !!o.loop;
+    src.playbackRate.value = o.rate ?? 1;
     if (o.loop) src.loopStart = 0;
     const gain = this.ctx.createGain();
     gain.gain.value = o.volume ?? 1;

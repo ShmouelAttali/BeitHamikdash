@@ -43,6 +43,9 @@ export function momentOf(scenario: string | undefined, id: string | undefined): 
   return { at: i >= 0 ? i : step('lm-korbanot'), shabbat: scenario === 'shabbat' }; // (Musaf and after it)
 }
 
+/** A step at which nobody chats. */
+export const isSilent = (id: string | undefined): boolean => !!id && SILENT.has(id);
+
 const weekday = (m: Moment) => !m.shabbat;
 const beforeLots = (m: Moment) => m.at <= step('payis2');
 
@@ -120,14 +123,20 @@ export class PassingWords {
   private wait = 8; // a moment to look round first
   private scan = 0;
   private loading = false;
-  private speaking: { sound: PositionalSound; left: number } | null = null;
+  private speaking: { sound: PositionalSound; left: number; who: string; voice: string } | null = null;
 
-  constructor(private audio: AudioEngine, private crowds: Crowds) {
+  /** @param voiceOf the voice someone has in the murmur already */
+  constructor(private audio: AudioEngine, private crowds: Crowds, private voiceOf: (who: string) => string | undefined) {
     this.at = [
       { where: 'nashim', crowd: crowds.nashim },
       { where: 'maamad', crowd: crowds.maamad },
       { where: 'moked', crowd: crowds.moked },
     ];
+  }
+
+  /** Who is saying something now. */
+  get now(): { who: string; voice: string } | null {
+    return this.speaking;
   }
 
   update(dt: number, ear: Vector3, now: PassingNow): void {
@@ -158,7 +167,7 @@ export class PassingWords {
     });
     if (!near.length) return false;
     const canSay = (i: number, w: Words) => {
-      const his = this.voices.get(`${where}:${i}`);
+      const his = this.voices.get(`${where}:${i}`) ?? this.voiceOf(`${where}:${i}`);
       return w.who === whoIs(crowd.looks[i]) && crowd.places[i].pose !== 'sleep' && (!his || his === w.voice);
     };
     // what fits here and now, and someone here could say
@@ -177,7 +186,7 @@ export class PassingWords {
       const sound = this.audio.playAt(mouth, `words-${w.id}`, { volume: VOLUME, refDistance: 3, bus: this.audio.master });
       if (!sound) return false; // not loaded yet
       const left = this.audio.buffer(`words-${w.id}`)!.duration;
-      this.speaking = { sound, left };
+      this.speaking = { sound, left, who: key, voice: w.voice };
       this.wait = GAP + Math.random() * MORE;
       this.heard.add(w.id);
       this.voices.set(key, w.voice);
