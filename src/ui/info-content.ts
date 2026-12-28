@@ -147,26 +147,26 @@ export const ITEMS: Record<string, InfoEntry> = {
   'gate-shushan': {
     name: { he: 'שער שושן (שער המזרח)', en: 'Shushan Gate (the East Gate)' },
     text: {
-      he: 'השער המזרחי של הר הבית, ועליו צורת שושן הבירה. הכותל שמעליו נבנה נמוך, כדי שהכהן השורף את הפרה האדומה בהר המשחה יראה את פתח ההיכל בשעה שהוא מזה מדמה. להר הבית היו חמישה שערים, כל אחד רחב עשר אמות וגבוה עשרים, ולהם דלתות. לפרה האדומה עשו כבש על קשתות, מהר הבית להר המשחה. הנחה שלנו: המדרגות לאורך החומה מחוץ לשער. המשנה מונה את השערים אבל לא אומרת איך עלו אליהם.',
-      en: 'The eastern gate of Har HaBayit, with a picture of the city of Shushan on it. The wall above it was built low, so the kohen burning the Parah Adumah on Har HaMishchah could see the door of the Heichal while sprinkling its blood. Har HaBayit had five gates, each 10 amot wide and 20 high, with doors. For the Parah Adumah they built a ramp on arches from Har HaBayit to Har HaMishchah. Our assumption: the stair along the wall outside the gate. The Mishnah lists the gates but does not say how one climbed up to them.',
+      he: 'השער המזרחי של הר הבית, ועליו צורת שושן הבירה. הכותל שמעליו נבנה נמוך, כדי שהכהן השורף את הפרה האדומה בהר המשחה יראה את פתח ההיכל בשעה שהוא מזה מדמה. להר הבית היו חמישה שערים, כל אחד רחב עשר אמות וגבוה עשרים, ולהם דלתות. לפרה האדומה עשו כבש מהר הבית להר המשחה, קשתות על גבי קשתות, ובו יצאו הכהן השורף את הפרה, הפרה וכל מסעדיה. הנחה שלנו: רוחב הכבש, מידות הקשתות, ושהוא עמד תמיד.',
+      en: 'The eastern gate of Har HaBayit, with a picture of the city of Shushan on it. The wall above it was built low, so the kohen burning the Parah Adumah on Har HaMishchah could see the door of the Heichal while sprinkling its blood. Har HaBayit had five gates, each 10 amot wide and 20 high, with doors. For the Parah Adumah they built a ramp from Har HaBayit to Har HaMishchah, arches upon arches, and on it went out the kohen who burned the Parah, the Parah and all who helped. Our assumption: the width of the ramp, the size of its arches, and that it always stood.',
     },
-    source: 'רמב"ם בית הבחירה ה, ב; ו, ה; מידות א, ג; פרה ג, ו (המדרגות שמחוץ לשער: הנחה)',
+    source: 'רמב"ם בית הבחירה ה, ב; ו, ה; מידות א, ג; פרה ג, ו; שקלים ד, ב',
   },
   'gate-kiponos': {
     name: { he: 'שער קיפונוס (שער המערב)', en: 'Kiponos Gate (the West Gate)' },
     text: {
-      he: 'השער המערבי של הר הבית, שדרכו יצאו ובאו לעיר. בתוך כל חומות הר הבית היה סטיו לפנים מסטיו, שתי שורות של עמודים תחת גג אחד. בחפירות נמצא שהשערים במערב ובדרום נפתחו בגובה הרחוב, ומשם עלו בתוך ההר. הנחה שלנו: המדרגות לאורך החומה מחוץ לשער. המשנה מונה את השערים אבל לא אומרת איך עלו אליהם.',
-      en: 'The western gate of Har HaBayit, leading to and from the city. All around the inside of the walls ran a stav within a stav: two rows of columns under one roof. Excavations found that the gates on the west and south opened at street level, and one climbed up inside the mount. Our assumption: the stair along the wall outside the gate. The Mishnah lists the gates but does not say how one climbed up to them.',
+      he: 'השער המערבי של הר הבית, שדרכו יצאו ובאו לעיר. בתוך כל חומות הר הבית היה סטיו לפנים מסטיו, שתי שורות של עמודים תחת גג אחד. בחפירות נמצא שהשערים במערב ובדרום נפתחו בגובה הרחוב, ומשם עלו בתוך ההר. יוספוס מספר על שער מערבי שממנו עברו אל העיר מעל הגיא. הנחה שלנו: שזה השער הזה, והגשר על הקשתות שמחוצה לו.',
+      en: 'The western gate of Har HaBayit, leading to and from the city. All around the inside of the walls ran a stav within a stav: two rows of columns under one roof. Excavations found that the gates on the west and south opened at street level, and one climbed up inside the mount. Josephus tells of a western gate with a passage over the valley to the city. Our assumption: that it was this gate, and the bridge on arches outside it.',
     },
-    source: 'רמב"ם בית הבחירה ה, א-ב; מידות א, ג (המדרגות שמחוץ לשער: הנחה)',
+    source: 'רמב"ם בית הבחירה ה, א-ב; מידות א, ג; יוספוס, קדמוניות טו, יא, ה (הגשר שמחוץ לשער: הנחה)',
   },
   'gate-tadi': {
     name: { he: 'שער טדי (שער הצפון)', en: 'Tadi Gate (the North Gate)' },
     text: {
-      he: 'השער הצפוני של הר הבית. לא השתמשו בו בכל יום. כהן שנטמא בלילה יצא דרכו, במסיבה שמתחת לבית המוקד. לכל השערים היה משקוף ישר, חוץ מהשער הזה: מעליו היו שתי אבנים נשענות זו על זו. הנחה שלנו: המדרגות לאורך החומה מחוץ לשער. המשנה מונה את השערים אבל לא אומרת איך עלו אליהם.',
-      en: 'The northern gate of Har HaBayit. It was not used every day. A kohen who became impure at night went out through it, by the tunnel under Beit HaMoked. All the gates had a straight lintel except this one: above it two stones leaned on one another. Our assumption: the stair along the wall outside the gate. The Mishnah lists the gates but does not say how one climbed up to them.',
+      he: 'השער הצפוני של הר הבית. לא השתמשו בו בכל יום. כהן שנטמא בלילה יצא דרכו, במסיבה שמתחת לבית המוקד. לכל השערים היה משקוף ישר, חוץ מהשער הזה: מעליו היו שתי אבנים נשענות זו על זו. הנחה שלנו: שהקרקע מצפון הייתה גבוהה כמעט כמו השער, ועלו אליו בכמה מדרגות רחבות.',
+      en: 'The northern gate of Har HaBayit. It was not used every day. A kohen who became impure at night went out through it, by the tunnel under Beit HaMoked. All the gates had a straight lintel except this one: above it two stones leaned on one another. Our assumption: that the ground on the north was almost as high as the gate, with a few broad steps up to it.',
     },
-    source: 'רמב"ם בית הבחירה ה, ב; מידות א, ג; א, ט; ב, ג (המדרגות שמחוץ לשער: הנחה)',
+    source: 'רמב"ם בית הבחירה ה, ב; מידות א, ג; א, ט; ב, ג (הקרקע והמדרגות שמחוץ לשער: הנחה)',
   },
   'gate-chulda-west': {
     name: { he: 'שערי חולדה (דרום)', en: 'The Chulda Gates (South)' },

@@ -68,5 +68,13 @@ export function terrainHeight(x: number, z: number): number {
   const out = Math.max(Math.abs(x), Math.abs(z)) - HALF;
   const k = smooth(70, 200, out);
   h = Math.min(h, -48 + Math.max(0, out) * 0.12) * (1 - k) + h * k;
+  // but on the north the hill runs on toward Bezetha, and before the Tadi gate the ground is almost
+  // as high as the gate (ASSUMPTION). A deep cut parts it from the Antonia (Wars 5:4:2), and to the
+  // east it falls away to the Kidron.
+  const north = -z - HALF;
+  if (north > -30) {
+    const w = smooth(-70, -35, x) * (1 - smooth(90, 240, x)) * (1 - smooth(60, 220, north)) * smooth(-30, -5, north);
+    h += (Math.max(h, -4 - Math.max(0, north) * 0.05) - h) * w;
+  }
   return h;
 }
