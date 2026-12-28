@@ -5,6 +5,7 @@ import {
 import type { Experience } from '../engine/experience';
 import { MODELS, model } from '../world/models';
 import { addPerson, Person } from '../world/people';
+import { tzitzFor } from './tzitz';
 
 /** The Kohen Gadol's garments: the eight golden, the four white (Yom Kippur), or his own clothes. */
 export type KgGarb = 'gold' | 'white' | 'chol';
@@ -297,6 +298,46 @@ function withoutHead(p: Person): void {
 /** The garments were cut to a man of 3 amot (scripts/kohen-body.js): how much bigger he stands now. */
 const grown = () => MODELS['kohen-elder'].height / 3;
 
+/** The plate of the tzitz, made once on his own head (tzitz.ts); null on a body without its head (the player's own). */
+let tzitzPlate: Mesh | null = null;
+function tzitzOn(body: SkinnedMesh, bones: number[][]): Mesh | null {
+  const index = body.geometry.index;
+  const headAt = body.skeleton.bones.findIndex((b) => b.name === 'Head');
+  if (!index || headAt < 0) return null;
+  const { position, skinIndex, skinWeight } = body.geometry.attributes;
+  const his = new Map<number, Vector3 | null>();
+  const point = (i: number): Vector3 | null => {
+    const known = his.get(i);
+    if (known !== undefined) return known;
+    const e = new Matrix4().elements.fill(0);
+    let mine = 0;
+    for (let k = 0; k < 4; k++) {
+      const b = skinIndex.getComponent(i, k);
+      const w = skinWeight.getComponent(i, k);
+      if (b === headAt) mine += w;
+      if (w > 0) for (let q = 0; q < 16; q++) e[q] += bones[b][q] * w;
+    }
+    const p = mine > 0.5 ? new Vector3().fromBufferAttribute(position, i).applyMatrix4(new Matrix4().fromArray(e)) : null;
+    his.set(i, p);
+    return p;
+  };
+  const head: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const t = [point(index.getX(i)), point(index.getX(i + 1)), point(index.getX(i + 2))];
+    if (t.every((p) => p)) for (const p of t) head.push(p!.x, p!.y, p!.z);
+  }
+  if (!head.length) return null;
+  if (!tzitzPlate) {
+    tzitzPlate = tzitzFor(new Float32Array(head), grown());
+    const n = tzitzPlate?.geometry.attributes.position.count ?? 0;
+    // it moves with his head alone (the bones as the garments' file writes them)
+    const on = (first: number) => new BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 ? 0 : first)), 4);
+    tzitzPlate?.geometry.setAttribute('_joints', on(headAt / 255));
+    tzitzPlate?.geometry.setAttribute('_weights', on(1));
+  }
+  return tzitzPlate;
+}
+
 /**
  * The golden garments from Blender (scripts/bigdei_kehuna.py): the me'il with its bells, the ephod, the
  * choshen and the tzitz, cut to this man as he stands, each point with the bones it moves with. They are
@@ -318,6 +359,8 @@ function wearGarments(p: Person): boolean {
   const m = new Matrix4();
   const pieces: Mesh[] = [];
   made.traverse((o) => (o as Mesh).isMesh && pieces.push(o as Mesh));
+  const plate = tzitzOn(body, bones);
+  if (plate) pieces.splice(pieces.findIndex((o) => (o.material as MeshStandardMaterial).name === 'tzitz'), 1, plate);
   for (const piece of pieces) {
     const from = piece.geometry.attributes;
     const joints = from._joints;

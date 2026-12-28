@@ -1,8 +1,11 @@
+import { groundSpice, KetoretBringer } from './hafinah';
 import {
   Box3, BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion,
   Raycaster, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3,
 } from 'three';
 import { EYE_HEIGHT } from '../engine/controls';
+import { letGo } from './blood-row';
+import { Attendants } from './cast';
 import type { Cloth } from '../engine/fx/cloth';
 import { cinema, type Shot } from '../engine/cinema';
 import type { Label } from '../engine/interact';
@@ -282,7 +285,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   };
 
   // ---------- the Kohen who stirs the par's blood ----------
-  // On the fourth row he keeps the blood moving, so that it doesn't set, from when you give it to him until you
+  // On the fourth rovad he keeps the blood moving, so that it doesn't set, from when you give it to him until you
   // come out of the Kodesh HaKodashim and take it back (Rambam 4:1; Yoma 4:3).
   let stirrer: Person | null = null;
   const stirred = mizrakModel();
@@ -348,6 +351,42 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   // and the Kohen Gadol east of it, facing west (Rambam 4:1)
   const parAt = { x: P.between.x - 1, z: Lo.C - 3 };
   const parSpot = S(parAt.x + 2.8, parAt.z, 90, y0);
+
+  // ---------- the segan and the head of the beit av ----------
+  // With him all day (cast.ts). Not into the Heichal, where nobody else is while he serves there (Vayikra 16:17),
+  // nor where he immerses.
+  const cast = new Attendants(
+    life,
+    (who) => (who === 'segan' ? person('kohen', P.between.x, P.between.z, 0, 450, false, 'kohen-mid') : person('kohen', P.between.x, P.between.z, 0, 451, false, 'kohen-young')),
+    (at) => at.x < Lo.hallEast + 1 || (at.y < mikveh.y! + 3 && Math.hypot(at.x - mikveh.x, at.z - mikveh.z) < 25) || (at.y > y0 + 5 && Math.hypot(at.x - pv.x, at.z - pv.z) < 18),
+    () => new Vector3(P.between.x + 2, y0, Lo.C + 6),
+  );
+  /** From the morning Tamid on they are with you; before it and after the day they aren't. */
+  const withYou = (on: boolean) => {
+    if (on) cast.come();
+    else cast.leave();
+    k.seganIs(
+      on
+        ? () => {
+            const p = cast.segan;
+            return p ? { p, back: cast.lend(p) } : null;
+          }
+        : null,
+    );
+  };
+  // the man who will lead the goat away stands by it at the gate, from when the lot has been drawn
+  let iti: Person | null = null;
+  const itiThere = (): Person => {
+    if (!iti) {
+      iti = person('kohen', gateAt.x + 1.5, gateAt.z - 1.2, 180, 480);
+      iti.looksAtYou = false;
+    }
+    return iti;
+  };
+  const noIti = () => {
+    iti?.remove();
+    iti = null;
+  };
   /** Its body to the south, its head turned to the west (Yoma 36a: "he bends its head"). */
   const placePar = () => {
     par.place(parAt.x, parAt.z, -90);
@@ -359,10 +398,15 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const kalpiSpot = S(kalpiAt.x + 1.4, kalpiAt.z, 90, y0);
   // the goat sent away waits by the gate it will go out of; the other by the place it is slaughtered
   const gateAt = { x: Lo.AE - 5, z: Lo.C + 2.5 };
-  // the fourth row of the Ulam's steps, from below, where a Kohen stirs the par's blood (Rambam 4:1)
-  const stirAt = { x: Lo.xUlamFront + 4.25, z: Lo.C + 4 };
-  // "the pavement in the Azara" where the machta is put down (Rambam 4:1): at the foot of the steps
-  const rovad = S(P.between.x + 3, Lo.C + 2, 90, y0);
+  // "The fourth rovad in the Azara" where the machta is put down (Yoma 4:3): a rovad is a row of the paving, and they
+  // are counted from the Ulam outward (Rashi 43b; the Yerushalmi has it the same row in both halves of the mishnah).
+  // Rambam 4:1 writes only "the rovad in the Azara". The rows are laid so in temple.ts: the fourth is 4.3-6.25 amot
+  // from the foot of the steps. You stand east of it.
+  const rovadX = Lo.xUlamFront + 6 + 5.27;
+  const rovad = S(rovadX + 1, Lo.C + 2, 90, y0);
+  // on the same row a Kohen stirs the par's blood (Yoma 4:3, "the fourth rovad of the Heichal", counted as one goes
+  // out of it to the Azara, 43b; Rambam 4:1 "of the Heichal, outside"): south of the machta, clear of the way in
+  const stirAt = { x: rovadX, z: Lo.C + 6.2 };
   // inside: the Even HaShetiya, the Parochet and the golden stands
   const even = box('item:even-hashetiya');
   const evenTop = even ? new Vector3((even.min.x + even.max.x) / 2, even.max.y, Lo.C) : new Vector3((Lo.kkWest + Lo.kkEast) / 2, Lo.heichalFloor + 0.2, Lo.C);
@@ -870,6 +914,19 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     };
   };
 
+  /** Others flay the Tamid and bring its parts to the kevesh; if they are still at it, you wait for them there and see. */
+  const partsBrought = async (c: Ctx) => {
+    if (k.flayers.busy) {
+      c.sub({ hint: L('הכהנים מפשיטים את התמיד ומנתחים אותו, ונושאים את האיברים אל הכבש. חכו להם ליד הכבש', 'The Kohanim flay the Tamid and cut it up, and carry its parts to the kevesh. Wait for them by the kevesh'), where: P.keveshParts });
+      await c.until(() => !k.flayers.busy);
+    }
+    step('evarim').result?.();
+  };
+  const theyCarry = (c: Ctx) => {
+    k.partsToKevesh(true);
+    c.onEnd(() => k.partsToKevesh(false));
+  };
+
   const steps: StepDef[] = [
     W({
       id: 'yk-erev',
@@ -949,7 +1006,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'Today the Kohen Gadol does every avodah himself. He cuts most of the two signs of the Tamid, and another Kohen finishes the shechita. He catches the blood and throws it on the Mizbeach, as on every day.',
       ),
       L('רמב"ם עבודת יום הכיפורים ד, א; יומא ג, ד', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 3:4'),
-      async (c) => c.say(L('👑 היום הכהן הגדול עושה הכול בעצמו. אתם שוחטים רוב שניים, וכהן אחר גומר', '👑 Today the Kohen Gadol does it all himself. You cut most of the two signs, and another Kohen finishes'), 'note'),
+      async (c) => (theyCarry(c), c.say(L('👑 היום הכהן הגדול עושה הכול בעצמו. אתם שוחטים רוב שניים, וכהן אחר גומר', '👑 Today the Kohen Gadol does it all himself. You cut most of the two signs, and another Kohen finishes'), 'note')),
     ),
     // the daily order (Tamid 3:9, 6:1; Yoma 33a, Abaye): five lamps before the ketoret, two after
     as(
@@ -988,7 +1045,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'The Kohen Gadol puts the parts of the Tamid and the chavitin on the fire and pours the wine, just like the order of every day. The Kohanim have already brought the parts to the kevesh.',
       ),
       L('רמב"ם עבודת יום הכיפורים ד, א', 'Rambam Avodat Yom HaKippurim 4:1'),
-      async () => step('evarim').result?.(),
+      partsBrought,
     ),
     W({
       id: 'yk-musaf1',
@@ -1064,12 +1121,10 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         // the goats face west, before him; the segan on his right (north), the rosh beit av on his left (south)
         seirA.place(kalpiAt.x - 2.2, kalpiAt.z - 1.6, 180);
         seirB.place(kalpiAt.x - 2.2, kalpiAt.z + 1.6, 180);
-        const segan = person('kohen', kalpiSpot.x - 0.8, kalpiSpot.z - 1.9, 180, 450, false, 'kohen-mid');
-        const rosh = person('kohen', kalpiSpot.x - 0.8, kalpiSpot.z + 1.9, 180, 451, false, 'kohen-young');
-        c.onEnd(() => {
-          segan.remove();
-          rosh.remove();
-        });
+        const segan = cast.segan!;
+        const rosh = cast.rosh!;
+        c.onEnd(cast.post(segan, { x: kalpiSpot.x - 0.8, z: kalpiSpot.z - 1.9 }, { x: kalpiAt.x - 2.2, z: kalpiSpot.z - 1.6 }));
+        c.onEnd(cast.post(rosh, { x: kalpiSpot.x - 0.8, z: kalpiSpot.z + 1.9 }, { x: kalpiAt.x - 2.2, z: kalpiSpot.z + 1.6 }));
         await c.press(kalpi, L('לטרוף בקלפי ולהעלות את הגורלות', 'Shake the kalpi and draw the lots'), L('לכו אל הקלפי, במזרח העזרה מצפון למזבח. הסגן מימינכם וראש בית האב משמאלכם. לחצו E', 'Go to the kalpi, in the east of the Azara north of the Mizbeach. The segan is on your right and the head of the beit av on your left. Press E'), { where: kalpiSpot, range: 6, hit: [1.2, 1.6, 1.2] });
         c.chime(0.25, 'take');
         // which hand came up with "for Hashem" is chance
@@ -1109,9 +1164,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         }
         void seirB.walkTo(gateAt.x, gateAt.z);
         void seirA.walkTo(P.ring.x - 3.4, P.ring.z + 2);
+        itiThere();
         await c.sleep(2200);
       },
       result: () => {
+        itiThere();
         kalpi.visible = false;
         seirA.place(P.ring.x - 3.4, P.ring.z + 2, 180);
         seirB.place(gateAt.x, gateAt.z, 0);
@@ -1122,13 +1179,13 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       id: 'yk-vidui2',
       title: L('הווידוי השני ושחיטת הפר', 'The second vidui and the par\'s shechita'),
       about: L(
-        'הכהן הגדול חוזר אל הפר שלו, סומך שוב ומתוודה וידוי שני: עליו, על ביתו ועל כל הכהנים, "בני אהרן עם קדושיך". אחר כך הוא שוחט את הפר, מקבל את דמו במזרק, ונותן אותו לכהן שעומד על הרובד הרביעי של מדרגות האולם וממרס את הדם, שלא יקרוש.',
-        'The Kohen Gadol goes back to his par, leans on it again and says a second vidui: for himself, his household and all the Kohanim, "the sons of Aharon, Your holy people". Then he slaughters the par, catches its blood in a mizrak and gives it to a Kohen standing on the fourth row of the Ulam\'s steps, who stirs it so it doesn\'t set.',
+        'הכהן הגדול חוזר אל הפר שלו, סומך שוב ומתוודה וידוי שני: עליו, על ביתו ועל כל הכהנים, "בני אהרן עם קדושיך". אחר כך הוא שוחט את הפר, מקבל את דמו במזרק, ונותן אותו לכהן שעומד על הרובד הרביעי שבעזרה, שורת האבנים הרביעית ממדרגות האולם, וממרס את הדם, שלא יקרוש.',
+        'The Kohen Gadol goes back to his par, leans on it again and says a second vidui: for himself, his household and all the Kohanim, "the sons of Aharon, Your holy people". Then he slaughters the par, catches its blood in a mizrak and gives it to a Kohen standing on the fourth rovad in the Azara, the fourth row of stones from the Ulam\'s steps, who stirs it so it doesn\'t set.',
       ),
       source: L('רמב"ם עבודת יום הכיפורים ד, א; יומא ד, ב–ג', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 4:2–3'),
       garments: WHITE, garb: 'white',
       serve: async (c) => {
-        // the Kohen who will stir the blood is waiting on the Ulam's steps already
+        // the Kohen who will stir the blood is waiting on the fourth rovad already
         const stirrer = stirring(false);
         placePar();
         await vidui(
@@ -1146,7 +1203,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await slaughter(c, par, parAt, -90, L('עכשיו שחטו את הפר: הביטו בו ולחצו E', 'Now slaughter the par: look at it and press E'));
         const mizrak = holdMizrak(c);
         const at = S(stirAt.x + 2.2, stirAt.z, 90, y0);
-        await c.press(stirrer.root, L('לתת את הדם לכהן הממרס', 'Give the blood to the stirring Kohen'), L('תנו את המזרק לכהן שעומד על הרובד הרביעי של מדרגות האולם', 'Give the mizrak to the Kohen standing on the fourth row of the Ulam\'s steps'), { where: at, range: 6, hit: [1.6, 3.4, 1.6] });
+        await c.press(stirrer.root, L('לתת את הדם לכהן הממרס', 'Give the blood to the stirring Kohen'), L('תנו את המזרק לכהן שעומד על הרובד הרביעי, שורת האבנים הרביעית ממדרגות האולם', 'Give the mizrak to the Kohen standing on the fourth rovad, the fourth row of stones from the Ulam\'s steps'), { where: at, range: 6, hit: [1.6, 3.4, 1.6] });
         c.drop();
         mizrak.visible = true;
         stirring(true);
@@ -1164,14 +1221,21 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       id: 'yk-ketoret2',
       title: L('הקטורת בקודש הקודשים', 'The ketoret in the Kodesh HaKodashim'),
       about: L(
-        'הכהן הגדול עולה למזבח וחותה גחלים במחתה של זהב מן הצד המערבי, מהמערכה השנייה שהיא של הקטורת, ומניח אותה על הרובד שבעזרה. מוציאים לו כף וכלי מלא קטורת דקה מן הדקה. הוא חופן מלוא חופניו ונותן בכף. המחתה בימינו והכף בשמאלו, הוא נכנס בין הפרוכות אל קודש הקודשים, מניח את המחתה על אבן השתיה, צובר את הקטורת על הגחלים, ומחכה עד שהבית מתמלא עשן. הוא יוצא אחורנית, ומתפלל בהיכל תפילה קצרה, כדי שהעם לא יבהל.',
-        'The Kohen Gadol goes up to the Mizbeach and scoops coals into a golden machta from the west side, from the second ma\'arachah, the one for the ketoret, and puts it down on the pavement in the Azara. They bring him a kaf and a vessel full of the finest ketoret. He takes two handfuls and puts them in the kaf. With the machta in his right hand and the kaf in his left he goes in between the Parochot to the Kodesh HaKodashim, puts the machta on the Even HaShetiya, heaps the ketoret on the coals and waits until the house fills with smoke. He walks out backwards and says a short prayer in the Heichal, so the people won\'t be frightened.',
+        'הכהן הגדול עולה למזבח וחותה גחלים במחתה של זהב מן הצד המערבי, מהמערכה השנייה שהיא של הקטורת, ומניח אותה על הרובד הרביעי שבעזרה, שורת האבנים הרביעית ממדרגות האולם. מוציאים לו כף וכלי מלא קטורת דקה מן הדקה. הוא חופן מלוא חופניו ונותן בכף. המחתה בימינו והכף בשמאלו, הוא נכנס בין הפרוכות אל קודש הקודשים, מניח את המחתה על אבן השתיה, צובר את הקטורת על הגחלים, ומחכה עד שהבית מתמלא עשן. הוא יוצא אחורנית, ומתפלל בהיכל תפילה קצרה, כדי שהעם לא יבהל.',
+        'The Kohen Gadol goes up to the Mizbeach and scoops coals into a golden machta from the west side, from the second ma\'arachah, the one for the ketoret, and puts it down on the fourth rovad in the Azara, the fourth row of stones from the Ulam\'s steps. They bring him a kaf and a vessel full of the finest ketoret. He takes two handfuls and puts them in the kaf. With the machta in his right hand and the kaf in his left he goes in between the Parochot to the Kodesh HaKodashim, puts the machta on the Even HaShetiya, heaps the ketoret on the coals and waits until the house fills with smoke. He walks out backwards and says a short prayer in the Heichal, so the people won\'t be frightened.',
       ),
-      source: L('ויקרא טז, יב–יג; רמב"ם עבודת יום הכיפורים ד, א; יומא ה, א', 'Vayikra 16:12–13; Rambam Avodat Yom HaKippurim 4:1; Yoma 5:1'),
+      source: L('ויקרא טז, יב–יג; יומא ד, ג; ה, א; רמב"ם עבודת יום הכיפורים ד, א', 'Vayikra 16:12–13; Yoma 4:3; 5:1; Rambam Avodat Yom HaKippurim 4:1'),
       garments: WHITE, garb: 'white',
       serve: async (c) => {
         startSmoke(false);
         leftMachta.visible = leftKaf.visible = false;
+        // a Kohen stands ready by Beit Avtinas with the kaf and a vessel of the finest ketoret
+        const av = pt('beit-avtinas') ?? { x: avtC.x, z: avtC.z - 8 };
+        const bringer = person('kohen', av.x, av.z, 90, 470);
+        bringer.speed = 6;
+        const ketoret = new KetoretBringer(life, bringer);
+        c.onEnd(() => ketoret.end());
+        c.onEnd(() => bringer.remove());
         // coals "from the side near the west" (Rambam 4:1; Yoma 45b), where the second ma'arachah
         // of the ketoret burns (Temidin uMusafin 2:8). Today's fourth ma'arachah is only to adorn the
         // Mizbeach (Rambam 2:5), not for this machta.
@@ -1182,38 +1246,31 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         await c.press(coals, L('לחתות גחלים במחתה של זהב', 'Scoop coals into the golden machta'), L('קחו את מחתת הזהב, עלו בכבש אל המערכה השנייה, בצד המערבי של המזבח, וחתו ממנה גחלים', 'With the golden machta, walk up the kevesh to the second ma\'arachah, on the west side of the Mizbeach, and scoop coals from it'), { where: k.secondSpot, range: 8, look: k.second.clone().setY(k.topY + 0.6) });
         machta.getObjectByName('coals')!.visible = true;
         c.chime(0.25, 'crunch');
-        const s = c.spot(rovad.x - 1, rovad.y, rovad.z, [2, 1, 2]);
-        await c.press(s, L('להניח את המחתה על הרובד', 'Put the machta down on the pavement'), L('רדו מהמזבח והניחו את המחתה על הרובד שבעזרה, מול האולם', 'Go down from the Mizbeach and put the machta down on the pavement in the Azara, before the Ulam'), { where: rovad, range: 6 });
+        // he sets out while you come down, and waits south of the Kiyor; then he comes round it on the east
+        const east = rovad.x + 8;
+        const near = bringer.walkTo(east, Lo.C + 22);
+        const s = c.spot(rovadX, rovad.y, rovad.z, [2, 1, 2]);
+        await c.press(s, L('להניח את המחתה על הרובד', 'Put the machta down on the rovad'), L('רדו מהמזבח והניחו את המחתה על הרובד הרביעי שבעזרה, שורת האבנים הרביעית ממדרגות האולם', 'Go down from the Mizbeach and put the machta down on the fourth rovad in the Azara, the fourth row of stones from the Ulam\'s steps'), { where: rovad, range: 6 });
         c.drop();
         const onRovad = goldMachta();
-        onRovad.position.set(rovad.x - 1, rovad.y + 0.08, rovad.z); // (on the paving that is seen, a little above the walking floor)
+        onRovad.position.set(rovadX, rovad.y + 0.08, rovad.z); // (on the paving that is seen, a little above the walking floor)
         onRovad.rotation.y = 0; // handle east, toward you
         props.add(onRovad);
         c.onEnd(() => onRovad.removeFromParent());
         c.chime(0.2, 'place');
-        // a Kohen brings the kaf and a vessel of the finest ketoret from Beit Avtinas
-        const av = pt('beit-avtinas') ?? { x: avtC.x, z: avtC.z - 8 };
-        const bringer = person('kohen', av.x, av.z, 0, 470);
-        bringer.speed = 7;
-        bringer.holdUp();
-        const vessel = new Group();
-        const bowlM = new Mesh(new CylinderGeometry(0.3, 0.22, 0.22, 20), goldMat);
-        const spice = new Mesh(new SphereGeometry(0.28, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new MeshStandardMaterial({ color: 0x6e4226, roughness: 1 }));
-        spice.scale.y = 0.5;
-        spice.position.y = 0.1;
-        vessel.add(bowlM, spice);
-        life.scene.add(vessel);
-        bringer.held = vessel;
-        c.onEnd(() => bringer.remove());
-        const meet = { x: rovad.x + 1.5, z: rovad.z + 2 };
+        // and he brings it to you
+        const meet = { x: rovad.x + 0.3, z: rovad.z + 2.1 };
+        c.onEnd(cast.post(cast.rosh, { x: rovad.x + 3.4, z: rovad.z - 0.6 }, meet)); // (he makes room for him)
         let arrived = false;
-        void bringer.walkTo(meet.x, meet.z).then(() => {
+        void near.then(() => bringer.walkTo(east, meet.z + 1)).then(() => bringer.walkTo(meet.x, meet.z)).then(() => {
           arrived = true;
           bringer.faceTowards(rovad.x, rovad.z);
         });
         if (!arrived) c.sub({ hint: L('כהן מביא לכם מבית אבטינס כף וכלי מלא קטורת דקה מן הדקה…', 'A Kohen brings you a kaf and a vessel full of the finest ketoret from Beit Avtinas…'), where: rovad });
         await c.until(() => arrived);
         await c.press(bringer.root, L('לחפון מלוא חופניים', 'Take two full handfuls'), L('חפנו מלוא חופניכם מהקטורת, לא מחוקות ולא גדושות, ותנו לתוך הכף. לחצו E', 'Take two full handfuls of ketoret, not flat and not heaped, and put them in the kaf. Press E'), { where: rovad, range: 6, hit: [1.6, 3.4, 1.6] });
+        await ketoret.fill(c);
+        ketoret.giveKaf();
         c.chime(0.2, 'take');
         // the machta in the right hand and the kaf in the left (Rambam 4:1)
         onRovad.removeFromParent();
@@ -1224,6 +1281,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         const kL = kafModel(-1);
         kL.position.set(-0.36, -0.5, -1.0);
         kL.rotation.y = -Math.PI / 2;
+        (kL.getObjectByName('ketoret') as Mesh).material = groundSpice(0.8);
         both.add(mR, kL);
         c.carry(both, { position: new Vector3(0, 0, 0) });
         c.say(L('🔥 המחתה בימין, כי היא כבדה וחמה, והכף בשמאל', '🔥 The machta in your right hand, as it is heavy and hot, and the kaf in your left'), 'note');
@@ -1264,7 +1322,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         for (const kn of kanim) kn.stand.visible = true;
         const stirrer = stirring(true);
         c.onEnd(noStirring);
-        await c.press(stirrer.root, L('לקחת את דם הפר', 'Take the par\'s blood'), L('קחו את דם הפר מהכהן שממרס אותו, על מדרגות האולם', 'Take the par\'s blood from the Kohen stirring it, on the Ulam\'s steps'), { where: S(stirAt.x + 2.2, stirAt.z, 90, y0), range: 6, hit: [1.6, 3.4, 1.6] });
+        await c.press(stirrer.root, L('לקחת את דם הפר', 'Take the par\'s blood'), L('קחו את דם הפר מהכהן שממרס אותו, על הרובד הרביעי שבעזרה', 'Take the par\'s blood from the Kohen stirring it, on the fourth rovad in the Azara'), { where: S(stirAt.x + 2.2, stirAt.z, 90, y0), range: 6, hit: [1.6, 3.4, 1.6] });
         stirring(false);
         for (const side of [1, -1] as const) stirrer.put(side, null);
         const mizrak = holdMizrak(c);
@@ -1424,8 +1482,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         seirB.place(gateAt.x, gateAt.z, 180);
         seirB.ribbon.visible = true;
         // the man who will lead it to the desert waits by the gate already
-        const iti = person('kohen', gateAt.x + 1.5, gateAt.z - 1.2, 180, 480);
-        c.onEnd(() => iti.remove());
+        const iti = itiThere();
+        c.onEnd(noIti);
         const at = S(gateAt.x - 2.6, gateAt.z, -90, y0);
         await vidui(
           c,
@@ -1508,22 +1566,30 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         const chain = [
           person('levi', at.x + 3 * APART + 1.6, at.z, 180, 500),
           person('yisrael', at.x + 2 * APART + 1.6, at.z, 0, 501),
-          person('kohen', at.x + APART + 1.6, at.z, 0, 502),
+          cast.segan!, // he comes with you, and goes to his place in the row
         ];
         const torah = seferTorah();
         life.scene.add(torah.root);
         const pass = new ScrollPass(torah, chain[0], (ms) => c.sleep(ms));
         scroll = pass;
         listenAt(at);
+        let back = cast.post(chain[2], { x: at.x + APART + 1.6, z: at.z }, { x: at.x + 20, z: at.z });
         c.onEnd(() => {
           scroll = null;
           pass.end();
-          chain.forEach((p) => p.remove());
+          chain.slice(0, 2).forEach((p) => p.remove());
+          chain[2].heldBoth = null;
+          chain[2].lookAt = null;
+          chain[2].holdBoth(false);
+          letGo(chain[2]);
+          back();
           torah.root.removeFromParent();
           listenAt(null);
         });
         await c.go(at, L('השעיר הגיע למדבר! צאו דרך שער ניקנור לעזרת הנשים, שם העם מחכה לקריאה', 'The goat has reached the desert! Go out through the Nikanor Gate to Ezrat Nashim, where the people wait for the reading'), 1.6);
         hush();
+        await c.until(() => cast.inPlace(chain[2]));
+        back = cast.lend(chain[2]);
         /** One hands it to the next, face to face, while it is told. */
         const hand = async (i: number, who: Label, text: Label) => {
           const talk = c.talk({ who, icon: '📜', text });
@@ -1664,6 +1730,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       L('התמיד של בין הערביים', 'The afternoon Tamid'),
       L('עדיין בבגדי זהב, הכהן הגדול מקריב את התמיד של בין הערביים: שוחט אותו בקרן הצפונית-מזרחית וזורק את דמו.', 'Still in the golden garments, the Kohen Gadol offers the afternoon Tamid: he slaughters it at the north-east corner and throws its blood.'),
       L('רמב"ם עבודת יום הכיפורים ד, ב', 'Rambam Avodat Yom HaKippurim 4:2'),
+      async (c) => theyCarry(c),
     ),
     as(
       'yk-haktarah2',
@@ -1671,7 +1738,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       L('איברי התמיד של בין הערביים', 'The afternoon Tamid on the fire'),
       L('האיברים, המנחה והיין של התמיד של בין הערביים, והלויים שרים. היום הקטורת והנרות באים אחרי זה, אחרי הוצאת הכף והמחתה.', 'The parts, the minchah and the wine of the afternoon Tamid, and the Levi\'im sing. Today the ketoret and the lamps come after this, once the kaf and the machta are taken out.'),
       L('רמב"ם עבודת יום הכיפורים ד, ב', 'Rambam Avodat Yom HaKippurim 4:2'),
-      async () => step('evarim').result?.(),
+      partsBrought,
     ),
     W({
       id: 'yk-t4',
@@ -1780,12 +1847,15 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   // all Israel came up for Yom Kippur: the courts full while one of its steps runs
   for (const st of steps) {
     const serve = st.serve;
-    if (serve) st.serve = (c) => (festivalCrowd(true), serve(c));
+    const alone = ['yk-erev', 'yk-night', 'yk-t1'].includes(st.id);
+    if (serve) st.serve = (c) => (festivalCrowd(true), withYou(!alone), serve(c));
   }
 
   const reset = () => {
     festivalCrowd(false);
     noStirring();
+    withYou(false);
+    noIti();
     for (const b of beasts) b.hide();
     kalpi.visible = false;
     hideSadin();
@@ -1805,6 +1875,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       for (const b of beasts) b.update(dt);
       stir(dt);
       scroll?.update();
+      cast.update(dt);
       if (smokeOn) {
         smokeT += dt;
         // the cloud rises from the machta until it fills the house (about 8 seconds)

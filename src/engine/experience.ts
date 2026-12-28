@@ -285,6 +285,16 @@ export class Experience {
     return this.camera.getWorldPosition(new Vector3());
   }
 
+  /** Where the player himself stands, whatever the camera shows. */
+  get feet(): Vector3 {
+    return this.player.position;
+  }
+  /** Which way he faces on the level, whatever the camera shows. */
+  get facing(): Vector3 {
+    const a = this.player.turned;
+    return new Vector3(-Math.sin(a), 0, -Math.cos(a));
+  }
+
   /** Which way the player looks, in world space. */
   get gaze(): Vector3 {
     return this.camera.getWorldDirection(new Vector3());

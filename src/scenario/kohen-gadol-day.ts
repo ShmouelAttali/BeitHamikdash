@@ -2,11 +2,11 @@ import { Group, Mesh, MeshStandardMaterial, CylinderGeometry, Vector3 } from 'th
 import type { Experience } from '../engine/experience';
 import type { Label } from '../engine/interact';
 import type { Person } from '../world/people';
-import { liquid } from './blood';
 import type { Helpers } from './helpers';
 import { kohenGadolFigure } from './kohen-gadol';
 import type { Ctx, Spot } from './runner';
 import { throwOnFire } from './throw';
+import { JugOf, sudar } from './wine';
 
 /**
  * The Kohen Gadol on an ordinary day and on Shabbat, in his eight golden garments.
@@ -284,15 +284,37 @@ export function kohenGadolDay(life: Experience, ground: (x: number, z: number) =
     async pourWine(c: Ctx) {
       const k = kg!;
       const s = segan!;
-      await during(c, Promise.all([k.walkTo(at.wineSpot.x, at.wineSpot.z), s.walkTo(at.sefel.x + 0.9, at.sefel.z - 0.4)]));
+      // the segan brings the jug and hands it to him, and he goes up to the cup
+      const his = new JugOf(life, s);
+      const mine = new JugOf(life, k);
+      c.onEnd(() => {
+        his.end();
+        mine.end();
+      });
+      his.hold();
+      const by = at.wineSpot.clone().sub(at.sefel).setY(0).normalize().multiplyScalar(1.15).add(at.sefel);
+      await during(c, Promise.all([k.walkTo(at.wineSpot.x, at.wineSpot.z), s.walkTo(at.sefel.x + 3.7, at.sefel.z - 0.5)]));
+      k.faceTowards(s.root.position.x, s.root.position.z);
+      s.faceTowards(k.root.position.x, k.root.position.z);
+      his.hold(true);
+      await c.sleep(900);
+      his.away();
+      mine.hold(true);
+      await c.sleep(400);
+      mine.hold();
+      await during(c, k.walkTo(by.x, by.z));
       k.faceTowards(at.sefel.x, at.sefel.z);
+      s.faceTowards(at.sefel.x, at.sefel.z);
+      const cloth = sudar();
+      life.scene.add(cloth);
+      c.onEnd(() => cloth.removeFromParent());
+      s.held = cloth;
       s.raiseHand(true);
-      k.holdBoth(true, 0.6);
-      await c.sleep(700);
-      const from = k.handsMid(new Vector3()).add(new Vector3(0, 0.1, 0));
+      await c.sleep(600);
       c.chime(0.25, 'pour', false);
-      await during(c, liquid(life, from, at.sefel.clone().add(new Vector3(0, 0.1, 0)), { color: 0x5a0a1e, ms: 500, arc: 0.25, width: 0.04, hold: 1200, drops: 6, splash: 6 }));
-      k.holdBoth(false);
+      await mine.pour(c, at.sefel.clone().setY(at.sefel.y + 0.31));
+      s.held = null;
+      cloth.removeFromParent();
       s.raiseHand(false);
       c.say(L('🍷 הכהן הגדול ניסך את היין, והסגן עמד על הקרן עם הסודרין', '🍷 The Kohen Gadol poured the wine, and the segan stood at the corner with the cloths'), 'note');
       await c.sleep(1500);
