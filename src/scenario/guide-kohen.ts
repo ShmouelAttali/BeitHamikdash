@@ -427,6 +427,8 @@ export class GuideKohen {
     const p = this.p!;
     const at = this.body.position;
     const me = this.runner.player.position;
+    // you bend down to do something, and your eyes come right up to him: he is not to fill the view
+    p.root.visible = !(cinema.own && dist(this.life.eye, at) < 1.6);
     let face: XZ = me;
     if (this.goal) {
       const left = dist(at, this.goal);
