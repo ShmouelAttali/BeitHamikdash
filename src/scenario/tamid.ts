@@ -132,7 +132,7 @@ export interface MorningKit {
   // the wine
   wineJug: Object3D;
   jugAtCorner: () => void;
-  pour: (c: Ctx, jug: Object3D) => Promise<void>;
+  pour: (c: Ctx, jug: HeldJug) => Promise<void>;
   sefel: { wine: Object3D | null; water: Object3D | null };
   trumpets: () => void;
 }
@@ -2207,11 +2207,11 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       throwParts: (bundle) => throwOnFire(life, bundle, fire),
       wineJug,
       jugAtCorner: () => {
-        wineJug.position.copy(jugTop);
+        wineJug.position.set(sefel.x + 1.6, topY + 0.07, sefel.z - 1.6);
         wineJug.rotation.set(0, 0, 0);
         wineJug.visible = true;
       },
-      pour,
+      pour: (c, jug) => pourYourself(life, c, jug, sefelRim()),
       sefel: { wine: sefelObj, water: find('sefel-mayim') },
       trumpets,
     },

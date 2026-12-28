@@ -3,9 +3,10 @@ import type { Label } from '../engine/interact';
 import type { Experience } from '../engine/experience';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
 import { charcoal } from '../scenario/ash';
-import { bundleModel, cupModel, jugModel } from '../scenario/models';
+import { bundleModel, cupModel } from '../scenario/models';
 import type { Choice, Ctx, Spot, StepDef } from '../scenario/runner';
 import type { MorningKit } from '../scenario/tamid';
+import { carryJug } from '../scenario/wine';
 import { callLeviim } from '../world/crowds';
 import type { Check, Contest, Device, Told } from './contest';
 
@@ -736,9 +737,7 @@ export function courseSteps(life: Experience, k: MorningKit, contest: Contest, l
       c.chime(0.3, 'wood', false);
       await act(c, 'wine', wine, L('קחו את כד היין, בקרן הדרומית־מערבית', 'Take the jug of wine, by the south-west corner'), k.spots.wine);
       k.wineJug.visible = false;
-      const jug = jugModel();
-      jug.scale.setScalar(0.7);
-      c.carry(jug, { position: new Vector3(0.38, -0.62, -0.95) });
+      const jug = await carryJug(life, c, k.wineJug);
       const cups: Choice[] = [];
       if (k.sefel.wine) cups.push({ id: 'east', object: k.sefel.wine, label: L('לנסך בספל המזרחי', 'Pour into the eastern cup'), range: 6, enabled: onTop });
       if (k.sefel.water) cups.push({ id: 'west', object: k.sefel.water, label: L('לנסך בספל המערבי', 'Pour into the western cup'), range: 6, enabled: onTop });
