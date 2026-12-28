@@ -75,8 +75,8 @@ export const ITEMS: Record<string, InfoEntry> = {
   'beit-hanitzotz': {
     name: { he: 'בית הניצוץ', en: 'Beit HaNitzotz' },
     text: {
-      he: 'לפני שער הניצוץ הייתה אכסדרה, ועליה בנויה עלייה. בלילה שמרו הכהנים הצעירים למעלה והלויים למטה. במקדש היו עשרים וארבעה משמרות בכל לילה: הכהנים בשלושה מקומות, בבית אבטינס, בבית הניצוץ ובבית המוקד, והלויים בעשרים ואחד. מגיעים אליו מהעזרה: הוא בכותל הצפוני, בין לשכת הגזית לעזרת ישראל. השער שמאחוריו יוצא לחיל ולהר הבית.',
-      en: 'In front of Sha\'ar HaNitzotz stood a porch with an upper room built on it. At night the young kohanim kept watch above and the Levi\'im below. The Temple had twenty-four guard posts every night: the kohanim in three places, Beit Avtinas, Beit HaNitzotz and Beit HaMoked, and the Levi\'im in twenty-one. Reach it from the Azara: it is on the north wall, between Lishkat HaGazit and Ezrat Yisrael. The gate behind it leads out to the Cheil and Har HaBayit.',
+      he: 'לפני שער הניצוץ הייתה אכסדרה, ועליה בנויה עלייה. בלילה שמרו הכהנים הצעירים למעלה והלויים למטה. במקדש היו עשרים וארבעה משמרות בכל לילה: הכהנים בשלושה מקומות, בבית אבטינס, בבית הניצוץ ובבית המוקד, והלויים בעשרים ואחד. מגיעים אליו מהעזרה: הוא בכותל הצפוני, בין לשכת הגזית לעזרת ישראל. השער שמאחוריו יוצא לחיל ולהר הבית. אפשר לעלות לעלייה במדרגות הסגורות שמצד מזרח. המשנה לא אומרת איך עלו, והמדרגות כאן הן השערה.',
+      en: 'In front of Sha\'ar HaNitzotz stood a porch with an upper room built on it. At night the young kohanim kept watch above and the Levi\'im below. The Temple had twenty-four guard posts every night: the kohanim in three places, Beit Avtinas, Beit HaNitzotz and Beit HaMoked, and the Levi\'im in twenty-one. Reach it from the Azara: it is on the north wall, between Lishkat HaGazit and Ezrat Yisrael. The gate behind it leads out to the Cheil and Har HaBayit. You can go up to the upper room by the closed stair on its east side. The Mishnah does not say how one went up, and the stair here is a guess.',
     },
     source: 'רמב"ם בית הבחירה ח, ד-ה; מידות א, א; א, ה',
   },

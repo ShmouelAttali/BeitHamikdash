@@ -317,7 +317,7 @@ export function buildLishkot(L: Layout): Lishkot {
   // ---------- Beit HaNitzotz (Rambam 8:5; Middot 1:5) ----------
   {
     // An exedra in front of Sha'ar HaNitzotz with an upper room (aliyah) built on it, where young
-    // kohanim kept watch above and Levi'im below. ASSUMPTION: its size; the aliyah is not entered.
+    // kohanim kept watch above and Levi'im below. ASSUMPTION: its size.
     const gx = xY - 22;
     const g = item('beit-hanitzotz');
     // its place on the map: in the Azara, against the north wall, in front of Sha'ar HaNitzotz
@@ -330,13 +330,66 @@ export function buildLishkot(L: Layout): Lishkot {
       g.add(c);
       b.colliders.push(new Box3(new Vector3(gx + dx - 0.5, fl, L.ZN + d - 1.1), new Vector3(gx + dx + 0.5, fl + 20, L.ZN + d - 0.1)));
     }
-    b.box(gx - 9, gx + 9, fl + 20, fl + 21, L.ZN, L.ZN + d, stone, TILE, false);
+    b.box(gx - 9, gx + 9, fl + 20, fl + 21, L.ZN, L.ZN + d, stone, TILE); // (stood on above, walked under below)
     b.wall(gx - 9, gx + 9, fl + 21, fl + 30, L.ZN + d - 1, L.ZN + d, stone, TILE, [
       { at: gx - 4, width: 2, bottom: fl + 24, top: fl + 27 }, { at: gx + 4, width: 2, bottom: fl + 24, top: fl + 27 },
     ]);
-    b.box(gx - 9, gx - 8, fl + 21, fl + 30, L.ZN, L.ZN + d - 1, stone, TILE, false);
-    b.box(gx + 8, gx + 9, fl + 21, fl + 30, L.ZN, L.ZN + d - 1, stone, TILE, false);
-    b.box(gx - 9, gx + 9, fl + 30, fl + 31, L.ZN, L.ZN + d, stone, TILE, false);
+    b.box(gx - 9, gx - 8, fl + 21, fl + 30, L.ZN, L.ZN + d - 1, stone, TILE);
+    b.box(gx - 9, xY, fl + 30, fl + 31, L.ZN, L.ZN + d, stone, TILE, false);
+
+    // The way up. ASSUMPTION: the Mishnah doesn't say how one went up to the aliyah. A closed
+    // stair beside the porch: three short flights with a landing at each turn, a wall on every side
+    // and no open edge, so no one could fall at night.
+    //   south lane: first flight (west, 0 to 7) and, 14 amot over it, the third (west, 14 to 21)
+    //   north lane: second flight (east, 7 to 14)
+    const FLIGHT = 14; // steps in a flight
+    const rise = 0.5;
+    const up = FLIGHT * rise;
+    const aliyah = fl + 3 * up;
+    const x0 = gx + 9;
+    const x1 = xY - 1;
+    const run = 7;
+    const land = (x1 - x0 - run) / 2; // the depth of a landing
+    const s0 = x0 + land;
+    const s1 = x1 - land;
+    const zIn = L.ZN + d - 1;
+    const mid = (L.ZN + zIn) / 2;
+    const tread = run / FLIGHT;
+    // outer walls: the door at the foot, slits for light on each flight
+    const slit = (at: number, y: number) => ({ at, width: 0.8, bottom: y + 2, top: y + 5 });
+    b.wall(x0, xY, fl, fl + 9, zIn, L.ZN + d, stone, TILE, [slit((s0 + s1) / 2, fl + 3.5), { at: (s1 + x1) / 2, width: 2, bottom: fl, top: fl + 6 }]);
+    b.wall(x0, xY, fl + 9, fl + 30, zIn, L.ZN + d, stone, TILE, [slit(s0 - land / 2, aliyah), slit((s0 + s1) / 2, fl + 2.5 * up), slit((s1 + x1) / 2, fl + 2 * up)]);
+    b.wall(x1, xY, fl, fl + 30, L.ZN, zIn, stone, TILE);
+    b.wall(gx + 8, x0, fl, fl + 20, L.ZN, L.ZN + d, stone, TILE);
+    b.wall(gx + 8, x0, aliyah, fl + 30, L.ZN, zIn, stone, TILE, [{ at: (mid + zIn) / 2, width: 2, bottom: aliyah, top: aliyah + 6 }]);
+    // between the lanes, and a wall across the north lane at the top landing's edge
+    b.box(s0, s1, fl, fl + 30, mid - 0.25, mid + 0.25, stone, TILE);
+    b.box(s0 - 0.4, s0, aliyah, fl + 30, L.ZN, mid, stone, TILE);
+    // landings (the first is solid to the ground, the others are slabs)
+    b.box(x0, s0, fl, fl + up, L.ZN, zIn, flags, FLOOR_TILE);
+    b.box(s1, x1, fl + 2 * up - 1, fl + 2 * up, L.ZN, zIn, flags, FLOOR_TILE);
+    b.box(x0, s0, aliyah - 1, aliyah, L.ZN, zIn, flags, FLOOR_TILE);
+    for (let i = 0; i < FLIGHT; i++) {
+      const h = (i + 1) * rise;
+      const west = s1 - (i + 1) * tread;
+      const east = s0 + i * tread;
+      b.box(west, west + tread, fl, fl + h, mid + 0.25, zIn, flags, FLOOR_TILE);
+      b.box(east, east + tread, fl, fl + up + h, L.ZN, mid - 0.25, flags, FLOOR_TILE);
+      b.box(west, west + tread, fl + 2 * up + h - 1.2, fl + 2 * up + h, mid + 0.25, zIn, flags, FLOOR_TILE);
+    }
+    // the aliyah itself: a flagged floor, a deep shelf along the wall (it also boxes in the head of the
+    // gate's frame, which reaches above this floor) with a bench before it, and the young kohanim's bedding,
+    // rolled up by day (they slept on the ground, Middot 1:8, said of Beit HaMoked). ASSUMPTION: what stood here.
+    b.box(gx - 8, gx + 9, aliyah, aliyah + 0.04, L.ZN, zIn, flags, FLOOR_TILE, false);
+    b.box(gx - 8, gx + 8, aliyah, aliyah + 2.1, L.ZN, L.ZN + 1.2, stone, TILE);
+    b.box(gx - 8, gx + 3, aliyah, aliyah + 0.9, L.ZN + 1.2, L.ZN + 2.2, stone, TILE);
+    for (let i = 0; i < 4; i++) {
+      const roll = mesh(new CylinderGeometry(0.32, 0.32, 1.5, 16), i % 2 ? white : hide, gx - 6.2 + i * 2, aliyah + 2.42, L.ZN + 0.6);
+      roll.rotation.z = Math.PI / 2;
+      g.add(roll);
+    }
+    const jug = new LatheGeometry([[0, 0], [0.22, 0], [0.34, 0.3], [0.3, 0.6], [0.13, 0.8], [0.17, 0.95]].map(([a, c]) => new Vector2(a, c)), 20);
+    g.add(mesh(jug, clay, gx + 2.3, aliyah + 2.1, L.ZN + 0.6));
   }
 
   // ---------- Beside the east gate, in Ezrat Yisrael (Rambam 5:17) ----------

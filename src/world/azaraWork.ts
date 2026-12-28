@@ -88,13 +88,15 @@ export function buildAzaraWork(L: Layout, ground: (x: number, z: number) => numb
   // at the table's edge; `on`: how far before them, and how high, is what their hands work at
   worker('wash', tableX(5), tablesZ - 1.5, -90, { on: { ahead: 1.1, up: 1.59 } });
   worker('wipe', tableX(7), tablesZ - 1.52, -90, { on: { ahead: 0.98, up: 1.4 } });
-  jugs(xY - 4.4, L.ZN + 2, 3);
-  worker('carry', xY - 4.4, L.ZN + 3.6, 90, { carry: { what: 'jug', to: [tableX(6), tablesZ - 1.7], face: [90, -90] } });
-  worker('sweep', xY - 14.5, L.ZN + 5.2, 180);
-  woodpile(xY - 9.5, L.ZN + 2.2);
+  // (clear of the stair of Beit HaNitzotz, which stands against the wall here, and of its door)
+  const nz = L.ZN + 7;
+  jugs(xY - 6.4, nz + 2, 3);
+  worker('carry', xY - 6.4, nz + 3.6, 90, { carry: { what: 'jug', to: [tableX(6), tablesZ - 1.7], face: [90, -90] } });
+  worker('sweep', xY - 14.5, nz + 5.2, 180);
+  woodpile(xY - 9.5, nz + 2.2);
   if (!low) {
-    worker('sort', xY - 9.5, L.ZN + 4, 90);
-    worker('polish', xY - 2.6, L.ZN + 5.6, 200);
+    worker('sort', xY - 9.5, nz + 4, 90);
+    worker('polish', xY - 13, nz + 2, 200);
   }
 
   // ---- the south-east, along the wall ----
