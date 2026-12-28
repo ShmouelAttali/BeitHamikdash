@@ -57,6 +57,10 @@ export class PlayerController {
   onSticks?: (s: { move: StickState; look: StickState }) => void;
 
   private yaw = 0;
+  /** Which way he is turned, in radians (0 north, + to the west). */
+  get turned(): number {
+    return this.yaw;
+  }
   private pitch = 0;
   /** Caps Lock is on: run without holding Shift. */
   autoRun = false;

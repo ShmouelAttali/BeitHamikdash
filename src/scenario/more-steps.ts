@@ -9,7 +9,7 @@ import { throwOnFire } from './throw';
 import { korbanotDay, type OwnerHook } from './korbanot-day';
 import { doveModel } from '../world/dove';
 import { BirdInHands, WallBlood, type View } from './melikah';
-import { bundleModel, cookedShoulderModel, cropModel, cupModel, eimurimModel, jugModel, mizrakModel, tableMeatModel, tenufahModel, todahFourModel } from './models';
+import { bundleModel, cookedShoulderModel, cropModel, cupModel, eimurimModel, mizrakModel, tableMeatModel, tenufahModel, todahFourModel } from './models';
 import type { Shechita } from './shechita';
 import { modelBox } from '../world/models';
 import type { KohenGadolDay } from './kohen-gadol-day';
@@ -18,6 +18,7 @@ import type { TamidWorld } from './tamid';
 import { bowDown, leviimPlay } from '../world/crowds';
 import { sprinkleSalt } from './salt';
 import type { Flayers } from './flayers';
+import { carryJug, type HeldJug } from './wine';
 import type { Helpers } from './helpers';
 import type { Sources } from './sources';
 import { addPerson, Person } from '../world/people';
@@ -91,6 +92,10 @@ export interface MoreKit {
   cutUp: (c: Ctx, onTable?: Object3D[], o?: { wait?: boolean; unseen?: boolean }) => Promise<void>;
   /** Those who flay it (flayers.ts). */
   flayers: Flayers;
+  /** From now on they also carry the parts to the kevesh and salt them there (when you yourself won't). */
+  partsToKevesh: (on: boolean) => void;
+  /** Someone who is with you already is the segan who brings the wine (Yom Kippur), or null: one comes for it. */
+  seganIs: (f: (() => { p: Person; back: () => void } | null) | null) => void;
   /** Which of the two Tamid rings the lamb goes to: the morning's (west) or the afternoon's (east). */
   setRingSide: (side: 'west' | 'east') => void;
   /** The Kohen Gadol on a weekday and on Shabbat (kohen-gadol-day.ts). */
@@ -105,7 +110,7 @@ export interface MoreKit {
   /** Bring a lamb from Lishkat HaTla'im to the rings (with a torch before dawn). */
   bringLamb: (c: Ctx, torch: boolean) => Promise<void>;
   /** Pour the wine held in `jug` into the silver cup at the south-west corner. */
-  nesech: (c: Ctx, jug: Object3D) => Promise<void>;
+  nesech: (c: Ctx, jug: HeldJug) => Promise<void>;
   helpers: Helpers;
   src: Sources;
   gazit: Spot;
@@ -716,9 +721,7 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
         await onFire(c, flour, null, L('להקטיר את המנחה', 'Burn the minchah'), 'put');
         c.say(L('🔥 מנחת נסכים עולה כולה על האש. אין בה קמיצה, והכהנים לא אוכלים ממנה', '🔥 A minchah of nesachim goes wholly onto the fire. Nothing is taken out, and the Kohanim eat none of it'), 'done');
         await c.sleep(1500);
-        const wine = jugModel();
-        wine.scale.setScalar(0.7);
-        c.carry(wine, { position: new Vector3(0.38, -0.62, -0.95) });
+        const wine = await carryJug(life, c);
         c.say(L('את היין הבאתם איתכם מבית שמניה', 'You brought the wine with you from Beit HaShemaniyah'));
         await k.nesech(c, wine);
         c.drop();

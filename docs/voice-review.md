@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 130 of 431 lines.
-- **Not heard yet:** 301. These were only checked by transcribing them.
+- **Approved by ear:** 130 of 432 lines.
+- **Not heard yet:** 302. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -312,3 +312,4 @@ change gets a new key, so it counts as not heard again.
 | 434 | `2fee3917bf9f4470` | michael-old | אחת ושבע |  |
 | 436 | `77c6fbd81b659631` | elazar | הקידוש העשירי והאחרון: מקדשים ידיים ורגליים גם לפני שפושטים את בגדי הקודש. גשו אל הכהן עם הקיתון |  |
 | 437 | `6cc7b69631c96f55` | elazar | צאו מן ההיכל ועלו אל גג בית הפרוה. שם תפשטו את בגדי הזהב |  |
+| 438 | `c9d521d767a85d20` | elazar | הכהנים מפשיטים את התמיד ומנתחים אותו, ונושאים את האיברים אל הכבש. חכו להם ליד הכבש |  |

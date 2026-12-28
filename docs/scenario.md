@@ -76,6 +76,7 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 
 - `engine/player-body.ts`: the player's body is a `Person` in the garments of the role. A scene that needs a hand puts an `ownHand` (hands.ts) where it belongs, with `palmAt` / `fistAt`, and the body bends its own arm to it; there is never a loose hand beside it. A hand must be within reach of the shoulders. What a hand `carries` is moved each frame to where the hand really came; with `round` the fist turns about the handle, so the wrist stays straight; `real` tells where the hand is.
 - `ownScene` (own-scene.ts): for a few seconds the game moves you: you bend down, do it with your own hands, and get up where you stood. The lamb's drink, its head put in the ring, the shechita and the pole are done so (`cinema.play(..., true)` keeps the body seen).
+- `wine.ts`: the jug of the nesech is always in somebody's hands. `carryJug` puts it in yours (a fist on the handle, the other hand under it), `pourYourself` bends you to the silver cup and pours from your hand, `JugOf` lets another person hold, give and pour, and `sudar` is the cloth the segan waves (Tamid 7:3). The cups have a hole in the bottom, the wine's wider than the water's (Sukkah 4:9).
 - `melikah.ts` still has hand models of its own.
 
 ## The Shir and the trumpets
@@ -114,6 +115,9 @@ The Kohen Gadol, in `yom-kippur.ts`, in the Rambam's order (Avodat Yom HaKippuri
 - The Sefer Torah goes from hand to hand (`hand-on.ts`); `Crowds.listen()` turns the people to the reader, stops the walkers and clears the middle, `hushed` silences the murmurs.
 - He changes out of the golden garments on the roof of Beit HaParvah, after the tenth washing (Yoma 3:3, 7:4).
 - ASSUMPTIONS: the kalpi east of the rings, the two golden stands by the Parochet, the fourth step counted from the bottom of the Ulam steps, the reading at the west of Ezrat Nashim, he facing the people, and the scroll wrapped in a cloth, the oath on the ground floor of Beit Avtinas (its upper room isn't built).
+- `cast.ts` (`Attendants`): the segan at the Kohen Gadol's right and the head of the beit av at his left are with you from the morning on. They walk where you walked, stand beside you when you stop, go round you and never through you, and wait outside the Heichal and below the roof of Beit HaParvah. A step gives one a place (`post`) or lets a scene move him (`lend`).
+- `tzitz.ts`: the tzitz is shaped on the head it is worn on, with raised letters.
+- After the flaying (`flayers.ts`, `Onward`) four Kohanim carry the parts from the marble table to the lower half of the kevesh, lay them there and salt them (Tamid 4:3), and one brings the wine. Until then the step asks you to wait by the kevesh.
 
 ## People
 

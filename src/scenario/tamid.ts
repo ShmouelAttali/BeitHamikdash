@@ -17,7 +17,9 @@ import { LambOnRope, LambPose } from './lamb-hold';
 import { ashPile, bundleModel, cupModel, jugModel, mizrakModel, tableMeatModel } from './models';
 import { Shechita } from './shechita';
 import { inTheDark } from '../engine/eyes';
-import { Flayers } from './flayers';
+import { Flayers, type Onward } from './flayers';
+import { carryJug, HeldJug, JugOf, pourYourself, sudar } from './wine';
+import { letGo } from './blood-row';
 import { ease, ownScene, tweens } from './own-scene';
 import { bloodMark, liquid } from './blood';
 import { FRESH_LOGS, throwOnFire } from './throw';
@@ -423,6 +425,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const slaughterLamb = (c: Ctx) => shechita.act(c, { animal: lamb, bound, floor: w.ground(lamb.position.x, lamb.position.z) || y0 });
   /** The hook they hang it on: the middle row, on the south of the pillar nearest the table (as built in world/vessels.ts). */
   const pillarsZ = ringsZ0 - SLAUGHTER.rings - SLAUGHTER.tablesDepth - SLAUGHTER.mitbachayim / 2;
+  let partsToKevesh = false;
+  let seganIs: (() => { p: Person; back: () => void } | null) | null = null;
   const flayers = new Flayers(life, helpers, props, w.ground, new Vector3(cx - 6 + 0.05, y0 + 4.42, pillarsZ + 0.33), tableTop);
   /**
    * After the blood is thrown (Rambam, Ma'aseh HaKorbanot 5:18) other Kohanim take it, hang it on a hook, flay it
@@ -438,7 +442,26 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     };
     if (o.unseen) return lay();
     for (const x of onTable) x.visible = false;
-    flayers.start(bodies.ram.parent === lamb ? 'ayil' : 'lamb', from, lay);
+    const onward: Onward | null = !partsToKevesh
+      ? null
+      : {
+          // round the east of the Mizbeach (between the Ulam and the Mizbeach others are at work) to the foot of the kevesh
+          way: [
+            { x: cx + M.base / 2 + 4, z: mzNorth - 4 },
+            { x: cx + M.base / 2 + 4, z: keveshFootZ + 1.5 },
+            { x: keveshParts.x + 1, z: keveshFootZ + 2.5 },
+          ],
+          lay: parts.position.clone(),
+          slope: parts.rotation.x,
+          wine: wineJug.position.clone(),
+          stand: { x: cx + M.kevesh.width / 2 + 5, z: keveshFootZ - 9 },
+          offTable: () => onTable.forEach((x) => (x.visible = false)),
+          onKevesh: () => {
+            for (const x of onTable) x.visible = false;
+            parts.visible = wineJug.visible = true;
+          },
+        };
+    flayers.start(bodies.ram.parent === lamb ? 'ayil' : 'lamb', from, lay, onward);
     c.say(L('🥩 "אין מפשיטין אותן עד שייזרק הדם": עכשיו כהנים אחרים תולים אותו על אחד הווים, מפשיטים ומנתחים, ומניחים את הנתחים על שולחן השיש', '🥩 "They are not flayed until the blood is thrown": now other Kohanim hang it on one of the hooks, flay it and cut it up, and lay the pieces on the marble table'), 'note');
     if (o.wait === false) return void (await c.sleep(2500));
     c.sub({ hint: L('הכהנים מפשיטים את הקרבן ומנתחים אותו. לכו אל שולחן השיש שבבית המטבחיים', 'The Kohanim flay the korban and cut it up. Go to the marble table in the slaughter area'), where: partsTable });
@@ -478,11 +501,11 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   // and it is poured into the eastern silver cup at the south-west corner (Sukkah 4:9).
   const wineJug = jugModel();
   wineJug.position.set(keveshParts.x + 1.6, keveshParts.y + 0.15, keveshParts.z - 0.6);
+  wineJug.scale.setScalar(0.7);
   wineJug.visible = false;
   props.add(wineJug);
   const sefelObj = find('sefel-yayin');
   const sefel = sefelObj ? wp(sefelObj) : new Vector3(cx - (M.base - 4) / 2 + 1.9, topY + 0.07, cz + (M.base - 4) / 2 - 0.45);
-  const jugTop = new Vector3(sefel.x + 1.6, topY + 0.07, sefel.z - 1.6);
   // (exact: a step back from the jug would be into the second ma'arachah)
   const wineSpot: Spot = { ...S(sefel.x + 2.5, sefel.z - 2.2, 135, topY), exact: true };
 
@@ -1357,6 +1380,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         }
         await c.press(parts, L('לקחת את האיברים', 'Pick up the parts'), L('קחו את האיברים מהכבש', 'Pick up the parts from the kevesh'), { where: keveshParts, range: 7, hit: [3, 3, 2] });
         parts.visible = false;
+        const segan = kgMorning ? null : wineSegan(c);
         const limbs = bundleModel(3);
         c.carry(limbs, { position: new Vector3(0, -0.6, -1.0) });
         if (c.role() === 'kohenGadol') c.say(L('👑 הכהן הגדול מקריב חלק ראשון כשהוא רוצה', '👑 The Kohen Gadol offers first whenever he wishes'));
@@ -1387,6 +1411,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           if (life.tools.held?.id === 'chatzotzrah') life.tools.putBack();
           return;
         }
+        segan?.goUp();
         await c.go(keveshHead, L('עלו בכבש אל האש', 'Walk up the kevesh to the fire'), 2.5);
         await c.press(mizbeach, L('לזרוק את האיברים על האש', 'Throw the parts onto the fire'), L('הביטו באש ולחצו E', 'Look at the fire and press E'), {
           where: keveshHead,
@@ -1405,21 +1430,22 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
           await kgd.offerChavitin(c, true);
         }
         // the segan hands the wine up to the Kohen at the south-west corner (Tamid 7:3)
-        wineJug.position.copy(jugTop);
-        wineJug.rotation.set(0, 0, 0);
-        wineJug.visible = true;
-        await c.press(wineJug, L('לקחת את היין', 'Take the wine'), L('לכו אל הקרן הדרומית-מערבית. הסגן מושיט לכם את כד היין', 'Go to the south-west corner. The segan hands you the jug of wine'), { where: wineSpot, range: 6, hit: [1, 1.6, 1], look: jugTop });
-        wineJug.visible = false;
-        const jug = jugModel();
-        jug.scale.setScalar(0.7);
-        c.carry(jug, { position: new Vector3(0.38, -0.62, -0.95) });
+        await c.press(segan!.p.root, L('לקחת את היין', 'Take the wine'), L('לכו אל הקרן הדרומית-מערבית. הסגן מושיט לכם את כד היין', 'Go to the south-west corner. The segan hands you the jug of wine'), {
+          where: wineSpot,
+          range: 6,
+          hit: [1.4, 3.6, 1.4],
+          look: segan!.jugAt,
+          enabled: segan!.there,
+        });
+        const jug = await segan!.handOver();
         await c.press(sefelObj ?? c.spot(sefel.x, sefel.y, sefel.z, [0.8, 1, 0.8]), L('ניסוך היין', 'Pour the wine'), L('הביטו בספל הכסף המזרחי שבפינה ולחצו E כדי לנסך', 'Look at the eastern silver cup in the corner and press E to pour'), {
           where: wineSpot,
           range: 6,
           hit: [0.8, 1, 0.8],
           look: sefel,
         });
-        await pour(c, jug);
+        segan!.wave();
+        await pourYourself(life, c, jug, sefelRim());
         c.say(L('🍷 היין זורם דרך הספל אל השיתין, עמוק מתחת למזבח', '🍷 The wine flows through the cup down into the shitin, deep under the Mizbeach'), 'done');
         c.drop();
         await c.sleep(1500);
@@ -1723,63 +1749,93 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   }
 
   /** Pour the wine of a nesech, held in `jug`, into the eastern silver cup at the south-west corner (Sukkah 4:9). */
-  async function nesech(c: Ctx, jug: Object3D) {
+  async function nesech(c: Ctx, jug: HeldJug) {
     await c.press(sefelObj ?? c.spot(sefel.x, sefel.y, sefel.z, [0.8, 1, 0.8]), L('ניסוך היין', 'Pour the wine'), L('עלו אל הקרן הדרומית-מערבית, הביטו בספל הכסף המזרחי ולחצו E כדי לנסך', 'Go up to the south-west corner, look at the eastern silver cup and press E to pour'), {
       where: wineSpot,
       range: 6,
       hit: [0.8, 1, 0.8],
       look: sefel,
     });
-    await pour(c, jug);
+    await pourYourself(life, c, jug, sefelRim());
+  }
+  /** The middle of the cup's rim. */
+  function sefelRim(): Vector3 {
+    return sefel.clone().setY(sefel.y + 0.31);
   }
 
   /**
-   * Bring the jug over the cup, its spout turned to the cup, tip it that way and let the wine
-   * run down from the spout into the cup; then back into the hands.
+   * The segan, who brings the wine up from where it stands beside the parts to the south-west corner, holds it
+   * out to you there, and stands at the corner with the cloth while you pour (Tamid 7:3).
    */
-  async function pour(c: Ctx, jug: Object3D) {
-    const parent = jug.parent;
-    const p0 = jug.position.clone();
-    const r0 = jug.rotation.clone();
-    const cup = sefel.clone().setY(sefel.y + 0.28);
-    // stand the jug just beside the cup, on the side you are, a little above it
-    const eye = life.eye.clone();
-    const toMe = new Vector3(eye.x - cup.x, 0, eye.z - cup.z).normalize();
-    const over = cup.clone().addScaledVector(toMe, 0.32).setY(cup.y + 0.3);
-    life.scene.attach(jug);
-    const from = jug.position.clone();
-    const yaw = Math.atan2(toMe.z, -toMe.x); // the spout (+X) toward the cup
-    jug.rotation.set(0, yaw, 0);
-    for (let i = 1; i <= 10; i++) {
-      jug.position.lerpVectors(from, over, i / 10);
-      await c.sleep(35);
-    }
-    // tip it over the spout (Euler XYZ: the tip in the jug's own frame, then the turn)
-    for (let i = 1; i <= 12; i++) {
-      jug.rotation.z = -1.2 * (i / 12);
-      await c.sleep(40);
-    }
-    jug.updateWorldMatrix(true, false);
-    const spout = jug.localToWorld(new Vector3(0.17, 0.47, 0));
-    await liquid(life, spout, cup, {
-      color: 0x4a0b1c,
-      ms: 220,
-      arc: 0.02,
-      width: 0.016,
-      hold: 1500,
-      drops: 4,
-      splash: 6,
-      normal: new Vector3(0, 1, 0),
-      opacity: 0.92,
+  function wineSegan(c: Ctx) {
+    // on Yom Kippur he is with you all day; on another day he stands by the parts from the beginning
+    const theirs = seganIs;
+    const own = theirs ? null : helpers.kohen(wineJug.position.x + 1.5, wineJug.position.z, 180, 450, false, 'kohen-mid');
+    let p = own!;
+    let back = () => own!.remove();
+    let jug: JugOf | null = null;
+    let there = false;
+    let gone = false;
+    const corner = new Vector3(sefel.x + 3.7, topY, sefel.z - 0.5);
+    const cloth = sudar();
+    wineJug.visible = true;
+    const come = () => {
+      if (!p) {
+        const got = theirs!();
+        if (got) [p, back] = [got.p, got.back];
+        else {
+          p = helpers.kohen(wineJug.position.x + 1.5, wineJug.position.z, 180, 450, false, 'kohen-mid');
+          back = () => p.remove();
+        }
+      }
+      return p;
+    };
+    if (theirs) come();
+    c.onEnd(() => {
+      gone = true;
+      jug?.end();
+      cloth.removeFromParent();
+      p.held = null;
+      p.raiseHand(false);
+      letGo(p);
+      back();
     });
-    jug.getObjectByName('wine')!.visible = false;
-    jug.rotation.set(0, yaw, 0);
-    await c.sleep(200);
-    if (parent) {
-      parent.add(jug);
-      jug.position.copy(p0);
-      jug.rotation.copy(r0);
-    }
+    return {
+      p,
+      jugAt: corner.clone().add(new Vector3(-0.8, 2.2, 0)),
+      there: () => there,
+      goUp: () => {
+        void (async () => {
+          const at = wineJug.position;
+          await p.walkTo(at.x + 0.95, at.z);
+          p.face(180);
+          await c.sleep(450);
+          jug = new JugOf(life, p);
+          jug.hold();
+          wineJug.visible = false;
+          for (const [x, z] of [[at.x + 0.9, zSouth + 1], [at.x + 0.9, corner.z], [corner.x, corner.z]]) {
+            await p.walkTo(x, z);
+            if (gone) return;
+          }
+          p.faceTowards(wineSpot.x, wineSpot.z);
+          jug.hold(true);
+          there = true;
+        })().catch(() => undefined); // (skipped)
+      },
+      handOver: async (): Promise<HeldJug> => {
+        c.chime(0.2, 'take');
+        const from = jug!.jug;
+        const got = carryJug(life, c, from);
+        jug!.away();
+        return got;
+      },
+      wave: () => {
+        p.faceTowards(sefel.x, sefel.z);
+        life.scene.add(cloth);
+        p.held = cloth;
+        p.raiseHand(true);
+      },
+    };
   }
 
   /**
@@ -1930,6 +1986,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     life, w, L, S, wp, find, props, steps, mizbeach, menorah, fire, topY, y0, cx, cz, hs,
     spots: { ring, neStand, swStand, byFire, keveshHead, partsTable, keveshParts, hazahavSpot, menorahSpot, ezratYisrael, duchan, ulamTop, between, deshenSpot, nikanor },
     resetMorning: () => reset(),
+    partsToKevesh: (on) => (partsToKevesh = on),
+    seganIs: (f) => (seganIs = f),
     flayers, lamb, placeLamb, setAnimal, shechita, slaughterLamb, cutUp, setRingSide: (side: 'west' | 'east') => {
       ringSide = side;
       placeRing();

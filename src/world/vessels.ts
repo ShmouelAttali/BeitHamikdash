@@ -156,6 +156,11 @@ export function buildVessels(L: Layout): Vessels {
         const cup = shadowed(new Mesh(cupGeo, silverCup));
         cup.position.set(x, topY + 0.07, sz);
         cup.name = i === 0 ? 'sefel-mayim' : 'sefel-yayin';
+        // a hole in the bottom of each, like a thin nostril, the wine's wider than the water's (Sukkah 4:9)
+        const hole = new Mesh(new CircleGeometry(i === 0 ? 0.022 : 0.036, 16), new MeshStandardMaterial({ color: 0x0c0908, roughness: 1 }));
+        hole.rotation.x = -Math.PI / 2;
+        hole.position.y = 0.0635;
+        cup.add(hole);
         g.add(cup);
       }
     }
