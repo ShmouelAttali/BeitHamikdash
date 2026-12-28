@@ -87,7 +87,7 @@ export class Experience {
   private worlds: Object3D[] = [];
   private started = false;
 
-  constructor(readonly scene: Scene, private camera: Camera, private player: PlayerController) {
+  constructor(readonly scene: Scene, readonly camera: Camera, private player: PlayerController) {
     this.physics = player.physics;
     this.tools = new Tools(this.interactions, camera);
     scene.add(this.tools.hands);

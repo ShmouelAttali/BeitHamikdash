@@ -20,12 +20,17 @@ export class LambPose {
   private bones = new Map<string, { bone: Object3D; rest: Quaternion }>();
   /** Half its width: how high its middle is when it lies on its side. */
   readonly halfWidth: number;
+  /** The tip of its snout, in the frame of the joint of its head. */
+  private snout: Vector3 | null = null;
 
   constructor(private root: Object3D) {
     root.traverse((o) => {
       if ((o as { isBone?: boolean }).isBone) this.bones.set(o.name.replace(/\./g, ''), { bone: o, rest: o.quaternion.clone() });
     });
     root.updateMatrixWorld(true);
+    // (measured on the model, whose head is turned a little to its left)
+    const head = this.bones.get('head')?.bone;
+    if (head) this.snout = head.worldToLocal(root.worldToLocal(head.getWorldPosition(new Vector3())).add(new Vector3(0.08, -0.07, -0.2)).applyMatrix4(root.matrixWorld));
     // its body, not its ears: the hips and shoulders are the widest part it lies on
     const box = new Box3().setFromObject(root, true);
     this.halfWidth = Math.min(0.36, (box.max.z - box.min.z) / 2);
@@ -60,6 +65,46 @@ export class LambPose {
     this.bend([['neck_01', -0.25 * k], ['neck_02', -0.25 * k], ['neck1', -0.2 * k], ['neck_04', 0], ['head', 0.2 * k]]);
   }
 
+  /**
+   * Lying on its side, its head on its way through the ring: the head lies down by `down` radians toward the
+   * floor, and the ears are laid back along the neck by `ears` (0 as they are .. 1).
+   */
+  slip(down: number, ears: number): void {
+    this.stretch(1);
+    const floor = new Vector3(0, 1, 0).transformDirection(this.root.matrixWorld); // its back's side
+    for (const n of ['neck_01', 'neck_02', 'neck1', 'neck_04']) this.turnBone(n, new Quaternion().setFromAxisAngle(floor, down / 4));
+    if (!ears) return;
+    const back = this.neck().dir.negate();
+    for (const s of ['L', 'R']) {
+      const from = this.bones.get(`ear${s}_01`)?.bone.getWorldPosition(new Vector3());
+      const tip = this.bones.get(`ear${s}`)?.bone.getWorldPosition(new Vector3());
+      if (from && tip) this.turnBone(`ear${s}_01`, new Quaternion().slerp(new Quaternion().setFromUnitVectors(tip.sub(from).normalize(), back), ears));
+    }
+  }
+
+  /** Turn one joint, and all that is after it, by `turn` in the world. */
+  private turnBone(name: string, turn: Quaternion): void {
+    const bone = this.bones.get(name)?.bone;
+    if (!bone) return;
+    const parent = bone.parent!.getWorldQuaternion(new Quaternion());
+    bone.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
+    bone.updateMatrixWorld(true);
+  }
+
+  /** The head let down to drink from a cup held before it, by k (0 as it stands .. 1). */
+  drink(k: number): void {
+    this.bend([['neck_01', -0.2 * k], ['neck_02', -0.2 * k]]);
+    // the face itself turned down, whichever way it looks: the snout goes down into the cup
+    const across = this.mouth().dir.cross(new Vector3(0, 1, 0)).normalize();
+    for (const [n, a] of [['neck_06', 0.28], ['head', 0.52]] as const) this.turnBone(n, new Quaternion().setFromAxisAngle(across, -a * k));
+  }
+
+  /** The middle of its head, in the world. */
+  skull(): Vector3 {
+    const { at, dir } = this.neck();
+    return this.bones.get('head')?.bone.getWorldPosition(new Vector3()) ?? at.addScaledVector(dir, 0.3);
+  }
+
   /** The legs folded under it, by k (0 standing .. 1 as it lies in your arms). */
   fold(k: number): void {
     const t: [string, number][] = [];
@@ -81,12 +126,13 @@ export class LambPose {
     return ['L', 'R'].map((s) => this.bones.get(`rearHorselink${s}`)?.bone.getWorldPosition(new Vector3()) ?? this.root.localToWorld(new Vector3(-0.6, 0.7, s === 'L' ? -0.15 : 0.15)));
   }
 
-  /** Its mouth, in the world. ASSUMPTION of the model: how far its snout is before the joint of its head. */
-  mouth(): Vector3 {
+  /** Its mouth, in the world, and the way its face looks (flat). */
+  mouth(): { at: Vector3; dir: Vector3 } {
     const { at, dir } = this.neck();
-    const ahead = dir.clone().setY(0).normalize();
-    const head = this.bones.get('head')?.bone.getWorldPosition(new Vector3()) ?? at.clone().addScaledVector(dir, 0.35);
-    return head.addScaledVector(ahead, 0.2).add(new Vector3(0, -0.06, 0));
+    const head = this.bones.get('head')?.bone;
+    if (!head || !this.snout) return { at: at.clone().addScaledVector(dir, 0.35), dir: dir.setY(0).normalize() };
+    const tip = head.localToWorld(this.snout.clone());
+    return { at: tip, dir: tip.clone().sub(head.getWorldPosition(new Vector3())).setY(0).normalize() };
   }
 
   /** The lower neck, behind the ears, and the way it points (toward the head), in the world. */
