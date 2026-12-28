@@ -24,7 +24,7 @@ interface Lips {
   chin: number;
 }
 // measured from the faces seen straight on
-const LIPS: Partial<Record<ModelName, Lips>> = {
+export const LIPS: Partial<Record<ModelName, Lips>> = {
   kohen: { y: 3.14, z: 0, half: 0.07, sag: 0.016, chin: 0.2 },
   'kohen-elder': { y: 3.142, z: 0, half: 0.07, sag: 0.016, chin: 0.2 },
   'kohen-mid': { y: 3.273, z: 0, half: 0.068, sag: 0.016, chin: 0.18 },

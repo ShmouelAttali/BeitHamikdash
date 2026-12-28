@@ -25,6 +25,7 @@ import {
   type AnimationClip,
   type Material,
 } from 'three';
+import { giveFace } from './personFace';
 import { PersonHands } from './personHands';
 import { skinned, skinSource, type SkinSource } from './skinning';
 import { giveMouth, lipsOnHead, type Mouth } from './personMouth';
@@ -1089,7 +1090,7 @@ export class Person {
    * `lod`: the light copy (for people a few amot away, like a circle of Kohanim). `look`: which
    * of the generated people (else one for the dress, by the seed).
    */
-  constructor(dress: Dress = 'kohen', seed = 1, lod = false, look?: Look, wears?: { cloth: number; sash: number; size: number }) {
+  constructor(dress: Dress = 'kohen', private seed = 1, lod = false, look?: Look, wears?: { cloth: number; sash: number; size: number }) {
     this.root.name = `person:${dress}`;
     this.root.add(this.frame);
     this.gait = gaitOf(seed);
@@ -1163,6 +1164,7 @@ export class Person {
         m.updateMatrixWorld(true);
         this.lipsOf.set(name, lipsOnHead(own, m, name));
       }
+      if (own && this.dress === 'kohen') giveFace(mat, own, m, name, this.seed); // (the light copy too: he is the same man far off)
       if (own && !name.endsWith('-lod')) {
         const mouth = giveMouth(mat, own, m, name);
         if (mouth) this.mouths.set(name, mouth);
