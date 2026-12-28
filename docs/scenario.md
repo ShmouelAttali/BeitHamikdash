@@ -64,6 +64,10 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
   - Not with you: in the Heichal, at the korbanot people bring, at Birkat Kohanim.
 - A step's script can't run on into the next step: every wait of a step that was skipped throws `Skip` (`runCtx` per step).
 
+## The ash of the Mizbeach
+
+`ash-kohanim.ts`, in the step `maarachah`: three Kohanim come running with magrefot and rake with you (Tamid 2:1-2). The tapuach is bigger from morning to morning (`HEAPS` in tamid.ts; the day is kept in `localStorage['tapuach-day']`), and on the morning it is big two more, in lesser garments, bring the ash down in the psachter with its two chains and take it away (Tamid 5:5; Vayikra 6:4, Rashi), while you go for the wood. ASSUMPTIONS: every fourth morning, not on Shabbat, how many Kohanim, how the psachter is filled, how much is left, and that they go out by the nearest gate on the south. Testing: `&tapuach=big`.
+
 ## Where things come from
 
 `sources.ts`: nothing appears ready. The kaf of ketoret waits in Beit Avtinas; the kuz is filled in Lishkat Beit HaShemaniyah and then left on the step before the Menorah (Tamid 3:9); the wood comes from a woodpile east of the kevesh (ASSUMPTION: its place; checked in Lishkat HaEtzim, Middot 2:5); the machta of terumat hadeshen stands in the corner between the kevesh and the Mizbeach, west of the kevesh (Tamid 1:4), just past the small kevashim.

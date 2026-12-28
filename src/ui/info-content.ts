@@ -267,10 +267,10 @@ export const ITEMS: Record<string, InfoEntry> = {
   tapuach: {
     name: { he: 'התפוח', en: 'The Tapuach (ash heap)' },
     text: {
-      he: 'ערמת האפר באמצע המזבח. כשהיה גדול מאוד, היו מפנים ממנו, ולא היו מפנים את כולו, כי נוי הוא למזבח.',
-      en: 'The heap of ashes in the middle of the Mizbeach. When it grew very large it was cleared, but never completely, because it was an honour for the Mizbeach.',
+      he: 'ערמת האפר באמצע המזבח. כשהתרבה האפר ולא נשאר מקום למערכה, הורידו ממנו בפסכתר, כלי נחושת גדול, והוציאו את הדשן אל מחוץ לעיר. ברגלים לא הוציאו אותו, כי הוא נוי למזבח.',
+      en: 'The heap of ashes in the middle of the Mizbeach. When there was so much ash that no room was left for the fire, it was brought down in the psachter, a big copper vessel, and taken out of the city. On the festivals it was not taken out, because it was an adornment for the Mizbeach.',
     },
-    source: 'תמיד ב, ב',
+    source: 'תמיד ב, ב; תמיד ה, ה; ויקרא ו, ד ורש"י',
   },
   'maarachah-sheniya': {
     name: { he: 'המערכה השנייה (של קטורת)', en: 'The Second Ma\'arachah (for the Ketoret)' },
