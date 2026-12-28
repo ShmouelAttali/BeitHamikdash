@@ -16,10 +16,10 @@ interface WaterOptions {
 
 /**
  * Water that moves a little and mirrors the sky more the lower you look across it. Under it the
- * bottom shows, greener and darker the deeper, with the light the ripples gather playing on it.
+ * bottom shows, bluer and darker the deeper, with the light the ripples gather playing on it.
  * It is all worked out in the material, so it costs nothing where there is no water in view.
  */
-export function waterMaterial({ depth = 1, bottom = 0xc9bfa8, clear, stir = 1 }: WaterOptions = {}): MeshStandardMaterial {
+export function waterMaterial({ depth = 1, bottom = 0xc6c4bd, clear, stir = 1 }: WaterOptions = {}): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ color: bottom, roughness: 0.04, metalness: 0, envMapIntensity: 1.8, transparent: clear !== undefined, opacity: clear ?? 1 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uWater = waterTime;
@@ -77,8 +77,8 @@ export function waterMaterial({ depth = 1, bottom = 0xc9bfa8, clear, stir = 1 }:
           float way = uDepth / max(0.35, -into.y);
           vec2 floorAt = vWater.xz + into.xz * way;
           float web = wWeb(floorAt) * seen * uStir;
-          vec3 kept = exp(-vec3(0.40, 0.17, 0.19) * (way + uDepth));
-          diffuseColor.rgb = diffuseColor.rgb * kept * (0.8 + 0.4 * web) + vec3(0.012, 0.030, 0.032) * (1.0 - kept);
+          vec3 kept = exp(-vec3(0.42, 0.20, 0.11) * (way + uDepth));
+          diffuseColor.rgb = diffuseColor.rgb * kept * (0.8 + 0.4 * web) + vec3(0.012, 0.027, 0.045) * (1.0 - kept);
           // looking across it, water hides what is under it
           float across = pow(1.0 - abs(eye.y), 4.0);
           diffuseColor.a = mix(diffuseColor.a, 1.0, across);
