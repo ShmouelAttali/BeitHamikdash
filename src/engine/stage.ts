@@ -21,6 +21,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { hazeSky, updateHaze } from './haze';
 import { PostEffects } from './post';
 import { settingsFor, type QualitySettings, type QualityTier } from './quality';
 
@@ -47,6 +48,8 @@ const METAL_REFLECTIONS = 2.2;
 }
 const ENV_SKY_TURBIDITY = 10;
 const ENV_SKY_RAYLEIGH = 0.5;
+/** Where the last stretch of the view, that goes over into the haze, begins (share of the view's distance). */
+const FOG_FROM = 0.65;
 /** Half-width of the shadow box around the player, in amot (tall walls at a low sun need it wide). */
 const SHADOW_SPAN = 160;
 /** The shadows are redrawn once in this many frames (what stands still looks the same either way). */
@@ -108,9 +111,11 @@ export class Stage {
     u.rayleigh.value = 1.2;
     u.mieCoefficient.value = 0.004;
     u.mieDirectionalG.value = 0.8;
+    hazeSky(this.sky.material);
     this.scene.add(this.sky);
 
-    this.scene.fog = new Fog(new Color(0xd8cdb8), 600, this.quality.viewDistance);
+    // only hides the end of what is drawn; the haze itself, and its colour, are in haze.ts
+    this.scene.fog = new Fog(new Color(0xd8cdb8), this.quality.viewDistance * FOG_FROM, this.quality.viewDistance);
 
     // A little sky/ground fill; most of the soft light now comes from the environment map.
     this.scene.add(new HemisphereLight(0xe2e2e0, 0xb8a488, HEMI));
@@ -149,6 +154,7 @@ export class Stage {
     // azimuth measured clockwise from north (-Z) toward east (+X)
     this.sunDir.set(Math.sin(phi) * Math.sin(theta), Math.cos(phi), -Math.sin(phi) * Math.cos(theta));
     this.sky.material.uniforms.sunPosition.value.copy(this.sunDir);
+    updateHaze(this.sky.material, this.sunDir, this.exposure, this.daytime);
   }
 
   /** What the environment map is made from: a hazier copy of the sky over warm ground (built once, reused). */
@@ -177,7 +183,7 @@ export class Stage {
       this.envScene.add(this.envGround);
     }
     const su = this.envSky!.material.uniforms;
-    for (const k of Object.keys(this.sky.material.uniforms)) {
+    for (const k of Object.keys(su)) {
       const src = this.sky.material.uniforms[k].value;
       if (src?.copy) su[k].value.copy(src);
       else su[k].value = src;
@@ -209,6 +215,7 @@ export class Stage {
     const post = q.post > 0 && PostEffects.supported(this.renderer) && !new URLSearchParams(location.search).has('nopost');
     this.post = post ? new PostEffects(this.renderer, { aoSamples: q.post }) : null;
     this.camera.far = q.viewDistance;
+    (this.scene.fog as Fog).near = q.viewDistance * FOG_FROM;
     (this.scene.fog as Fog).far = q.viewDistance;
     this.resize();
     this.scene.traverse((o) => {

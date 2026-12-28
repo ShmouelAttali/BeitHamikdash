@@ -1,4 +1,4 @@
-import { Color, Fog, HemisphereLight, MathUtils } from 'three';
+import { Color, HemisphereLight, MathUtils } from 'three';
 import type { Stage } from './stage';
 
 /** Seconds between rebuilds of the reflections while the sun moves. */
@@ -25,7 +25,7 @@ export class Daylight {
   private dur = 1;
   private sinceEnv = 0;
   private hemi: HemisphereLight | null;
-  private readonly base: { exposure: number; sun: number; hemi: number; env: number; fog: Color; hemiSky: Color; hemiGround: Color; sunColor: Color; bounce: Color };
+  private readonly base: { exposure: number; sun: number; hemi: number; env: number; hemiSky: Color; hemiGround: Color; sunColor: Color; bounce: Color };
 
   constructor(private stage: Stage, elevation = 38, azimuth = 110) {
     this.elev = elevation;
@@ -37,7 +37,6 @@ export class Daylight {
       sun: stage.sun.intensity,
       hemi: this.hemi?.intensity ?? 0,
       env: stage.scene.environmentIntensity,
-      fog: (stage.scene.fog as Fog).color.clone(),
       hemiSky: this.hemi?.color.clone() ?? new Color(),
       hemiGround: this.hemi?.groundColor.clone() ?? new Color(),
       sunColor: stage.sun.color.clone(),
@@ -108,7 +107,6 @@ export class Daylight {
     // with less of it, the sun's own golden light is what shows.
     const glow = MathUtils.smoothstep(e, -6, 1) * (1 - MathUtils.smoothstep(e, 10, 26));
     s.scene.environmentIntensity = MathUtils.lerp(NIGHT_ENV, b.env, day) * (1 - 0.55 * glow);
-    (s.scene.fog as Fog).color.copy(new Color(0x232a40)).lerp(b.fog, day).lerp(new Color(0xd89a70), warm * day * 0.35);
     if (env) {
       this.sinceEnv = 0;
       s.groundBounce.copy(new Color(0x5a5a70)).lerp(b.bounce, day);
