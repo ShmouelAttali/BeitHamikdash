@@ -47,7 +47,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   // the dyes are cut at a height above his feet, wherever he walks (up the kevesh too)
   const uBase = { value: y };
   p.root.traverse((o) => {
-    if ((o as Mesh).isMesh) o.onBeforeRender = () => (uBase.value = p.root.position.y);
+    if ((o as Mesh).isMesh && !o.userData.hand) o.onBeforeRender = () => (uBase.value = p.root.position.y);
   });
   p.root.updateMatrixWorld(true);
   const bone = (n: string) => p.root.getObjectByName(n);
@@ -63,7 +63,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
     const uTop = { value: shoulderY - y };
     p.root.traverse((o) => {
       const mesh = o as Mesh;
-      if (!mesh.isMesh) return;
+      if (!mesh.isMesh || mesh.userData.hand) return; // (the made hands: all skin)
       const mat = (mesh.material as MeshStandardMaterial).clone();
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uTop = uTop;
@@ -95,7 +95,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
     const uTop = { value: topY - y };
     p.root.traverse((o) => {
       const mesh = o as Mesh;
-      if (!mesh.isMesh) return;
+      if (!mesh.isMesh || mesh.userData.hand) return; // (the made hands: all skin)
       const mat = (mesh.material as MeshStandardMaterial).clone();
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uTop = uTop;

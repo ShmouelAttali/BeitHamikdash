@@ -1,4 +1,4 @@
-import { Box3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
+import { Box3, CircleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Camera } from 'three';
 import type { Experience } from '../engine/experience';
 import type { Guide } from '../engine/activities';
 import type { Interactable, Label } from '../engine/interact';
@@ -18,11 +18,11 @@ import { ashPile, bundleModel, cupModel, jugModel, mizrakModel, tableMeatModel }
 import { Shechita } from './shechita';
 import { inTheDark } from '../engine/eyes';
 import { Flayers } from './flayers';
-import { ease, ownScene } from './own-scene';
+import { ease, ownScene, tweens } from './own-scene';
 import { bloodMark, liquid } from './blood';
 import { FRESH_LOGS, throwOnFire } from './throw';
 import { BIRKAT_LENGTH, PESUKIM, birkatVoices } from './birkat';
-import { blessingHands, fistAt, ownHand, palmAt, payisHand, raiseIn } from './hands';
+import { blessingHands, FIST, fistAt, ownHand, palmAt, payisHand, raiseIn } from './hands';
 import { ashBed, ashHeap, ashMound, ashPuff, charcoal } from './ash';
 import { SHIR_SHEL_YOM, type Role } from './roles';
 import type { Ctx, Spot, StepDef, Zones } from './runner';
@@ -330,8 +330,12 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
    * from the floor and closes round the neck.
    */
   let bound = false;
-  let ringing = false; // you hold its head to the ring yourself (bringLamb)
+  let ringing = false; // you lay it down and bring its head into the ring yourself: bringLamb moves it
   let lie = 0; // 0 standing .. 1 lying bound
+  /** Lying, how far its neck still is from the ring: it lies down behind the ring, and its head goes in through it. */
+  const BEHIND = 0.85;
+  /** To go in, the head is bent down, and the lamb moved a little, so that it goes through the middle (measured: it touches nothing). */
+  const SLIP = { down: -0.9, ears: 0.75, x: -0.02, y: 0.04 };
   let tabaat: Object3D | null = null;
   const ringNeck = new Vector3();
   /** The ring's hinge in the floor: its northern edge (as built in world/vessels.ts). */
@@ -343,7 +347,18 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     tabaat.rotation.x = -a;
     tabaat.position.set(ringNeck.x, y0 + 0.06 + Math.sin(a) * RING_R, ringNeck.z - RING_R + Math.cos(a) * RING_R);
   };
-  const poseBound = (k: number) => {
+  /** A place on the ring swung up by `k`: `at` radians from its eastern side (0) to its far edge, and the way the ring runs there. */
+  const onRing = (k: number, at: number) => {
+    const a = k * (Math.PI / 2);
+    const out = new Vector3(0, Math.sin(a), Math.cos(a)); // from the hinge to the far edge
+    const east = new Vector3(1, 0, 0);
+    return {
+      at: new Vector3(ringNeck.x, y0 + 0.06, ringNeck.z - RING_R).addScaledVector(out, RING_R * (1 + Math.sin(at))).addScaledVector(east, RING_R * Math.cos(at)),
+      along: out.clone().multiplyScalar(Math.cos(at)).addScaledVector(east, -Math.sin(at)),
+    };
+  };
+  /** Lying by `k`, its neck `behind` the ring, which is swung up by `up`; its head bent down to go in, by `bent`. */
+  const poseBound = (k: number, behind = 0, up = k, bent = 0) => {
     lambPose.stretch(k);
     lamb.rotation.order = 'YXZ';
     lamb.position.set(ringNeck.x, y0 + k * lambPose.halfWidth, ringNeck.z);
@@ -356,8 +371,15 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     // and move it so the middle of the neck is in the middle of the ring
     const { at } = lambPose.neck();
     lamb.position.x += ringNeck.x - at.x;
-    lamb.position.z += ringNeck.z - RING_R - at.z;
-    setTabaat(k);
+    lamb.position.z += ringNeck.z - RING_R - at.z - behind;
+    if (bent > 0) {
+      // the ears laid back, and the head low, in the middle of the ring
+      lamb.position.x += SLIP.x * bent;
+      lamb.position.y += SLIP.y * bent;
+      lamb.updateMatrixWorld(true);
+      lambPose.slip(SLIP.down * bent, SLIP.ears * bent);
+    }
+    setTabaat(up);
   };
   const bind = (now = false, side = ringSide) => {
     const r = ringAt(side);
@@ -471,7 +493,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   const sefelObj = find('sefel-yayin');
   const sefel = sefelObj ? wp(sefelObj) : new Vector3(cx - (M.base - 4) / 2 + 1.9, topY + 0.07, cz + (M.base - 4) / 2 - 0.45);
   const jugTop = new Vector3(sefel.x + 1.6, topY + 0.07, sefel.z - 1.6);
-  const wineSpot = S(sefel.x + 2.5, sefel.z - 2.2, 135, topY);
+  // (exact: a step back from the jug would be into the second ma'arachah)
+  const wineSpot: Spot = { ...S(sefel.x + 2.5, sefel.z - 2.2, 135, topY), exact: true };
 
   // the Kohen Gadol on a weekday and on Shabbat (kohen-gadol-day.ts); he walks on the kevesh and
   // the top of the Mizbeach too
@@ -703,8 +726,8 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       unbind();
       return;
     }
-    if (bound && lie < 1) {
-      lie = Math.min(1, lie + dt / (ringing ? 2.4 : 0.9));
+    if (bound && lie < 1 && !ringing) {
+      lie = Math.min(1, lie + dt / 0.9);
       poseBound(lie * lie * (3 - 2 * lie));
     }
     onRope.update(dt);
@@ -1456,18 +1479,18 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     // he stands in the hall beside the doorway, clear of the lamb and of the player's way in
     if (torch) torchBearer(c);
     await c.go(lambRoom, L('לכו אל לשכת הטלאים, בפינה המערבית-דרומית של בית המוקד', 'Walk to the lamb room, in the south-west corner of the Beit HaMoked'), 4);
-    await c.press(lamb, L('בדיקת הטלה', 'Check the lamb'), L('הביטו בטלה ולחצו E כדי לבדוק שאין בו מום', 'Look at the lamb and press E to check it has no blemish'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
+    await c.press(lamb, L('בדיקת הטלה', 'Check the lamb'), L('הביטו בטלה ולחצו E כדי לבדוק שאין בו מום', 'Look at the lamb and press E to check it has no blemish'), { where: atLamb(), range: 6, hit: [1.8, 2.6, 1.8] });
     c.say(L('✅ הטלה שלם, אין בו שום מום', '✅ The lamb is perfect, without a single blemish'), 'done');
-    const cup = cupModel();
-    c.carry(cup, { position: new Vector3(0.25, -0.35, -0.7) });
-    await c.press(lamb, L('להשקות בכוס הזהב', 'Give it water from the gold cup'), L('השקו את הטלה בכוס הזהב', 'Give the lamb water from the gold cup'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
-    c.drop();
     await lambDrinks(c);
-    await c.press(lamb, L('למשוך את הטלה בחבל', 'Pull the lamb by the rope'), L('הובילו את הטלה אל בית המטבחיים', 'Bring the lamb to the slaughter area'), { where: lambRoom, range: 6, hit: [1.8, 2.6, 1.8] });
+    await c.press(lamb, L('למשוך את הטלה בחבל', 'Pull the lamb by the rope'), L('הובילו את הטלה אל בית המטבחיים', 'Bring the lamb to the slaughter area'), { where: atLamb(), range: 6, hit: [1.8, 2.6, 1.8] });
     takeLamb(c);
     c.say(L('🐑 "מי שזכה בתמיד, מושכו והולך לבית המטבחיים"', '🐑 "Whoever won the Tamid pulls it and goes to Beit HaMitbachayim"'), 'note');
     await c.go(ring, L('לכו עם הטלה אל הטבעות, מצפון למזבח', 'Walk with the lamb to the rings, north of the Mizbeach'), 3.5);
     await lambToRing(c);
+  }
+  /** It stands in the doorway, and you before it in the hall (not in the wall beside it). */
+  function atLamb(): Spot {
+    return { ...lambRoom, z: lambRoom.z - 2.6, exact: true };
   }
   function torchBearer(c: Ctx) {
     const bearer = helpers.kohen(lambRoom.x + 2.2, lambRoom.z - 2.2, 0, 7);
@@ -1482,48 +1505,131 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
     onRope.take();
     c.chime(0.2, 'take');
   }
-  async function lambDrinks(c: Ctx) {
+  /** `given`: the cup is held out to it at once, without being asked for (the contest: it was chosen already). */
+  async function lambDrinks(c: Ctx, given = false) {
     {
-      // you bend down and hold the cup to its mouth
-      lamb.updateMatrixWorld(true);
-      const { at, dir } = lambPose.neck();
-      const ahead = dir.clone().setY(0).normalize();
-      const mouth = lambPose.mouth();
-      const mine = life.eye.sub(mouth).setY(0);
-      // from its side or before it, never over its back
-      const side = new Vector3().crossVectors(ahead, new Vector3(0, 1, 0)).normalize();
-      if (mine.dot(side) < 0) side.negate();
-      if (mine.lengthSq() < 0.05 || mine.normalize().dot(ahead) < 0.1) mine.copy(side).addScaledVector(ahead, 0.35);
-      mine.normalize();
-      const right = new Vector3().crossVectors(mine.clone().negate(), new Vector3(0, 1, 0));
-      const giving = new Group();
+      // the cup is in your own hand from now: it goes down with you as you bend, and only there out to its mouth
       const h = ownHand(1, 'grip');
       const l = ownHand(-1, 'open');
+      l.visible = false;
       const own = cupModel();
-      giving.add(h, l, own);
+      const size = 1.2; // wide enough for its snout
+      own.scale.setScalar(size);
+      const water = new Mesh(new CircleGeometry(0.088, 20).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0x9fc4cf, roughness: 0.08, metalness: 0.2 }));
+      water.position.y = 0.185;
+      own.add(water);
+      const held = new Group(); // moved to where the hand really is
+      held.add(own);
+      h.carries = held;
+      h.round = true;
+      const giving = new Group();
+      giving.add(h, l, held);
       life.scene.add(giving);
       c.onEnd(() => giving.removeFromParent());
-      const hold = (k: number) => {
-        own.position.copy(mouth).addScaledVector(mine, 0.03 + 0.4 * (1 - k)).addScaledVector(ahead, 0.05).add(new Vector3(0, -0.24 + 0.15 * (1 - k), 0));
-        own.quaternion.setFromAxisAngle(right, -0.35 * k); // tipped to it
-        fistAt(h, 1, own.localToWorld(new Vector3(0, 0.1, 0)), new Vector3(0, 1, 0), mine.clone().negate().addScaledVector(right, -0.45));
-        palmAt(l, at.clone().addScaledVector(ahead, -0.12).add(new Vector3(0, 0.24, 0)).addScaledVector(mine, 0.08), mine.clone().negate().addScaledVector(right, 0.3), new Vector3(0, -1, 0));
+      const up = new Vector3(0, 1, 0);
+      const flat = new Vector3();
+      /** A place before you, standing or bent: `x` to your right, `y` up, `z` ahead. */
+      const before = (cam: Camera, x: number, y: number, z: number) => {
+        cam.getWorldDirection(flat).setY(0).normalize();
+        return cam.getWorldPosition(new Vector3()).addScaledVector(flat, z).addScaledVector(up, y).addScaledVector(flat.clone().cross(up), x);
       };
-      hold(0);
-      await ownScene(life, c, mouth.clone().addScaledVector(mine, 0.98).addScaledVector(ahead, -0.1).setY(mouth.y + 0.95), mouth.clone().add(new Vector3(0, -0.05, 0)), async (tween) => {
-        await tween(600, (k) => hold(ease(k)));
+      /** Where the stem is held, under the bowl. */
+      const stem = () => new Vector3(0, 0.035 * size, 0).applyQuaternion(own.quaternion).add(own.position);
+      const grip = (fingers: Vector3) => fistAt(h, 1, stem(), up.clone().applyQuaternion(own.quaternion), fingers);
+      /** In your hand before you; `low`: that far down, out of sight. */
+      const inHand = (cam: Camera, low = 0) => {
+        own.quaternion.identity();
+        own.position.copy(before(cam, 0.3, -0.72 - low, 0.85 - 0.4 * low));
+        grip(flat.clone().addScaledVector(flat.clone().cross(up), -0.45));
+      };
+      const cam = life.camera;
+      let t = 0;
+      inHand(cam, 1);
+      const stop = life.addUpdatable({ update: (dt) => inHand(cam, 1 - ease(Math.min(1, (t += dt) / 0.45))) });
+      c.onEnd(stop);
+      if (given) await c.sleep(500);
+      else await c.press(lamb, L('להשקות בכוס הזהב', 'Give it water from the gold cup'), L('השקו את הטלה בכוס הזהב', 'Give the lamb water from the gold cup'), { where: atLamb(), range: 6, hit: [1.8, 2.6, 1.8] });
+      stop();
+      lamb.updateMatrixWorld(true);
+      const ahead = lambPose.neck().dir.setY(0).normalize();
+      // where its mouth will be when it drinks
+      lambPose.drink(1);
+      const { at: mouth, dir: face } = lambPose.mouth();
+      lambPose.drink(0);
+      // you come before it, wherever you stood: only from there the arm reaches, and its snout is seen in the cup
+      const mine = ahead.clone();
+      const right = new Vector3().crossVectors(mine.clone().negate(), up);
+      const reach = mine.clone().negate().addScaledVector(right, -0.45);
+      const tipped = new Quaternion().setFromAxisAngle(face.clone().cross(up), 0.2); // toward it
+      // the cup round its snout, the tip 0.06 under the rim (measured on the model: the snout is in it, and touches no side)
+      const round = mouth.clone().addScaledVector(face, -0.06).sub(new Vector3(0, 0.22 * size - 0.06, 0).applyQuaternion(tipped));
+      /** The cup held out to it: `k` 0 a little before it .. 1 under its mouth; `lift`: raised to it, the snout in it. */
+      const hold = (k: number, lift = 0) => {
+        own.position.copy(round).addScaledVector(mine, 0.28 * (1 - k)).addScaledVector(up, -0.16 * (1 - lift));
+        own.quaternion.identity().slerp(tipped, lift);
+        grip(reach);
+      };
+      const onNeck = () => {
+        const { at } = lambPose.neck();
+// on the side of its neck away from the cup: the arm passes beside the head
+        palmAt(l, at.addScaledVector(ahead, -0.05).addScaledVector(right, -0.2).add(new Vector3(0, 0.06, 0)), mine.clone().negate().addScaledVector(up, 0.35), right.clone().addScaledVector(up, -0.25));
+      };
+      let atMouth = false;
+      const bending = (k: number, view: Camera) => {
+        if (atMouth) return;
+        // down first with the cup before you, then the hands go out
+        const out = ease(Math.max(0, Math.min(1, (k - 0.45) / 0.55)));
+        hold(0);
+        const [p1, q1] = [own.position.clone(), h.quaternion.clone()];
+        inHand(view);
+        own.position.lerp(p1, out);
+        h.quaternion.slerp(q1, out);
+        h.position.copy(stem()).sub(FIST.clone().applyQuaternion(h.quaternion));
+        l.visible = k > 0.3;
+        onNeck();
+        const [p2, q2] = [l.position.clone(), l.quaternion.clone()];
+        palmAt(l, before(view, -0.4, -0.95, 0.55), flat.clone().addScaledVector(up, -0.3), new Vector3(0, -1, 0));
+        l.position.lerp(p2, out);
+        l.quaternion.slerp(q2, out);
+      };
+      // near enough for your arm, and a little to where it looks, so that you see its snout in the cup
+      const eye = mouth.clone().addScaledVector(mine, 0.5).addScaledVector(right, 0.25).setY(mouth.y + 0.75);
+      await ownScene(life, c, eye, mouth.clone().add(new Vector3(0, -0.05, 0)), async (tween) => {
+        atMouth = true;
+        await tween(500, (k) => hold(ease(k)));
+        // the cup is under its mouth: it puts its head down into it
+        await tween(850, (k) => {
+          hold(1, ease(k));
+          lambPose.drink(ease(k));
+          onNeck();
+        });
         c.chime(0.2, 'pour');
-        await c.sleep(1500);
-        await tween(400, (k) => hold(1 - ease(k)));
-        giving.removeFromParent();
-      });
+        // it drinks: its head goes a little up and down, and the water in the cup goes down
+        await tween(2200, (k) => {
+          lambPose.drink(1 - 0.09 * (1 - Math.cos(k * Math.PI * 8)) / 2);
+          water.position.y = 0.185 - 0.03 * k;
+          water.scale.setScalar(1 - 0.06 * k);
+          onNeck();
+        });
+        await tween(700, (k) => {
+          hold(1, 1 - ease(k));
+          lambPose.drink(1 - ease(k));
+          onNeck();
+        });
+        await tween(350, (k) => hold(1 - ease(k)));
+        lambPose.rest();
+        atMouth = false;
+      }, bending);
+      l.visible = false;
+      await tweens(life, c)(350, (k) => inHand(cam, ease(k)));
+      giving.removeFromParent();
     }
   }
   async function lambToRing(c: Ctx) {
     // it walks the last steps into its place by itself, and lies down bound in the ring
     const r = ringAt(ringSide);
     let there = false;
-    void onRope.sendTo(r.x, r.z - 0.9, -Math.PI / 2).then(() => (there = true));
+    void onRope.sendTo(r.x, r.z - 0.9 - BEHIND, -Math.PI / 2).then(() => (there = true));
     await c.until(() => there);
     // your own hands: you go down by it, bring its head into the ring and close it (Middot 3:5)
     const l = ownHand(-1, 'open');
@@ -1537,33 +1643,112 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
       ringing = false;
       hands.removeFromParent();
     });
-    const onNeck = () => {
+    /** A hand on its back, over the shoulder (`h`), or behind its head (`l`). */
+    const onLamb = (o: typeof l) => {
       lamb.updateMatrixWorld(true);
       const { at, dir } = lambPose.neck();
       const flat = dir.clone().setY(0).normalize();
       const over = 0.24 - 0.04 * lie;
-      // one behind its head, the other on its back, over the shoulder
-      palmAt(l, at.clone().addScaledVector(flat, 0.2).add(new Vector3(0.06, over, 0)), new Vector3(-0.9, -0.25, 0.25), new Vector3(-0.15, -1, 0));
-      palmAt(h, at.clone().addScaledVector(flat, -0.5).add(new Vector3(0.1, over + 0.04, 0)), new Vector3(-0.9, -0.25, 0.1), new Vector3(-0.1, -1, 0));
+      if (o === l) palmAt(l, at.addScaledVector(flat, 0.2).add(new Vector3(0.06, over, 0)), new Vector3(-0.9, -0.25, 0.25), new Vector3(-0.15, -1, 0));
+      else palmAt(h, at.addScaledVector(flat, -0.5).add(new Vector3(0.1, over + 0.04, 0)), new Vector3(-0.9, -0.25, 0.1), new Vector3(-0.1, -1, 0));
     };
-    onNeck();
-    await ownScene(life, c, new Vector3(r.x + 1.35, y0 + 2.35, r.z - 0.35), new Vector3(r.x - 0.1, y0 + 0.75, r.z - 0.25), async (tween) => {
+    /** A hand (`o`) from where it is now to where `put` lays it, by k. */
+    const from = { p: new Vector3(), q: new Quaternion() };
+    const leave = (o: typeof l) => {
+      from.p.copy(o.position);
+      from.q.copy(o.quaternion);
+    };
+    const over = (o: typeof l, k: number, put: () => void) => {
+      put();
+      o.position.lerpVectors(from.p, o.position.clone(), k);
+      o.quaternion.slerpQuaternions(from.q, o.quaternion.clone(), k);
+    };
+    /** A hand laid on its head, from above. */
+    const onHead = (o: typeof l) => {
+      lamb.updateMatrixWorld(true);
+      palmAt(o, lambPose.skull().add(new Vector3(0.03, 0.15, -0.02)), new Vector3(-0.9, -0.3, 0.15), new Vector3(-0.15, -1, 0));
+    };
+    /**
+     * The left hand, while the head is pushed in and its neck is `behind` the ring. It leads the head to the ring and lets go;
+     * goes over the ring in an arc of its own, drawn a little back to you, its fingers hanging; and is there before the head,
+     * which comes out under it and is taken again.
+     */
+    const guiding = (behind: number) => {
+      const RELEASE = -0.36;
+      lamb.updateMatrixWorld(true);
+      const past = lambPose.skull().z - (ringNeck.z - RING_R);
+      const take = Math.min(0.3, past + behind);
+      const t = Math.max(0, Math.min(1, (past - RELEASE) / (take - 0.06 - RELEASE)));
+      const u = ease(t);
+      const swing = Math.sin(Math.PI * u);
+      const on = lambPose.skull().add(new Vector3(0.03, 0.15, -0.02));
+      const p0 = on.clone().setZ(on.z + Math.min(0, RELEASE - past)); // where it let go
+      const p3 = on.clone().setZ(on.z + Math.max(0, take - past)); // where it takes it again
+      const p1 = p0.clone().add(new Vector3(0.22, 0.5, 0.02));
+      const p2 = p3.clone().add(new Vector3(0.12, 0.5, 0.06));
+      const v = 1 - u;
+      const at = p0.multiplyScalar(v * v * v).addScaledVector(p1, 3 * v * v * u).addScaledVector(p2, 3 * v * u * u).addScaledVector(p3, u * u * u);
+      palmAt(l, at, new Vector3(-0.9, -0.3 - 0.3 * swing, 0.15 - 0.4 * swing), new Vector3(-0.15, -1, 0));
+    };
+    const holdRing = (up: number) => {
+      const { at, along } = onRing(up, 0.35);
+      fistAt(l, -1, at, along, new Vector3(-1, -0.4, -0.2));
+    };
+    onLamb(l);
+    onLamb(h);
+    // low and near enough for both hands to reach
+    await ownScene(life, c, new Vector3(r.x + 0.78, y0 + 1.48, r.z - 0.7), new Vector3(r.x - 0.05, y0 + 0.35, r.z - 0.55), async (tween) => {
       hands.visible = true;
-      await tween(450, onNeck);
+      await tween(350, () => (onLamb(l), onLamb(h)));
+      // down on its side, just behind the ring
+      const stood = lamb.position.clone();
       bind();
-      const stop = life.addUpdatable({ update: onNeck });
-      c.onEnd(stop);
-      await c.until(() => lie >= 1);
-      c.chime(0.2, 'place');
-      stop();
-      // and the left hand presses the ring down on its hold
-      const a = l.position.clone();
-      const top = new Vector3(ringNeck.x + 0.05, y0 + 2 * RING_R + 0.12, ringNeck.z - RING_R);
-      await tween(500, (k) => {
-        palmAt(l, top, new Vector3(-0.9, -0.3, -0.1), new Vector3(0, -1, 0));
-        l.position.lerpVectors(a, l.position.clone(), k);
+      const lay = (k: number) => {
+        lie = k;
+        poseBound(k, BEHIND, 0);
+        lamb.position.lerpVectors(stood, lamb.position.clone(), Math.min(1, k * 3));
+        onLamb(l);
+        onLamb(h);
+      };
+      lay(0);
+      await tween(1500, (k) => lay(ease(k)));
+      // the left hand takes the ring and lifts it on its hinge
+      leave(l);
+      await tween(500, (k) => over(l, ease(k), () => holdRing(0)));
+      l.pose = 'grip';
+      await tween(800, (k) => {
+        setTabaat(ease(k));
+        holdRing(ease(k));
       });
-      await c.sleep(450);
+      // then it takes the lamb's head and bends it down, the right hand on its back
+      l.pose = 'open';
+      leave(l);
+      await tween(600, (k) => over(l, ease(k), () => onHead(l)));
+      await tween(900, (k) => {
+        poseBound(1, BEHIND, 1, ease(k));
+        onHead(l);
+        onLamb(h);
+      });
+      // the right hand pushes from behind, and the left leads the head in through the ring, up to the neck
+      await tween(3200, (k) => {
+        const behind = BEHIND * (1 - ease(k));
+        poseBound(1, behind, 1, 1);
+        guiding(behind);
+        onLamb(h);
+      });
+      c.chime(0.2, 'place');
+      // and lays it to rest
+      leave(l);
+      await tween(300, (k) => over(l, ease(k), () => onHead(l)));
+      await tween(700, (k) => {
+        poseBound(1, 0, 1, 1 - ease(k));
+        onHead(l);
+        onLamb(h);
+      });
+      // and the left hand presses the ring down on its hold
+      leave(l);
+      await tween(400, (k) => over(l, ease(k), () => palmAt(l, onRing(1, Math.PI / 2).at.add(new Vector3(0.05, 0.06, 0)), new Vector3(-0.9, -0.3, -0.1), new Vector3(0, -1, 0))));
+      await c.sleep(500);
       hands.visible = false;
     });
     ringing = false;
@@ -1826,7 +2011,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         placeLamb(lambRoom, Math.PI / 2);
         torchBearer(c);
       },
-      lambDrinks,
+      lambDrinks: (c) => lambDrinks(c, true),
       takeLamb,
       lambToRing,
       lambInRing: () => placeLamb(ring, 0),
