@@ -13,7 +13,7 @@ import { MIZBEACH as M, VESSELS } from '../world/measurements';
 import { addPerson, Person, type Dress, type Look } from '../world/people';
 import { charcoal } from './ash';
 import { kohenGadolFigure, type KgGarb } from './kohen-gadol';
-import { handModel } from './hands';
+import { ownHand } from './hands';
 import { seferTorah } from './sefer-torah';
 import { bloodMark, liquid, type Side } from './blood';
 import { bundleModel, eimurimModel, mizrakModel } from './models';
@@ -335,10 +335,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     sadinHolders.forEach((p) => p.remove());
     sadinHolders = [];
   };
-  const putSadin = (x: number, z: number, along: 'x' | 'z', y = floorAt(x, z)) => {
+  /** `people`: which way the people are from it (degrees, 0 = east, 90 = north). */
+  const putSadin = (x: number, z: number, people: number, y = floorAt(x, z)) => {
     hideSadin();
     sadin.position.set(x, y, z);
-    sadin.rotation.y = along === 'x' ? 0 : Math.PI / 2;
+    sadin.rotation.y = ((people + 90) * Math.PI) / 180;
     sadin.visible = true;
     sadin.updateMatrixWorld(true);
     sadinHolders = [-1, 1].map((sd, i) => {
@@ -563,6 +564,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     await c.sleep(1300);
     fig.remove();
     fig = kohenGadol(to, me.x, y, me.z, me.yaw);
+    c.wear(to);
     cinema.cut(orbit(at, 5.4, 0.5, a0 - 0.5, a0 + 0.4, 4.2), Infinity);
     await dark;
     await c.sleep(3400);
@@ -646,8 +648,10 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     }
     if (!first) await kiddush(c, kohen, at, true);
     // the sheet is spread between him and the people (Yoma 3:4)
-    if (first) putSadin(at.x - 1.3, at.z, 'z', at.y);
-    else putSadin(pv.x, pv.z - 3.9, 'x', at.y);
+    // under Beit HaMoked: toward the stair, the only way in. On the roof: behind you, toward the people in
+    // the Azara and Ezrat Yisrael, to the east and a little north (as far as the parapet's corner lets it turn)
+    if (first) putSadin(at.x - 1.3, at.z, 0, at.y);
+    else putSadin(pv.x + 5.5, pv.z - 1.6, 20, at.y);
     c.onEnd(hideSadin);
     c.say(L('🧺 פרסו סדין של בוץ ביניכם לבין העם', '🧺 A linen sheet is spread between you and the people'), 'note');
     const pool = first ? c.spot(at.x + 3, at.y - 2, at.z, [4, 3, 4]) : c.spot(poolAt.x, poolAt.y, poolAt.z, [6, 1.6, 6]);
@@ -698,7 +702,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     const parent = from.parent;
     const keep = from.position.clone();
     from.position.set(-0.3, -0.62, -1.05);
-    const hand = handModel(1, 'point', 0.6);
+    const hand = ownHand(1, 'point');
     hand.rotation.order = 'YXZ';
     const rest = new Vector3(0.2, -0.36, -0.6);
     const dip = from.position.clone().add(new Vector3(0.06, 0.26, 0.32));
@@ -753,7 +757,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       title,
       about,
       source,
-      garments: GOLD,
+      garments: GOLD, garb: 'gold',
+      tools: b.tools?.filter((t) => t !== 'chatzotzrah'), // two other Kohanim blow (Tamid 7:3)
       serve: async (c) => {
         await before?.(c);
         await b.serve!(c);
@@ -770,7 +775,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'For seven days before Yom Kippur the Kohen Gadol lives in his chamber in the Azara, and the elders of the Beit Din read the order of the avodah before him. On the eve of Yom Kippur the elders of the Kehunah take him up to the upper room of Beit Avtinas and make him swear not to change anything they taught him.',
       ),
       source: L('יומא א, א–ה; רמב"ם עבודת יום הכיפורים א, ג–ז', 'Yoma 1:1–5; Rambam Avodat Yom HaKippurim 1:3–7'),
-      garments: CHOL,
+      garments: CHOL, garb: 'chol',
       serve: async (c) => {
         k.resetMorning();
         const elders = waitingAt(oathSpot, 3, 3, 'kohen', 410, 'kohen-elder');
@@ -794,7 +799,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'All night the Kohen Gadol stays awake, so that nothing happens that would make him unfit. If he is a scholar he expounds, and if not, scholars expound before him. When he starts to doze, young Kohanim snap their middle finger and say: "My master, Kohen Gadol, stand up and cool off once on the floor." At midnight the lots are cast for clearing the ashes, and today four fires are arranged on the Mizbeach.',
       ),
       source: L('יומא א, ו–ח; ב, ב; רמב"ם עבודת יום הכיפורים א, ז–ח; ב, ה', 'Yoma 1:6–8; 2:2; Rambam Avodat Yom HaKippurim 1:7–8; 2:5'),
-      garments: CHOL,
+      garments: CHOL, garb: 'chol',
       serve: async (c) => {
         const young = waitingAt(eitzSpot, 2, 2.6, 'kohen', 430);
         c.onEnd(() => young.forEach((p) => p.remove()));
@@ -828,7 +833,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'When it is time to slaughter the Tamid, a linen sheet is spread between the Kohen Gadol and the people. Why linen? So he remembers that the avodah of the day is in linen. He takes off his ordinary clothes, immerses, puts on the golden garments and washes his hands and feet. Today he washes from a golden kiton, in his honour, and not from the Kiyor.',
       ),
       source: L('רמב"ם עבודת יום הכיפורים ב, ב–ה; ד, א; יומא ג, ד', 'Rambam Avodat Yom HaKippurim 2:2–5; 4:1; Yoma 3:4'),
-      garments: CHOL,
+      garments: CHOL, garb: 'chol',
       serve: tevilah(1, 'chol', 'gold'),
     }),
     as(
@@ -889,7 +894,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'After the Tamid the Kohen Gadol offers the Musaf of the day: one par and seven lambs, all olot. The blood is thrown "two that are four", and everything goes on the fire. (This is not his own par, on which he will confess later.)',
       ),
       source: L('במדבר כט, ח; רמב"ם עבודת יום הכיפורים ד, א', 'Bamidbar 29:8; Rambam Avodat Yom HaKippurim 4:1'),
-      garments: GOLD,
+      garments: GOLD, garb: 'gold',
       serve: async (c) => {
         par.place(P.ring.x - 3.4, P.ring.z, 180);
         await slaughter(c, par, P.ring, 180, L('פר המוסף ממתין ליד הטבעות, בצפון. הביטו בו ולחצו E', 'The Musaf\'s par waits by the rings, in the north. Look at it and press E'));
@@ -910,7 +915,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'Now the special avodah of the day begins, and it is done only in white. The Kohen Gadol washes his hands and feet, takes off the golden garments, immerses on the roof of Beit HaParvah, puts on four white garments and washes again.',
       ),
       source: L('ויקרא טז, ד; רמב"ם עבודת יום הכיפורים ב, א–ג; יומא ג, ג', 'Vayikra 16:4; Rambam Avodat Yom HaKippurim 2:1–3; Yoma 3:3'),
-      garments: GOLD,
+      garments: GOLD, garb: 'gold',
       serve: tevilah(2, 'gold', 'white'),
     }),
     W({
@@ -921,7 +926,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'The Kohen Gadol\'s par stands between the Ulam and the Mizbeach, its head to the south and its face to the west. The Kohen Gadol stands east of it, facing west, leans both hands on its head and confesses for himself and his household. When the Kohanim and the people hear the Name from his mouth, they kneel, bow and fall on their faces, and say "Blessed is the Name of His glorious kingdom forever and ever".',
       ),
       source: L('רמב"ם עבודת יום הכיפורים ד, א; ב, ו–ז; יומא ג, ח', 'Rambam Avodat Yom HaKippurim 4:1; 2:6–7; Yoma 3:8'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         placePar();
         await vidui(
@@ -944,7 +949,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'The kalpi stands in the east of the Azara, north of the Mizbeach, with two golden lots: one says "for Hashem" and the other "for Azazel". The two goats stand before the Kohen Gadol, with the segan on his right and the head of the beit av on his left. He shakes the kalpi, takes one lot in each hand and puts them on the goats. On the lot "for Hashem" he says "a chatat for Hashem", and then ties a strip of red wool on the head of the goat to be sent away.',
       ),
       source: L('ויקרא טז, ז–י; יומא ג, ט; ד, א–ב; רמב"ם עבודת יום הכיפורים ג, א–ד', 'Vayikra 16:7–10; Yoma 3:9; 4:1–2; Rambam Avodat Yom HaKippurim 3:1–4'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         kalpi.visible = true;
         // the goats face west, before him; the segan on his right (north), the rosh beit av on his left (south)
@@ -1012,7 +1017,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'The Kohen Gadol goes back to his par, leans on it again and says a second vidui: for himself, his household and all the Kohanim, "the sons of Aharon, Your holy people". Then he slaughters the par, catches its blood in a mizrak and gives it to a Kohen standing on the fourth row of the Ulam\'s steps, who stirs it so it doesn\'t set.',
       ),
       source: L('רמב"ם עבודת יום הכיפורים ד, א; יומא ד, ב–ג', 'Rambam Avodat Yom HaKippurim 4:1; Yoma 4:2–3'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         // the Kohen who will stir the blood is waiting on the Ulam's steps already
         const stirrer = person('kohen', stirAt.x, stirAt.z, 0, 460);
@@ -1052,7 +1057,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'The Kohen Gadol goes up to the Mizbeach and scoops coals into a golden machta from the west side, from the second ma\'arachah, the one for the ketoret, and puts it down on the pavement in the Azara. They bring him a kaf and a vessel full of the finest ketoret. He takes two handfuls and puts them in the kaf. With the machta in his right hand and the kaf in his left he goes in between the Parochot to the Kodesh HaKodashim, puts the machta on the Even HaShetiya, heaps the ketoret on the coals and waits until the house fills with smoke. He walks out backwards and says a short prayer in the Heichal, so the people won\'t be frightened.',
       ),
       source: L('ויקרא טז, יב–יג; רמב"ם עבודת יום הכיפורים ד, א; יומא ה, א', 'Vayikra 16:12–13; Rambam Avodat Yom HaKippurim 4:1; Yoma 5:1'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         startSmoke(false);
         leftMachta.visible = leftKaf.visible = false;
@@ -1144,7 +1149,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'The Kohen Gadol takes the par\'s blood from the Kohen who stirs it, goes into the Kodesh HaKodashim again and sprinkles eight times: one upward and seven downward, counting "one, one and one, one and two…" so as not to make a mistake. He goes out and puts the mizrak on the first golden stand in the Heichal.',
       ),
       source: L('ויקרא טז, יד; רמב"ם עבודת יום הכיפורים ד, ב; יומא ה, ג', 'Vayikra 16:14; Rambam Avodat Yom HaKippurim 4:2; Yoma 5:3'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         for (const kn of kanim) kn.stand.visible = true;
         const stirrer = person('kohen', stirAt.x, stirAt.z, 0, 460);
@@ -1187,7 +1192,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'The Kohen Gadol goes out of the Heichal, slaughters the goat whose lot was "for Hashem", catches its blood, takes it into the Kodesh HaKodashim and sprinkles eight times as with the par\'s blood. He goes out and puts it on the second golden stand.',
       ),
       source: L('ויקרא טז, טו; רמב"ם עבודת יום הכיפורים ד, ב; יומא ה, ד', 'Vayikra 16:15; Rambam Avodat Yom HaKippurim 4:2; Yoma 5:4'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         await slaughter(c, seirA, { x: P.ring.x - 3.4, z: P.ring.z + 2 }, 180, L('צאו מן ההיכל אל השעיר "לה׳", ליד הטבעות בצפון. הביטו בו ולחצו E', 'Go out of the Heichal to the goat "for Hashem", by the rings in the north. Look at it and press E'));
         const mizrak = holdMizrak(c);
@@ -1218,7 +1223,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'Now in the Heichal: the Kohen Gadol takes the par\'s blood from the stand and sprinkles eight times on the Parochet, opposite the Aron. He puts it down, takes the goat\'s blood and sprinkles eight more. Then he pours the par\'s blood into the goat\'s, and back into the par\'s mizrak, so they mix well.',
       ),
       source: L('ויקרא טז, טז; רמב"ם עבודת יום הכיפורים ד, ב; יומא ה, ד', 'Vayikra 16:16; Rambam Avodat Yom HaKippurim 4:2; Yoma 5:4'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         for (const kn of kanim) kn.stand.visible = kn.mizrak.visible = true;
         parochetMarksOnCloth();
@@ -1259,7 +1264,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'The Kohen Gadol stands between the golden Mizbeach and the Menorah, and puts the mixed blood on the four karnot: north-east, north-west, south-west and south-east. Then he clears the coals and ash until the gold shows, and sprinkles seven times on the top of the Mizbeach, on its south side. The rest of the blood he pours on the western yesod of the outer Mizbeach.',
       ),
       source: L('ויקרא טז, יח–יט; רמב"ם עבודת יום הכיפורים ד, ב; יומא ה, ה–ו', 'Vayikra 16:18–19; Rambam Avodat Yom HaKippurim 4:2; Yoma 5:5–6'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         const mizrak = holdMizrak(c);
         for (const h of innerKarnot) {
@@ -1309,7 +1314,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'The Kohen Gadol comes to the goat to be sent away, leans both hands on it and says the third vidui, for all of Israel. Then he hands it to the man chosen for it, who leads it out to the desert, to the cliff. Along the way there are booths with people who walk with him.',
       ),
       source: L('ויקרא טז, כא–כב; רמב"ם עבודת יום הכיפורים ד, ב; יומא ו, ב–ו', 'Vayikra 16:21–22; Rambam Avodat Yom HaKippurim 4:2; Yoma 6:2–6'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         seirB.place(gateAt.x, gateAt.z, 180);
         seirB.ribbon.visible = true;
@@ -1343,7 +1348,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'The Kohen Gadol takes out the eimurim of the par and the goat and puts them in a vessel. They will go on the fire later, in the golden garments. The rest of the par and the goat is sent to Beit HaDeshen, outside Yerushalayim, and burnt there.',
       ),
       source: L('ויקרא טז, כה, כז; רמב"ם עבודת יום הכיפורים ד, ב; יומא ו, ז', 'Vayikra 16:25, 27; Rambam Avodat Yom HaKippurim 4:2; Yoma 6:7'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         par.hide();
         seirA.hide();
@@ -1385,7 +1390,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'When the goat reaches the desert, the Kohen Gadol goes out to Ezrat Nashim and reads from the Torah. The chazan of the assembly gives the Sefer Torah to its head, the head to the segan, and the segan to the Kohen Gadol. He reads "After the death" and "But on the tenth", recites "And on the tenth" from Bamidbar by heart, and says eight blessings.',
       ),
       source: L('יומא ז, א; רמב"ם עבודת יום הכיפורים ג, ח–יא', 'Yoma 7:1; Rambam Avodat Yom HaKippurim 3:8–11'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         // they are there already, waiting with the Sefer Torah, in a row from the west (the
         // Nikanor Gate) to where you will stand: the chazan, the head of the assembly, the segan
@@ -1467,7 +1472,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       title: L('טבילה שלישית: בגדי זהב', 'The third immersion: golden garments'),
       about: L('הכהן הגדול חוזר לבגדי זהב, כדי להקריב את מוסף היום. שוב קידוש, טבילה על גג בית הפרוה, וקידוש.', 'The Kohen Gadol goes back to the golden garments, to offer the Musaf of the day. Again washing, immersion on the roof of Beit HaParvah, and washing.'),
       source: L('ויקרא טז, כג–כד; רמב"ם עבודת יום הכיפורים ב, ב', 'Vayikra 16:23–24; Rambam Avodat Yom HaKippurim 2:2'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: tevilah(3, 'white', 'gold'),
     }),
     W({
@@ -1478,7 +1483,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'In the golden garments the Kohen Gadol offers the goat done outside, the chatat of the day\'s Musaf, whose blood goes on the four karnot of the outer Mizbeach. Then his own ram and the people\'s ram, two olot: "He goes out and offers his olah and the people\'s olah". And last he burns the eimurim of the par and the goat that were burnt outside.',
       ),
       source: L('ויקרא טז, כד–כה; במדבר כט, יא; רמב"ם עבודת יום הכיפורים ד, ב', 'Vayikra 16:24–25; Bamidbar 29:11; Rambam Avodat Yom HaKippurim 4:2'),
-      garments: GOLD,
+      garments: GOLD, garb: 'gold',
       serve: async (c) => {
         await slaughter(c, seirA, { x: P.ring.x - 3.4, z: P.ring.z }, 180, L('שעיר המוסף ממתין ליד הטבעות. הביטו בו ולחצו E', 'The Musaf\'s goat waits by the rings. Look at it and press E'));
         const mizrak = holdMizrak(c);
@@ -1523,7 +1528,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       title: L('טבילה רביעית: בגדי לבן', 'The fourth immersion: white garments'),
       about: L('עוד פעם בבגדי לבן, כדי להיכנס לקודש הקודשים ולהוציא את הכף והמחתה.', 'Once more in white, to go into the Kodesh HaKodashim and bring out the kaf and the machta.'),
       source: L('רמב"ם עבודת יום הכיפורים ב, ב; יומא ז, ד', 'Rambam Avodat Yom HaKippurim 2:2; Yoma 7:4'),
-      garments: GOLD,
+      garments: GOLD, garb: 'gold',
       serve: tevilah(4, 'gold', 'white'),
     }),
     W({
@@ -1531,7 +1536,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       title: L('הוצאת הכף והמחתה', 'Bringing out the kaf and the machta'),
       about: L('בפעם האחרונה השנה הכהן הגדול נכנס לקודש הקודשים, ומוציא משם את הכף ואת המחתה שהשאיר בבוקר.', 'For the last time this year the Kohen Gadol goes into the Kodesh HaKodashim, and brings out the kaf and the machta he left there in the morning.'),
       source: L('רמב"ם עבודת יום הכיפורים ד, ב; יומא ז, ד', 'Rambam Avodat Yom HaKippurim 4:2; Yoma 7:4'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: async (c) => {
         leftMachta.visible = leftKaf.visible = true;
         await goIn(c, IN);
@@ -1565,7 +1570,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       title: L('טבילה חמישית: בגדי זהב', 'The fifth immersion: golden garments'),
       about: L('הטבילה האחרונה של היום. חמש טבילות ועשרה קידושים טובל הכהן הגדול ומקדש ביום הזה.', 'The last immersion of the day. Five immersions and ten washings the Kohen Gadol does on this day.'),
       source: L('רמב"ם עבודת יום הכיפורים ב, ב; יומא ג, ג', 'Rambam Avodat Yom HaKippurim 2:2; Yoma 3:3'),
-      garments: WHITE,
+      garments: WHITE, garb: 'white',
       serve: tevilah(5, 'white', 'gold'),
     }),
     as(
@@ -1590,7 +1595,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         'The Kohen Gadol washes his hands and feet, takes off the golden garments, puts on his own clothes and goes home, and all the people walk him to his house. And he made a celebration for his friends, for having come out of the Kodesh in peace.',
       ),
       source: L('רמב"ם עבודת יום הכיפורים ד, ב; יומא ז, ד', 'Rambam Avodat Yom HaKippurim 4:2; Yoma 7:4'),
-      garments: OWN,
+      garments: OWN, garb: 'gold',
       serve: async (c) => {
         const gate = S(Lo.ENE - 4, Lo.C, -90);
         // the people who will walk you home are waiting at the gate already

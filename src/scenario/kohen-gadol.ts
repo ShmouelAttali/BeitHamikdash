@@ -44,6 +44,18 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   p.ground = ground ?? (() => y);
   p.place(x, y, z, yawDeg);
   life.scene.add(p.root);
+  dressKohenGadol(p, garb, life.scene);
+  return p;
+}
+
+/**
+ * Puts his garments on a man made as above, while he still stands as he was made. `stage`: what his root is in
+ * (not moved or turned itself). `own`: the player himself: his head isn't seen, and his hands go above his
+ * shoulders, so what is dyed is dyed to the top.
+ */
+export function dressKohenGadol(p: Person, garb: KgGarb, stage: Object3D, own = false): void {
+  const { x, y, z } = p.root.position;
+  if (own) withoutHead(p);
   // the dyes are cut at a height above his feet, wherever he walks (up the kevesh too)
   const uBase = { value: y };
   p.root.traverse((o) => {
@@ -60,7 +72,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   if (garb === 'white') {
     // on Yom Kippur all four are of white linen, the avnet too (Yoma 3:6; Rambam Klei HaMikdash 8:2):
     // the model's coloured avnet turns white (only below the shoulders: not the lips and eyes)
-    const uTop = { value: shoulderY - y };
+    const uTop = { value: own ? 99 : shoulderY - y };
     p.root.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh || mesh.userData.hand) return; // (the made hands: all skin)
@@ -92,7 +104,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   }
   /** Dye the white linen below `topY` (world) another colour: the face, beard and mitznefet stay. */
   const dye = (topY: number, rgb: [number, number, number], key: string) => {
-    const uTop = { value: topY - y };
+    const uTop = { value: own ? 99 : topY - y };
     p.root.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh || mesh.userData.hand) return; // (the made hands: all skin)
@@ -126,10 +138,10 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   if (garb === 'chol') {
     // his own clothes: an ordinary robe (ASSUMPTION: plain dark brown wool); the same face
     dye(shoulderY + 0.05, [0.2, 0.13, 0.08], 'chol-robe');
-    return p;
+    return;
   }
-  if (garb !== 'gold') return p;
-  if (wearGarments(p)) return p;
+  if (garb !== 'gold') return;
+  if (wearGarments(p)) return;
   // the garments' file didn't load: simple ones, painted on him and hung from him
   const fwd = new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), p.root.rotation.y);
   const side = new Vector3(0, 1, 0).cross(fwd).normalize(); // to his left
@@ -137,7 +149,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
     mesh.position.copy(at);
     mesh.rotation.y = p.root.rotation.y;
     mesh.traverse((o) => (o.userData.collision = 'none'));
-    life.scene.add(mesh);
+    stage.add(mesh);
     on.attach(mesh);
   };
   /** A point on him: `f` forward, `h` above his feet, `l` to his left (amot). */
@@ -218,7 +230,7 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
     c.position.copy(from).add(to).multiplyScalar(0.5);
     c.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), to.clone().sub(from).normalize());
     c.userData.collision = 'none';
-    life.scene.add(c);
+    stage.add(c);
     on.attach(c);
   };
   const tekhelet = new MeshStandardMaterial({ color: 0x2c5aa8, roughness: 0.8 });
@@ -244,7 +256,32 @@ export function kohenGadolFigure(life: Experience, garb: KgGarb, x: number, y: n
   put(headB, over, at(-0.03, hy - y + 0.3, 0));
   const tail = new Mesh(new BoxGeometry(0.012, 0.16, 0.03), ptil);
   put(headB, tail, at(-0.2, hy - y + 0.22, 0));
-  return p;
+}
+
+/**
+ * The player's own body has its head folded into the neck; his long beard, which moves partly with the chest,
+ * was drawn out into spikes before the eyes. Leaves out what moves with the head.
+ */
+function withoutHead(p: Person): void {
+  const body = p.root.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
+  const index = body?.geometry.index;
+  if (!body || !index) return;
+  const head = new Set(body.skeleton.bones.flatMap((b, i) => (/^(Head|neck)/i.test(b.name) ? [i] : [])));
+  const { skinIndex, skinWeight } = body.geometry.attributes;
+  const ofHead = (i: number): boolean => {
+    let w = 0;
+    for (let k = 0; k < 4; k++) if (head.has(skinIndex.getComponent(i, k))) w += skinWeight.getComponent(i, k);
+    return w > 0.3;
+  };
+  const left: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    if (!t.some(ofHead)) left.push(...t);
+  }
+  const cut = new BufferGeometry(); // the other people keep the whole one
+  for (const [name, at] of Object.entries(body.geometry.attributes)) cut.setAttribute(name, at);
+  cut.setIndex(left);
+  body.geometry = cut;
 }
 
 /** The garments were cut to a man of 3 amot (scripts/kohen-body.js): how much bigger he stands now. */

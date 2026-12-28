@@ -1,7 +1,9 @@
 import { Object3D, Vector3, type Camera } from 'three';
 import { cinema } from './cinema';
-import { FIST, ownHands, PALM, type OwnHand } from '../scenario/hands';
+import { FIST, ownHands, PALM, wearOwn, type OwnHand } from '../scenario/hands';
+import { dressKohenGadol, type KgGarb } from '../scenario/kohen-gadol';
 import { Person, type HandAt } from '../world/people';
+import { skinColor } from '../world/personHands';
 import { EYE_HEIGHT } from './controls';
 
 /** How far behind the eye the neck is: standing, and while the hands do something before him (he leans to it). */
@@ -11,11 +13,14 @@ const BACK_BUSY = 0.16;
 const NECK = 2.95;
 const UNDER_EYE = 0.42;
 
-export type OwnDress = 'kohen' | 'yisrael';
+/** A Kohen, a Yisrael (or Levi) in his own clothes, or the Kohen Gadol in the garments he has on now. */
+export type OwnDress = 'kohen' | 'yisrael' | KgGarb;
+/** The cloth of the sleeves. The me'il has none (Rambam Klei HaMikdash 9:3): in gold the ketonet's white sleeves show. */
+const SLEEVE: Record<OwnDress, number> = { kohen: 0xf4f0e6, gold: 0xf4f0e6, white: 0xf4f0e6, chol: 0x5a4a3c, yisrael: 0xb8a98c };
 
 /**
- * The player's own body, the same people as those round him: a Kohen in his white garments, or a Yisrael in
- * his own clothes. It is seen looking down, walks in step with the player and casts a shadow. When a hand
+ * The player's own body, the same people as those round him: a Kohen in his white garments, the Kohen
+ * Gadol (the same man as seen from outside) in gold, in white or in his own clothes, or a Yisrael in his. It is seen looking down, walks in step with the player and casts a shadow. When a hand
  * is to do something (scenario/hands.ts, OwnHand) its arm bends there, so the hands holding the knife, the
  * rope or a vessel are always this body's, with its sleeves. The head is folded away: the camera is in it.
  */
@@ -34,7 +39,12 @@ export class PlayerBody {
   dress(as: OwnDress): void {
     let p = this.bodies.get(as);
     if (!p) {
-      p = new Person(as, 4, false, as === 'kohen' ? 'kohen-young' : 'yisrael-man');
+      const kg = as !== 'kohen' && as !== 'yisrael';
+      p = kg ? new Person('kohen', 778, false, 'kohen-elder') : new Person(as, 4, false, as === 'kohen' ? 'kohen-young' : 'yisrael-man');
+      if (kg && p.available) {
+        this.root.add(p.root);
+        dressKohenGadol(p, as, this.root, true);
+      }
       p.looksAtYou = false;
       p.play('Idle_Loop', 0);
       this.bodies.set(as, p);
@@ -43,6 +53,7 @@ export class PlayerBody {
     this.p?.root.removeFromParent();
     this.p = p;
     if (p.available) this.root.add(p.root);
+    wearOwn(skinColor(as === 'kohen' ? 'kohen-young' : as === 'yisrael' ? 'yisrael-man' : 'kohen-elder'), SLEEVE[as]);
   }
 
   /** The places his hands are to be now. */

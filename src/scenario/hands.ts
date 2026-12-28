@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, Vector3, Object3D, Quaternion } from 'three';
+import { BufferAttribute, BufferGeometry, type Color, CylinderGeometry, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, Vector3, Object3D, Quaternion } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Experience } from '../engine/experience';
 import { model } from '../world/models';
@@ -17,6 +17,13 @@ const skin = new MeshPhysicalMaterial({ color: 0xd8a184, roughness: 0.55, sheen:
 const ownSkin = new MeshPhysicalMaterial({ color: 0xe2ad90, roughness: 0.55, sheen: 0.4, sheenColor: 0xffc9b0, sheenRoughness: 0.6, vertexColors: true });
 const nail = new MeshStandardMaterial({ color: 0xf0c8b8, roughness: 0.3 });
 const linen = new MeshStandardMaterial({ color: 0xf4f0e6, roughness: 0.95 });
+
+/** The hands here that aren't the body's own arms (holding a bird, in VR) take its skin and the cloth of its sleeves. */
+export function wearOwn(skinOf: Color, sleeve: number): void {
+  ownSkin.color.copy(skinOf);
+  skin.color.copy(skinOf);
+  linen.color.set(sleeve);
+}
 
 /** 'relaxed': fingers a little curled, as a hand hangs at rest; 'grip': closed round a stick (the people's hands). */
 export type HandPose = 'point' | 'bless' | 'open' | 'relaxed' | 'grip';
@@ -222,7 +229,7 @@ function codeHand(g: Group, side: 1 | -1, pose: HandPose): void {
 /** Your hand reaching into the middle of the payis circle with one finger out. */
 export function payisHand(): Group {
   const g = new Group();
-  const h = handModel(1, 'point', 1.2);
+  const h = ownHand(1, 'point');
   h.rotation.order = 'YXZ';
   h.rotation.set(0.3, 0.5, -0.25); // the arm comes up from the lower right and reaches in
   g.add(h);
@@ -236,7 +243,7 @@ export function payisHand(): Group {
 export function blessingHands(): Group {
   const g = new Group();
   for (const side of [1, -1] as const) {
-    const h = handModel(side, 'bless', 1.6);
+    const h = ownHand(side, 'bless');
     h.rotation.order = 'ZXY';
     h.rotation.x = Math.PI / 2 - 0.1; // fingers up, palm facing out
     h.rotation.z = side * 0.06; // the hands upright and side by side, the thumbs meeting

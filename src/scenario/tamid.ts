@@ -1204,11 +1204,20 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         const magrefah = find('item:magrefah');
         const mgAt = magrefah ? wp(magrefah) : null;
         const mgSpot = mgAt ? S(mgAt.x + 2.5, mgAt.z, 90, y0) : between;
-        const s = magrefah ?? c.spot(between.x - 2, between.y, between.z, [2, 3.5, 2]);
-        await c.press(s, L('לזרוק את המגרפה', 'Throw the magrefah'), L('לכו בין האולם למזבח, הביטו ברצפה ולחצו E', 'Go between the Ulam and the Mizbeach, look at the floor and press E'), { where: mgSpot, range: 8, hit: magrefah ? [2, 3.5, 2] : undefined });
+        if (c.role() === 'kohenGadol') {
+          // "one took the magrefah and threw it" (Tamid 5:6): one of the Kohanim, not he
+          const by = new Vector3(mgAt?.x ?? between.x - 2, y0, mgAt?.z ?? between.z);
+          const kohen = helpers.kohen(by.x + 0.3, by.z + 1.1, 90, 311);
+          c.onEnd(() => kohen.remove());
+          await c.go(S(by.x + 6, by.z, 90, y0), L('בואו אל בין האולם למזבח. אחד הכהנים זורק שם את המגרפה', 'Come between the Ulam and the Mizbeach. One of the Kohanim throws the magrefah there'), 3.5);
+          kohen.raiseHand(true);
+          await c.sleep(900);
+          kohen.raiseHand(false);
+          await c.sleep(250);
+        } else await c.press(magrefah ?? c.spot(between.x - 2, between.y, between.z, [2, 3.5, 2]), L('לזרוק את המגרפה', 'Throw the magrefah'), L('לכו בין האולם למזבח, הביטו ברצפה ולחצו E', 'Go between the Ulam and the Mizbeach, look at the floor and press E'), { where: mgSpot, range: 8, hit: magrefah ? [2, 3.5, 2] : undefined });
         sound('magrefah', 2);
         callLeviim();
-        c.feel('magrefah');
+        if (c.role() !== 'kohenGadol') c.feel('magrefah');
         c.say(L('💥 בום! בכל ירושלים לא שמעו איש את רעהו מקול המגרפה', '💥 BOOM! All over Yerushalayim no one could hear his friend over the magrefah'), 'done');
         await c.sleep(1500);
         }
@@ -1779,6 +1788,14 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
    */
   async function blowTrumpets(c: Ctx) {
     const tool = life.tools.get('chatzotzrah');
+    if (c.role() === 'kohenGadol') {
+      // two other Kohanim stand with the trumpets on the table of the fats, also when he himself pours the wine (Tamid 7:3)
+      c.sub({ hint: L('שני כהנים תוקעים בחצוצרות, והלויים מתחילים לשיר', 'Two Kohanim blow the trumpets, and the Levi\'im begin to sing') });
+      trumpets();
+      c.say(L('🎺 שני כהנים תקעו: תקיעה, תרועה, תקיעה', '🎺 Two Kohanim blew: tekiah, teruah, tekiah'), 'done');
+      await c.sleep((TRUMPET_LEAD + TRUMPET_CALL) * 1000);
+      return;
+    }
     if (!tool) {
       trumpets();
       return;
