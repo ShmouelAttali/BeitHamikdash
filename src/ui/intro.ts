@@ -9,10 +9,11 @@ import { COPYRIGHT, MADE_BY } from './about';
 
 /**
  * The opening: as soon as the world is built, the camera flies in from far off over
- * Har HaZeitim, comes down over the Ezrat Nashim and in through Nikanor's open gate, and rises
- * to where the two Kohanim with the trumpets and the people in Ezrat Yisrael are seen together,
- * a second before they blow; once the people bow it rises on, turning to the Heichal, into a slow
- * circle round the Mikdash behind the title.
+ * Har HaZeitim, comes down over the full Ezrat Nashim and in through Nikanor's open gate, and turns
+ * to the Kohen Gadol at the top of the kevesh, offering the parts (intro-avodah.ts). It draws back to where the
+ * two Kohanim with the trumpets, the Levi'im playing and the people in Ezrat Yisrael are seen together
+ * as they blow; once the people bow it goes in close to the Kohen Gadol and rises on, turning to the Heichal,
+ * into a slow circle round the Mikdash behind the title.
  * It is one unhurried movement, never turning sharply. Music: public/music/overture.m4a
  * (scripts/build_overture.py); the flight follows the music's clock so it
  * is in its place when the trumpets sound.
@@ -74,14 +75,14 @@ const KEYS: FlightKey[] = [
   [15.8, [80, 34, -87], [-60, 27, AXIS_Z]], // down over the Ezrat Nashim, toward Nikanor's gate
   [18, [38, 25, AXIS_Z], [-60, 24, -88]],
   [20.2, [7, 21.7, -87.6], [-20, 18.8, -88.6]], // in through the gate
-  [21.4, [-2.5, 21.8, -87.2], [-17, 18.5, -89.8]], // between its open doors
-  [22.8, [-8.8, 23, -86.4], [-24.6, 16.5, -98.7]], // rising, and turning to the right
-  [24, [-11.4, 25, -84.8], [-21.6, 16.3, -102]],
-  [25.3, [-12.8, 26.8, -83.6], [-19.6, 17, -102.4]], // a second before the trumpets: the two Kohanim blowing them, and beyond them the people
-  [29.6, [-13.2, 28.6, -83], [-20.4, 16.8, -105.9]], // hardly moving, until the people bow at the last teki'ah
-  [32.4, [-12.6, 33, -82.6], [-23.7, 17.5, -108.3]], // rising again, and turning toward the Heichal
-  [35, [-8, 46.5, -82], [-46, 24, -114.5]],
-  [37.8, [4, 66, -84], [-70, 40, -94.4]], // over the top of the wall, drawing back
+  [21.4, [-2.5, 22.2, -87.6], [-24, 21.5, -80]], // between its open doors
+  [23.2, [-10.5, 25.4, -89.6], [-31, 22.5, -69]], // rising, and turning to the left: the Kohen Gadol at the top of the kevesh
+  [25.2, [-16, 28.6, -95.5], [-29, 20.5, -70]], // drawing back a little as he throws the parts onto the fire
+  [27.3, [-17.8, 29.4, -103], [-19.6, 18.2, -78]], // the two Kohanim blowing the trumpets, the Levi'im, and beyond them the people
+  [29.6, [-19.4, 29.4, -96.5], [-21.2, 17.6, -71]], // gliding slowly toward the people, until they bow at the last teki'ah
+  [33, [-26.4, 30, -72.5], [-37, 26.8, -63]], // in to the Kohen Gadol, who throws the next parts
+  [35.9, [-9.5, 49, -83.5], [-41, 22, -101]], // rising, and turning over the north half of the people toward the Heichal
+  [38.4, [5, 67, -84.5], [-70, 40, -94]], // over the top of the wall, drawing back
 ];
 
 function orbitAt(t: number, pos: Vector3, look: Vector3): void {
@@ -190,6 +191,11 @@ export class Intro {
     const [a, b] = await Promise.allSettled([get('overture.m4a'), get('title-loop.m4a')]);
     this.overture = a.status === 'fulfilled' ? a.value : null;
     this.loop = b.status === 'fulfilled' ? b.value : null;
+  }
+
+  /** How far the flight is (s); it goes on counting behind the title. */
+  get time(): number {
+    return this.t;
   }
 
   get active(): boolean {

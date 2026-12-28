@@ -1,5 +1,5 @@
 import './style.css';
-import { Box3, Object3D, Timer } from 'three';
+import { Box3, Object3D, Timer, Vector3 } from 'three';
 import { Stage } from './engine/stage';
 import { PlayerBody } from './engine/player-body';
 import { cinema } from './engine/cinema';
@@ -46,7 +46,8 @@ import { prepareTextures } from './world/textures';
 import { waterTime } from './world/water';
 import { loadBroke, loadDone, loadFailed, loadGate, loadProgress, loadStep } from './ui/loading';
 import { Intro } from './ui/intro';
-import { buildIntroCrowd } from './ui/intro-crowd';
+import { buildIntroCrowd, buildIntroNashim } from './ui/intro-crowd';
+import { buildIntroAvodah, type IntroAvodah } from './ui/intro-avodah';
 import { addPauseMenu, setFrozen } from './ui/pause-menu';
 import { lang } from './ui/i18n';
 import { haptics } from './engine/haptics';
@@ -358,6 +359,10 @@ const build = async () => {
   await loadStep('ready');
   let many: ReturnType<typeof buildIntroCrowd> | null = null;
   let manyUp = 0;
+  /** How long all the people of the opening stay down (s): till the camera has passed over them. */
+  const BOW = 8;
+  let nashim: ReturnType<typeof buildIntroNashim> | null = null;
+  let avodah: IntroAvodah | null = null;
   if (intro) {
     // For the opening: the Mizbeach's smoke as a tall, thick pillar, rising straight (Avot 5:5),
     // already full when the flight begins; and at the trumpets all the people in the Azara bow (Tamid 7:3).
@@ -367,17 +372,35 @@ const build = async () => {
     // and Ezrat Yisrael full of people, as on a festival (the game itself shows a weekday)
     many = crowds ? buildIntroCrowd(temple.layout) : null;
     if (many) stage.scene.add(many.group);
-    if (crowds) crowds.maamad.group.visible = false; // the full rows stand in their places too
+    if (crowds) {
+      // many in Ezrat Nashim as well (a slow device keeps its weekday few), and the Levi'im at the song on the Duchan
+      if (stage.tier !== 'low') stage.scene.add((nashim = buildIntroNashim(temple.layout, crowds.nashim.places)).group);
+      crowds.gather(true, true);
+      crowds.play(true, true);
+      // the full rows stand in their places too
+      crowds.maamad.group.visible = false;
+      // and the Kohanim at the avodah, the Kohen Gadol offering at the top of the kevesh
+      if (fire) avodah = buildIntroAvodah(life, temple.layout, (x, z) => player.ground(x, z), fire.getWorldPosition(new Vector3()), stage.tier === 'low');
+    }
     intro.onEnd = () => {
       if (pillar) pillar.visible = false;
       many?.group.removeFromParent();
+      avodah?.end();
+      avodah = null;
+      nashim?.group.removeFromParent();
+      crowds?.play(false);
       if (crowds) crowds.maamad.group.visible = !crowds.full;
     };
-    intro.onTrumpets = trumpetersBlow;
+    intro.onTrumpets = (seconds) => {
+      trumpetersBlow(seconds);
+      // the strings rest while the trumpets blow
+      peopleKit.pluckStrings(false);
+      window.setTimeout(() => intro.active && peopleKit.pluckStrings(true), (seconds + 1) * 1000);
+    };
     intro.onBow = () => {
-      crowds?.bowFor(6);
+      crowds?.bowFor(BOW);
       many?.setPose('bow');
-      if (many) manyUp = peopleKit.motionClock.time.value + 6; // they get up with everyone else
+      if (many) manyUp = peopleKit.motionClock.time.value + BOW; // they get up with everyone else
     };
   }
   // Everything is in the scene: prepare the picture now, behind the loading screen, so nothing
@@ -424,12 +447,15 @@ const build = async () => {
     updatePeople(dt);
     const near = songNear(tamid.playing, tamid.runner.state?.step.id);
     if (near !== null) crowds?.gather(near, tamid.playing === 'pesach');
-    crowds?.update(dt, player.position);
+    // (in the opening it is the camera that is among them)
+    const among = intro?.active ? stage.camera.position : player.position;
+    crowds?.update(dt, among);
     if (many && manyUp > 0 && peopleKit.motionClock.time.value >= manyUp) {
       manyUp = 0;
       many.setPose(null);
     }
-    workers?.update(dt, player.position);
+    workers?.update(dt, among);
+    if (intro?.active) avodah?.update(intro.time, among);
     updateModelAnimations(dt);
     afterPeopleAnimation(dt);
     daylight.update(dt);
