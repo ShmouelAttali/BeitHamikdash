@@ -3,6 +3,7 @@ import { isTouchDevice } from '../engine/quality';
 import { icon, keycap } from '../ui/icons';
 import { lang, onLangChange } from '../ui/i18n';
 import type { Contest } from './contest';
+import { boardSection } from './board';
 import { COURSE } from './course';
 import { bestOf, note, player, table } from './players';
 import { maxPoints, stepPoints, totalPoints, type Points } from './score';
@@ -87,7 +88,7 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
   };
 
   // ---------- the end ----------
-  let end: { p: Points; max: number; best: number | null; record: boolean } | null = null;
+  let end: { p: Points; max: number; best: number | null; record: boolean; board: ReturnType<typeof boardSection> } | null = null;
   const renderEnd = () => {
     if (!end) return;
     const { p, max, best, record } = end;
@@ -95,6 +96,7 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
     const row = (a: Label, b: string) => `<div><b dir="ltr">${b}</b><span>${t(a)}</span></div>`;
     panel.innerHTML = `
       <div class="es-ribbon">${t(U.name)}</div>
+      <div class="ce-scroll" tabindex="0">
       <h2>${t(rank)}</h2>
       <p class="es-sub ce-who"></p>
       <p class="es-done"><span class="big">${p.total}</span> ${t(U.of)} ${max} ${t(U.points)}</p>
@@ -112,6 +114,7 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
           : contest.results.every((s) => s.checks.every((c) => !c.misses)) ? `<p class="es-done">${t(U.clean)}</p>` : ''
       }
       <div class="ce-table"></div>
+      </div>
       <div class="es-buttons">
         <button class="go" data-a="again">${icon('again')}<span>${t(U.again)}</span></button>
         <button data-a="menu">${icon('scroll')}<span>${t(U.menu)}</span></button>
@@ -143,6 +146,7 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
         else o.menu();
       }),
     );
+    if (end.board) panel.querySelector('.es-stats')!.after(end.board.render());
   };
   const showEnd = () => {
     const p = contest.points;
@@ -152,15 +156,15 @@ export function addContestUi(contest: Contest, title: (stepId: string) => Label 
     try {
       const date = new Date().toISOString();
       if (record) note({ best: { course: COURSE.join(), total: p.total, max, date } });
-      // the whole of the last run: what was done and when (the shared table will be sent it)
+      // the whole of the last run: what was done and when (kept here only)
       localStorage.setItem('zrizim-last', JSON.stringify({ name: player()?.name, course: COURSE.join(), date, results: contest.results, log: contest.log }));
     } catch {
       /* private mode */
     }
-    end = { p, max, best: before, record };
+    end = { p, max, best: before, record, board: boardSection(contest.results) };
     renderEnd();
     panel.hidden = false;
-    panel.scrollTop = 0;
+    panel.querySelector('.ce-scroll')!.scrollTop = 0;
     document.body.classList.add('scenario-ended');
   };
   const hideEnd = () => {

@@ -1,10 +1,12 @@
 import { COURSE } from './course';
 
-/** Who played "Kohanim Zerizim" on this device, and the best of each. It never leaves the device. */
+/** Who played "Kohanim Zerizim" on this device, and the best of each. It stays on the device; only what the player himself sends goes to the shared board (board.ts). */
 export interface Player {
   name: string;
   /** Asked already whether he wants to learn first. */
   asked?: boolean;
+  /** Tells him from others of the same name on the shared board; made when it is first needed. */
+  id?: string;
   best?: { course: string; total: number; max: number; date: string };
 }
 
@@ -51,6 +53,15 @@ export function note(change: Partial<Player>): void {
   if (!p) return;
   now = { ...p, ...change };
   keep([now, ...players().filter((x) => x.name !== p.name)]);
+}
+
+/** The id of the one who plays now. */
+export function playerId(): string {
+  const p = player();
+  if (p?.id) return p.id;
+  const id = crypto.getRandomValues(new Uint32Array(3)).join('-');
+  note({ id });
+  return id;
 }
 
 /** A best result of this course. (Points of another course can't be compared with it.) */
