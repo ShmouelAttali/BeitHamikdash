@@ -7639,17 +7639,17 @@
    }
   ]
  },
- "0f5fecc6b8ae361c": {
-  "key": "0f5fecc6b8ae361c",
+ "23f04cf2a20a98d9": {
+  "key": "23f04cf2a20a98d9",
   "n": 451,
-  "text": "כהנים זריזים, צאו לעבודה!",
+  "text": "עמדו כהנים לעבודתכם!",
   "voice": "ethan",
   "reviewed": null,
   "units": [
    {
-    "text": "כֹּהֲנִים זְרִיזִים, צְאוּ לָעֲבוֹדָה!",
-    "ipa": "kohanˈim zʁizˈim! tseʔˈu laʔavodˈa!",
-    "seed": 3,
+    "text": "עִמְדוּ, כֹּהֲנִים, לַעֲבוֹדַתְכֶם!",
+    "ipa": "ʔimdˈu kohanˈim laʔavodatχˈem!",
+    "seed": 7,
     "speed": 1.05
    }
   ]
