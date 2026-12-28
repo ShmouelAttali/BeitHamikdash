@@ -43,6 +43,7 @@ import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { shadeUlam } from './world/ulamShade';
 import { loadPhotos } from './world/photoTextures';
 import { prepareTextures } from './world/textures';
+import { waterTime } from './world/water';
 import { loadBroke, loadDone, loadFailed, loadGate, loadProgress, loadStep } from './ui/loading';
 import { Intro } from './ui/intro';
 import { buildIntroCrowd } from './ui/intro-crowd';
@@ -434,6 +435,8 @@ const build = async () => {
     daylight.update(dt);
     eyes.update(dt, life.eye);
     shafts.update(dt, life.eye);
+    waterTime.value += dt;
+    stage.drift(waterTime.value);
     tamid.update(dt);
     // the pair on the stand is the one the two Kohanim blow: in the day's story it lies there only when it is yours to take
     if (trumpetStand) trumpetStand.visible = !tamid.runner.state || !!tamid.runner.state.step.tools?.includes('chatzotzrah');

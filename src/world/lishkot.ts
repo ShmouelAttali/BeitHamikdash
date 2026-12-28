@@ -1,3 +1,4 @@
+import { waterMaterial } from './water';
 import {
   Box3, BoxGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, type BufferGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
   Object3D, SphereGeometry, TorusGeometry, Vector2, Vector3, type Material,
@@ -50,7 +51,8 @@ export function buildLishkot(L: Layout): Lishkot {
   const bronze = new MeshStandardMaterial({ color: 0xb6834a, metalness: 1, roughness: 0.35, envMapIntensity: 2 });
   const clay = new MeshStandardMaterial({ color: 0xb5643c, roughness: 0.85 });
   const white = new MeshStandardMaterial({ color: 0xf5f2ea, roughness: 0.9 });
-  const water = new MeshPhysicalMaterial({ color: 0x2f6f8f, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.85, clearcoat: 1 });
+  const water = waterMaterial({ depth: 1.2, stir: 0.6 });
+  const wellWater = waterMaterial({ depth: 5, stir: 0.6 });
   const salt = new MeshStandardMaterial({ color: 0xf8f8f4, roughness: 0.6 });
   const hide = new MeshStandardMaterial({ color: 0x8c5b3a, roughness: 0.9, side: DoubleSide });
   const fl = L.azaraFloor;
@@ -196,7 +198,7 @@ export function buildLishkot(L: Layout): Lishkot {
     // Lishkat HaGolah: the well, with the wheel that drew water for the whole Azara (Middot 5:4)
     const r = room('lishkat-hagolah', ...at(LK.golah), LK.depth, 'north');
     r.g.add(mesh(new CylinderGeometry(2, 2.2, 1.6, 32, 1, true), stone, r.cx, fl + 0.8, r.cz));
-    r.g.add(mesh(new CylinderGeometry(1.8, 1.8, 0.05, 32), water, r.cx, fl + 0.9, r.cz));
+    r.g.add(mesh(new CylinderGeometry(1.8, 1.8, 0.05, 32), wellWater, r.cx, fl + 0.9, r.cz));
     for (const s of [-1, 1]) r.g.add(mesh(new BoxGeometry(0.3, 4, 0.3), wood, r.cx + s * 2.2, fl + 2, r.cz));
     // the wheel (galgal) that drew the water, turned by a crank; it turns while he works
     const wheel = new Group();
@@ -561,7 +563,7 @@ export function buildLishkot(L: Layout): Lishkot {
         // the pool: six steps down into it from the west, and water up to half an amah below the rim
         b.steps(px0, px0 + 3, pz0, pz1, lower - deep, 6, 0.5, '-x', flags, FLOOR_TILE);
         b.zone(px0 + 3, px1, pz0, pz1, lower - deep);
-        const clear = new MeshPhysicalMaterial({ color: 0x6f9fae, roughness: 0.04, transparent: true, opacity: 0.5, clearcoat: 1 });
+        const clear = waterMaterial({ depth: 1.5, clear: 0.45, stir: 0.6 });
         const pool = mesh(new BoxGeometry(px1 - px0, 0.04, pz1 - pz0), clear, (px0 + px1) / 2, lower - 0.55, (pz0 + pz1) / 2);
         pool.castShadow = false;
         sub.add(pool);

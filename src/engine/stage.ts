@@ -56,6 +56,8 @@ const SHADOW_SPAN = 160;
 const SHADOW_EVERY = 2;
 /** A move of the shadow box larger than this (in amot) in one go redraws the shadows at once. */
 const SHADOW_JUMP = 4;
+/** The clouds' pace, against the sky model's own: about a third of a degree a second overhead. */
+const CLOUD_PACE = 0.1;
 /** Face size of the environment map. */
 const ENV_SIZE = 256;
 
@@ -141,6 +143,11 @@ export class Stage {
   setSun(elevation: number, azimuth: number, disc = true): void {
     this.aimSun(elevation, azimuth, disc);
     this.updateEnvironment();
+  }
+
+  /** Moves the clouds slowly on, from the west (the reflections follow when the sun next moves them). */
+  drift(seconds: number): void {
+    this.sky.material.uniforms.time.value = -seconds * CLOUD_PACE;
   }
 
   /**
