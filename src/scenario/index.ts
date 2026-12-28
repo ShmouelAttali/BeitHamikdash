@@ -15,6 +15,7 @@ import { GuideKohen } from './guide-kohen';
 import { addEndScreen } from './end-screen';
 import { Contest } from '../contest/contest';
 import { addContestUi } from '../contest/contest-ui';
+import { addBoard } from '../contest/board';
 import { addContestEntry } from '../contest/entry';
 import { courseSteps } from '../contest/course';
 import { stepPoints } from '../contest/score';
@@ -89,6 +90,7 @@ export function setupScenarios(
   });
 
   const stepTitle = (id: string) => runner.steps[runner.indexOf(id)]?.title ?? null;
+  const board = addBoard();
   const entry = addContestEntry({
     play: () => play(ZRIZIM.id),
     // (one left in the middle goes on from there)
@@ -97,6 +99,7 @@ export function setupScenarios(
   const menu = addScenarioMenu(o.menuEl, {
     play: (id, resume) => play(id, resume),
     compete: () => entry.open(),
+    board: () => board.open(),
     running: () => (runner.active && current ? current.id : null),
     back: () => o.onPlay(),
     stepTitle,
