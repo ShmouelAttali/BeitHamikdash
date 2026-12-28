@@ -10,7 +10,7 @@ import type { StepResult } from './score';
  */
 
 /** The address of the script (".../exec"). Empty: there is no shared board, and nothing of it is seen. */
-const LIVE = '';
+const LIVE = 'https://script.google.com/macros/s/AKfycbyxjZkw9br0d0GeQvL6abSeX3oBC3JT8hIc7qQ0CncX29_2G8D-ioczR_G-FTL4A5VD/exec';
 /** (VITE_BOARD_URL: another one, for testing) */
 const BOARD_URL: string = import.meta.env.VITE_BOARD_URL || LIVE;
 
