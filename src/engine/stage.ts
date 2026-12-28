@@ -214,9 +214,7 @@ export class Stage {
     const q = this.quality;
     this.renderer.shadowMap.enabled = q.shadows;
     this.sun.castShadow = q.shadows;
-    this.sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
-    this.sun.shadow.map?.dispose();
-    this.sun.shadow.map = null;
+    this.sizeShadows();
     this.post?.dispose();
     // ?nopost to compare
     const post = q.post > 0 && PostEffects.supported(this.renderer) && !new URLSearchParams(location.search).has('nopost');
@@ -232,6 +230,27 @@ export class Stage {
         m.map.needsUpdate = true;
       }
     });
+  }
+
+  /** The largest picture of the shadows to draw, whatever the quality level (see limitShadows). */
+  private shadowLimit = Infinity;
+
+  /**
+   * Hold the shadows' picture to this size. The 8192 one of the highest level alone takes some 9 ms each time on a
+   * graphics chip built into the processor; while the camera flies nobody sees the difference.
+   */
+  limitShadows(size: number): void {
+    this.shadowLimit = size;
+    this.sizeShadows();
+  }
+
+  private sizeShadows(): void {
+    const { shadow } = this.sun;
+    const size = Math.min(this.quality.shadowMapSize, this.shadowLimit);
+    if (shadow.map && shadow.mapSize.x === size) return;
+    shadow.mapSize.set(size, size);
+    shadow.map?.dispose();
+    shadow.map = null;
   }
 
   private resizeDue = false;
@@ -257,7 +276,7 @@ export class Stage {
     cam.far = 1200;
     cam.updateProjectionMatrix();
     // snap to texel grid to avoid shimmering while walking
-    const texel = (span * 2) / this.quality.shadowMapSize;
+    const texel = (span * 2) / this.sun.shadow.mapSize.x;
     const cx = Math.round(center.x / texel) * texel;
     const cz = Math.round(center.z / texel) * texel;
     this.sun.target.position.set(cx, 0, cz);
@@ -316,9 +335,10 @@ export class Stage {
    * Do behind the loading screen what the first frames would otherwise stop for (seconds, right
    * after the click that enters): send every texture to the graphics card, prepare the shaders,
    * and draw the whole world once, shadows too, also what the camera doesn't see yet.
-   * `onProgress` gets 0..1.
+   * `onProgress` gets 0..1. `soon`: what is hidden in these now will be shown shortly (the opening's people in
+   * their other poses), so it is drawn this once too.
    */
-  async warmUp(onProgress: (f: number) => void): Promise<void> {
+  async warmUp(onProgress: (f: number) => void, soon: Object3D[] = []): Promise<void> {
     const breathe = () => new Promise((r) => setTimeout(r, 0));
     const textures = new Set<Texture>();
     const add = (v: unknown) => {
@@ -353,11 +373,15 @@ export class Stage {
       o.frustumCulled = false;
       culled.push(o);
     });
+    const hidden: Object3D[] = [];
+    for (const root of soon) root.traverse((o) => void (o.visible || hidden.push(o)));
+    for (const o of hidden) o.visible = true;
     try {
       this.followSun(this.camera.position);
       this.render();
     } finally {
       for (const o of culled) o.frustumCulled = true;
+      for (const o of hidden) o.visible = false;
     }
     // wait until the graphics card has really finished
     const gl = this.renderer.getContext();
