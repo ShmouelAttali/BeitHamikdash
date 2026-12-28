@@ -4,7 +4,7 @@ import { Stage } from './engine/stage';
 import { PlayerBody } from './engine/player-body';
 import { cinema } from './engine/cinema';
 import { loadModels, updateModelAnimations } from './world/models';
-import { afterPeopleAnimation, setPeopleGaze, updatePeople } from './world/people';
+import { afterPeopleAnimation, people, setPeopleGaze, updatePeople } from './world/people';
 import * as peopleKit from './world/people';
 import { sampleHand } from './world/personHands';
 import { songNear } from './scenario/scenarios';
