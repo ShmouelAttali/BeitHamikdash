@@ -560,7 +560,6 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
     const b = step(base);
     return { ...b, id, title, about: about ?? b.about, serve: serve ?? b.serve };
   };
-  const ketoret = step('ketoret');
   /** The afternoon Tamid is slaughtered at the north-east ring (Tamid 4:1). */
   const eastRing = (base: string) => async (c: Ctx) => {
     k.setRingSide('east');
@@ -601,10 +600,10 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
           'בין הערביים הסדר שונה: אחרי זריקת הדם מקטירים את הקטורת, ורק אחר כך מעלים את האיברים. מביאים גחלים במחתה מהמערכה השנייה ומקטירים על מזבח הזהב.',
           'In the afternoon the order changes: after the blood, the ketoret is offered first, and only then do the parts go on the fire. Coals come in the machta from the second ma\'arachah to the golden Mizbeach.',
         ),
-        // as in the morning, without the magrefah
-        (c) => ketoret.serve!({ ...c, joined: 'afternoon' }),
+        // as in the morning, the magrefah too: "as is done every morning, so in the afternoon", but for terumat hadeshen,
+        // the ma'arachot and the payisot (Rambam, Temidin uMusafin 6:11); R. Yaakov Emden's Seder Avodah has it there by name
       ),
-      source: L('יומא לג א; תמיד ו, ג', 'Yoma 33a; Tamid 6:3'),
+      source: L('יומא לג א; תמיד ו, ג; רמב"ם תמידין ומוספין ו, יא', 'Yoma 33a; Tamid 6:3; Rambam Temidin uMusafin 6:11'),
     },
     W({
       id: 'ba-neirot',

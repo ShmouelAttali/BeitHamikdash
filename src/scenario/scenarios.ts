@@ -68,7 +68,7 @@ const sunOf = (id: string): SunAt | null => {
  * and stay till after the nesech; in the steps of the ketoret itself (null) it is the magrefah that calls them. All erev Pesach they are there: they say the Hallel at each group (Pesachim 5:7).
  */
 export const songNear = (scenario: string | null | undefined, step: string | undefined): boolean | null =>
-  scenario && (step === 'ketoret' || step === 'ba-ketoret' || step === 'yk-ketoret1') ? null : scenario === 'pesach' || (!!scenario && !!step && ['birkat', 'haktarah', 'ba-neirot', 'ba-evarim', 'ba-haktarah', 'sh-shir', 'yk-neirot2', 'yk-haktarah', 'yk-musaf1', 'yk-tamid2', 'yk-haktarah2'].includes(step));
+  scenario && !!step && ['ketoret', 'z-ketoret', 'ba-ketoret', 'yk-ketoret1', 'yk-ketoret3'].includes(step) ? null : scenario === 'pesach' || (!!scenario && !!step && ['birkat', 'haktarah', 'z-haktarah', 'ba-neirot', 'ba-evarim', 'ba-haktarah', 'sh-shir', 'yk-neirot2', 'yk-haktarah', 'yk-musaf1', 'yk-tamid2', 'yk-haktarah2'].includes(step));
 
 /** Yom Kippur in the Rambam's order (Avodat Yom HaKippurim 4:1–2): yom-kippur.ts. */
 export const YOM_KIPPUR = [
