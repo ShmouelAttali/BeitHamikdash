@@ -26,8 +26,9 @@ OUT = Path(__file__).parent.parent / 'public' / 'sounds' / 'baruch-shem.m4a'
 LINE = 'baʁˈuχ ʃˈem kvˈod malχutˈo, leʔolˈam vaʔˈed!'
 VOICES = ['jonathan', 'michael', 'ethan', 'daniel', 'david']
 SEEDS = range(1, 9)
-MEN = 90
-NEAR = 14  # of them stand close by
+SPEED = .55  # slowly, word by word
+MEN = 24
+NEAR = 7  # of them stand close by
 LEAD = 0.12
 
 
@@ -40,7 +41,7 @@ def record(voice):
     out = []
     for seed in SEEDS:
         np.random.seed(seed)
-        w, _ = tts(LINE, lang='he', style=style, total_step=10, speed=.86, text_is_phonemes=True, silence_duration=.1)
+        w, _ = tts(LINE, lang='he', style=style, total_step=10, speed=SPEED, text_is_phonemes=True, silence_duration=.1)
         w = np.asarray(w, dtype=np.float64).reshape(-1)
         loud = np.where(abs(w) > .02 * abs(w).max())[0]
         out.append(w[max(0, loud[0] - int(.02 * sr)):loud[-1] + int(.05 * sr)])

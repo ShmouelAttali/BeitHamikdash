@@ -12,7 +12,7 @@ import { cinema, type Shot } from '../engine/cinema';
 import type { Label } from '../engine/interact';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
 import { avtinasRoom } from '../world/avtinas';
-import { bowDown, festivalCrowd, hush, listenAt } from '../world/crowds';
+import { bowDown, festivalCrowd, getUp, hush, listenAt } from '../world/crowds';
 import { lambModel, ramModel } from '../world/animals';
 import { hasModel, model, walkCycle } from '../world/models';
 import { MIZBEACH as M, VESSELS } from '../world/measurements';
@@ -268,22 +268,29 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const answer = (text: Label): Line => ({ prompt: true, who: L('הכהנים והעם בעזרה', 'The Kohanim and the people in the Azara'), icon: '🙇', text });
   /**
    * The Kohanim and the people, the Levi'im too, fall on their faces as they hear the Name, and answer "Baruch
-   * Shem" (Yoma 6:2; Rambam 2:7). `down`: how long they lie there (s).
+   * Shem" once, slowly (Yoma 6:2; Rambam 2:7). They lie there until the function it gives is called.
    */
   const all = baruchShemCry(life);
-  const baruchShem = async (c: Ctx, down = 7) => {
-    bowDown(down);
+  const baruchShem = async (c: Ctx): Promise<() => void> => {
+    bowDown(Infinity);
     for (const p of standing) {
       if (!p.root.parent) standing.delete(p);
       else if (p.root.visible) void p.prostrate(true, 180, 0.95);
     }
-    const up = setTimeout(() => standing.forEach((p) => void p.prostrate(false, 180, 0.95)), down * 1000);
+    let lying = true;
+    const rise = () => {
+      if (!lying) return;
+      lying = false;
+      getUp();
+      standing.forEach((p) => void p.prostrate(false, 180, 0.95));
+    };
     c.onEnd(() => {
       all.stop();
-      clearTimeout(up);
+      rise();
       standing.forEach((p) => p.standUp());
     });
     await c.talk({ ...answer(L('"בָּרוּךְ שֵׁם כְּבוֹד מַלְכוּתוֹ לְעוֹלָם וָעֶד!"', '"Blessed is the Name of His glorious kingdom forever and ever!"')), sound: all.cry });
+    return rise;
   };
 
   // ---------- the Kohen who stirs the par's blood ----------
@@ -712,8 +719,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   };
 
   /**
-   * Semichah with both hands and a vidui, word for word (Rambam 4:1–2). `words` are parted at the Name: each time
-   * the people hear it they bow and answer at once, and after the last he ends "titharu" to them (Rambam 2:6–7).
+   * Semichah with both hands and a vidui, word for word (Rambam 4:1–2). `words` are parted at the Name: when the
+   * people first hear it they fall on their faces and answer, once, and lie there until he has ended "titharu" to
+   * them (Rambam 2:6–7).
    */
   const vidui = async (c: Ctx, b: Beast, standAt: Spot, hint: Label, words: Label[], garbNow: Garb = 'white') => {
     await c.press(b.root, L('סמיכה ווידוי', 'Semichah and vidui'), hint, { where: standAt, range: 6, hit: [2.4, 2.4, 2.4], look: b.headAt() });
@@ -736,11 +744,13 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     const ahead = kind === 'par' ? Math.atan2(0.8, -0.7) : Math.atan2(0.45, -0.9);
     void cinema.play(orbit(mid, kind === 'par' ? 4.8 : 3.8, 0.3, ahead + 0.25, ahead - 0.2, 6), Infinity);
     c.chime(0.15, 'place');
+    let rise = () => {};
     for (const [i, part] of words.entries()) {
-      const last = i === words.length - 1;
-      await c.talk({ ...you(part), prompt: !last });
-      if (!last) await baruchShem(c, i === words.length - 2 ? 7 : 4);
+      await c.talk({ ...you(part), prompt: true });
+      if (i === 0) rise = await baruchShem(c);
     }
+    rise();
+    await c.sleep(2600); // they are seen getting up
     off();
   };
 
@@ -1108,7 +1118,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
             TITHARU,
           ],
         );
-        c.say(L('🙇 בכל וידוי מזכירים את השם שלוש פעמים, ובכל פעם העם משתחווה', '🙇 In each vidui the Name is said three times, and each time the people bow'), 'done');
+        c.say(L('🙇 כשהעם שומע את השם הוא נופל על פניו, וקם רק אחרי "תטהרו"', '🙇 When the people hear the Name they fall on their faces, and get up only after "You shall be pure"'), 'done');
         await c.sleep(1800);
       },
       result: () => placePar(),
@@ -1153,7 +1163,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         lotHashem.visible = lotAzazel.visible = true;
         c.chime(0.2, 'place');
         await c.talk({ ...you(L('"לַהַשֵּׁם חַטָּאת"', '"A chatat for Hashem"')), prompt: true });
-        await baruchShem(c);
+        const rise = await baruchShem(c);
+        await c.sleep(1500);
+        rise();
         await c.press(forAzazel.root, L('לקשור לשון של זהורית', 'Tie the strip of red wool'), L('קשרו לשון של זהורית בראש השעיר המשתלח: הביטו בו ולחצו E', 'Tie a strip of red wool on the head of the goat to be sent away: look at it and press E'), { where: kalpiSpot, range: 7, hit: [1.6, 2, 1.6] });
         forAzazel.ribbon.visible = true;
         lotHashem.visible = lotAzazel.visible = false;
