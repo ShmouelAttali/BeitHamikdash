@@ -10,7 +10,7 @@ const FILE = 'baruch-shem';
 const DRAWN = 'baruch-shem-vidui';
 /** How loud they are: alone, and drawing it out while he speaks. */
 const LOUD = 1.15;
-const UNDER = 0.45;
+const UNDER = 0.32;
 /** The words are over this long before the file ends (s). */
 const TAIL = 0.45;
 
