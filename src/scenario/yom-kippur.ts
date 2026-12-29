@@ -340,7 +340,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const avt = box('item:beit-avtinas');
   const avtC = avt ? avt.getCenter(new Vector3()) : new Vector3(Lo.xYisrael - 132, y0, Lo.ZS - 6);
   const avtMid = avtinasRoom()?.at ?? avtC;
-  // between the door and the balance
+  // east of the balance, by the door
   const oathSpot = S(avtMid.x + 3, avtMid.z - 5, 90, floorAt(avtMid.x + 3, avtMid.z - 5));
   const eitz = box('item:lishkat-haeitz');
   const eitzC = eitz ? eitz.getCenter(new Vector3()) : new Vector3(Lo.xYisrael - 94, y0, Lo.ZN + 6);

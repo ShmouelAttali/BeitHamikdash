@@ -625,8 +625,8 @@ export function buildAvtinas(at: Vector3, stone: Material, wood: Material): Avti
     group, small, at: at.clone(), bins, vessels, scale: { tilt, left: left.g, right: right.g, tip: right.tip, dish: right.dish, r: PAN, stand: new Vector3(BX - ARM - 1, STAND, SZ - 0.14), pans: { left: new Vector3(BX + ARM, POST - DROP, SZ - 0.14), right: new Vector3(BX - ARM, POST - DROP, SZ - 0.14) } }, stones, scroll: { draw, model: stand }, borit, jug, soak, salt, kippah, smoke,
     mortar, mortarFill, mix, bowl: carry, store,
     solid: {
-      round: [[mortar.at.x, mortar.at.z, 0.9], [mix.at.x, mix.at.z, 1.04], [BX, SZ, 0.62], [BX + ARM, SZ - 0.14, PAN + 0.04], [BX - ARM, SZ - 0.14, PAN + 0.3], [BX - ARM - 1, SZ - 0.14, 0.4], [0.45 - HX, 3.45, 0.4], [0.45 - HX, 4.35, 0.4]],
-      box: [[-9, 9, EDGE, 9], [-9, 1.04 - HX, BZ - BL / 2, BZ + BL / 2], [HX - 1.75, 9, -3.3, 1], [HX - 1.4, 9, 2.2, 4.96], [HX - 1.55, 9, -7.1, -4.1], [-8.3, -7.1, -5.8, -4.6], [MX - 1.4, MX + 1.4, MZ - 0.2, MZ + 0.2]],
+      round: [[mortar.at.x, mortar.at.z, 0.9], [mix.at.x, mix.at.z, 1.04], [BX, SZ, 0.62], [BX + ARM, SZ - 0.14, PAN + 0.04], [BX - ARM, SZ - 0.14, PAN + 0.6], [BX - ARM - 1, SZ - 0.14, 0.4], [0.45 - HX, 3.45, 0.4], [0.45 - HX, 4.35, 0.4]],
+      box: [[-9, 9, EDGE, 9], [-9, 1.04 - HX, BZ - BL / 2, BZ + BL / 2], [HX - 1.75, 9, -3.3, 1], [HX - 1.4, 9, 2.2, 4.96], [HX - 1.55, 9, -7.1, -4.1], [-8.3, -7.1, -5.8, -4.6], [MX - 1.8, MX + 1.8, MZ - 0.45, MZ + 0.45]],
     },
   };
   return built;
