@@ -8,6 +8,7 @@ import { Cloth, type ClothOptions } from './fx/cloth';
 import { HingedDoor, type DoorOptions } from './fx/door';
 import { FireEffect, SmokeColumn, type FireOptions } from './fx/fire';
 import { FlameField, type FlameHandle } from './fx/flames';
+import { castNear } from './rays';
 import { Interactions, type Label } from './interact';
 import { Tools } from './tools';
 import type { PhysicsWorld } from './physics/world';
@@ -366,12 +367,12 @@ export class Experience {
     const r = this.spaceRay;
     r.far = 120;
     r.set(p, new Vector3(0, 1, 0));
-    if (r.intersectObjects(this.worlds, true).length) return 'hall';
+    if (castNear(r, this.worlds).length) return 'hall';
     r.far = 70;
     let walls = 0;
     for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       r.set(p, new Vector3(x, 0.15, z).normalize());
-      if (r.intersectObjects(this.worlds, true).length) walls++;
+      if (castNear(r, this.worlds).length) walls++;
     }
     return walls >= 3 ? 'courtyard' : 'open';
   }

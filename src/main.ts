@@ -1,6 +1,7 @@
 import './style.css';
 import { Box3, Frustum, Matrix4, Object3D, Timer, Vector3 } from 'three';
 import { Stage } from './engine/stage';
+import { skipWhatStandsStill } from './engine/still';
 import { PlayerBody } from './engine/player-body';
 import { BeforeWalls } from './engine/before-walls';
 import { cinema } from './engine/cinema';
@@ -66,6 +67,7 @@ if (!probe) {
   throw new Error('WebGL2 unavailable');
 }
 
+skipWhatStandsStill();
 const stage = new Stage(container, 'high');
 const tier = detectTier(stage.renderer);
 stage.applyQuality(tier);
@@ -472,6 +474,7 @@ const build = async () => {
     else player.update(dt);
     life.update(dt);
     trumpeters?.update(dt, stage.camera);
+    peopleKit.seePeopleFrom(xr.presenting ? null : stage.camera);
     updatePeople(dt);
     const near = songNear(tamid.playing, tamid.runner.state?.step.id);
     if (near !== null) crowds?.gather(near, tamid.playing === 'pesach');

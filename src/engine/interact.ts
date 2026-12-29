@@ -1,3 +1,4 @@
+import { castNear } from './rays';
 import { Raycaster, Vector2, type Camera, type Object3D, type Ray } from 'three';
 
 /** The centre of the screen, then a few points around it, so small things are easy to aim at. */
@@ -89,7 +90,7 @@ export class Interactions {
 
   private pickRay(): Interactable | null {
     this.ray.far = 12;
-    const hits = this.ray.intersectObjects(this.targets, true);
+    const hits = castNear(this.ray, this.targets);
     for (const h of hits) {
       let it: Interactable | undefined;
       for (let o: Object3D | null = h.object; o && !it; o = o.parent) {
@@ -99,7 +100,7 @@ export class Interactions {
       // Don't reach through a wall.
       if (this.occluders.length) {
         this.ray.far = h.distance;
-        const block = this.ray.intersectObjects(this.occluders, true).find((b) => b.object.visible && !isInside(b.object, it!.object) && b.distance < h.distance - 0.05);
+        const block = castNear(this.ray, this.occluders).find((b) => b.object.visible && !isInside(b.object, it!.object) && b.distance < h.distance - 0.05);
         if (block) return null;
       }
       this.hitDistance = h.distance;
