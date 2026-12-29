@@ -72,8 +72,9 @@ export const LISHKOT = {
   medichin: [64, 48] as const,
   parvah: [84, 68] as const,
   melach: [104, 88] as const,
-  avtinas: [140, 125] as const,
+  avtinas: [140, 121] as const, // between Sha'ar HaBechorot and Sha'ar HaDelek
   depth: 12,
+  avtinasDepth: 16,
 };
 
 /**

@@ -454,6 +454,20 @@ export class Heap extends Group {
     this.g = k;
     this.lay();
   }
+  /** How much powder lies on its pieces, 0..1. */
+  dust(k: number): void {
+    if (k <= 0) return void (this.powdered && ((this.bits.material = this.powdered.was), (this.powdered = null)));
+    if (!this.powdered) {
+      const was = this.bits.material as MeshStandardMaterial;
+      this.powdered = { was, mat: was.clone() };
+      this.bits.material = this.powdered.mat;
+    }
+    const { was, mat: m } = this.powdered;
+    m.color.copy(was.color);
+    m.color.lerp(new Color(2.6, 2.7, 2.6), k * 0.8);
+    m.roughness = was.roughness + (1 - was.roughness) * k;
+  }
+  private powdered: { was: MeshStandardMaterial; mat: MeshStandardMaterial } | null = null;
   /** The tziporen when it has been rubbed and soaked: bright. */
   clean(on: boolean): void {
     if (this.spice.id === 'tziporen') this.bits.material = on ? this.piece.mat : dullOf(this.spice);
@@ -484,6 +498,14 @@ export class Vessel extends Group {
     const f = Math.cbrt(Math.max(0, k));
     const y = 0.13 + (this.high - 0.13) * f;
     this.heap.position.y = this.h * y;
+    this.heap.position.x = this.heap.position.z = 0;
     this.heap.amount(k, inside(y) * this.r * 0.93, this.r * this.mound * (0.3 + 0.7 * f));
+  }
+  /** It is being poured out over its edge at `side`: what is left has run together there. */
+  pour(k: number, side: Vector3): void {
+    const f = Math.cbrt(Math.max(0, k));
+    const all = inside(this.high) * this.r * 0.93;
+    this.heap.position.set(0, this.h * this.high, 0).addScaledVector(side, all * (1 - f));
+    this.heap.amount(k, Math.max(0.01, all * f), this.r * this.mound * f);
   }
 }
