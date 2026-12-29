@@ -31,6 +31,8 @@ export interface Line {
   prompt?: boolean;
   /** Its own sound, begun with the line in place of the voice; tells how loud it is (null: it is over). */
   sound?: () => (() => number | null) | null;
+  /** Something that happens in the middle of the line, when its recording is so many seconds in (by the language). */
+  during?: { at: Label; run: () => void };
 }
 
 export interface Answer<T extends string = string> {
@@ -49,6 +51,8 @@ export class Talk {
   /** Read a line aloud (the device's voice); returns nothing. */
   speak: (text: string) => void = () => {};
   stopSpeaking: () => void = () => {};
+  /** How many seconds in a line being read is (null: it isn't read). */
+  voiceTime: (text: string) => number | null = () => null;
   /** How loud a line being read is, moment by moment (null: it isn't read). */
   voiceLevel: (text: string) => (() => number | null) | null = () => null;
 
@@ -134,12 +138,22 @@ export class Talk {
         // long enough to read it: about 14 letters a second, at least 3 seconds
         // (time in the pause menu or a hidden tab doesn't count)
         let left = line.prompt ? (text.length / 11) * 1000 + 300 : Math.max(3000, (text.length / 11) * 1000 + 1500);
-        const wait = line.prompt ? 50 : 200;
+        const wait = line.during ? 25 : line.prompt ? 50 : 200;
         let last = performance.now();
+        let gone = 0;
+        let during = line.during;
         const next = () => {
           const now = performance.now();
-          if (!isFrozen()) left -= now - last;
+          if (!isFrozen()) {
+            left -= now - last;
+            gone += (now - last) / 1000;
+          }
           last = now;
+          if (during && (heard ? (this.voiceTime(said) ?? Infinity) : gone) >= Number(t(during.at))) {
+            const { run } = during;
+            during = undefined;
+            run();
+          }
           if (line.prompt && heard ? heard() === null : left <= 0) this.finish(null);
           else this.timer = window.setTimeout(next, wait);
         };

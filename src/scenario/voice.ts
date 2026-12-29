@@ -160,6 +160,12 @@ export class Voice {
     };
   }
 
+  /** How many seconds in the recording of `text`, playing now, is; null if it isn't what is playing. */
+  time(text: string, l: Lang): number | null {
+    const a = this.audio;
+    return a?.src.endsWith(`/${l}/${this.recording(text, l)}.mp3`) ? a.currentTime : null;
+  }
+
   /** Start (or go on with) a recording. Pausing it before it began also rejects play(): that isn't its end. */
   private playAudio(a: HTMLAudioElement, failed: () => void): void {
     a.play().catch(() => {
