@@ -28,7 +28,7 @@ import {
   type Camera,
   type Material,
 } from 'three';
-import { FACES, giveFace, giveFaces, headToFigure, measureFace } from './personFace';
+import { FACES, giveFace, giveFaces, headToFigure, measureFace, skinTint } from './personFace';
 import { PersonHands } from './personHands';
 import { skinned, skinSource, type SkinSource } from './skinning';
 import { giveMouth, lipsOnHead, type Mouth } from './personMouth';
@@ -1193,7 +1193,7 @@ export class Person {
    * `lod`: the light copy (for people a few amot away, like a circle of Kohanim). `look`: which
    * of the generated people (else one for the dress, by the seed).
    */
-  constructor(dress: Dress = 'kohen', seed = 1, lod = false, look?: Look, wears?: { cloth: number; sash: number; size: number; /** Whose face he has, if not the seed's. */ face?: number }) {
+  constructor(dress: Dress = 'kohen', seed = 1, lod = false, look?: Look, wears?: { cloth?: number; sash?: number; size?: number; /** Whose face he has, if not the seed's. */ face?: number }) {
     this.root.name = `person:${dress}`;
     this.root.add(this.frame);
     this.gait = gaitOf(seed);
@@ -1210,7 +1210,9 @@ export class Person {
     this.cloth = dress === 'kohen' ? 0xffffff : CLOTH[dress][Math.floor(rnd() * CLOTH[dress].length)];
     this.sash = SASH[Math.floor(rnd() * SASH.length)];
     this.size = 0.95 + rnd() * 0.08;
-    if (wears) ({ cloth: this.cloth, sash: this.sash, size: this.size } = wears);
+    this.cloth = wears?.cloth ?? this.cloth;
+    this.sash = wears?.sash ?? this.sash;
+    this.size = wears?.size ?? this.size;
     this.faceSeed = wears?.face ?? seed;
     this.idleName = ['Idle_Loop', 'Idle_Loop', 'Idle_FoldArms_Loop'][Math.floor(rnd() * 3)];
     this.idleStart = rnd();
@@ -1276,7 +1278,7 @@ export class Person {
       m.scale.multiplyScalar(this.size);
       this.bodies.set(name, m);
       if (own && !name.endsWith('-lod')) {
-        const h = new PersonHands(own, name);
+        const h = new PersonHands(own, name, skinTint(name, this.faceSeed));
         if (h.ok) this.handsOf.set(name, h);
       }
     }
@@ -1891,7 +1893,7 @@ export class Person {
     if (this.handsOf.has(this.modelName)) return;
     const own = this.bodies.get(this.modelName)?.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
     if (!own) return;
-    const h = new PersonHands(own, this.modelName);
+    const h = new PersonHands(own, this.modelName, skinTint(this.modelName, this.faceSeed));
     this.handsOf.set(this.modelName, h);
     if (h.ok) this.fingers = h;
   }
