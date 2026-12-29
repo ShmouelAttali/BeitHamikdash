@@ -43,8 +43,6 @@ const FEELS = {
   flick: { touches: [t(0, 25, 0.35)] },
   /** A piece leaving the hands, onto the fire. */
   throw: { touches: [t(0, 80, 0.8)], both: true },
-  /** The magrefah: the throw, then the crash on the floor. */
-  magrefah: { touches: [t(0, 70, 0.6), t(130, 380, 1)], both: true },
   door: { touches: [t(0, 70, 0.4)] },
   gate: { touches: [t(0, 120, 0.7), t(180, 300, 0.35)], both: true },
 } satisfies Record<string, Feel>;

@@ -1397,23 +1397,11 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         // taking the machta or the kaf in free play starts here, after the magrefah
         magrefahThrow: {
         if (c.joined) break magrefahThrow;
-        const magrefah = find('item:magrefah');
-        const mgAt = magrefah ? wp(magrefah) : null;
-        const mgSpot = mgAt ? S(mgAt.x + 2.5, mgAt.z, 90, y0) : between;
-        if (c.role() === 'kohenGadol') {
-          // "one took the magrefah and threw it" (Tamid 5:6): one of the Kohanim, not he
-          const by = new Vector3(mgAt?.x ?? between.x - 2, y0, mgAt?.z ?? between.z);
-          const kohen = helpers.kohen(by.x + 0.3, by.z + 1.1, 90, 311);
-          c.onEnd(() => kohen.remove());
-          await c.go(S(by.x + 6, by.z, 90, y0), L('בואו אל בין האולם למזבח. אחד הכהנים זורק שם את המגרפה', 'Come between the Ulam and the Mizbeach. One of the Kohanim throws the magrefah there'), 3.5);
-          kohen.raiseHand(true);
-          await c.sleep(900);
-          kohen.raiseHand(false);
-          await c.sleep(250);
-        } else await c.press(magrefah ?? c.spot(between.x - 2, between.y, between.z, [2, 3.5, 2]), L('לזרוק את המגרפה', 'Throw the magrefah'), L('לכו בין האולם למזבח, הביטו ברצפה ולחצו E', 'Go between the Ulam and the Mizbeach, look at the floor and press E'), { where: mgSpot, range: 8, hit: magrefah ? [2, 3.5, 2] : undefined });
-        sound('magrefah', 2);
-        callLeviim();
-        if (c.role() !== 'kohenGadol') c.feel('magrefah');
+        // "one took the magrefah and threw it" (Tamid 5:6): the mishnah does not say who, and the Rosh and
+        // Tiferet Yisrael name only those who came there (with the coals and the ketoret). So one of the other Kohanim
+        const thrown = magrefahKohen(c);
+        await c.go(S(thrown.at.x + 6, thrown.at.z, 90, y0), L('בואו אל בין האולם למזבח. אחד הכהנים זורק שם את המגרפה', 'Come between the Ulam and the Mizbeach. One of the Kohanim throws the magrefah there'), 3.5);
+        await thrown.throwIt();
         c.say(L('💥 בום! בכל ירושלים לא שמעו איש את רעהו מקול המגרפה', '💥 BOOM! All over Yerushalayim no one could hear his friend over the magrefah'), 'done');
         await c.sleep(1500);
         }
