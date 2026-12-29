@@ -28,7 +28,7 @@ import {
   type Camera,
   type Material,
 } from 'three';
-import { FACES, giveFace, giveFaces, headToFigure, measureFace, skinTint } from './personFace';
+import { changeFace, FACES, giveFace, giveFaces, headToFigure, measureFace, skinTint } from './personFace';
 import { PersonHands } from './personHands';
 import { skinned, skinSource, type SkinSource } from './skinning';
 import { giveMouth, lipsOnHead, type Mouth } from './personMouth';
@@ -92,13 +92,15 @@ const lodOf = (l: Look): ModelName => (hasModel(`${l}-lod` as ModelName) ? (`${l
  * The model's own material with the robe recoloured. `instanced`: the colours come from
  * per-instance attributes (aCloth, aSash); otherwise from the given colours.
  */
-function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: boolean, cloth = 0xffffff, sash = 0xffffff, motion: Motion | null = null): MeshStandardMaterial {
+function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: boolean, cloth = 0xffffff, sash = 0xffffff, motion: Motion | null = null, look?: Look): MeshStandardMaterial {
   const m = base.clone();
   // a Kohen's garments stay as they are, but for the lesser ones he takes the ash out in (scenario/ash-kohanim.ts)
   const own = dress === 'kohen' && (!!motion || cloth === 0xffffff);
   if (own && !motion) return m;
+  const patchy = look === 'yisrael-man'; // (his beard is darker than any of his linen, and stays as it is)
   const uCloth = { value: new Color(cloth) };
   const uSash = { value: new Color(sash) };
+  m.userData.dye = { uCloth, uSash };
   m.onBeforeCompile = (s) => {
     if (own) {
       if (motion) vatShader(s, motion, true);
@@ -126,12 +128,13 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
           float sat = (mx - mn) / max(mx, 1e-3);
           float lum = dot(c, vec3(0.3, 0.55, 0.15));
           // the white linen: bright and grey
-          float white = smoothstep(0.18, 0.32, mn) * (1.0 - smoothstep(0.1, 0.22, sat));
+          float white = smoothstep(0.18, 0.32, mn) * (1.0 - ${patchy ? 'mix(smoothstep(0.06, 0.14, sat), smoothstep(0.3, 0.42, sat), smoothstep(0.55, 0.61, lum))' : 'smoothstep(0.1, 0.22, sat)'});
           // the avnet's colours: strongly saturated, or bluer than skin ever is
           float dyed = max(smoothstep(0.62, 0.75, sat) * step(c.g, c.r * 0.2), step(c.r * 1.05, c.b) * smoothstep(0.25, 0.4, sat));
           // a texel with no alpha is never recoloured (an old man's white beard and hair)
           white *= step(0.5, diffuseColor.a);
           diffuseColor.a = 1.0;
+          ${patchy ? '// (his linen is painted in patches of warmer and greyer white, which showed as stains on a dyed cloth)\n          lum = mix(lum, 0.68, 0.85 * smoothstep(0.4, 0.55, lum));' : ''}
           vec3 robe = vCloth * clamp(lum * 1.35, 0.0, 1.2);
           diffuseColor.rgb = mix(c, robe, white);
           diffuseColor.rgb = mix(diffuseColor.rgb, vSash * (0.6 + lum), dyed * (1.0 - white));
@@ -139,7 +142,7 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
       );
     if (motion) vatShader(s, motion, true);
   };
-  m.customProgramCacheKey = () => `dress-${own ? 'own' : dress}-${instanced}-${motion ? motion.id : 0}`;
+  m.customProgramCacheKey = () => `dress-${own ? 'own' : dress}-${patchy}-${instanced}-${motion ? motion.id : 0}`;
   return m;
 }
 
@@ -184,8 +187,10 @@ interface Motion {
   pos: DataTexture;
   nor: DataTexture;
   /** First frame row and frame count of each clip. */
-  clips: { row: number; frames: number; talk: boolean }[];
+  clips: { row: number; frames: number; talk: boolean; name?: string }[];
   verts: number;
+  /** How far the first frame was lowered to stand on y = 0. */
+  drop?: number;
   /** What they did before it, that they come out of and go back to (bowing down). */
   from?: Motion;
   /** Played once (bowing down), from `bowAt`, not looped. */
@@ -557,7 +562,7 @@ function bakeMotion(pose: Pose, look: Look): BufferGeometry | null {
   let hands0: { left: Vector3; right: Vector3 } | null = null;
   for (const clip of clips) {
     const n = Math.max(2, Math.round(clip.duration * VAT_FPS));
-    list.push({ row: frames.length, frames: n, talk: /Talk/.test(clip.name) });
+    list.push({ row: frames.length, frames: n, talk: /Talk/.test(clip.name), name: clip.name });
     for (let f = 0; f < n; f++) {
       for (const [b, q] of r.rest) b.quaternion.copy(q);
       r.bones.Hips?.position.copy(r.hips0);
@@ -574,7 +579,9 @@ function bakeMotion(pose: Pose, look: Look): BufferGeometry | null {
   let minY = Infinity;
   const p0 = frames[0].pos;
   for (let i = 1; i < p0.length; i += 3) minY = Math.min(minY, p0[i]);
-  return vatGeometry(r, look, pose, frames, list, hands0, minY);
+  const g = vatGeometry(r, look, pose, frames, list, hands0, minY);
+  motionOf.get(g)!.drop = minY;
+  return g;
 }
 
 /** Pack baked frames into a vertex animation texture; the first frame is the geometry. */
@@ -803,10 +810,23 @@ export class Crowd {
   readonly sashes: number[];
   /** Whose face each of them has (a seed for personFace.ts). */
   readonly faces: number[];
+  /** Those near you, each in his full model instead of his place in the crowd's light one (see keepNear). */
+  private readonly near = new Map<number, Person>();
+  /** Where each of them is drawn: the mesh, his number in it, and the pose it shows. */
+  private readonly slots: { mesh: InstancedMesh; i: number; pose: Pose; own: boolean }[][];
+  /** Which way he is turned while he listens (radians), instead of his place's own way. */
+  private readonly turned = new Map<number, number>();
 
   constructor(name: string, places: Place[], extraPoses: Pose[] = [], seed = 7) {
     this.group.name = `people:${name}`;
     this.places = places;
+    this.slots = places.map(() => []);
+    // (only a crowd that is in the world has people near you)
+    this.group.addEventListener('added', () => crowdsAbout.add(this));
+    this.group.addEventListener('removed', () => {
+      crowdsAbout.delete(this);
+      this.leaveAll();
+    });
     const rnd = seeded(seed);
     const looks = places.map((p) => {
       const choice = looksFor(p.dress);
@@ -835,13 +855,13 @@ export class Crowd {
       if (!base) return null;
       let mat = mats.get(k);
       if (!mat) {
-        mat = dressMaterial(base, d, true, 0xffffff, 0xffffff, mo);
+        mat = dressMaterial(base, d, true, 0xffffff, 0xffffff, mo, look);
         giveFaces(mat, geo, look as ModelName, mo ? null : headOf.get(geo)!);
         mats.set(k, mat);
       }
       return mat;
     };
-    const build = (idx: number[], pose: Pose, look: Look, dress: Dress, tag: string) => {
+    const build = (idx: number[], pose: Pose, look: Look, dress: Dress, tag: string, own: boolean) => {
       const geo = posed(pose, look);
       const motion = geo ? (motionOf.get(geo) ?? null) : null;
       const stood = motion?.once ? posed('stand', look) : null;
@@ -890,6 +910,7 @@ export class Crowd {
         q.setFromAxisAngle(up, (yaw * Math.PI) / 180);
         m.compose(new Vector3(p.x, p.y, p.z), q, new Vector3(l.scale, l.scale, l.scale));
         mesh.setMatrixAt(i, m);
+        this.slots[pi].push({ mesh, i, pose, own });
         l.cloth.toArray(cloth, i * 3);
         l.sash.toArray(sash, i * 3);
       });
@@ -908,7 +929,7 @@ export class Crowd {
     });
     for (const [k, idx] of groups) {
       const [look, dress, pose] = k.split(':') as [Look, Dress, Pose];
-      const m = build(idx, pose, look, dress, k);
+      const m = build(idx, pose, look, dress, k, true);
       if (m) this.own.push(m);
     }
     for (const pose of extraPoses) {
@@ -920,7 +941,7 @@ export class Crowd {
       });
       for (const [k, idx] of kinds) {
         const [look, dress, own] = k.split(':') as [Look, Dress, Pose];
-        const m = build(idx, own, look, dress, `${k}:all`);
+        const m = build(idx, own, look, dress, `${k}:all`, false);
         if (m) {
           m.visible = false;
           list.push(m);
@@ -938,9 +959,6 @@ export class Crowd {
 
   /** Those who stand turn to `at` and listen quietly, nobody talking with his hands; null: again as they were. */
   listen(at: { x: number; z: number } | null): void {
-    const m = new Matrix4();
-    const q = new Quaternion();
-    const up = new Vector3(0, 1, 0);
     for (const mesh of this.own) {
       const idx = mesh.userData.who as number[];
       const anim = mesh.geometry.getAttribute('aAnim') as InstancedBufferAttribute | undefined;
@@ -949,17 +967,97 @@ export class Crowd {
       idx.forEach((pi, i) => {
         const p = this.places[pi];
         if (p.pose && p.pose !== 'stand') return;
-        const yaw = at ? Math.atan2(-(at.z - p.z), at.x - p.x) : (p.yaw * Math.PI) / 180;
-        const s = this.scales[pi];
-        mesh.setMatrixAt(i, m.compose(new Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, yaw), new Vector3(s, s, s)));
-        if (!anim) return;
-        const was = mesh.userData.anim as Float32Array;
-        if (at && quiet) anim.setXY(i, quiet.row, quiet.frames);
-        else anim.setXY(i, was[i * 3], was[i * 3 + 1]);
+        if (at) this.turned.set(pi, Math.atan2(-(at.z - p.z), at.x - p.x));
+        else this.turned.delete(pi);
+        this.draw(pi);
+        if (anim) {
+          const was = mesh.userData.anim as Float32Array;
+          if (at && quiet) anim.setXY(i, quiet.row, quiet.frames);
+          else anim.setXY(i, was[i * 3], was[i * 3 + 1]);
+        }
+        const he = this.near.get(pi);
+        if (he && !he.isProne) this.join(pi, he, 0.4);
       });
-      mesh.instanceMatrix.needsUpdate = true;
       if (anim) anim.needsUpdate = true;
     }
+  }
+
+  /** Put him in his place in the crowd's own drawing, or take him out of it while he is near you. */
+  private draw(pi: number): void {
+    const p = this.places[pi];
+    const s = this.near.has(pi) ? 0 : this.scales[pi];
+    for (const { mesh, i, pose } of this.slots[pi]) {
+      const yaw = pose === 'bow' ? (bowYaw(pi) * Math.PI) / 180 : (this.turned.get(pi) ?? (p.yaw * Math.PI) / 180);
+      mesh.setMatrixAt(i, _m4.compose(_v.set(p.x, p.y, p.z), _q.setFromAxisAngle(UP, yaw), _n.set(s, s, s)));
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** What he does in the crowd now: the motion and the moment in it. Null: a pose only the crowd has. */
+  private doing(pi: number): { clip: string; time: number; drop: number } | null {
+    if (this.pose === 'play') return null;
+    const slot = this.slots[pi].find((s) => s.own);
+    const pose = this.places[pi].pose ?? 'stand';
+    const anim = slot?.mesh.geometry.getAttribute('aAnim') as InstancedBufferAttribute | undefined;
+    if (!slot || !anim || (pose !== 'stand' && pose !== 'sit')) return null;
+    const motion = motionOf.get(posed(pose, this.looks[pi])!);
+    const c = motion?.clips.find((q) => q.row === anim.getX(slot.i));
+    if (!c?.name) return null;
+    return { clip: c.name, time: ((vatTime.value + anim.getZ(slot.i)) % (c.frames / VAT_FPS)), drop: (motion!.drop ?? 0) * this.scales[pi] };
+  }
+  /** The one near you goes on with what he did in the crowd. */
+  private join(pi: number, he: Person, fade = 0): void {
+    const d = this.doing(pi);
+    if (!d) return;
+    const p = this.places[pi];
+    if (fade === 0) he.place(p.x, p.y - d.drop, p.z, 0);
+    he.root.rotation.y = this.turned.get(pi) ?? (p.yaw * Math.PI) / 180;
+    he.play(d.clip, fade, d.time);
+  }
+
+  /** Those of them who may be in their full model now, with how far each is from the eye (amot). */
+  nearTo(eye: Vector3, out: NearOne[]): void {
+    let shown = false;
+    for (let o: Object3D | null = this.group; o; o = o.parent) {
+      if (!o.visible) return;
+      shown = (o as Object3D & { isScene?: boolean }).isScene === true;
+    }
+    if (!shown) return;
+    const bowing = this.pose === 'bow' || risers.has(this);
+    this.places.forEach((p, i) => {
+      const here = this.near.has(i);
+      const d = Math.hypot(p.x - eye.x, p.z - eye.z);
+      if (d > (here ? NEAR_OUT : NEAR_IN) || Math.abs(p.y - eye.y) > NEAR_IN) return;
+      if (!here && (bowing || !hasModel(this.looks[i] as ModelName) || !this.doing(i))) return;
+      out.push({ crowd: this, i, d: here ? d - 2 : d, here });
+    });
+  }
+  /** He is near: his full model takes his place. */
+  come(i: number): void {
+    if (this.near.has(i)) return;
+    const he = fullOne(this.looks[i], this.places[i].dress, i, { cloth: this.cloths[i], sash: this.sashes[i], size: this.scales[i], face: this.faces[i] });
+    this.near.set(i, he);
+    this.group.add(he.root);
+    this.join(i, he);
+    addPerson(he);
+    this.draw(i);
+  }
+  /** He is far again: back into the crowd. */
+  leave(i: number): void {
+    const he = this.near.get(i);
+    if (!he) return;
+    this.near.delete(i);
+    he.standUp();
+    he.remove();
+    spare(he);
+    this.draw(i);
+  }
+  leaveAll(): void {
+    for (const i of [...this.near.keys()]) this.leave(i);
+  }
+  /** Those who are in their full model now. */
+  get nearOnes(): ReadonlyMap<number, Person> {
+    return this.near;
   }
 
   /**
@@ -970,6 +1068,8 @@ export class Crowd {
     const bowing = this.shared.get('bow')?.some((m) => m.userData.once === true);
     const now = vatTime.value;
     const b = bowAt.value;
+    if (pose === 'bow') for (const [i, he] of this.near) void he.prostrate(true, bowYaw(i));
+    else if (this.pose === 'bow') for (const [i, he] of this.near) void he.prostrate(false).then(() => this.near.get(i) === he && !he.isProne && this.join(i, he, 0.4));
     if (pose === 'bow' && bowing) {
       risers.delete(this);
       // going down again while getting up: carry on from where they are
@@ -995,11 +1095,69 @@ export class Crowd {
     const extra = pose ? this.shared.get(pose) : undefined;
     for (const m of this.own) m.visible = !extra;
     for (const [p, list] of this.shared) for (const m of list) m.visible = !!extra && p === pose;
+    if (pose === 'play') this.leaveAll(); // (the crowd's own motion)
   }
+}
+
+// ---------------- those of a crowd who are near you ----------------
+
+/** How near (amot) one of a crowd gets his full model, and how far he goes back to the light one. */
+const NEAR_IN = 8;
+const NEAR_OUT = 10;
+/** How many of them at once: the nearest ones. */
+let nearMost = 6;
+export function setNearMost(n: number): void {
+  nearMost = n;
+}
+interface NearOne {
+  crowd: Crowd;
+  i: number;
+  d: number;
+  here: boolean;
+}
+const crowdsAbout = new Set<Crowd>();
+/** Full models that nobody wears now. */
+const spares = new Map<string, Person[]>();
+/** What one of a crowd has of his own, on a model that many have. */
+interface Wears {
+  cloth: number;
+  sash: number;
+  size: number;
+  face: number;
+}
+function fullOne(look: Look, dress: Dress, i: number, wears: Wears): Person {
+  const old = spares.get(`${look}:${dress}`)?.pop();
+  if (old) {
+    old.rewear(wears);
+    return old;
+  }
+  const he = new Person(dress, 900 + i, false, look, wears);
+  he.looksAtYou = false; // he goes on with his own talk, as the rest of the crowd
+  return he;
+}
+function spare(he: Person): void {
+  const k = `${he.look}:${he.dress}`;
+  spares.set(k, [...(spares.get(k) ?? []), he]);
+}
+/**
+ * A crowd is drawn all at once from light models, which are too coarse to be seen close by: the
+ * nearest ones are taken out of it, each as a Person in his full model. One new one a frame.
+ */
+function keepNear(): void {
+  const eye = eyes?.();
+  if (!eye) return;
+  const all: NearOne[] = [];
+  if (!onlyReady) for (const c of crowdsAbout) c.nearTo(eye, all);
+  all.sort((a, b) => a.d - b.d);
+  const stay = all.slice(0, nearMost);
+  for (const c of crowdsAbout) for (const i of [...c.nearOnes.keys()]) if (!stay.some((n) => n.crowd === c && n.i === i)) c.leave(i);
+  const next = stay.find((n) => !n.here);
+  next?.crowd.come(next.i);
 }
 
 // ---------------- one person who moves ----------------
 
+const UP = new Vector3(0, 1, 0);
 const _v = new Vector3();
 const _hp = new Vector3();
 const _hm = new Vector3();
@@ -1219,7 +1377,7 @@ export class Person {
     this.wear(name);
   }
 
-  private dress: Dress;
+  readonly dress: Dress;
   private cloth: number;
   private sash: number;
   private size: number;
@@ -1229,6 +1387,22 @@ export class Person {
   /** For people made light: both models, and whether the full one is on now. */
   private detail: { light: ModelName; full: ModelName; near: boolean } | null = null;
   private bodies = new Map<ModelName, Object3D>();
+  /** Other colours, another size and another face, for one who takes another's place (see Crowd). */
+  rewear(w: Wears): void {
+    for (const [name, m] of this.bodies) {
+      m.scale.multiplyScalar(w.size / this.size);
+      m.traverse((o) => {
+        const mat = (o as SkinnedMesh).material as MeshStandardMaterial | undefined;
+        if (mat) changeFace(mat, name, w.face);
+        const dye = mat?.userData.dye as { uCloth: { value: Color }; uSash: { value: Color } } | undefined;
+        dye?.uCloth.value.set(w.cloth);
+        dye?.uSash.value.set(w.sash);
+      });
+    }
+    for (const [name, h] of this.handsOf) h.tint(skinTint(name, w.face));
+    ({ cloth: this.cloth, sash: this.sash, size: this.size, face: this.faceSeed } = w);
+    this.fresh = true;
+  }
   /** Hands with fingers, on the full models, and on the light copy of one who grips something (see personHands). */
   private handsOf = new Map<ModelName, PersonHands>();
   private fingers: PersonHands | null = null;
@@ -1258,7 +1432,7 @@ export class Person {
       const base = baseMaterial(this.look);
       if (!m || !base) return;
       const own = m.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
-      const mat = dressMaterial(own?.material ? sharpen(own.material as MeshStandardMaterial, this.look) : base, this.dress, false, this.cloth, this.sash);
+      const mat = dressMaterial(own?.material ? sharpen(own.material as MeshStandardMaterial, this.look) : base, this.dress, false, this.cloth, this.sash, null, this.look);
       if (name === 'kohen-mid' && this.dress === 'kohen') linenWaist(mat);
       m.traverse((o) => {
         const mesh = o as SkinnedMesh;
@@ -1448,15 +1622,18 @@ export class Person {
     this.wear(near ? d.full : d.light);
   }
 
-  /** Stand doing one of the people's motions instead of the quiet idle (e.g. 'Idle_Talking_Loop', 'Sitting_Idle_Loop'). */
-  play(motion: string, fade = 0.4): boolean {
+  /** Stand doing one of the people's motions instead of the quiet idle (e.g. 'Idle_Talking_Loop', 'Sitting_Idle_Loop'); `from`: the moment in it (s). */
+  play(motion: string, fade = 0.4, from?: number): boolean {
     const clip = peopleClip(motion, this.modelName);
     if (!clip || !this.mixer) return false;
     const next = this.mixer.clipAction(clip);
-    if (next === this.idle) return true;
-    next.reset().play();
-    if (this.idle) next.crossFadeFrom(this.idle, fade, false);
-    this.idle = next;
+    if (next !== this.idle) {
+      if (fade === 0) this.mixer.stopAllAction();
+      next.reset().play();
+      if (this.idle && fade > 0) next.crossFadeFrom(this.idle, fade, false);
+      this.idle = next;
+    }
+    if (from !== undefined) next.time = from % clip.duration;
     return true;
   }
 
@@ -2288,6 +2465,7 @@ export function addPerson(p: Person): Person {
 export function updatePeople(dt: number): void {
   tickMotion(dt);
   frameNo++;
+  keepNear();
   for (const p of people) p.frameUpdate(dt, frameNo);
 }
 export function afterPeopleAnimation(dt: number): void {
