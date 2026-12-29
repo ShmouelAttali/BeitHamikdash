@@ -1,16 +1,16 @@
 import type { Experience } from '../engine/experience';
 
 /**
- * "Baruch Shem kevod malchuto le'olam va'ed" as all the people in the Azara cry it out together, many voices all
- * round you (public/sounds/baruch-shem.m4a, made by scripts/build_baruch_shem.py). In Hebrew in the English game too.
+ * "Baruch Shem kevod malchuto le'olam va'ed" as all the people in the Azara sing it out together, six voices round
+ * you (public/sounds/baruch-shem.m4a, made by scripts/build_baruch_shem.py). In Hebrew in the English game too.
  * At a vidui they draw it out for as long as he says it (baruch-shem-vidui.m4a, the same script),
  * and he is heard above them.
  */
 const FILE = 'baruch-shem';
 const DRAWN = 'baruch-shem-vidui';
 /** How loud they are: alone, and drawing it out while he speaks. */
-const LOUD = 1.15;
-const UNDER = 0.32;
+const LOUD = 1.65;
+const UNDER = 0.59;
 /** The words are over this long before the file ends (s). */
 const TAIL = 0.45;
 
