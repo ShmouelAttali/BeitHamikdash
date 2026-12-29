@@ -54,10 +54,10 @@ export function setupSources(life: Experience, o: { find: (n: string) => Object3
   const avtinas = box(o.find('item:beit-avtinas'));
   if (kaf && avtinas && !avtinas.isEmpty()) {
     const c = avtinas.getCenter(new Vector3());
-    // a small gold table inside, to the left of the door (the door is on the north wall)
+    // a small gold table inside, in the corner to the right of the door (the door is on the north wall)
     const room = avtinasRoom();
-    const x = room ? room.at.x + 4.6 : c.x + 1;
-    const z = room ? room.at.z - 3.6 : avtinas.min.z - 0.6;
+    const x = room ? room.at.x - 5.7 : c.x + 1;
+    const z = room ? room.at.z - 4.4 : avtinas.min.z - 0.6;
     const y = floorAt(x, z, avtinas.min.y);
     const table = new Group();
     table.name = 'kaf-table-avtinas';

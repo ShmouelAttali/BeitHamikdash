@@ -7727,25 +7727,6 @@
    }
   ]
  },
- "6afb8f18f9a895ca": {
-  "key": "6afb8f18f9a895ca",
-  "n": 454,
-  "text": "לכו אל כלי הכסף והזהב שליד הדלת. בהם שומרים את הקטורת",
-  "voice": "elazar",
-  "reviewed": "2026-12-29",
-  "units": [
-   {
-    "text": "לְכוּ אֶל כְּלֵי הַכֶּסֶף וְהַזָּהָב שֶׁלְּיַד הַדֶּלֶת.",
-    "ipa": "leχˈu ʔˈel klˈe hakˈesef vehazahˈav ʃelejˈad hadˈelet.",
-    "seed": 1
-   },
-   {
-    "text": "בָּהֶם שׁוֹמְרִים אֶת הַקְּטֹרֶת.",
-    "ipa": "bahˈem ʃomʁˈim ʔˈet haktˈoʁet.",
-    "seed": 1
-   }
-  ]
- },
  "e635a1f8b0ed1229": {
   "key": "e635a1f8b0ed1229",
   "n": 455,
@@ -7850,30 +7831,6 @@
    }
   ]
  },
- "0785ce5dfb3542da": {
-  "key": "0785ce5dfb3542da",
-  "n": 461,
-  "text": "הביטו במשקולת: היא עולה על הכף הימנית. הצרי שוקל 70 מנה: 50 ועוד 20",
-  "voice": "elazar",
-  "reviewed": "2026-12-29",
-  "units": [
-   {
-    "text": "הַבִּיטוּ בַּמִּשְׁקֹלֶת.",
-    "ipa": "habˈitu bamiʃkˈolet.",
-    "seed": 1
-   },
-   {
-    "text": "הִיא עוֹלָה עַל הַכַּף הַיְמָנִית.",
-    "ipa": "hˈi ʔolˈa ʔˈal hakˈaf hajmanˈit.",
-    "seed": 1
-   },
-   {
-    "text": "הַצֳּרִי שׁוֹקֵל שִׁבְעִים מָנֶה, חֲמִשִּׁים וְעוֹד עֶשְׂרִים.",
-    "ipa": "hatsoʁˈi ʃokˈel ʃivʔˈim manˈe, χamiʃˈim veʔˈod ʔesʁˈim.",
-    "seed": 1
-   }
-  ]
- },
  "ebbb40ddf3f8544d": {
   "key": "ebbb40ddf3f8544d",
   "n": 462,
@@ -7898,20 +7855,6 @@
    }
   ]
  },
- "785c296c38abcbde": {
-  "key": "785c296c38abcbde",
-  "n": 463,
-  "text": "הביטו בכלי הכסף הגדול",
-  "voice": "elazar",
-  "reviewed": "2026-12-29",
-  "units": [
-   {
-    "text": "הַבִּיטוּ בִּכְלִי הַכֶּסֶף הַגָּדוֹל.",
-    "ipa": "habˈitu biχlˈi hakˈesef haɡadˈol.",
-    "seed": 1
-   }
-  ]
- },
  "d97cd97b47b03a24": {
   "key": "d97cd97b47b03a24",
   "n": 464,
@@ -7926,20 +7869,6 @@
    }
   ]
  },
- "15f040ca4a5ab7ce": {
-  "key": "15f040ca4a5ab7ce",
-  "n": 465,
-  "text": "הביטו במגילה שעל המעמד",
-  "voice": "elazar",
-  "reviewed": "2026-12-29",
-  "units": [
-   {
-    "text": "הַבִּיטוּ בַּמְּגִלָּה שֶׁעַל הַמַּעֲמָד.",
-    "ipa": "habˈitu bamɡilˈa ʃeʔˈal hamaʔamˈad.",
-    "seed": 1
-   }
-  ]
- },
  "09790ea71101fcaf": {
   "key": "09790ea71101fcaf",
   "n": 466,
@@ -7950,20 +7879,6 @@
    {
     "text": "עִמְדוּ מוּל הַמֹּאזְנַיִם.",
     "ipa": "ʔimdˈu mˈul hamoznˈajim.",
-    "seed": 1
-   }
-  ]
- },
- "b5856e1d10819673": {
-  "key": "b5856e1d10819673",
-  "n": 468,
-  "text": "המשפחה שוחקת את שאר הסממנים, כל אחד לבדו…",
-  "voice": "elazar",
-  "reviewed": "2026-12-29",
-  "units": [
-   {
-    "text": "הַמִּשְׁפָּחָה שׁוֹחֶקֶת אֶת שְׁאָר הַסַּמְמָנִים, כׇּל אֶחָד לְבַדּוֹ.",
-    "ipa": "hamiʃpaχˈa ʃoχˈeket ʔˈet ʃʔˈaʁ hasamemanˈim, kˈol ʔeχˈad levadˈo.",
     "seed": 1
    }
   ]
@@ -8063,39 +7978,6 @@
    {
     "text": "מִשְּׁלוֹשֶׁת הַמָּנִים הַנּוֹתָרִים, הַכֹּהֵן הַגָּדוֹל מְמַלֵּא אֶת חׇפְנָיו בְּיוֹם הַכִּפּוּרִים.",
     "ipa": "miʃlˈoʃet hamanˈim hanotaʁˈim, hakohˈen haɡadˈol memalˈe ʔˈet χofnˈav bejˈom hakipuʁˈim.",
-    "seed": 1
-   }
-  ]
- },
- "e38d1589ffcf1dad": {
-  "key": "e38d1589ffcf1dad",
-  "n": 476,
-  "text": "הביטו בקערה הגדולה כדי לשפוך לתוכה את כל הסממנים",
-  "voice": "elazar",
-  "reviewed": "2026-12-29",
-  "units": [
-   {
-    "text": "הַבִּיטוּ בַּקְּעָרָה הַגְּדוֹלָה, כְּדֵי לִשְׁפֹּךְ לְתוֹכָהּ אֶת כׇּל הַסַּמְמָנִים.",
-    "ipa": "habˈitu bakeʔaʁˈa haɡdolˈa, kedˈej liʃpˈoχ letoχˈa ʔˈet kˈol hasamemanˈim.",
-    "seed": 1
-   }
-  ]
- },
- "f7ce050a1bd9a088": {
-  "key": "f7ce050a1bd9a088",
-  "n": 477,
-  "text": "ועכשיו כלי הזהב הקטן. הביטו בו",
-  "voice": "elazar",
-  "reviewed": "2026-12-29",
-  "units": [
-   {
-    "text": "וְעַכְשָׁו כְּלִי הַזָּהָב הַקָּטָן.",
-    "ipa": "veʔaχʃˈav klˈi hazahˈav hakatˈan.",
-    "seed": 1
-   },
-   {
-    "text": "הַבִּיטוּ בּוֹ.",
-    "ipa": "habˈitu bˈo.",
     "seed": 1
    }
   ]
@@ -8639,6 +8521,115 @@
     "text": "הַצֳּרִי, וְהַצִּפֹּרֶן, הַחֶלְבְּנָה, וְהַלְּבוֹנָה, מִשְׁקַל שִׁבְעִים שִׁבְעִים מָנֶה.",
     "ipa": "hatsoʁˈi, vehatsipˈoʁen, haχelbenˈa, vehalevonˈa, miʃkˈal ʃivʔˈim ʃivʔˈim manˈe.",
     "seed": 4
+   }
+  ]
+ },
+ "d99bd2b203be0bbf": {
+  "key": "d99bd2b203be0bbf",
+  "n": 507,
+  "text": "המשפחה שוחקת את שאר הסממנים, כל אחד לבדו, ומעבירה כל אחד לקערה הגדולה…",
+  "voice": "elazar",
+  "reviewed": "2026-12-29",
+  "units": [
+   {
+    "text": "הַמִּשְׁפָּחָה שׁוֹחֶקֶת אֶת שְׁאָר הַסַּמְמָנִים, כׇּל אֶחָד לְבַדּוֹ, וּמַעֲבִירָה כׇּל אֶחָד לַקְּעָרָה הַגְּדוֹלָה.",
+    "ipa": "hamiʃpaχˈa ʃoχˈeket ʔˈet ʃʔˈaʁ hasamemanˈim, kˈol ʔeχˈad levadˈo, umaʔaviʁˈa kˈol ʔeχˈad lakeʔaʁˈa haɡdolˈa.",
+    "seed": 1
+   }
+  ]
+ },
+ "9d74fdb26b2166dd": {
+  "key": "9d74fdb26b2166dd",
+  "n": 508,
+  "text": "הציפורן מוכנה. קחו אותה אל מקומה במאגר הסממנים",
+  "voice": "elazar",
+  "reviewed": "2026-12-29",
+  "units": [
+   {
+    "text": "הַצִּפֹּרֶן מוּכָנָה.",
+    "ipa": "hatsipˈoʁen muχanˈa.",
+    "seed": 1
+   },
+   {
+    "text": "קְחוּ אוֹתָהּ אֶל מְקוֹמָהּ בְּמַאֲגַר הַסַּמְמָנִים.",
+    "ipa": "kχˈu ʔotˈa ʔˈel mekomˈa bemaʔaɡˈaʁ hasamemanˈim.",
+    "seed": 1
+   }
+  ]
+ },
+ "919d627fa074f595": {
+  "key": "919d627fa074f595",
+  "n": 509,
+  "text": "המגילה עומדת ליד הקיר הצפוני, ליד הפתח. הביטו בה",
+  "voice": "elazar",
+  "reviewed": "2026-12-29",
+  "units": [
+   {
+    "text": "הַמְּגִלָּה עוֹמֶדֶת לְיַד הַקִּיר הַצְּפוֹנִי, לְיַד הַפֶּתַח.",
+    "ipa": "hamɡilˈa ʔomˈedet lejˈad hakˈiʁ hatsfonˈi, lejˈad hapˈetaχ.",
+    "seed": 1
+   },
+   {
+    "text": "הַבִּיטוּ בָּהּ.",
+    "ipa": "habˈitu bˈa.",
+    "seed": 1
+   }
+  ]
+ },
+ "3d5ba18bd6781fde": {
+  "key": "3d5ba18bd6781fde",
+  "n": 510,
+  "text": "מלאו קערה מן הקטורת, ושאו אותה אל כלי הכסף הגדול שליד הדלת",
+  "voice": "elazar",
+  "reviewed": "2026-12-29",
+  "units": [
+   {
+    "text": "מַלְּאוּ קְעָרָה מִן הַקְּטֹרֶת, וּשְׂאוּ אוֹתָהּ אֶל כְּלִי הַכֶּסֶף הַגָּדוֹל שֶׁלְּיַד הַדֶּלֶת.",
+    "ipa": "malʔˈu keʔaʁˈa mˈin haktˈoʁet, usʔˈu ʔotˈa ʔˈel klˈi hakˈesef haɡadˈol ʃelejˈad hadˈelet.",
+    "seed": 1
+   }
+  ]
+ },
+ "2de76e9f9165036b": {
+  "key": "2de76e9f9165036b",
+  "n": 511,
+  "text": "הביטו במשקולת: היא עולה על הכף השמאלית. הצרי שוקל 70 מנה: 50 ועוד 20",
+  "voice": "elazar",
+  "reviewed": "2026-12-29",
+  "units": [
+   {
+    "text": "הַבִּיטוּ בַּמִּשְׁקֹלֶת.",
+    "ipa": "habˈitu bamiʃkˈolet.",
+    "seed": 1
+   },
+   {
+    "text": "הִיא עוֹלָה עַל הַכַּף הַשְּׂמָאלִית.",
+    "ipa": "hˈi ʔolˈa ʔˈal hakˈaf hasmalˈit.",
+    "seed": 1
+   },
+   {
+    "text": "הַצֳּרִי שׁוֹקֵל שִׁבְעִים מָנֶה, חֲמִשִּׁים וְעוֹד עֶשְׂרִים.",
+    "ipa": "hatsoʁˈi ʃokˈel ʃivʔˈim manˈe, χamiʃˈim veʔˈod ʔesʁˈim.",
+    "seed": 1
+   }
+  ]
+ },
+ "67dc5b71609dc652": {
+  "key": "67dc5b71609dc652",
+  "n": 512,
+  "text": "נשארו שלושה מנים. מלאו מהם את כלי הזהב הקטן שליד הדלת",
+  "voice": "elazar",
+  "reviewed": "2026-12-29",
+  "units": [
+   {
+    "text": "נִשְׁאֲרוּ שְׁלוֹשָׁה מָנִים.",
+    "ipa": "niʃʔaʁˈu ʃloʃˈa manˈim.",
+    "seed": 1
+   },
+   {
+    "text": "מַלְּאוּ מֵהֶם אֶת כְּלִי הַזָּהָב הַקָּטָן שֶׁלְּיַד הַדֶּלֶת.",
+    "ipa": "malʔˈu mehˈem ʔˈet klˈi hazahˈav hakatˈan ʃelejˈad hadˈelet.",
+    "seed": 1
    }
   ]
  }
