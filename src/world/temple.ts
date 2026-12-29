@@ -886,6 +886,20 @@ export function buildTemple(): Temple {
     cheil.add(b.box(x0, x1, railH - 0.15, railH, z0, z1, soregMat, 2));
     cheil.add(b.box(x0, x1, railH * 0.45, railH * 0.45 + 0.12, z0, z1, soregMat, 2, false));
   }
+  // a stone post at each side of every way in, so it is seen from far. ASSUMPTION: that there were any, and
+  // their form. They stand over the ends of the fence, so the ways in keep their width. White, to show against the steps.
+  const gatePost = (x: number, z: number) => {
+    const block = (h: number, y0: number, y1: number, collide = false) =>
+      cheil.add(b.box(x - h, x + h, y0, y1, z - h, z + h, marble, MARBLE_TILE, collide));
+    block(0.85, 0, 0.5);
+    block(0.6, 0.5, 6, true);
+    block(0.8, 6, 6.5);
+  };
+  for (const s of [-1, 1]) {
+    gatePost(gapN + s * (half + 0.5), sz0);
+    gatePost(gapS + s * (half + 0.5), sz1);
+    gatePost(sx1, C + s * (opening + 0.5));
+  }
   // each breach was closed again: a stretch of newer, paler fence, solid rather than latticed,
   // with a low stone before it where people bowed
   const repairMat = new MeshStandardMaterial({ color: 0xc2a27a, roughness: 0.7 });
