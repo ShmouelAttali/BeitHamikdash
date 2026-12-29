@@ -7,6 +7,7 @@ import { TRUMPET_LEAD, trumpetCall } from '../engine/audio/music';
 import { TRUMPET_CALL } from '../engine/audio/shir/compose';
 import { sprinkleSalt } from './salt';
 import { callLeviim } from '../world/crowds';
+import { callKohanim } from '../world/workers';
 import { trumpetersAt, trumpetersBlow } from '../world/trumpeters';
 import { smokeParticles } from '../engine/fx/particles';
 import { smokeInHall } from '../engine/fx/shafts';
@@ -943,6 +944,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         held.removeFromParent();
         sound('magrefah', 2);
         callLeviim();
+        callKohanim();
         kohen.raiseHand(false);
       },
     };
@@ -1397,8 +1399,9 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
         // taking the machta or the kaf in free play starts here, after the magrefah
         magrefahThrow: {
         if (c.joined) break magrefahThrow;
-        // "one took the magrefah and threw it" (Tamid 5:6): the mishnah does not say who, and the Rosh and
-        // Tiferet Yisrael name only those who came there (with the coals and the ketoret). So one of the other Kohanim
+        // "one took the magrefah and threw it" (Tamid 5:6): the mishnah does not say who. R. Yaakov Emden
+        // (Seder Avodah): "one of the other Kohanim in the Azara", and so here. (Kesef Mishneh, Temidin 6:5: one of those
+        // who came from the payis; the Raavad, in Melechet Shlomo: the memuneh)
         const thrown = magrefahKohen(c);
         await c.go(S(thrown.at.x + 6, thrown.at.z, 90, y0), L('בואו אל בין האולם למזבח. אחד הכהנים זורק שם את המגרפה', 'Come between the Ulam and the Mizbeach. One of the Kohanim throws the magrefah there'), 3.5);
         await thrown.throwIt();
