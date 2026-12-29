@@ -79,7 +79,7 @@ def unescape(s: str) -> str:
 # hints (said without what to press), the steps' "about" (his answer to "why?") and the step's quote (quotes.ts).
 # Titles, cards, notes (c.say), action labels, sources and the menu are shown, never read.
 UI_FILES = {'scenarios.ts', 'menu.ts', 'ui.ts', 'end-screen.ts', 'index.ts', 'roles.ts'}
-SHOWN_PROPS = {'title', 'source', 'label', 'name', 'who', 'what', 'length', 'done', 'watchText'}
+SHOWN_PROPS = {'title', 'source', 'label', 'name', 'who', 'what', 'length', 'done', 'watchText', 'garments'}
 SHOWN_CALLS = {'again', 'say', 'changeGarments', 'veil', 'payis'}
 TALK_CALLS = {'talk', 'ask', 'you', 'elder', 'people', 'head', 'leviim', 'kohen', 'lines'}
 # the guide says a hint without its "press E" (withoutPress in guide-kohen.ts does the same)
