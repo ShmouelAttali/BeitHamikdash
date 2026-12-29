@@ -237,21 +237,9 @@ export class Stage {
     });
   }
 
-  /** The largest picture of the shadows to draw, whatever the quality level (see limitShadows). */
-  private shadowLimit = Infinity;
-
-  /**
-   * Hold the shadows' picture to this size. The 8192 one of the highest level alone takes some 9 ms each time on a
-   * graphics chip built into the processor; while the camera flies nobody sees the difference.
-   */
-  limitShadows(size: number): void {
-    this.shadowLimit = size;
-    this.sizeShadows();
-  }
-
   private sizeShadows(): void {
     const { shadow } = this.sun;
-    const size = Math.min(this.quality.shadowMapSize, this.shadowLimit);
+    const size = this.quality.shadowMapSize;
     if (shadow.map && shadow.mapSize.x === size) return;
     shadow.mapSize.set(size, size);
     shadow.map?.dispose();

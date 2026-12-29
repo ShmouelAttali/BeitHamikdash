@@ -7,7 +7,7 @@ export interface HudCallbacks {
 }
 
 const TIER_KEYS: Record<QualityTier, StringKey> = {
-  low: 'qualityLow', medium: 'qualityMedium', high: 'qualityHigh', ultra: 'qualityUltra',
+  low: 'qualityLow', medium: 'qualityMedium', high: 'qualityHigh',
 };
 
 export class Hud {
