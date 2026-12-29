@@ -387,8 +387,8 @@ export const ITEMS: Record<string, InfoEntry> = {
   'beit-avtinas': {
     name: { he: 'בית אבטינס', en: 'Beit Avtinas (the Ketoret House)' },
     text: {
-      he: 'משפחת אבטינס הכינה כאן את הקטורת מאחד עשר סממנים, וידעה סוד שגרם לעשן לעלות ישר כמקל. במאזניים שוקלים כל סממן מול משקולות אבן, לפי מגילת הסממנים: שלוש מאות שישים ושמונה מנה לשנה. במכתשת הנחושת שוחקים, ובקערה הגדולה מערבים. בכלי הכסף ובכלי הזהב שליד הדלת שומרים את הקטורת המוכנה. (במקדש זו הייתה עלייה, כאן היא בקומת הקרקע כדי שאפשר יהיה לבקר בה.)',
-      en: 'The Avtinas family prepared the ketoret here from eleven spices, and knew a secret that made its smoke rise straight up like a stick. On the balance each spice is weighed against stones, by the megillah of the spices: three hundred and sixty-eight maneh for a year. In the bronze mortar they are ground, and in the great basin mixed. The silver and gold vessels by the door hold the ketoret that is ready. (It was an upper room; here it is on the ground floor so you can visit.)',
+      he: 'משפחת אבטינס הכינה כאן את הקטורת מאחד עשר סממנים, וידעה סוד שגרם לעשן לעלות ישר כמקל. ליד הקיר הדרומי עומדים הסממנים בשתי קומות: למעלה המאגר, ולמטה הכלים של הכמויות השקולות. במאזניים שוקלים כל סממן מול משקולות אבן, לפי מגילת הסממנים: שלוש מאות שישים ושמונה מנה לשנה. במכתשת הנחושת שוחקים, ובקערה הגדולה מערבים. בכלי הכסף ובכלי הזהב שליד הדלת שומרים את הקטורת המוכנה. (במקדש זו הייתה עלייה, כאן היא בקומת הקרקע כדי שאפשר יהיה לבקר בה.)',
+      en: 'The Avtinas family prepared the ketoret here from eleven spices, and knew a secret that made its smoke rise straight up like a stick. By the south wall the spices stand on two levels: the store above, and below it the bowls for the weighed amounts. On the balance each spice is weighed against stones, by the megillah of the spices: three hundred and sixty-eight maneh for a year. In the bronze mortar they are ground, and in the great basin mixed. The silver and gold vessels by the door hold the ketoret that is ready. (It was an upper room; here it is on the ground floor so you can visit.)',
     },
     source: 'יומא ג, יא; כריתות ו ע"א; מידות א, א',
   },

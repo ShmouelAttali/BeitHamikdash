@@ -154,6 +154,13 @@ export class PlayerController {
     this.poseJump = true;
   }
 
+  /** The camera is where the eyes are already in this frame (after setPose while a scene leads the player). */
+  seeFromHere(): void {
+    this.camera.position.x = this.position.x;
+    this.camera.position.z = this.position.z;
+    this.camera.updateMatrixWorld();
+  }
+
   /** Go back to the starting point. */
   goHome(): void {
     this.crumbs = [];
