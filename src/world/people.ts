@@ -28,7 +28,7 @@ import {
   type Camera,
   type Material,
 } from 'three';
-import { giveFace } from './personFace';
+import { FACES, giveFace, giveFaces, headToFigure, measureFace, skinTint } from './personFace';
 import { PersonHands } from './personHands';
 import { skinned, skinSource, type SkinSource } from './skinning';
 import { giveMouth, lipsOnHead, type Mouth } from './personMouth';
@@ -74,7 +74,7 @@ export type Look = 'kohen-elder' | 'kohen-mid' | 'kohen-young' | 'yisrael-man' |
 const LOOKS: Record<Dress, Look[]> = {
   kohen: ['kohen-elder', 'kohen-mid', 'kohen-young'],
   // ASSUMPTION: the Levi'im on the Duchan in light garments like the Kohanim's (recoloured, no avnet)
-  levi: ['kohen-mid', 'kohen-young'],
+  levi: ['kohen-mid', 'kohen-young', 'kohen-elder'],
   // men of all ages, the boys fewer (listed twice = twice as likely)
   yisrael: ['yisrael-man', 'yisrael-young', 'yisrael-old', 'yisrael-man', 'yisrael-young', 'yisrael-old', 'yisrael-boy'],
 };
@@ -248,6 +248,7 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
   s.uniforms.uBowAt = bowAt;
   if (m.act) s.uniforms.uAct = m.act.at;
   const from = m.from;
+  const head = (as: (texel: number, was: string) => string) => `headOut = ${as(m.verts, 'headOut')}; headUp = ${as(m.verts + 1, 'headUp')};`;
   if (from) {
     s.uniforms.uFromPos = { value: from.pos };
     s.uniforms.uFromNor = { value: from.nor };
@@ -261,10 +262,12 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
       ${from ? 'uniform sampler2D uFromPos; uniform sampler2D uFromNor; attribute vec4 aFrom; // the same of what he did before, and how far he turns (radians)' : ''}
       // whole-number maths: a float mod() can come out as the divisor itself on some phones, which
       // read one frame past the clip (empty) and shrank people into their feet for a moment
-      vec3 vatAt(sampler2D t, int frame) {
-        int i = frame * ${m.verts} + int(aVid + 0.5);
+      vec3 vatOf(sampler2D t, int frame, int v) {
+        int i = frame * ${m.verts + HEAD} + v;
         return texelFetch(t, ivec2(i % ${VAT_W}, i / ${VAT_W}), 0).xyz;
-      }`,
+      }
+      vec3 vatAt(sampler2D t, int frame) { return vatOf(t, frame, int(aVid + 0.5)); }
+      ${normals ? 'vec3 headOut; vec3 headUp; // which way his face looks now, and his crown points (personFace.ts)' : ''}`,
     )
     .replace(
       normals ? '#include <beginnormal_vertex>' : '#include <begin_vertex>',
@@ -287,6 +290,7 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
       }
       vec3 vatP = mix(vatAt(uVatPos, vat0), vatAt(uVatPos, vat1), vatK);
       ${normals ? 'vec3 vatNo = mix(vatAt(uVatNor, vat0), vatAt(uVatNor, vat1), vatK);' : ''}
+      ${normals ? head((v) => `mix(vatOf(uVatPos, vat0, ${v}), vatOf(uVatPos, vat1, ${v}), vatK)`) : ''}
       ${
         m.act
           ? `// playing, over the resting pose, each a moment after his neighbour
@@ -296,7 +300,8 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
       int ac1 = ${m.act.row} + (acI + 1) % ${m.act.frames};
       float acW = smoothstep(0.0, 1.0, uAct.y);
       vatP = mix(vatP, mix(vatAt(uVatPos, ac0), vatAt(uVatPos, ac1), fract(acF)), acW);
-      ${normals ? 'vatNo = mix(vatNo, mix(vatAt(uVatNor, ac0), vatAt(uVatNor, ac1), fract(acF)), acW);' : ''}`
+      ${normals ? 'vatNo = mix(vatNo, mix(vatAt(uVatNor, ac0), vatAt(uVatNor, ac1), fract(acF)), acW);' : ''}
+      ${normals ? head((v, was) => `mix(${was}, mix(vatOf(uVatPos, ac0, ${v}), vatOf(uVatPos, ac1, ${v}), fract(acF)), acW)`) : ''}`
           : ''
       }
       ${
@@ -311,11 +316,12 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
         int fr1 = int(aFrom.x + 0.5) + (frI + 1) % frN;
         vatP = mix(vatP, mix(vatAt(uFromPos, fr0), vatAt(uFromPos, fr1), fract(frF)), fromW);
         ${normals ? 'vatNo = mix(vatNo, mix(vatAt(uFromNor, fr0), vatAt(uFromNor, fr1), fract(frF)), fromW);' : ''}
+        ${normals ? head((v, was) => `mix(${was}, mix(vatOf(uFromPos, fr0, ${v}), vatOf(uFromPos, fr1, ${v}), fract(frF)), fromW)`) : ''}
       }
       float frA = aFrom.w * (1.0 - smoothstep(0.0, ${(BOW_TURN * VAT_FPS).toFixed(1)}, vatF));
       mat3 frR = mat3(cos(frA), 0.0, -sin(frA), 0.0, 1.0, 0.0, sin(frA), 0.0, cos(frA));
       vatP = frR * vatP;
-      ${normals ? 'vatNo = frR * vatNo;' : ''}`
+      ${normals ? `vatNo = frR * vatNo; ${head((_, was) => `frR * ${was}`)}` : ''}`
           : ''
       }
       ${normals ? 'vec3 objectNormal = normalize(vatNo);\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif' : 'vec3 transformed = vatP;'}`,
@@ -349,6 +355,8 @@ interface Rig {
   source?: SkinSource;
   /** The model it was made from. */
   name: ModelName;
+  /** Back from how its head stands at rest (personFace.ts headToFigure). */
+  headBack: Matrix4 | null;
 }
 
 const rigs = new Map<Look, Rig | null>();
@@ -367,7 +375,10 @@ function rig(look: Look = 'kohen'): Rig | null {
     if (mesh) {
       const rest = new Map<Bone, Quaternion>();
       for (const b of Object.values(bones)) rest.set(b, b.quaternion.clone());
-      r = { root, mesh, bones, rest, hips0: bones.Hips?.position.clone() ?? new Vector3(), mixer: null, name };
+      root.updateMatrixWorld(true);
+      const atRest = headToFigure(mesh, root);
+      if (atRest) measureFace(mesh, atRest, name);
+      r = { root, mesh, bones, rest, hips0: bones.Hips?.position.clone() ?? new Vector3(), mixer: null, name, headBack: atRest?.invert() ?? null };
     }
   }
   rigs.set(look, r);
@@ -451,12 +462,24 @@ function applyPose(r: Rig, pose: Pose): void {
   for (const [n, [x, y, z]] of Object.entries(POSE_TUNING[pose])) turn(r.bones[n], x, y, z);
 }
 
+/** A body as posed at one moment; `head`: where its face looks, and its crown points (x, y, z of each). */
+interface Frame {
+  pos: Float32Array;
+  nor: Float32Array;
+  head: Float32Array;
+}
+/** Texels a frame takes besides its vertices: the two of `head`. */
+const HEAD = 2;
+
 /** The skinned mesh's positions and normals as posed now, in the model's own (catalogue-sized) space. */
-function skin(r: Rig): { pos: Float32Array; nor: Float32Array } {
+function skin(r: Rig): Frame {
   r.root.updateMatrixWorld(true);
   const toRoot = new Matrix4().copy(r.root.matrixWorld).invert().multiply(r.mesh.matrixWorld);
   r.source ??= skinSource(r.mesh);
-  return skinned(r.mesh, r.source, toRoot);
+  const now = r.headBack && headToFigure(r.mesh, r.root)!.multiply(r.headBack);
+  const head = new Float32Array([1, 0, 0, 0, 1, 0]);
+  if (now) for (const o of [0, 3]) _v.fromArray(head, o).transformDirection(now).toArray(head, o);
+  return { ...skinned(r.mesh, r.source, toRoot), head };
 }
 
 /** Where the hands are now, in the model's own space. */
@@ -475,6 +498,7 @@ function geometryOf(r: Rig, pos: Float32Array, nor: Float32Array): BufferGeometr
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('normal', new BufferAttribute(nor, 3));
   if (src.attributes.uv) g.setAttribute('uv', src.attributes.uv);
+  if (src.attributes.aFace) g.setAttribute('aFace', src.attributes.aFace);
   g.setIndex(src.index);
   return g;
 }
@@ -494,12 +518,15 @@ function bake(pose: Pose, look: Look): BufferGeometry | null {
     if (down) return down;
   }
   applyPose(r, pose);
-  const { pos, nor } = skin(r);
+  const { pos, nor, head } = skin(r);
   const { left: leftHand, right: rightHand } = handsNow(r);
   const g = geometryOf(r, pos, nor);
   // lying down: face down with the head forward (+X) to bow, on the back with the head at -X to sleep
   if (pose === 'bow') g.rotateZ(-Math.PI / 2);
   if (pose === 'sleep') g.rotateZ(Math.PI / 2);
+  const laid = new Matrix4().makeRotationZ(pose === 'bow' ? -Math.PI / 2 : pose === 'sleep' ? Math.PI / 2 : 0);
+  for (const o of [0, 3]) _v.fromArray(head, o).transformDirection(laid).toArray(head, o);
+  headOf.set(g, head);
   // stand on y = 0 (a pose can lower or raise the feet); a lying body is centred on its place
   g.computeBoundingBox();
   const bb = g.boundingBox!;
@@ -517,13 +544,15 @@ function bake(pose: Pose, look: Look): BufferGeometry | null {
  */
 let motionIds = 0;
 const motionOf = new Map<BufferGeometry, Motion>();
+/** How the head is turned, in the poses that don't move. */
+const headOf = new Map<BufferGeometry, Float32Array>();
 function bakeMotion(pose: Pose, look: Look): BufferGeometry | null {
   const r = rig(look);
   if (!r) return null;
   const clips = (MOTIONS[pose] ?? []).map((n) => peopleClip(n, r.name)).filter((c): c is AnimationClip => !!c);
   if (!clips.length) return null;
   r.mixer ??= new AnimationMixer(r.root);
-  const frames: { pos: Float32Array; nor: Float32Array }[] = [];
+  const frames: Frame[] = [];
   const list: Motion['clips'] = [];
   let hands0: { left: Vector3; right: Vector3 } | null = null;
   for (const clip of clips) {
@@ -549,14 +578,16 @@ function bakeMotion(pose: Pose, look: Look): BufferGeometry | null {
 }
 
 /** Pack baked frames into a vertex animation texture; the first frame is the geometry. */
-function vatGeometry(r: Rig, look: Look, pose: Pose, frames: { pos: Float32Array; nor: Float32Array }[], list: Motion['clips'], hands0: { left: Vector3; right: Vector3 } | null, minY: number, once = false): BufferGeometry {
+function vatGeometry(r: Rig, look: Look, pose: Pose, frames: Frame[], list: Motion['clips'], hands0: { left: Vector3; right: Vector3 } | null, minY: number, once = false): BufferGeometry {
   const verts = r.mesh.geometry.attributes.position.count;
-  const rows = Math.ceil((frames.length * verts) / VAT_W);
+  const each = verts + HEAD;
+  const rows = Math.ceil((frames.length * each) / VAT_W);
   const pos = new Float32Array(VAT_W * rows * 4);
   const nor = new Float32Array(VAT_W * rows * 4);
   frames.forEach((fr, f) => {
+    for (const k of [0, 1]) pos.set(fr.head.subarray(k * 3, k * 3 + 3), (f * each + verts + k) * 4);
     for (let v = 0; v < verts; v++) {
-      const o = (f * verts + v) * 4;
+      const o = (f * each + v) * 4;
       pos[o] = fr.pos[v * 3];
       pos[o + 1] = fr.pos[v * 3 + 1] - minY;
       pos[o + 2] = fr.pos[v * 3 + 2];
@@ -603,7 +634,7 @@ function bakeProstration(look: Look): BufferGeometry | null {
   const r = rig(look);
   if (!r || !BOW_BONES.every((b) => r.bones[b])) return null;
   const n = Math.round(BOW_SECONDS * VAT_FPS) + 1;
-  const frames: { pos: Float32Array; nor: Float32Array }[] = [];
+  const frames: Frame[] = [];
   standPose(r);
   // (every bone, not only those that bend: a rigged Person standing idly sways and turns his hips a little)
   const track: BowTrack = { bones: Object.keys(r.bones), hips: r.bones.Hips.position.clone(), frames: [] };
@@ -621,6 +652,7 @@ function bakeProstration(look: Look): BufferGeometry | null {
       v.toArray(fr.pos, j);
       v.fromArray(fr.nor, j).transformDirection(tip).toArray(fr.nor, j);
     }
+    for (const o of [0, 3]) v.fromArray(fr.head, o).transformDirection(tip).toArray(fr.head, o);
     frames.push(fr);
   }
   standPose(r);
@@ -637,7 +669,7 @@ function bakePlaying(kind: Instrument, look: Look): BufferGeometry | null {
   const strings = kind !== 'tziltzal'; // (or the pipe, which rests when they do)
   // a stroke of the cymbals has a moment that must not fall between two frames
   const n = Math.round((strings ? PLUCK_SECONDS * 2 : STRIKE_SECONDS) * VAT_FPS);
-  const frames: { pos: Float32Array; nor: Float32Array }[] = [];
+  const frames: Frame[] = [];
   let steady: Steady = null;
   for (const playing of [false, true]) {
     for (let f = 0; f < n; f++) {
@@ -769,6 +801,8 @@ export class Crowd {
   /** The colours each of them wears. */
   readonly cloths: number[];
   readonly sashes: number[];
+  /** Whose face each of them has (a seed for personFace.ts). */
+  readonly faces: number[];
 
   constructor(name: string, places: Place[], extraPoses: Pose[] = [], seed = 7) {
     this.group.name = `people:${name}`;
@@ -787,19 +821,32 @@ export class Crowd {
     this.looks = looks.map((l) => l.look);
     this.cloths = looks.map((l) => l.cloth.getHex());
     this.sashes = looks.map((l) => l.sash.getHex());
+    // those made from one model get faces one after another, so that men who look alike are as far apart as can be
+    const alike = new Map<Look, number>();
+    this.faces = this.looks.map((l) => {
+      const k = alike.get(l) ?? 0;
+      alike.set(l, k + 1);
+      return (seed * 29 + k) % FACES;
+    });
     const mats = new Map<string, MeshStandardMaterial>();
-    const matFor = (look: Look, d: Dress, mo: Motion | null) => {
-      const k = `${look}:${d}:${mo?.id ?? 0}`;
+    const matFor = (look: Look, d: Dress, mo: Motion | null, geo: BufferGeometry, pose: Pose) => {
+      const k = `${look}:${d}:${mo?.id ?? pose}`;
       const base = baseMaterial(look);
       if (!base) return null;
-      return mats.get(k) ?? mats.set(k, dressMaterial(base, d, true, 0xffffff, 0xffffff, mo)).get(k)!;
+      let mat = mats.get(k);
+      if (!mat) {
+        mat = dressMaterial(base, d, true, 0xffffff, 0xffffff, mo);
+        giveFaces(mat, geo, look as ModelName, mo ? null : headOf.get(geo)!);
+        mats.set(k, mat);
+      }
+      return mat;
     };
     const build = (idx: number[], pose: Pose, look: Look, dress: Dress, tag: string) => {
       const geo = posed(pose, look);
       const motion = geo ? (motionOf.get(geo) ?? null) : null;
       const stood = motion?.once ? posed('stand', look) : null;
       if (motion && stood) motion.from = motionOf.get(stood);
-      const mat = matFor(look, dress, motion);
+      const mat = geo && matFor(look, dress, motion, geo, pose);
       if (!geo || !mat || !idx.length) return null;
       const mesh = new InstancedMesh(geo.clone(), mat, idx.length);
       if (motion) {
@@ -848,6 +895,7 @@ export class Crowd {
       });
       mesh.geometry.setAttribute('aCloth', new InstancedBufferAttribute(cloth, 3));
       mesh.geometry.setAttribute('aSash', new InstancedBufferAttribute(sash, 3));
+      mesh.geometry.setAttribute('aWho', new InstancedBufferAttribute(Float32Array.from(idx, (pi) => this.faces[pi]), 1));
       mesh.userData.who = idx;
       mesh.computeBoundingSphere();
       this.group.add(mesh);
@@ -1145,7 +1193,7 @@ export class Person {
    * `lod`: the light copy (for people a few amot away, like a circle of Kohanim). `look`: which
    * of the generated people (else one for the dress, by the seed).
    */
-  constructor(dress: Dress = 'kohen', private seed = 1, lod = false, look?: Look, wears?: { cloth: number; sash: number; size: number }) {
+  constructor(dress: Dress = 'kohen', seed = 1, lod = false, look?: Look, wears?: { cloth?: number; sash?: number; size?: number; /** Whose face he has, if not the seed's. */ face?: number }) {
     this.root.name = `person:${dress}`;
     this.root.add(this.frame);
     this.gait = gaitOf(seed);
@@ -1162,7 +1210,10 @@ export class Person {
     this.cloth = dress === 'kohen' ? 0xffffff : CLOTH[dress][Math.floor(rnd() * CLOTH[dress].length)];
     this.sash = SASH[Math.floor(rnd() * SASH.length)];
     this.size = 0.95 + rnd() * 0.08;
-    if (wears) ({ cloth: this.cloth, sash: this.sash, size: this.size } = wears);
+    this.cloth = wears?.cloth ?? this.cloth;
+    this.sash = wears?.sash ?? this.sash;
+    this.size = wears?.size ?? this.size;
+    this.faceSeed = wears?.face ?? seed;
     this.idleName = ['Idle_Loop', 'Idle_Loop', 'Idle_FoldArms_Loop'][Math.floor(rnd() * 3)];
     this.idleStart = rnd();
     this.wear(name);
@@ -1172,6 +1223,7 @@ export class Person {
   private cloth: number;
   private sash: number;
   private size: number;
+  private faceSeed: number;
   private idleName: string;
   private idleStart: number;
   /** For people made light: both models, and whether the full one is on now. */
@@ -1218,7 +1270,7 @@ export class Person {
         m.updateMatrixWorld(true);
         this.lipsOf.set(name, lipsOnHead(own, m, name));
       }
-      if (own && this.dress === 'kohen') giveFace(mat, own, m, name, this.seed); // (the light copy too: he is the same man far off)
+      if (own) giveFace(mat, own, m, name, this.faceSeed); // (the light copy too: he is the same man far off)
       if (own && !name.endsWith('-lod')) {
         const mouth = giveMouth(mat, own, m, name);
         if (mouth) this.mouths.set(name, mouth);
@@ -1226,7 +1278,7 @@ export class Person {
       m.scale.multiplyScalar(this.size);
       this.bodies.set(name, m);
       if (own && !name.endsWith('-lod')) {
-        const h = new PersonHands(own, name);
+        const h = new PersonHands(own, name, skinTint(name, this.faceSeed));
         if (h.ok) this.handsOf.set(name, h);
       }
     }
@@ -1841,7 +1893,7 @@ export class Person {
     if (this.handsOf.has(this.modelName)) return;
     const own = this.bodies.get(this.modelName)?.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh | undefined;
     if (!own) return;
-    const h = new PersonHands(own, this.modelName);
+    const h = new PersonHands(own, this.modelName, skinTint(this.modelName, this.faceSeed));
     this.handsOf.set(this.modelName, h);
     if (h.ok) this.fingers = h;
   }

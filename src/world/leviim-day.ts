@@ -187,7 +187,7 @@ export function buildLeviimDay(L: Layout, ground: (x: number, z: number) => numb
         c.places.forEach((place, i) => {
           const spot = spots[n++];
           if (!spot) return;
-          const p = new Person('levi', 700 + n, true, c.looks[i], { cloth: c.cloths[i], sash: c.sashes[i], size: c.scales[i] });
+          const p = new Person('levi', 700 + n, true, c.looks[i], { cloth: c.cloths[i], sash: c.sashes[i], size: c.scales[i], face: c.faces[i] });
           if (!p.available) return;
           p.ground = (x, z) => ground(x, z);
           const m: Man = { p, spot, place, at: 'chore', trip: 0, kinor: null };
