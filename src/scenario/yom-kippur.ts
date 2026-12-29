@@ -262,16 +262,19 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   };
   /** How each vidui begins, and what he ends it with after the people have answered. */
   const NAME_1 = L('"אָנָּא הַשֵּׁם"', '"Please, Hashem"');
-  const TITHARU = L('"תִּטְהָרוּ!"', '"You shall be pure!"');
+  // (a name in capitals alone is taken by build_voice.py for a label that is only shown)
+  const TITHARU_1 = L('"תִּטְהָרוּ!"', '"You shall be pure!"');
   const you = (text: Label, say?: Label): Line => ({ who: L('אתם, הכהן הגדול', 'You, the Kohen Gadol'), icon: '👑', text, say });
   const elder = (text: Label, by: Person): Line => ({ who: L('זקני הכהונה', 'The elders of the Kehunah'), by, icon: '🧓', text });
   const answer = (text: Label): Line => ({ prompt: true, who: L('הכהנים והעם בעזרה', 'The Kohanim and the people in the Azara'), icon: '🙇', text });
   /**
    * The Kohanim and the people, the Levi'im too, fall on their faces as they hear the Name, and answer "Baruch
-   * Shem" once, slowly (Yoma 6:2; Rambam 2:7). They lie there until the function it gives is called.
+   * Shem" once, slowly (Yoma 6:2; Rambam 2:7). They lie there until `rise` is called. At a vidui (`under`) they
+   * draw it out while he goes on, and `over` waits for its end.
    */
   const all = baruchShemCry(life);
-  const baruchShem = async (c: Ctx): Promise<() => void> => {
+  const BARUCH_SHEM = L('"בָּרוּךְ שֵׁם כְּבוֹד מַלְכוּתוֹ לְעוֹלָם וָעֶד!"', '"Blessed is the Name of His glorious kingdom forever and ever!"');
+  const baruchShem = async (c: Ctx, under = false): Promise<{ rise: () => void; over: () => Promise<void> }> => {
     bowDown(Infinity);
     for (const p of standing) {
       if (!p.root.parent) standing.delete(p);
@@ -289,8 +292,18 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       rise();
       standing.forEach((p) => p.standUp());
     });
-    await c.talk({ ...answer(L('"בָּרוּךְ שֵׁם כְּבוֹד מַלְכוּתוֹ לְעוֹלָם וָעֶד!"', '"Blessed is the Name of His glorious kingdom forever and ever!"')), sound: all.cry });
-    return rise;
+    let heard: (() => number | null) | null = null;
+    if (under) {
+      heard = all.draw();
+      c.say(L(`🙇 ${BARUCH_SHEM.he}`, `🙇 ${BARUCH_SHEM.en}`), 'done');
+      // they are heard first, then he goes on (by the clock, as their voices are, however slowly the game runs)
+      const from = performance.now() + 1200;
+      while (performance.now() < from) await c.sleep(30);
+    } else await c.talk({ ...answer(BARUCH_SHEM), sound: all.cry });
+    const over = async () => {
+      while (heard && heard() !== null) await c.sleep(100);
+    };
+    return { rise, over };
   };
 
   // ---------- the Kohen who stirs the par's blood ----------
@@ -720,8 +733,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
 
   /**
    * Semichah with both hands and a vidui, word for word (Rambam 4:1–2). `words` are parted at the Name: when the
-   * people first hear it they fall on their faces and answer, once, and lie there until he has ended "titharu" to
-   * them (Rambam 2:6–7).
+   * people first hear it they fall on their faces and answer, once, so slowly that they end a second before he says
+   * "titharu" to them; then they get up (Rambam 2:6–7).
    */
   const vidui = async (c: Ctx, b: Beast, standAt: Spot, hint: Label, words: Label[], garbNow: Garb = 'white') => {
     await c.press(b.root, L('סמיכה ווידוי', 'Semichah and vidui'), hint, { where: standAt, range: 6, hit: [2.4, 2.4, 2.4], look: b.headAt() });
@@ -744,12 +757,17 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     const ahead = kind === 'par' ? Math.atan2(0.8, -0.7) : Math.atan2(0.45, -0.9);
     void cinema.play(orbit(mid, kind === 'par' ? 4.8 : 3.8, 0.3, ahead + 0.25, ahead - 0.2, 6), Infinity);
     c.chime(0.15, 'place');
-    let rise = () => {};
-    for (const [i, part] of words.entries()) {
-      await c.talk({ ...you(part), prompt: true });
-      if (i === 0) rise = await baruchShem(c);
-    }
-    rise();
+    const [name, ...rest] = words;
+    const titharu = rest.pop()!;
+    await c.talk({ ...you(name), prompt: true });
+    const people = await baruchShem(c, true);
+    for (const part of rest) await c.talk({ ...you(part), prompt: true });
+    const done = performance.now();
+    await people.over();
+    // a second between their last word and his (they end about a second before he has ended, if all is read aloud)
+    if (performance.now() - done > 150) await c.sleep(1000);
+    await c.talk({ ...you(titharu), prompt: true });
+    people.rise();
     await c.sleep(2600); // they are seen getting up
     off();
   };
@@ -1115,7 +1133,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
             NAME_1,
             L('"חָטָאתִי עָוִיתִי פָּשַׁעְתִּי לְפָנֶיךָ, אֲנִי וּבֵיתִי. אָנָּא הַשֵּׁם"', '"I have sinned, done wrong and rebelled before You, I and my household. Please, Hashem"'),
             L('"כַּפֶּר נָא לַחֲטָאִים וְלַעֲוֹנוֹת וְלַפְּשָׁעִים שֶׁחָטָאתִי וְשֶׁעָוִיתִי וְשֶׁפָּשַׁעְתִּי לְפָנֶיךָ, אֲנִי וּבֵיתִי, כַּכָּתוּב בְּתוֹרַת מֹשֶׁה עַבְדֶּךָ: כִּי בַיּוֹם הַזֶּה יְכַפֵּר עֲלֵיכֶם לְטַהֵר אֶתְכֶם. מִכֹּל חַטֹּאתֵיכֶם, לִפְנֵי הַשֵּׁם"', '"forgive the sins, wrongs and rebellions that I have done before You, I and my household, as it is written in the Torah of Moshe Your servant: For on this day He will atone for you, to purify you of all your sins; before Hashem"'),
-            TITHARU,
+            TITHARU_1,
           ],
         );
         c.say(L('🙇 כשהעם שומע את השם הוא נופל על פניו, וקם רק אחרי "תטהרו"', '🙇 When the people hear the Name they fall on their faces, and get up only after "You shall be pure"'), 'done');
@@ -1163,9 +1181,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         lotHashem.visible = lotAzazel.visible = true;
         c.chime(0.2, 'place');
         await c.talk({ ...you(L('"לַהַשֵּׁם חַטָּאת"', '"A chatat for Hashem"')), prompt: true });
-        const rise = await baruchShem(c);
+        const people = await baruchShem(c);
         await c.sleep(1500);
-        rise();
+        people.rise();
         await c.press(forAzazel.root, L('לקשור לשון של זהורית', 'Tie the strip of red wool'), L('קשרו לשון של זהורית בראש השעיר המשתלח: הביטו בו ולחצו E', 'Tie a strip of red wool on the head of the goat to be sent away: look at it and press E'), { where: kalpiSpot, range: 7, hit: [1.6, 2, 1.6] });
         forAzazel.ribbon.visible = true;
         lotHashem.visible = lotAzazel.visible = false;
@@ -1215,7 +1233,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
             NAME_1,
             L('"חָטָאתִי עָוִיתִי פָּשַׁעְתִּי לְפָנֶיךָ, אֲנִי וּבֵיתִי וּבְנֵי אַהֲרֹן עַם קְדוֹשֶׁיךָ. אָנָּא הַשֵּׁם"', '"I have sinned, done wrong and rebelled before You, I and my household and the sons of Aharon, Your holy people. Please, Hashem"'),
             L('"כַּפֶּר נָא לַחֲטָאִים וְלַעֲוֹנוֹת וְלַפְּשָׁעִים… אֲנִי וּבֵיתִי וּבְנֵי אַהֲרֹן עַם קְדוֹשֶׁיךָ, כַּכָּתוּב בְּתוֹרַת מֹשֶׁה עַבְדֶּךָ: כִּי בַיּוֹם הַזֶּה יְכַפֵּר עֲלֵיכֶם לְטַהֵר אֶתְכֶם. מִכֹּל חַטֹּאתֵיכֶם, לִפְנֵי הַשֵּׁם"', '"forgive the sins, wrongs and rebellions… I and my household and the sons of Aharon, Your holy people, as it is written in the Torah of Moshe Your servant: For on this day He will atone for you, to purify you of all your sins; before Hashem"'),
-            TITHARU,
+            TITHARU_1,
           ],
         );
         await slaughter(c, par, parAt, -90, L('עכשיו שחטו את הפר: הביטו בו ולחצו E', 'Now slaughter the par: look at it and press E'));
@@ -1509,7 +1527,7 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
             NAME_1,
             L('"חָטְאוּ עָווּ פָּשְׁעוּ לְפָנֶיךָ עַמְּךָ בֵּית יִשְׂרָאֵל. אָנָּא הַשֵּׁם"', '"Your people the house of Israel have sinned, done wrong and rebelled before You. Please, Hashem"'),
             L('"כַּפֶּר נָא לַחֲטָאִים וְלַעֲוֹנוֹת וְלַפְּשָׁעִים שֶׁחָטְאוּ וְשֶׁעָווּ וְשֶׁפָּשְׁעוּ לְפָנֶיךָ עַמְּךָ בֵּית יִשְׂרָאֵל, כַּכָּתוּב בְּתוֹרַת מֹשֶׁה עַבְדֶּךָ: כִּי בַיּוֹם הַזֶּה יְכַפֵּר עֲלֵיכֶם לְטַהֵר אֶתְכֶם. מִכֹּל חַטֹּאתֵיכֶם, לִפְנֵי הַשֵּׁם"', '"forgive the sins, wrongs and rebellions that Your people the house of Israel have done before You, as it is written in the Torah of Moshe Your servant: For on this day He will atone for you, to purify you of all your sins; before Hashem"'),
-            TITHARU,
+            TITHARU_1,
           ],
         );
         await c.press(iti.root, L('למסור את השעיר', 'Hand over the goat'), L('מסרו את השעיר לאיש העתי, שיוליך אותו אל המדבר', 'Hand the goat to the man who will lead it to the desert'), { where: at, range: 7, hit: [1.6, 3.4, 1.6] });

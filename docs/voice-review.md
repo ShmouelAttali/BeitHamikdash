@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 188 of 491 lines.
-- **Not heard yet:** 303. These were only checked by transcribing them.
+- **Approved by ear:** 188 of 492 lines.
+- **Not heard yet:** 304. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -283,6 +283,7 @@ change gets a new key, so it counts as not heard again.
 | 416 | `a68c6c6e3ed20595` | michael-old | אָנָּא הַשֵּׁם |  |
 | 417 | `ab348c38d9f80046` | michael-old | חָטָאתִי עָוִיתִי פָּשַׁעְתִּי לְפָנֶיךָ, אֲנִי וּבֵיתִי. אָנָּא הַשֵּׁם |  |
 | 418 | `d996fac9d4d9c2ae` | michael-old | כַּפֶּר נָא לַחֲטָאִים וְלַעֲוֹנוֹת וְלַפְּשָׁעִים שֶׁחָטָאתִי וְשֶׁעָוִיתִי וְשֶׁפָּשַׁעְתִּי לְפָנֶיךָ, אֲנִי וּבֵיתִי, כַּכָּתוּב בְּתוֹרַת מֹשֶׁה עַבְדֶּךָ: כִּי בַיּוֹם הַזֶּה יְכַפֵּר עֲלֵיכֶם לְטַהֵר אֶתְכֶם. מִכֹּל חַטֹּאתֵיכֶם, לִפְנֵי הַשֵּׁם |  |
+| 419 | `54fa7fe928f9801c` | michael-old | תִּטְהָרוּ! |  |
 | 420 | `a48749c884274903` | michael-old | חָטָאתִי עָוִיתִי פָּשַׁעְתִּי לְפָנֶיךָ, אֲנִי וּבֵיתִי וּבְנֵי אַהֲרֹן עַם קְדוֹשֶׁיךָ. אָנָּא הַשֵּׁם |  |
 | 421 | `fcc4acbf6d6470fd` | michael-old | כַּפֶּר נָא לַחֲטָאִים וְלַעֲוֹנוֹת וְלַפְּשָׁעִים… אֲנִי וּבֵיתִי וּבְנֵי אַהֲרֹן עַם קְדוֹשֶׁיךָ, כַּכָּתוּב בְּתוֹרַת מֹשֶׁה עַבְדֶּךָ: כִּי בַיּוֹם הַזֶּה יְכַפֵּר עֲלֵיכֶם לְטַהֵר אֶתְכֶם. מִכֹּל חַטֹּאתֵיכֶם, לִפְנֵי הַשֵּׁם |  |
 | 422 | `2d05c11b0c993797` | michael-old | חָטְאוּ עָווּ פָּשְׁעוּ לְפָנֶיךָ עַמְּךָ בֵּית יִשְׂרָאֵל. אָנָּא הַשֵּׁם |  |
