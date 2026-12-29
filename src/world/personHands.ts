@@ -271,7 +271,7 @@ export class PersonHands {
   private hands: Fitted[] = [];
 
   /** `tint`: his own skin, as a part of the model's (personFace.ts skinTint). */
-  constructor(body: SkinnedMesh, name: ModelName, tint?: Color) {
+  constructor(body: SkinnedMesh, private name: ModelName, tint?: Color) {
     const sk = body.skeleton;
     for (const [boneName, side] of [['LeftHand', -1], ['RightHand', 1]] as const) {
       const i = sk.bones.findIndex((b) => b.name === boneName);
@@ -325,6 +325,11 @@ export class PersonHands {
       bone.scale.setScalar(HIDE);
       this.hands.push({ bone, side, mesh, pose: 'relaxed', turned: 'in' });
     }
+  }
+
+  /** Another man's skin (as in the constructor). */
+  tint(his: Color): void {
+    for (const h of this.hands) (h.mesh.material as MeshStandardMaterial).color.copy(skinOf(this.name).color).multiply(his);
   }
 
   get ok(): boolean {

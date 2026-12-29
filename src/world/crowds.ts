@@ -1,5 +1,5 @@
 import { Box3, Group, Vector3 } from 'three';
-import { addPerson, bowers, Crowd, Person, pluckStrings, seat, seeded, setCrowdShadows, type Place, type Pose } from './people';
+import { addPerson, bowers, Crowd, Person, pluckStrings, seat, seeded, setCrowdShadows, setNearMost, type Place, type Pose } from './people';
 import type { Layout } from './temple';
 import { DUCHAN, LEVELS } from './measurements';
 import { buildInstruments, whoPlays } from './instruments';
@@ -66,6 +66,7 @@ export interface Crowds {
 export function buildCrowds(L: Layout, ground: (x: number, z: number) => number, o: { low?: boolean; /** Fewer people about (a phone). */ few?: boolean; /** The Levi'im came to the Duchan (they are in the way there), or left it. */ onDuchan?: (boxes: Box3[]) => void; avoid?: { x: number; z: number; r: number }[]; solid?: Box3[] } = {}): Crowds {
   const rnd = seeded(5);
   setCrowdShadows(!o.low);
+  setNearMost(o.low || o.few ? 3 : 6);
   const thin = o.low || o.few ? 0.5 : 1;
   const avoid = o.avoid ?? [];
   const probe = new Box3();

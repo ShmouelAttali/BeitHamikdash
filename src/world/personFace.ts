@@ -154,8 +154,17 @@ export function giveFace(mat: MeshStandardMaterial, body: SkinnedMesh, root: { m
   // from (across, up, out) in amot to the geometry's own space
   const e = toFigure.invert().elements;
   const axes = new Matrix3().set(e[8], e[4], e[0], e[9], e[5], e[1], e[10], e[6], e[2]);
-  const [nose, eyes, shape, hair, skin, iris] = features(at, seed).map((v) => ({ value: new Vector3().fromArray(v) }));
+  const his = features(at, seed).map((v) => ({ value: new Vector3().fromArray(v) }));
+  const [nose, eyes, shape, hair, skin, iris] = his;
+  mat.userData.face = his;
   faceShader(mat, name, at, { uFaceAxes: { value: axes }, uNose: nose, uEyes: eyes, uShape: shape, uHair: hair, uSkin: skin, uIris: iris }, false);
+}
+
+/** Another man's face, on a material that giveFace has given one. */
+export function changeFace(mat: MeshStandardMaterial, name: ModelName, seed: number): void {
+  const at = MARKS[fullOf(name)];
+  const his = mat.userData.face as { value: Vector3 }[] | undefined;
+  if (at && his) features(at, seed).forEach((v, i) => his[i].value.fromArray(v));
 }
 
 /** How many faces a crowd has to choose from. */
