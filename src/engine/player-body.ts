@@ -3,6 +3,7 @@ import { cinema } from './cinema';
 import { FIST, ownHands, PALM, wearOwn, type OwnHand } from '../scenario/hands';
 import { dressKohenGadol, type KgGarb } from '../scenario/kohen-gadol';
 import { Person, type HandAt } from '../world/people';
+import { KEEPS } from '../world/personFace';
 import { skinColor } from '../world/personHands';
 import { EYE_HEIGHT } from './controls';
 
@@ -43,7 +44,7 @@ export class PlayerBody {
     let p = this.bodies.get(as);
     if (!p) {
       const kg = as !== 'kohen' && as !== 'yisrael' && as !== 'plain';
-      p = kg ? new Person('kohen', 778, false, 'kohen-elder') : as === 'plain' ? new Person('levi', 4, false, 'kohen-young', PLAIN) : new Person(as as 'kohen' | 'yisrael', 4, false, as === 'kohen' ? 'kohen-young' : 'yisrael-man');
+      p = kg ? new Person('kohen', 778, false, 'kohen-elder') : as === 'plain' ? new Person('levi', 4, false, 'kohen-young', { ...PLAIN, face: KEEPS }) : new Person(as as 'kohen' | 'yisrael', 4, false, as === 'kohen' ? 'kohen-young' : 'yisrael-man', { face: KEEPS }); // (the skin of the hands you see, wearOwn)
       if (kg && p.available) {
         this.root.add(p.root);
         dressKohenGadol(p, as, this.root, true);

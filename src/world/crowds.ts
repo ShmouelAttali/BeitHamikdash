@@ -108,7 +108,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
   // the two who play the chalil, on its days (never fewer than two: Arachin 2:3). They stand with the
   // others every day, and take up their pipes only when it is heard. "Before the Mizbeach" is taken as the
   // Duchan, where those who play stand (Rambam, Klei HaMikdash 3:3). ASSUMPTION: their place on it.
-  const pip = [13.75, 15.25].map((dz): Place => ({ ...at(top + 0.5, L.C + dz, 0, 'levi'), plays: 'chalil' }));
+  const pip = ([[13.75, 'kohen-mid'], [15.25, 'kohen-young']] as const).map(([dz, look]): Place => ({ ...at(top + 0.5, L.C + dz, 0, 'levi'), look, plays: 'chalil' })); // (no elder: his beard is where the pipe is)
   const pipers = new Crowd('chalilim', pip, ['play'], 12);
   const chalilim = buildInstruments(pip, pipers);
   const benArza = lev.find((p) => p.plays === 'tziltzal')!;

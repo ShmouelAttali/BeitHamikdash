@@ -50,8 +50,9 @@ function skinOf(name: ModelName): MeshStandardMaterial {
  * Each hand has its own copy of its skin, that knows how its wrist is bent now; the shader is one for all.
  */
 const wrists = new WeakMap<Material, Vector4>();
-function bendingSkin(name: ModelName): MeshStandardMaterial {
+function bendingSkin(name: ModelName, tint?: Color): MeshStandardMaterial {
   const m = skinOf(name).clone();
+  if (tint) m.color.multiply(tint);
   const wrist = { value: new Vector4(1, 0, 0, 0) }; // the axis, in the hand's own frame, and the angle
   wrists.set(m, wrist.value);
   m.onBeforeCompile = (shader) => {
@@ -269,7 +270,8 @@ interface Fitted {
 export class PersonHands {
   private hands: Fitted[] = [];
 
-  constructor(body: SkinnedMesh, name: ModelName) {
+  /** `tint`: his own skin, as a part of the model's (personFace.ts skinTint). */
+  constructor(body: SkinnedMesh, name: ModelName, tint?: Color) {
     const sk = body.skeleton;
     for (const [boneName, side] of [['LeftHand', -1], ['RightHand', 1]] as const) {
       const i = sk.bones.findIndex((b) => b.name === boneName);
@@ -292,7 +294,7 @@ export class PersonHands {
       const k = (len * 0.9) / 0.36; // our hand, wrist to fingertip, is about 0.36 amah (theirs runs into the wrist)
       inner.scale.setScalar(k);
       inner.position.y = len * 0.04;
-      const mesh = new Mesh(geo, bendingSkin(name));
+      const mesh = new Mesh(geo, bendingSkin(name, tint));
       mesh.userData.hand = true;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.userData.collision = 'none';
