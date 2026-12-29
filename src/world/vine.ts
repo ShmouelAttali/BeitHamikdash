@@ -1,7 +1,10 @@
 import {
-  BufferGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, Group, InstancedMesh, Mesh, Object3D,
+  BufferGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, LOD, Mesh, MeshBasicMaterial, Object3D,
   Shape, ShapeGeometry, SphereGeometry, TubeGeometry, Vector3, type Material,
 } from 'three';
+
+/** How far (in amot) the grapes are still drawn round. */
+const GRAPES_NEAR = 45;
 
 /**
  * The golden vine over the entrance of the Heichal (Middot 3:8): "A vine of gold stood at the
@@ -126,8 +129,31 @@ export function buildGoldVine(o: { wallX: number; floor: number; c: number; gold
     }
   }
   grapes.count = n;
-  grapes.castShadow = true;
-  g.add(grapes);
+  // Thousands of round grapes were most of what is drawn in the whole Azara. From further than GRAPES_NEAR, where each
+  // is a few dots on the screen, and for their shadow, simple ones in the same places do.
+  const simple = new IcosahedronGeometry(0.075, 0);
+  simple.setAttribute('normal', simple.getAttribute('position').clone()); // (shaded round, not faceted)
+  simple.normalizeNormals();
+  const copy = (mat: Material) => {
+    const m = new InstancedMesh(simple, mat, n);
+    m.instanceMatrix = grapes.instanceMatrix;
+    m.userData.collision = 'none';
+    return m;
+  };
+  const far = copy(gold);
+  far.castShadow = true;
+  const shade = copy(new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); // not seen, only casts
+  shade.castShadow = true;
+  const near = new Group();
+  near.add(grapes, shade);
+  for (const m of [grapes, shade]) m.raycast = () => {}; // (pointing at the vine finds the simple ones)
+  const both = new LOD();
+  both.name = 'grapes';
+  both.position.set(out(1), floor + 24, c);
+  for (const o of [near, far]) o.position.copy(both.position).negate();
+  both.addLevel(near, 0);
+  both.addLevel(far, GRAPES_NEAR, 0.08);
+  g.add(both);
 
   // curling tendrils
   for (let i = 0; i < 40; i++) {

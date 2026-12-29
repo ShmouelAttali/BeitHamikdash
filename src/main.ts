@@ -80,6 +80,8 @@ const adaptive = new AdaptiveResolution((s) => {
 const player = new PlayerController(stage.camera, stage.renderer.domElement);
 player.noPointerLock = headsetBrowser;
 const touch = isTouchDevice();
+/** A phone or tablet (not a headset, where the people stand close): lighter models and fewer people. */
+const phone = touch && !headsetBrowser && (tier === 'low' || tier === 'medium');
 const life = new Experience(stage.scene, stage.camera, player);
 setPeopleGaze(() => life.eye);
 
@@ -213,7 +215,7 @@ const build = async () => {
   const [photosMissing, modelsMissing] = await Promise.all([
     loadPhotos((done, total) => loadProgress('textures', done / total)).then(arrived('textures')),
     // (not in a headset: there the people stand close, and its picture is as sharp as a computer's)
-    loadModels(touch && !headsetBrowser && (tier === 'low' || tier === 'medium'), (f) => loadProgress('models', f)).then(arrived('models')),
+    loadModels(phone, (f) => loadProgress('models', f)).then(arrived('models')),
     intro?.load(),
     life.audio.prepare(), // while the downloads run, not on the click that enters
     prepareTextures(),
@@ -280,7 +282,7 @@ const build = async () => {
   await loadStep('people');
   // People: the Levi'im on the Duchan, the crowds in the courts, Kohanim in the Beit HaMoked
   // (?nopeople to leave the Mikdash empty)
-  const crowds = new URLSearchParams(location.search).has('nopeople') ? null : buildCrowds(temple.layout, (x, z) => player.ground(x, z), { low: stage.tier === 'low', solid: [...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders], onDuchan: (boxes) => player.physics.setGroup('leviim', boxes.filter((b) => !b.containsPoint(player.position.clone().setY(b.min.y + 1)))) });
+  const crowds = new URLSearchParams(location.search).has('nopeople') ? null : buildCrowds(temple.layout, (x, z) => player.ground(x, z), { low: stage.tier === 'low', few: phone, solid: [...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders], onDuchan: (boxes) => player.physics.setGroup('leviim', boxes.filter((b) => !b.containsPoint(player.position.clone().setY(b.min.y + 1)))) });
   if (crowds) {
     stage.scene.add(crowds.group);
     // at every pause in the Shir shel Yom the trumpets blow and all the people bow (Tamid 7:3)
@@ -309,12 +311,12 @@ const build = async () => {
   }
   // people at work in the lishkot (see world/workers.ts)
   // and in the open Azara (world/azaraWork.ts)
-  const azaraWork = crowds ? buildAzaraWork(temple.layout, (x, z) => player.ground(x, z), stage.tier === 'low') : null;
+  const azaraWork = crowds ? buildAzaraWork(temple.layout, (x, z) => player.ground(x, z), phone || stage.tier === 'low') : null;
   if (azaraWork) {
     stage.scene.add(azaraWork.group);
     player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders, ...crowds!.colliders, ...trumpeters!.colliders, ...azaraWork.colliders];
   }
-  const workers = azaraWork ? buildWorkers([lishkot.group, temple.group, azaraWork.group], (x, z) => player.ground(x, z), temple.layout) : null;
+  const workers = azaraWork ? buildWorkers([lishkot.group, temple.group, azaraWork.group], (x, z) => player.ground(x, z), temple.layout, phone) : null;
   if (workers) stage.scene.add(workers.group);
   const murmurs = crowds ? new Murmurs(life.audio, life.ambience.people, crowds, stage.tier === 'low') : null;
   const passing = crowds ? new PassingWords(life.audio, crowds, (who) => murmurs?.voiceOf(who)) : null;
@@ -424,6 +426,7 @@ const build = async () => {
   }
   // Everything is in the scene: prepare the picture now, behind the loading screen, so nothing
   // stops after the click that enters.
+  stage.dropSmallShadows();
   const hand = sampleHand();
   if (hand) stage.scene.add(hand);
   if (intro) {

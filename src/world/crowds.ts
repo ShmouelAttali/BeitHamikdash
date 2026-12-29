@@ -19,7 +19,7 @@ import { boxesOf, buildLeviimDay } from './leviim-day';
  *   - the Kohanim of the beit av in the Beit HaMoked: the elders sitting on the stone benches,
  *     the young ones asleep on the floor (Tamid 1:1)
  *
- * The bigger crowds are thinned on low-quality devices.
+ * The bigger crowds are thinned on phones and on low-quality devices.
  */
 
 export interface Crowds {
@@ -63,10 +63,10 @@ export interface Crowds {
   readonly moked: Crowd;
 }
 
-export function buildCrowds(L: Layout, ground: (x: number, z: number) => number, o: { low?: boolean; /** The Levi'im came to the Duchan (they are in the way there), or left it. */ onDuchan?: (boxes: Box3[]) => void; avoid?: { x: number; z: number; r: number }[]; solid?: Box3[] } = {}): Crowds {
+export function buildCrowds(L: Layout, ground: (x: number, z: number) => number, o: { low?: boolean; /** Fewer people about (a phone). */ few?: boolean; /** The Levi'im came to the Duchan (they are in the way there), or left it. */ onDuchan?: (boxes: Box3[]) => void; avoid?: { x: number; z: number; r: number }[]; solid?: Box3[] } = {}): Crowds {
   const rnd = seeded(5);
   setCrowdShadows(!o.low);
-  const thin = o.low ? 0.5 : 1;
+  const thin = o.low || o.few ? 0.5 : 1;
   const avoid = o.avoid ?? [];
   const probe = new Box3();
   const free = (x: number, z: number, floorY?: number) => {
@@ -211,7 +211,7 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     }
     return null;
   };
-  for (let k = 0; k < (o.low ? 3 : 7); k++) {
+  for (let k = 0; k < (o.low || o.few ? 3 : 7); k++) {
     const w = new Person('yisrael', 50 + k, true);
     if (!w.available) break;
     w.ground = ground;

@@ -52,8 +52,13 @@ const ENV_SKY_RAYLEIGH = 0.5;
 const FOG_FROM = 0.65;
 /** Half-width of the shadow box around the player, in amot (tall walls at a low sun need it wide). */
 const SHADOW_SPAN = 160;
-/** The shadows are redrawn once in this many frames (what stands still looks the same either way). */
-const SHADOW_EVERY = 2;
+/**
+ * The shadows are redrawn once in this many frames. What stands still looks the same either way; the shadow of one
+ * who walks moves on in small steps, ten a second at sixty frames.
+ */
+const SHADOW_EVERY = 6;
+/** Things smaller than this (radius, in amot) cast no shadow of their own: it is hardly seen, and there are hundreds. */
+const SMALL = 1.5;
 /** A move of the shadow box larger than this (in amot) in one go redraws the shadows at once. */
 const SHADOW_JUMP = 4;
 /** The clouds' pace, against the sky model's own: about a third of a degree a second overhead. */
@@ -281,6 +286,19 @@ export class Stage {
     const cz = Math.round(center.z / texel) * texel;
     this.sun.target.position.set(cx, 0, cz);
     this.sun.position.set(cx + this.sunDir.x * 500, this.sunDir.y * 500, cz + this.sunDir.z * 500);
+  }
+
+  /** What is small casts no shadow (see SMALL). Call once the world is built; people always cast theirs. */
+  dropSmallShadows(): void {
+    this.scene.updateMatrixWorld(true);
+    this.scene.traverse((o) => {
+      const m = o as Mesh & { isInstancedMesh?: boolean; isSkinnedMesh?: boolean };
+      if (!m.isMesh || !m.castShadow || m.isInstancedMesh || m.isSkinnedMesh) return;
+      const scale = m.matrixWorld.getMaxScaleOnAxis();
+      if (scale < 1e-3) return; // shrunk away for now: its size isn't known
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      if (m.geometry.boundingSphere!.radius * scale < SMALL) m.castShadow = false;
+    });
   }
 
   /** One in how many frames redraws the shadows (1 = every frame). */

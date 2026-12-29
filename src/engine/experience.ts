@@ -42,6 +42,10 @@ BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
 Mesh.prototype.raycast = acceleratedRaycast;
 
+/** How often at most (s), and after how long a way (amot), it is looked again how closed in the place is, for the echo. */
+const SPACE_EVERY = 1;
+const SPACE_STEP = 2;
+
 const L = {
   openGate: { he: 'פתיחת השער', en: 'Open the gate' },
   closeGate: { he: 'סגירת השער', en: 'Close the gate' },
@@ -86,6 +90,8 @@ export class Experience {
   private fireSounds = new Map<FireEffect, PositionalSound | null>();
   private spaceRay = Object.assign(new Raycaster(), { firstHitOnly: true });
   private spaceTimer = 0;
+  /** Where the last look round for walls and a roof was made. */
+  private readonly spaceAt = new Vector3(Infinity, 0, 0);
   private worlds: Object3D[] = [];
   private started = false;
 
@@ -146,6 +152,7 @@ export class Experience {
       if (g && g.getAttribute('position') && !g.boundsTree && !(g as { isInstancedBufferGeometry?: boolean }).isInstancedBufferGeometry) g.computeBoundsTree();
     });
     this.worlds.push(root);
+    this.spaceAt.set(Infinity, 0, 0); // (new walls: look again)
     this.interactions.occluders = this.worlds;
     const found: Object3D[] = [];
     root.traverse((o) => found.push(o));
@@ -342,7 +349,12 @@ export class Experience {
     this.spaceTimer -= dt;
     if (this.spaceTimer <= 0) {
       this.spaceTimer = 0.3;
-      this.audio.setSpace(this.detectSpace());
+      // looking for the walls and the roof takes long: only once he has moved on
+      if (this.camera.position.distanceToSquared(this.spaceAt) > SPACE_STEP ** 2) {
+        this.spaceAt.copy(this.camera.position);
+        this.spaceTimer = SPACE_EVERY;
+        this.audio.setSpace(this.detectSpace());
+      }
       this.ambience.setHush(this.reading ? 0.35 : this.music?.isPlaying ? 0.25 : 1);
     }
   }
