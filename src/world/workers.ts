@@ -129,7 +129,7 @@ const BACK = 5;
 const BOW = 6;
 const WAIT = 20;
 
-export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) => number, L: Layout): Workers {
+export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) => number, L: Layout, phone = false): Workers {
   const group = new Group();
   group.name = 'workers';
   const busy: Busy[] = [];
@@ -261,6 +261,7 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
     void Promise.all(runners.map((b, i) => run(b, i, all, came))).then(() => (called = false));
   };
 
+  let farOff: ((eye: Vector3) => void) | null = null;
   // the Sanhedrin in Lishkat HaGazit: the sages in their half circle, the scribes before them
   // and the students in their rows, all seated (Sanhedrin 4:3)
   const gazit = roots.map((r) => r.getObjectByName('item:lishkat-hagazit')).find(Boolean);
@@ -283,11 +284,18 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
     });
     const sanhedrin = new Crowd('sanhedrin', places, [], 71);
     group.add(sanhedrin.group);
+    // (all of them are needed for the Sanhedrin; a phone leaves them out while you are far from their chamber)
+    if (phone) {
+      const middle = new Vector3();
+      for (const q of places) middle.add(new Vector3(q.x, q.y, q.z).divideScalar(places.length));
+      farOff = (eye) => (sanhedrin.group.visible = middle.distanceToSquared(eye) < 110 * 110);
+    }
   }
 
   return {
     group,
     update(dt, eye) {
+      farOff?.(eye);
       for (const b of busy) {
         // only those near enough to see move and are drawn
         const near = b.person.root.position.distanceToSquared(eye) < 90 * 90 && !workersAway.in?.containsPoint(b.at);
