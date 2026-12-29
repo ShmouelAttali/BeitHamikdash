@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 181 of 490 lines.
-- **Not heard yet:** 309. These were only checked by transcribing them.
+- **Approved by ear:** 187 of 490 lines.
+- **Not heard yet:** 303. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -314,9 +314,3 @@ change gets a new key, so it counts as not heard again.
 | 449 | `db075e15ce23192b` | elazar | ממצים את דם הראש ואחר כך את דם הגוף על קיר המזבח, מעל החוט |  |
 | 450 | `852100ae34ee01cd` | elazar | זרקו מכאן את הראש ואת הגוף אל האש שבראש המזבח. הביטו באש |  |
 | 451 | `23f04cf2a20a98d9` | ethan | עמדו כהנים לעבודתכם! |  |
-| 507 | `d99bd2b203be0bbf` | elazar | המשפחה שוחקת את שאר הסממנים, כל אחד לבדו, ומעבירה כל אחד לקערה הגדולה… |  |
-| 508 | `9d74fdb26b2166dd` | elazar | הציפורן מוכנה. קחו אותה אל מקומה במאגר הסממנים |  |
-| 509 | `919d627fa074f595` | elazar | המגילה עומדת ליד הקיר הצפוני, ליד הפתח. הביטו בה |  |
-| 510 | `3d5ba18bd6781fde` | elazar | מלאו קערה מן הקטורת, ושאו אותה אל כלי הכסף הגדול שליד הדלת |  |
-| 511 | `2de76e9f9165036b` | elazar | הביטו במשקולת: היא עולה על הכף השמאלית. הצרי שוקל 70 מנה: 50 ועוד 20 |  |
-| 512 | `67dc5b71609dc652` | elazar | נשארו שלושה מנים. מלאו מהם את כלי הזהב הקטן שליד הדלת |  |
