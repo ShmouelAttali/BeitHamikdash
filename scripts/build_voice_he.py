@@ -12,6 +12,8 @@ scripts/voice-he.json holds every line, by its key (voiceKey in src/scenario/voi
             quotes, slower
   reviewed  the day the user listened to this recording and approved it (an -old one: to this take,
             before it was aged); null = not heard yet
+  tempo     of an -old one, where it isn't the usual .88 (1 = not slowed)
+  part      said in one go with other lines: `of` the key of the whole, and from and to which second this line is
   units     its sentences: `text` with full nikud and punctuation, `ipa` (ˈ before the stressed
             vowel; as many words as the text), `say` where the voice needs other phonemes than
             the correct ones, `seed` of the chosen take, `speed` where it isn't the voice's own, `cut` [from, to] seconds taken out
@@ -47,7 +49,8 @@ QUOTES = 'adam'
 OWN = Path(__file__).with_name('voices')  # voices of our own, beside the bundle's
 SPEED = {QUOTES: .88, 'elazar': .86}
 OLD = '-old'
-AGED = 'rubberband=pitch=0.88:tempo=0.88:formant=shifted,vibrato=f=5.2:d=0.08,tremolo=f=5.2:d=0.12'
+SLOW = .88  # how much slower the old ones speak
+AGED = 'rubberband=pitch=0.88:tempo={tempo}:formant=shifted,vibrato=f=5.2:d=0.08,tremolo=f=5.2:d=0.12'
 
 
 def load() -> dict:
@@ -93,15 +96,18 @@ def finish(w, sr: int, cut=None):
     return w
 
 
-def save(units: list, waves: list, sr: int, path: Path, voice: str) -> None:
+def save(units: list, waves: list, sr: int, path: Path, voice: str, tempo: float = SLOW, part: dict | None = None) -> None:
     import numpy as np
+    af = [AGED.format(tempo=tempo)] if voice.endswith(OLD) else []
+    if part:
+        af += [f"atrim={part['from']}:{part['to']}", 'asetpts=PTS-STARTPTS', 'afade=in:d=0.012']
     parts = []
     for i, w in enumerate(waves):
         if i:
             parts.append(np.zeros(int(sr * (.35 if units[i - 1]['text'][-1] in '.!?' else .2)), np.float32))
         parts.append(w)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-',
-                    *(['-af', AGED] if voice.endswith(OLD) else []), '-b:a', '64k', str(path)],
+                    *(['-af', ','.join(af)] if af else []), '-b:a', '64k', str(path)],
                    input=np.concatenate(parts).astype('<f4').tobytes(), check=True)
 
 
@@ -161,7 +167,7 @@ def main() -> None:
         say, sr = engine()
         for k in todo:
             l = book[k]
-            save(l['units'], [say(u, l['voice'], u['seed']) for u in l['units']], sr, OUT / f'{k}.mp3', l['voice'])
+            save(l['units'], [say(u, l['voice'], u['seed']) for u in l['units']], sr, OUT / f'{k}.mp3', l['voice'], l.get('tempo', SLOW), l.get('part'))
             l['reviewed'] = None  # another recording: to be heard again
     for k in a.reviewed:
         book[k]['reviewed'] = datetime.date.today().isoformat()

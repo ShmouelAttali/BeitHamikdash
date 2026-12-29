@@ -462,6 +462,11 @@ export function bowDown(seconds = 6): void {
   current?.bowFor(seconds);
 }
 
+/** Those who lie on their faces get up (after a bowDown(Infinity)). */
+export function getUp(): void {
+  if (current?.bowing) current.bow(false);
+}
+
 /** The courts full, as on a festival (Yom Kippur), or back to an ordinary day. */
 export function festivalCrowd(on: boolean): void {
   current?.festival(on);

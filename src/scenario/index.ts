@@ -58,6 +58,7 @@ export function setupScenarios(
   // people's lines are read aloud too
   runner.talk.speak = (text) => voice.speak(text, lang());
   runner.talk.voiceLevel = (text) => voice.level(text, lang());
+  runner.talk.voiceTime = (text) => voice.time(text, lang());
   life.stopReading = () => voice.stop();
   // the music goes quieter while a line is read, and so do the people in the background
   voice.onSpeaking = (on) => {
