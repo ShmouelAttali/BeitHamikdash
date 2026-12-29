@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 187 of 490 lines.
-- **Not heard yet:** 303. These were only checked by transcribing them.
+- **Approved by ear:** 185 of 491 lines.
+- **Not heard yet:** 306. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -314,3 +314,6 @@ change gets a new key, so it counts as not heard again.
 | 449 | `db075e15ce23192b` | elazar | ממצים את דם הראש ואחר כך את דם הגוף על קיר המזבח, מעל החוט |  |
 | 450 | `852100ae34ee01cd` | elazar | זרקו מכאן את הראש ואת הגוף אל האש שבראש המזבח. הביטו באש |  |
 | 451 | `23f04cf2a20a98d9` | ethan | עמדו כהנים לעבודתכם! |  |
+| 513 | `bda0cf382cec201b` | elazar | המאזניים ישרים. עכשיו כל מה שנשקל עובר אל הכלי שלו |  |
+| 514 | `8d403e3e4b7ee083` | elazar | המגילה עומדת לפניכם מימין, על עמוד. הביטו בה |  |
+| 515 | `e14e160ef54f9694` | elazar | הביטו במשקולת: היא עולה על הכף השמאלית, והכף יורדת. מן הצרי צריך 70 מנה: 50 ועוד 20 |  |

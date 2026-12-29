@@ -239,7 +239,7 @@ export function buildLishkot(L: Layout): Lishkot {
   {
     // Beit Avtinas: where the ketoret was prepared (Yoma 3:11). It was an upper room beside an
     // Azara gate where young kohanim kept guard (Rambam 8:5); here on the ground so it can be visited.
-    const r = room('beit-avtinas', ...at(LK.avtinas), 14, 'south');
+    const r = room('beit-avtinas', ...at(LK.avtinas), LK.avtinasDepth, 'south');
     const marble = new MeshStandardMaterial({ map: floorP?.map, normalMap: floorP?.normalMap, color: 0xf0e8d8, roughness: 0.5 });
     const a = buildAvtinas(new Vector3(r.cx, fl, r.cz), marble, wood);
     r.g.add(a.group);
@@ -247,7 +247,7 @@ export function buildLishkot(L: Layout): Lishkot {
     // (Keritot 6b). His pestle is in his hand (workers.ts).
     worker(r.g, 'pound', r.cx + a.mortar.at.x, fl, r.cz + a.mortar.at.z - 1.2, -90, 'levi').userData.worker.mortar = new Vector3(r.cx + a.mortar.at.x, fl, r.cz + a.mortar.at.z);
     // another takes of the spices to weigh them
-    worker(r.g, 'scoop', r.cx - 3.5, fl, r.cz + 3.85, -90, 'levi');
+    worker(r.g, 'scoop', r.cx - 3.5, fl, r.cz + 4.85, -90, 'levi');
   }
 
   // ---------- South side (Rambam 5:17) ----------
