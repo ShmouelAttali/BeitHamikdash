@@ -9,6 +9,7 @@ import { letGo } from './blood-row';
 import { Attendants } from './cast';
 import type { Cloth } from '../engine/fx/cloth';
 import { cinema, type Shot } from '../engine/cinema';
+import { lang } from '../ui/i18n';
 import type { Label } from '../engine/interact';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
 import { avtinasRoom } from '../world/avtinas';
@@ -720,11 +721,12 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
 
   /**
    * Semichah with both hands and a vidui, word for word (Rambam 4:1–2). `words` are parted at the Name: when the
-   * people first hear it they fall on their faces and answer, once, so slowly that they end a second before he says
-   * "titharu" to them; then they get up (Rambam 2:6–7). He goes on without waiting for them: `named` is when, in
-   * the recording of the first part, he has said the Name (s, by the language).
+   * people first hear it they fall on their faces and answer, once, so slowly that they end as he comes to
+   * "titharu"; then they get up (Rambam 2:6–7). He goes on without waiting for them: `named` is when, in
+   * the recording of the first part, he has said the Name, and `till` how long after it he comes to "titharu" (s, by
+   * the language).
    */
-  const vidui = async (c: Ctx, b: Beast, standAt: Spot, hint: Label, words: Label[], named: Label, garbNow: Garb = 'white') => {
+  const vidui = async (c: Ctx, b: Beast, standAt: Spot, hint: Label, words: Label[], named: Label, till: Label, garbNow: Garb = 'white') => {
     await c.press(b.root, L('סמיכה ווידוי', 'Semichah and vidui'), hint, { where: standAt, range: 6, hit: [2.4, 2.4, 2.4], look: b.headAt() });
     // semichah, seen from outside: both hands pressed on its head, and the vidui (Rambam 3:13; 4:1)
     // he stands to the east of its head, facing west, wherever you pressed from (semichah.ts)
@@ -752,17 +754,15 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
     const answered = () => {
       if (rise) return;
       rise = fall(c);
-      heard = all.draw();
+      heard = all.draw(Number(till[lang()]));
       c.say(L(`🙇 ${BARUCH_SHEM.he}`, `🙇 ${BARUCH_SHEM.en}`), 'done');
     };
     await c.talk({ ...you(first), prompt: true, during: { at: named, run: answered } });
     answered(); // (the line was closed before he said the Name)
     for (const part of rest) await c.talk({ ...you(part), prompt: true });
+    // (they are over by now, unless he was hurried on)
     const over = () => !heard || heard() === null;
-    if (!over()) {
-      while (!over()) await c.sleep(100);
-      await c.sleep(1000); // a second between their last word and his
-    }
+    while (!over()) await c.sleep(50);
     await c.talk({ ...you(titharu), prompt: true });
     rise!();
     await c.sleep(2600); // they are seen getting up
@@ -1131,7 +1131,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
             L('"כַּפֶּר נָא לַחֲטָאִים וְלַעֲוֹנוֹת וְלַפְּשָׁעִים שֶׁחָטָאתִי וְשֶׁעָוִיתִי וְשֶׁפָּשַׁעְתִּי לְפָנֶיךָ, אֲנִי וּבֵיתִי, כַּכָּתוּב בְּתוֹרַת מֹשֶׁה עַבְדֶּךָ: כִּי בַיּוֹם הַזֶּה יְכַפֵּר עֲלֵיכֶם לְטַהֵר אֶתְכֶם. מִכֹּל חַטֹּאתֵיכֶם, לִפְנֵי הַשֵּׁם"', '"forgive the sins, wrongs and rebellions that I have done before You, I and my household, as it is written in the Torah of Moshe Your servant: For on this day He will atone for you, to purify you of all your sins; before Hashem"'),
             TITHARU_1,
           ],
-          L('0.83', '1.45'),
+          L('0.74', '1.45'),
+          L('17.4', '20'),
         );
         c.say(L('🙇 כשהעם שומע את השם הוא נופל על פניו, וקם רק אחרי "תטהרו"', '🙇 When the people hear the Name they fall on their faces, and get up only after "You shall be pure"'), 'done');
         await c.sleep(1800);
@@ -1232,7 +1233,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
             L('"כַּפֶּר נָא לַחֲטָאִים וְלַעֲוֹנוֹת וְלַפְּשָׁעִים… אֲנִי וּבֵיתִי וּבְנֵי אַהֲרֹן עַם קְדוֹשֶׁיךָ, כַּכָּתוּב בְּתוֹרַת מֹשֶׁה עַבְדֶּךָ: כִּי בַיּוֹם הַזֶּה יְכַפֵּר עֲלֵיכֶם לְטַהֵר אֶתְכֶם. מִכֹּל חַטֹּאתֵיכֶם, לִפְנֵי הַשֵּׁם"', '"forgive the sins, wrongs and rebellions… I and my household and the sons of Aharon, Your holy people, as it is written in the Torah of Moshe Your servant: For on this day He will atone for you, to purify you of all your sins; before Hashem"'),
             TITHARU_1,
           ],
-          L('0.83', '1.45'),
+          L('0.73', '1.45'),
+          L('17.75', '24.8'),
         );
         await slaughter(c, par, parAt, -90, L('עכשיו שחטו את הפר: הביטו בו ולחצו E', 'Now slaughter the par: look at it and press E'));
         const mizrak = holdMizrak(c);
@@ -1526,7 +1528,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
             L('"כַּפֶּר נָא לַחֲטָאִים וְלַעֲוֹנוֹת וְלַפְּשָׁעִים שֶׁחָטְאוּ וְשֶׁעָווּ וְשֶׁפָּשְׁעוּ לְפָנֶיךָ עַמְּךָ בֵּית יִשְׂרָאֵל, כַּכָּתוּב בְּתוֹרַת מֹשֶׁה עַבְדֶּךָ: כִּי בַיּוֹם הַזֶּה יְכַפֵּר עֲלֵיכֶם לְטַהֵר אֶתְכֶם. מִכֹּל חַטֹּאתֵיכֶם, לִפְנֵי הַשֵּׁם"', '"forgive the sins, wrongs and rebellions that Your people the house of Israel have done before You, as it is written in the Torah of Moshe Your servant: For on this day He will atone for you, to purify you of all your sins; before Hashem"'),
             TITHARU_1,
           ],
-          L('0.77', '1.45'),
+          L('0.68', '1.45'),
+          L('17.7', '20.6'),
         );
         await c.press(iti.root, L('למסור את השעיר', 'Hand over the goat'), L('מסרו את השעיר לאיש העתי, שיוליך אותו אל המדבר', 'Hand the goat to the man who will lead it to the desert'), { where: at, range: 7, hit: [1.6, 3.4, 1.6] });
         // out through the gate, Ezrat Nashim and its eastern gate

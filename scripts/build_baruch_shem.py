@@ -32,17 +32,17 @@ SOUNDS = Path(__file__).parent.parent / 'public' / 'sounds'
 OWN = Path(__file__).with_name('voices')
 # (word, how long it is in the long cry and in the short one, the breath after it) in seconds; a length of 0: as it is said
 WORDS = [
-    ('baʁˈuuuuuuuuχ', 3.2, 1.1, 0.12),
+    ('baʁˈuuuuuuuuχ', 3.0, 1.1, 0.12),
     ('ʃˈem', 0, 0, 0.12),
-    ('kvˈoooooooood', 3.55, 1.1, 0.05),
-    ('malχutˈoooooooo', 3.6, 1.5, 0.3),
-    ('leʔolˈaaaaaaaam', 3.5, 1.3, 0.05),
-    ('vaʔˈeeeeeeeed!', 3.35, 1.5, 0),
+    ('kvˈoooooooood', 3.3, 1.1, 0.05),
+    ('malχutˈoooooooo', 3.4, 1.5, 0.3),
+    ('leʔolˈaaaaaaaam', 3.3, 1.3, 0.05),
+    ('vaʔˈeeeeeeeed!', 3.15, 1.5, 0),
 ]
 SHEM = 0.75  # about how long that short word is
 # voice, size of the throat (over 1: smaller), height of the voice, seed
 MEN = [
-    ('jonathan', 1.0, 1.1, 20), ('david', 1.0, 1.25, 23), ('elazar', 1.0, 1.1, 3), ('ethan', 1.0, 1.02, 4),
+    ('jonathan', 1.0, 1.1, 20), ('david', 1.0, 1.25, 23), ('elazar', 1.0, 1.1, 41), ('ethan', 1.0, 1.02, 4),
     ('adam', 1.0, 1.3, 27), ('daniel', 1.0, 1.2, 6), ('ariel', 1.0, 1.12, 7),
     ('jonathan', 0.86, 0.84, 8), ('david', 1.14, 1.5, 9), ('elazar', 0.88, 0.98, 29), ('ethan', 1.13, 1.27, 11),
     ('adam', 0.89, 1.08, 12), ('daniel', 0.9, 0.94, 32), ('ariel', 0.84, 0.88, 14),

@@ -16,9 +16,10 @@ const TAIL = 0.45;
 
 /**
  * Load it; then `cry()` begins it, and tells while it is heard (null: over). It is null if it can't be heard.
- * `draw()`: the same, drawn out under the vidui.
+ * `draw()`: the same, drawn out under the vidui, so that the words end after `seconds` (as near as a hardly heard
+ * change of its speed can bring them).
  */
-export function baruchShemCry(life: Experience): { cry: () => (() => number | null) | null; draw: () => (() => number | null) | null; stop: () => void } {
+export function baruchShemCry(life: Experience): { cry: () => (() => number | null) | null; draw: (seconds: number) => (() => number | null) | null; stop: () => void } {
   const audio = life.audio;
   for (const f of [FILE, DRAWN]) if (!audio.buffer(f)) audio.loadSample(f, `${import.meta.env.BASE_URL}sounds/${f}.m4a`).catch(() => {});
   let now: AudioBufferSourceNode | null = null;
@@ -26,13 +27,16 @@ export function baruchShemCry(life: Experience): { cry: () => (() => number | nu
     now?.stop();
     now = null;
   };
-  const begin = (file: string) => {
+  const begin = (file: string, seconds?: number) => {
     const buffer = audio.isUnlocked && audio.buffer(file);
     if (!buffer) return null;
     stop();
     if (file !== DRAWN) life.stopReading?.(); // (at the vidui he reads on)
     const s = audio.ctx.createBufferSource();
     s.buffer = buffer;
+    const words = buffer.duration - TAIL;
+    const rate = seconds ? Math.min(1.05, Math.max(0.88, words / seconds)) : 1;
+    s.playbackRate.value = rate;
     const g = audio.ctx.createGain();
     const begun = audio.ctx.currentTime;
     g.gain.value = file === DRAWN ? UNDER : LOUD;
@@ -40,7 +44,7 @@ export function baruchShemCry(life: Experience): { cry: () => (() => number | nu
     s.connect(g).connect(audio.master);
     s.start();
     now = s;
-    return () => (audio.ctx.currentTime - begun > buffer.duration - TAIL ? null : 1);
+    return () => (audio.ctx.currentTime - begun > words / rate ? null : 1);
   };
-  return { cry: () => begin(FILE), draw: () => begin(DRAWN), stop };
+  return { cry: () => begin(FILE), draw: (seconds) => begin(DRAWN, seconds), stop };
 }
