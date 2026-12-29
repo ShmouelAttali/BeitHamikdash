@@ -1081,7 +1081,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           wine.visible = true;
           c.chime(0.3, 'pour');
           const fill = tween(2600, (x) => {
-            wine.position.y = R.soak.h * (0.2 + 0.68 * x);
+            wine.position.y = R.soak.h * (0.2 + 0.54 * x);
             wine.scale.set(0.72 + 0.28 * Math.min(1, x * 1.5), 1, 0.72 + 0.28 * Math.min(1, x * 1.5));
           });
           await liquid(life, over.clone().addScaledVector(south, -0.02), basin.clone().add(new Vector3(-0.05, -0.08, 0.05)), { color: 0x64101f, ms: 220, arc: 0.03, width: 0.034, hold: 2300, drops: 4, splash: 8, normal: UP.clone(), opacity: 0.94 });

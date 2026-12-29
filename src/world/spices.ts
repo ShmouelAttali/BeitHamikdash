@@ -8,9 +8,8 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
  * The spices of the ketoret as they come, whole, and ground (the room: avtinas.ts).
  *
  * How each looks follows the Rambam's own names for them (Klei HaMikdash 1:3, 2:4); others identify some of them
- * otherwise. The tziporen is the cover of a sea snail's shell, horny, curved and shining like a fingernail (the Rambam:
- * "shechelet is the tziporen that people put in incense"; Rashi, Shemot 30:34: "smooth and shining like a fingernail",
- * though to him it is a root).
+ * otherwise. The tziporen is the clove, the dried bud of a tree, as the name is used today. (Others: the nail-like
+ * cover of a sea snail's shell; to Rashi, Shemot 30:34, a root, smooth and shining like a fingernail.)
  */
 export interface Spice {
   id: string;
@@ -22,7 +21,7 @@ export interface Spice {
 /** In the order of the baraita. */
 export const SPICES: Spice[] = [
   { id: 'tzori', he: 'צרי', en: 'Tzori (balsam)', maneh: 70, color: 0xc07a24 },
-  { id: 'tziporen', he: 'ציפורן', en: 'Tziporen (onycha)', maneh: 70, color: 0x6a4a38 },
+  { id: 'tziporen', he: 'ציפורן', en: 'Tziporen (clove)', maneh: 70, color: 0x6a4a38 },
   { id: 'chelbenah', he: 'חלבנה', en: 'Chelbenah (galbanum)', maneh: 70, color: 0x35200f },
   { id: 'levonah', he: 'לבונה', en: 'Levonah (frankincense)', maneh: 70, color: 0xe9dcb8 },
   { id: 'mor', he: 'מור', en: 'Mor (myrrh)', maneh: 16, color: 0x4c2016 },
@@ -233,39 +232,24 @@ function piece(s: Spice): Piece {
       paint(g, (v, c) => void c.set(0xf0a030).lerp(new Color(0x9c4608), Math.max(0, Math.min(1, 0.5 - v.y * 1.6))));
       return { geo: g, mat: mat({ roughness: 0.14, emissive: 0x5a2602, emissiveIntensity: 0.42, envMapIntensity: 0.8 }), size: 0.15, many: 95, shade: 0.35, flat: 0.8, under: 0x7a3a0a };
     }
-    case 'tziporen': { // a horny plate like a fingernail: long, arched across it, a round end, and lines of growth
-      const N = 6;
-      const M = 10;
-      const side = (off: number, flip: boolean) => {
-        const g = bare(new PlaneGeometry(1, 1, M, N));
-        bend(g, (v) => {
-          const t = v.x + 0.5; // 0 the root .. 1 the free end
-          const w = 0.29 * (t < 0.14 ? Math.sqrt(1 - ((0.14 - t) / 0.14) ** 2 * 0.72) : 1) * (t > 0.68 ? Math.sqrt(Math.max(0.0001, 1 - ((t - 0.68) / 0.32) ** 2)) : 1);
-          const a = v.y * 2; // -1..1 across
-          v.set(t - 0.5, 0.2 * (1 - a * a) + 0.13 * Math.sin(t * Math.PI * 0.85) - 0.12 + off, a * w);
-        });
-        if (flip) {
-          const ix = g.index!;
-          for (let i = 0; i < ix.count; i += 3) {
-            const q = ix.getX(i);
-            ix.setX(i, ix.getX(i + 1));
-            ix.setX(i + 1, q);
-          }
-          g.computeVertexNormals();
-        }
-        // the pale half moon at the root, the horn, and the pale free edge
-        return paint(g, (v, c) => {
-          const t = v.x + 0.5;
-          const near = (a: number, b: number) => Math.max(0, Math.min(1, (t - a) / (b - a)));
-          const over = v.z * v.z * 4;
-          c.set(0xd9a076);
-          c.lerp(new Color(0xf3dcc2), 0.75 * (1 - near(0.12, 0.26 - over * 0.2))); // the half moon
-          c.lerp(new Color(0xa8683e), 0.5 * near(0.5, 0.8));
-          c.lerp(new Color(0xefdcba), 0.6 * near(0.92 - over * 0.3, 0.99 - over * 0.3));
-          c.multiplyScalar(1 - 0.45 * Math.max(0, over / 0.33 - 0.55)); // darker down its sides
-        });
-      };
-      return { geo: side(0, false), mat: mat({ roughness: 0.3, envMapIntensity: 0.45, side: DoubleSide }), size: 0.27, many: 68, shade: 0.32, flat: 0.86, under: 0x5a3824, lift: 0.16 };
+    case 'tziporen': { // a clove: a dry bud like a nail, a thin stem that widens, four points like a crown and a round head
+      const stem = bare(new CylinderGeometry(0.1, 0.05, 0.72, 7, 3, true));
+      bend(stem, (v) => {
+        const a = Math.atan2(v.z, v.x);
+        const k = 1 + 0.1 * Math.cos(a * 4) + 0.14 * soft(v.x * 6, v.y * 9, v.z * 6, 1);
+        v.set(v.x * k + 0.05 * v.y * v.y * 4, v.y - 0.14, v.z * k); // a little bent, and wrinkled as it dried
+      });
+      paint(stem, (v, c) => void c.set(0xb0683e).lerp(new Color(0x6e3a20), Math.max(0, Math.min(1, 0.5 + soft(v.x * 14, v.y * 9, v.z * 14, 1)))));
+      const parts: BufferGeometry[] = [stem];
+      for (let i = 0; i < 4; i++) {
+        const leaf = bare(new CylinderGeometry(0.004, 0.062, 0.19, 4, 1, true)).scale(1, 1, 0.6);
+        leaf.translate(0, 0.095, 0).rotateZ(-0.95).translate(0.065, 0.2, 0).rotateY((i * Math.PI) / 2 + 0.4);
+        parts.push(paint(leaf, (v, c) => void c.set(0x9c5830).lerp(new Color(0xd08a50), Math.max(0, Math.min(1, (Math.hypot(v.x, v.z) - 0.08) * 7)))));
+      }
+      const head = bare(new SphereGeometry(0.115, 8, 6));
+      bend(head, (v) => void v.multiplyScalar(1 + 0.07 * Math.cos(Math.atan2(v.z, v.x) * 4)).add(_at.set(0, 0.31, 0)));
+      parts.push(paint(head, (v, c) => void c.set(0xf0b468).lerp(new Color(0xc07a3c), Math.max(0, Math.min(1, 0.45 + soft(v.x * 16, v.y * 12, v.z * 16, 1))))));
+      return { geo: mergeGeometries(parts).rotateZ(-Math.PI / 2), mat: mat({ roughness: 0.62, envMapIntensity: 0.4, side: DoubleSide }), size: 0.23, many: 125, shade: 0.35, flat: 0.75, under: 0x351a0d, lift: 0.08 };
     }
     case 'chelbenah': // "like black honey" (Rambam 2:4): soft tears of gum run together, with a dull shine
       return {
