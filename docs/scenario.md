@@ -52,18 +52,18 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 
 ## Beit Avtinas makes the ketoret (scenario 5)
 
-One of the Avtinas family makes the ketoret of the whole year, in `avtinas.ts`, by Keritot 6a-b and the Rambam (Klei HaMikdash 2:1-9); the room is `src/world/avtinas.ts`. `AVTINAS` in scenarios.ts lists the 6 steps:
+One of the Avtinas family makes the ketoret of the whole year, in `avtinas.ts`, by Keritot 6a-b and the Rambam (Klei HaMikdash 2:1-9); the room is `src/world/avtinas.ts` and the spices, each as whole pieces, `src/world/spices.ts`. Along the south wall the spices stand on two levels: above, the bins of the store with plenty of each; below, on the ledge, a bowl for the weighed amount of each. `AVTINAS` in scenarios.ts lists the 6 steps:
 
-- `av-megillah`: the elder shows the megillah of the spices (Yoma 38a).
-- `av-tziporen`: the tziporen is rubbed with borit karshina and soaked in wine of Kafrisin (Rambam 2:5).
-- `av-mishkal`: the weighing. Stones go on the west pan and off it (E), and a basin is poured on the other pan only when the stones are its weight; the elder says when they are too light or too heavy. The eleven add up to 368 maneh.
-- `av-shechikah`: you grind the tzori and the kinamon, each by itself; "hadek heitev, heitev hadek" (Keritot 6b).
+- `av-megillah`: the elder shows the megillah of the spices (Yoma 38a), on its stand by the north wall.
+- `av-tziporen`: the tziporen is rubbed with borit karshina and soaked in wine of Kafrisin (Rambam 2:5), then carried to its bin in the store.
+- `av-mishkal`: the weighing. Stones go on the west pan and off it (E), and a spice is brought from its bin with the scoop only when the stones are its weight, until the pans are level; then it waits in its own bowl on the ledge; the elder says when they are too light or too heavy. The eleven add up to 368 maneh.
+- `av-shechikah`: you take the tzori and then the kinamon from their weighed bowls and grind each by itself, and move each to the great basin when it is ground; "hadek heitev, heitev hadek" (Keritot 6b).
 - `av-iruv`: all is mixed, with salt of Sedom, kippat haYarden and maaleh ashan; honey is refused (Vayikra 2:11; Keritot 6a).
 - `av-siyum`: 365 maneh for the days of the year and three for Yom Kippur; the smoke in the Heichal goes straight up.
 
-`show(stage)` puts the room as it is after so many steps (each step's `result`), and `null` as it is when nobody plays, with the two workers of the chamber (`workersAway` in workers.ts hides them meanwhile). A step has `plain: true`: he wears plain white clothes. What is carried is always in your hands (`handle`, `pour`), and you step up to it (`stand`), since the arms reach only so far. The cards of the room don't open during these steps (`explorer.blocked`, main.ts).
+`show(stage)` puts the room as it is after so many steps (each step's `result`), and `null` as it is when nobody plays, with the two workers of the chamber (`workersAway` in workers.ts hides them meanwhile). A step has `plain: true`: he wears plain white clothes. Nothing jumps to the hands: `walk` leads you to the thing (around what stands in the room), and `take` puts the hands out to it where it stands before it is lifted. While the hands work the feet stand still (`still`). The elder, the brother and the youngest turn to face you (`turnToYou`). The cards of the room don't open during these steps (`explorer.blocked`, main.ts).
 
-ASSUMPTIONS: how the work was shared out (you weigh all of it and grind two spices, the family grinds the others), that the weighing comes after the soaking, how long the tziporen soaked, the plain clothes, the shape of the balance and its stones and which stones there were, and the names along the ledge. The kilograms by the weights (`today`, world/avtinas.ts) are a sense of the size only: a maneh of a hundred dinar, about 425 grams by the Rambam's dinar; other opinions differ. The mor follows the Rambam (1:3); others say it is a plant. The plant of the smoke isn't named: it was the family's secret.
+ASSUMPTIONS: how the work was shared out (you weigh all of it and grind two spices, the family grinds the others), that the weighing comes after the soaking, how long the tziporen soaked, the plain clothes, the shape of the balance and its stones and which stones there were, the names along the ledge, the bins of the store and the bowls below them. The tziporen is modelled as the nail-like cover of a sea snail; others say it is a plant. The kilograms by the weights (`today`, world/spices.ts) are a sense of the size only: a maneh of a hundred dinar, about 425 grams by the Rambam's dinar; other opinions differ. The mor follows the Rambam (1:3); others say it is a plant. The plant of the smoke isn't named: it was the family's secret.
 
 ## People to talk to
 

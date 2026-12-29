@@ -318,6 +318,11 @@ export class Experience {
     const g = this.gaze;
     this.player.setPose(x, z, (Math.atan2(-g.x, -g.z) * 180) / Math.PI, this.player.position.y);
   }
+  /** The same as one step of a walk: the camera comes along in this very frame, and the body with it. */
+  step(x: number, z: number): void {
+    this.stand(x, z);
+    this.player.seeFromHere();
+  }
   /** Turn the player's eyes to a point at once (while a scene moves the camera). */
   look(at: Vector3): void {
     this.player.turnToward(at, 10);
