@@ -314,7 +314,7 @@ const build = async () => {
     stage.scene.add(azaraWork.group);
     player.colliders = [...site.colliders, ...temple.colliders, ...vessels.builder.colliders, ...lishkot.builder.colliders, ...crowds!.colliders, ...trumpeters!.colliders, ...azaraWork.colliders];
   }
-  const workers = azaraWork ? buildWorkers([lishkot.group, temple.group, azaraWork.group], (x, z) => player.ground(x, z)) : null;
+  const workers = azaraWork ? buildWorkers([lishkot.group, temple.group, azaraWork.group], (x, z) => player.ground(x, z), temple.layout) : null;
   if (workers) stage.scene.add(workers.group);
   const murmurs = crowds ? new Murmurs(life.audio, life.ambience.people, crowds, stage.tier === 'low') : null;
   const passing = crowds ? new PassingWords(life.audio, crowds, (who) => murmurs?.voiceOf(who)) : null;

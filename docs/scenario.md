@@ -174,6 +174,7 @@ per person and pose and each person loops his own motion from his own moment.
 - `src/world/prostration.ts`: the motion of bowing down (hishtachava'ah), as keys for the hips, feet
   and hands; the limbs are bent to reach them. Baked for the crowds, and followed by `Person.prostrate`.
 - `src/world/leviim-day.ts`: the Levi'im between the songs. They are on the Duchan only at the song (`crowds.gather`, called by the magrefah, Tamid 5:6, and by the steps in `songNear`); after it they walk down. Meanwhile, in Ezrat Nashim, an elder teaches the young ones (five years of learning: Rambam, Klei HaMikdash 3:7), some tune their instruments by the chambers under Ezrat Yisrael (Middot 2:6), others talk; the gatekeepers stay at the gates and do not sing (3:10). On erev Pesach and at festivals they stay on the Duchan. ASSUMPTION: where each group stands, and that they learn there.
+- `src/world/workers.ts`, `callKohanim`: at the magrefah the Kohanim at their chores in the open Azara lay down what they hold, run to the floor before the Ulam, bow there together, and go back (Tamid 5:6). The magrefah is thrown in the morning and in the afternoon (Rambam, Temidin uMusafin 6:11). ASSUMPTION: where they bow, and their way.
 - `src/world/crowds.ts`: where they stand. Levi'im on the Duchan at the song; the Ma'amad and the people in
   Ezrat Yisrael (rows deep enough to lie down); people in Ezrat Nashim; Kohanim along the walls
   of Ezrat Kohanim; the Beit HaMoked with elders on the ledges and young Kohanim asleep on the

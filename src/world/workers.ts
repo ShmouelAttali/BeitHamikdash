@@ -2,13 +2,15 @@ import { Box3, Group, Object3D, Vector3 } from 'three';
 import { fistPlace } from '../scenario/hands';
 import { HOLD, pestleAt, pestleModel } from './avtinas';
 import { workThing } from './azaraWork';
+import type { Layout } from './temple';
 import { Crowd, Person, addPerson, bowers, seat, type Dress, type Labour, type Place } from './people';
 
 /**
  * The people at work in the lishkot: pounding the ketoret in Beit Avtinas, kneading and baking,
  * washing the innards, salting hides, drawing water, sorting the wood, the Sanhedrin in their
  * seats, and a Kohen going down to immerse in Beit HaTevilah and coming back up. And the Kohanim
- * at their chores in the open Azara (azaraWork.ts), who also bow down when the people do.
+ * at their chores in the open Azara (azaraWork.ts), who also bow down when the people do, and who
+ * run to bow at the sound of the magrefah (callKohanim).
  *
  * Each place is an `anchor:worker` in the lishkot (and temple) groups, with userData.worker
  * { kind, yaw, dress } (see lishkot.ts). The Sanhedrin sit on the seats listed in
@@ -99,6 +101,10 @@ interface Busy {
   tick?: (dt: number) => void;
   /** On his way back for more: what he carries isn't shown. */
   handsEmpty?: boolean;
+  /** He is one of those in the open Azara: what he does when he comes back to his work. */
+  resume?: () => void;
+  /** He heard the magrefah, and left his work. */
+  away?: boolean;
 }
 
 /** Carrying things from where he stands to `to`, over and over; `face`: which way he turns at each end. */
@@ -116,7 +122,14 @@ export interface Workers {
   update(dt: number, eye: Vector3): void;
 }
 
-export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) => number): Workers {
+/** How fast they run at the sound of the magrefah, and walk back to their work (amot a second). */
+const RUN = 8.5;
+const BACK = 5;
+/** They lie on their faces this long (s), and those who came first wait this long at most for the others. */
+const BOW = 6;
+const WAIT = 20;
+
+export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) => number, L: Layout): Workers {
   const group = new Group();
   group.name = 'workers';
   const busy: Busy[] = [];
@@ -167,8 +180,86 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
       const wheel = roots.map((r) => r.getObjectByName('golah-wheel')).find(Boolean);
       if (wheel) b.tick = (dt) => (wheel.rotation.z -= dt * 1.2);
     }
+    if (w.bows) {
+      const spec = WORK[w.kind];
+      const period = spec && spec.period * (0.9 + (seed % 5) * 0.05);
+      b.resume = () => {
+        p.face(w.yaw);
+        if (w.carry) b.tick = carrying(b, w.carry, ground);
+        else if (spec) p.work(spec.motion, period);
+      };
+    }
     busy.push(b);
   }
+
+  // ---------- the magrefah ----------
+  // "A Kohen who hears its sound knows that his brothers the Kohanim are going in to bow, and he runs and comes"
+  // (Tamid 5:6). R. Yaakov Emden, Seder Avodah: "they heard its sound, ran and came to bow", and only then those with
+  // the ketoret go up the steps. While it is burnt nobody is between the Ulam and the Mizbeach (Kelim 1:9), so they
+  // are back at their work by then.
+  // ASSUMPTION: they bow on the floor before the Ulam, north of the way to its steps; the way each of them runs.
+  const runners = busy.filter((b) => b.resume);
+  const north = (b: Busy) => b.at.z < L.C;
+  const way = (b: Busy, i: number): [number, number][] => [
+    ...((north(b)
+      ? [[-23, -132.9], [-23, -127], [-41, -98]] // out from the tables, past the rings, along the Mizbeach
+      : [[-36, -30], [-53, -31], [-62, -47], [-73, -64], [-73, -81]]) as [number, number][]), // round the foot of the kevesh, and west of the Kiyor
+    [-60.5 - Math.floor(i / 4) * 4.3, L.C - 4 - (i % 4) * 3.1],
+  ];
+  /** What he had in his hands lies on the floor where he stood. */
+  const layDown = (b: Busy) => {
+    const { person: p } = b;
+    const here = p.root.position;
+    for (const thing of [p.held, b.handsEmpty ? null : p.heldBoth]) {
+      if (!thing) continue;
+      thing.rotation.set(0, p.root.rotation.y, thing === p.held ? Math.PI / 2 : 0);
+      thing.position.set(here.x, 0, here.z);
+      thing.position.y = here.y - new Box3().setFromObject(thing).min.y;
+    }
+  };
+  let arrived = 0;
+  let called = false;
+  const run = async (b: Busy, i: number, all: Promise<void>, came: () => void) => {
+    const { person: p } = b;
+    const held = p.held;
+    const both = p.heldBoth;
+    b.away = true;
+    layDown(b);
+    p.held = p.heldBoth = null;
+    p.work(null);
+    p.put(1, null);
+    p.put(-1, null);
+    p.root.rotation.z = 0;
+    p.ground = ground;
+    p.speed = RUN * (0.92 + ((i * 5) % 9) * 0.02);
+    const start: [number, number] = [p.root.position.x, p.root.position.z];
+    const pts = way(b, i);
+    for (const [x, z] of pts) await p.walkTo(x, z);
+    p.face(180);
+    came();
+    await all;
+    await p.prostrate(true, 180 + ((i * 7) % 10) - 5, 0.95);
+    await new Promise((r) => setTimeout(r, BOW * 1000));
+    await p.prostrate(false);
+    p.speed = BACK * (0.92 + ((i * 5) % 9) * 0.02);
+    for (const [x, z] of [...pts.slice(0, -1).reverse(), start, [b.at.x, b.at.z] as const]) await p.walkTo(x, z);
+    p.held = held;
+    p.heldBoth = both;
+    b.away = false;
+    b.resume!();
+  };
+  callThem = () => {
+    if (called || !runners.length) return;
+    called = true;
+    arrived = 0;
+    let go!: () => void;
+    const all = new Promise<void>((r) => (go = r));
+    const came = () => {
+      if (++arrived === 1) setTimeout(go, WAIT * 1000);
+      if (arrived === runners.length) go();
+    };
+    void Promise.all(runners.map((b, i) => run(b, i, all, came))).then(() => (called = false));
+  };
 
   // the Sanhedrin in Lishkat HaGazit: the sages in their half circle, the scribes before them
   // and the students in their rows, all seated (Sanhedrin 4:3)
@@ -203,10 +294,17 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
         b.person.root.visible = near;
         if (b.person.held) b.person.held.visible = near;
         if (b.person.heldBoth) b.person.heldBoth.visible = near && !b.handsEmpty;
-        if (near) b.tick?.(dt);
+        if (near && !b.away) b.tick?.(dt);
       }
     },
   };
+}
+
+let callThem: (() => void) | null = null;
+
+/** The magrefah is thrown: the Kohanim at their chores in the Azara run and come to bow, and then go back to them. */
+export function callKohanim(): void {
+  callThem?.();
 }
 
 /**
