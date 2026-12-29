@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 130 of 493 lines.
-- **Not heard yet:** 363. These were only checked by transcribing them.
+- **Approved by ear:** 130 of 492 lines.
+- **Not heard yet:** 362. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -122,7 +122,6 @@ change gets a new key, so it counts as not heard again.
 | 243 | `8f972783e9602dd0` | elazar | עוד פעם בבגדי לבן, כדי להיכנס לקודש הקודשים ולהוציא את הכף והמחתה. | ulehotsˈi |
 | 245 | `4c38f9bfc7b38e35` | elazar | הזו שבע פעמים על טהרו של המזבח, בצד הדרום |  |
 | 246 | `1974830d684c6e95` | elazar | הביטו בתל האפר |  |
-| 247 | `68c6f584e2fe1a2d` | elazar | לכו בין האולם למזבח, הביטו ברצפה |  |
 | 248 | `b72e51704095ad10` | elazar | הביטו באש כדי לחתות מן האפר |  |
 | 249 | `e9da96a0defbc4b2` | elazar | המנחה מחכה ליד הקרן הדרומית-מערבית. הביטו בה |  |
 | 250 | `e275c1539294a835` | ariel | בכותלים ובעמודים היו קבועים ווים של ברזל לתלות עליהם ולהפשיט. מי שלא מצא מקום, היו שם מקלות דקים וחלקים: מניח על כתפו ועל כתף חברו, תולה ומפשיט. מפשיטים את כולו, קורעים, מנקים את הקרביים, ומוציאים את האימורים: החלב, שתי הכליות, היותרת שעל הכבד והאליה. נותנים אותם בכלי, מולחים, והכהן מקטיר אותם על המזבח. |  |
