@@ -1,4 +1,5 @@
 import { Box3, Raycaster, Vector2, Vector3, type Camera, type Object3D } from 'three';
+import { castNear } from '../engine/rays';
 import { icon, keycap } from './icons';
 import type { PlayerController } from '../engine/controls';
 import { areaAt, type AreaId } from '../world/areas';
@@ -135,8 +136,10 @@ export class Explorer {
   private pick(nx: number, ny: number): string | null {
     this.ray.setFromCamera(new Vector2(nx, ny), this.camera);
     this.ray.far = MAX_DIST + 60;
-    const hit = this.ray.intersectObjects(this.targets, true)[0];
-    const wall = this.occluders.length ? this.ray.intersectObjects(this.occluders, true).find((b) => isShown(b.object)) : undefined;
+    const hit = castNear(this.ray, this.targets)[0];
+    // (what is behind the thing itself, or too far to answer for its area, changes nothing)
+    this.ray.far = hit ? hit.distance + 0.01 : MAX_DIST * 2;
+    const wall = this.occluders.length ? castNear(this.ray, this.occluders).find((b) => isShown(b.object)) : undefined;
     const eyeY = this.ray.ray.origin.y;
     if (hit) {
       let o: Object3D | null = hit.object;

@@ -7,6 +7,7 @@ import {
   Color,
   DataTexture,
   Euler,
+  Frustum,
   FloatType,
   MeshDepthMaterial,
   RGBADepthPacking,
@@ -20,9 +21,11 @@ import {
   Object3D,
   Quaternion,
   SkinnedMesh,
+  Sphere,
   Vector2,
   Vector3,
   type AnimationClip,
+  type Camera,
   type Material,
 } from 'three';
 import { giveFace } from './personFace';
@@ -972,6 +975,29 @@ let onlyReady = false;
 export function swapOnlyReady(on: boolean): void {
   onlyReady = on;
 }
+/** The ball round a person, amot; and how often one whom nobody sees moves his body (one in so many frames). */
+const BALL = 4.5;
+const UNSEEN_EVERY = 6;
+let turns = 0;
+let frameNo = 0;
+const _ball = new Sphere();
+const _view = { frustum: new Frustum(), eye: new Vector3() };
+const _m4 = new Matrix4();
+let view: typeof _view | null = null;
+let viewFrom: Camera | null = null;
+/** The camera people are seen by; those outside its picture move their bodies less often. Null: all are seen (VR). */
+export function seePeopleFrom(camera: Camera | null): void {
+  viewFrom = camera;
+  look();
+}
+function look(): void {
+  view = viewFrom && _view;
+  if (!viewFrom) return;
+  viewFrom.updateMatrixWorld();
+  _view.eye.setFromMatrixPosition(viewFrom.matrixWorld);
+  _view.frustum.setFromProjectionMatrix(_m4.multiplyMatrices(viewFrom.projectionMatrix, viewFrom.matrixWorldInverse));
+}
+
 /** Where the player's eyes are: people standing near turn their heads to look at you. */
 let eyes: (() => Vector3) | null = null;
 export function setPeopleGaze(f: () => Vector3): void {
@@ -1187,7 +1213,6 @@ export class Person {
         if (!mesh.isMesh) return;
         mesh.material = mat as Material;
         mesh.castShadow = mesh.receiveShadow = true;
-        mesh.frustumCulled = false; // skinned bounds don't follow the walk
       });
       if (own) {
         m.updateMatrixWorld(true);
@@ -1209,6 +1234,8 @@ export class Person {
     this.closeHands();
     if (was) this.frame.remove(was);
     this.frame.add(m);
+    this.bound(m);
+    this.fresh = true;
     this.modelName = name;
     this.bones = {};
     m.traverse((o) => {
@@ -1252,6 +1279,65 @@ export class Person {
       const b = this.bones[n];
       if (b) this.legs.push([b, b.quaternion.clone()]);
     }
+  }
+
+  /**
+   * The ball his body stays in whatever he does (his arms up, lying on his face): out of the picture he is not drawn,
+   * only his shadow. (Three's own ball is taken from the pose of one moment.)
+   */
+  private bound(body: Object3D): void {
+    this.root.updateWorldMatrix(true, true);
+    const s = this.root.getWorldScale(_n).x;
+    body.traverse((o) => {
+      const mesh = o as SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      mesh.boundingSphere = new Sphere(this.frame.localToWorld(new Vector3(0, 2, 0)), BALL * s).applyMatrix4(mesh.matrixWorld.clone().invert());
+    });
+  }
+
+  /** The time his body waited while nobody saw him; and a body just put on, not in any pose yet. */
+  private owed = 0;
+  private fresh = true;
+  /** His place among the others, so that not all who are out of sight move in the same frame. */
+  private turn = turns++;
+  /** He may move only now and then: nobody sees him, and nothing else hangs on how he moves. */
+  private get mayRest(): boolean {
+    const carries = this.moving && (this.held || this.heldBoth); // what he carries may reach into the picture
+    return !this.fresh && !this.prone && !this.holding && !this.pins.size && !this.crown && !carries;
+  }
+  private get seen(): boolean {
+    if (!view) return true;
+    for (let o: Object3D | null = this.root; o; o = o.parent) if (!o.visible) return false;
+    this.root.getWorldPosition(_ball.center).y += 2;
+    _ball.radius = BALL + 1;
+    return _ball.center.distanceToSquared(view.eye) < 64 || view.frustum.intersectsSphere(_ball);
+  }
+  /** One frame: where he goes always, and the motion of his body as often as it shows. */
+  frameUpdate(dt: number, frame: number): void {
+    const rest = this.mayRest && (frame + this.turn) % UNSEEN_EVERY !== 0 && !this.seen;
+    this.update(dt, rest);
+  }
+  frameAfter(dt: number): void {
+    if (this.owed > 0) {
+      if (this.mayRest && !this.seen) return;
+      // the camera turned to him since, or he was just shown, or put on another body
+      this.moveBody(0);
+      this.caughtUp -= dt; // (this frame's own is in it)
+    }
+    this.afterAnimation(dt + this.caughtUp);
+    this.caughtUp = 0;
+    this.fresh = false;
+  }
+  private caughtUp = 0;
+  private lastSpeed = 0;
+  /** The motion of his body, with the time it waited. */
+  private moveBody(dt: number): void {
+    const all = dt + this.owed;
+    this.caughtUp = this.owed;
+    this.owed = 0;
+    if (!this.mixer || !this.idle) return;
+    this.stride(this.lastSpeed, all);
+    this.mixer.update(all);
   }
 
   /** His own walk for the body he wears now. */
@@ -1801,7 +1887,7 @@ export class Person {
     this.arm = { up: 0, t: 1, turns: HOLD_UP };
   }
 
-  update(dt: number): void {
+  update(dt: number, rest = false): void {
     if (!this.available) return;
     this.pickDetail();
     let speed = 0;
@@ -1853,10 +1939,9 @@ export class Person {
     this.moving = speed > 0.05;
     if (!this.moving) this.pace *= Math.max(0, 1 - dt * 6);
     this.walk?.set(speed);
-    if (this.mixer && this.idle) {
-      this.stride(speed, dt);
-      this.mixer.update(dt);
-    }
+    this.lastSpeed = speed;
+    if (rest && !this.fresh) this.owed += dt;
+    else this.moveBody(dt);
   }
 
   /**
@@ -2150,10 +2235,12 @@ export function addPerson(p: Person): Person {
 }
 export function updatePeople(dt: number): void {
   tickMotion(dt);
-  for (const p of people) p.update(dt);
+  frameNo++;
+  for (const p of people) p.frameUpdate(dt, frameNo);
 }
 export function afterPeopleAnimation(dt: number): void {
-  for (const p of people) p.afterAnimation(dt);
+  look();
+  for (const p of people) p.frameAfter(dt);
 }
 
 /** For tuning poses in the console: re-bake a pose after editing POSE_TUNING. */
