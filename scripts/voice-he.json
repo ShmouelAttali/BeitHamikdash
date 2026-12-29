@@ -1596,8 +1596,8 @@
   "units": [
    {
     "text": "לְכוּ לְבֵית אַבְטִינָס, בַּצַּד הַדְּרוֹמִי שֶׁל הָעֲזָרָה.",
-    "ipa": "leχˈu levˈet ʔavtˈinas, batsˈad hadʁomˈi ʃˈel haʔazaʁˈa.",
-    "seed": 14
+    "ipa": "leχˈu levˈet ʔavtinˈas, batsˈad hadʁomˈi ʃˈel haʔazaʁˈa.",
+    "seed": 5
    },
    {
     "text": "שָׁם מְכִינִים אֶת הַקְּטֹרֶת. קְחוּ מִשָּׁם אֶת הַכַּף, וּבְתוֹכָהּ הַבָּזָךְ, מָלֵא קְטֹרֶת.",
@@ -1895,8 +1895,8 @@
   "units": [
    {
     "text": "אַתֶּם הַכֹּהֵן הַגָּדוֹל. זִקְנֵי הַכְּהֻנָּה מְחַכִּים לָכֶם בְּבֵית אַבְטִינָס, בִּדְרוֹם הָעֲזָרָה. שָׁם מְכִינִים אֶת הַקְּטֹרֶת.",
-    "ipa": "ʔatˈem hakohˈen haɡadˈol. ziknˈe hakehunˈa meχakˈim laχˈem bevˈet ʔavtˈinas, bidʁˈom haʔazaʁˈa. ʃˈam meχinˈim ʔˈet haktˈoʁet.",
-    "seed": 7
+    "ipa": "ʔatˈem hakohˈen haɡadˈol. ziknˈe hakehunˈa meχakˈim laχˈem bevˈet ʔavtinˈas, bidʁˈom haʔazaʁˈa. ʃˈam meχinˈim ʔˈet haktˈoʁet.",
+    "seed": 1
    }
   ],
   "listen": "ʔavtˈinas,"
@@ -2074,8 +2074,8 @@
   "units": [
    {
     "text": "כֹּהֵן מֵבִיא לָכֶם מִבֵּית אַבְטִינָס כַּף, וּכְלִי מָלֵא קְטֹרֶת, דַּקָּה מִן הַדַּקָּה.",
-    "ipa": "kohˈen mevˈi laχˈem mibˈet ʔavtˈinas kˈaf, veχlˈi malˈe ktˈoʁet, dakˈa mˈin hadakˈa.",
-    "seed": 14
+    "ipa": "kohˈen mevˈi laχˈem mibˈet ʔavtinˈas kˈaf, veχlˈi malˈe ktˈoʁet, dakˈa mˈin hadakˈa.",
+    "seed": 2
    }
   ]
  },
@@ -3723,8 +3723,8 @@
    },
    {
     "text": "גֶּחָלִים בַּמַּחְתָּה מֵהַמַּעֲרָכָה הַשְּׁנִיָּה, וְהַקְּטֹרֶת מִבֵּית אַבְטִינָס.",
-    "ipa": "ɡeχalˈim bamaχtˈa mehamaʔaʁaχˈa haʃnijˈa, vehaktˈoʁet mibˈet ʔavtˈinas.",
-    "seed": 6
+    "ipa": "ɡeχalˈim bamaχtˈa mehamaʔaʁaχˈa haʃnijˈa, vehaktˈoʁet mibˈet ʔavtinˈas.",
+    "seed": 4
    }
   ],
   "listen": "ʔavtˈinas."
@@ -4429,8 +4429,8 @@
    },
    {
     "text": "בְּעֶרֶב יוֹם הַכִּפּוּרִים, זִקְנֵי הַכְּהֻנָּה מַעֲלִים אוֹתוֹ לַעֲלִיַּת בֵּית אַבְטִינָס, וּמַשְׁבִּיעִים אוֹתוֹ שֶׁלֹּא יְשַׁנֶּה דָּבָר מִמַּה שֶּׁלִּמְּדוּ אוֹתוֹ.",
-    "ipa": "beʔˈeʁev jˈom hakipuʁˈim, ziknˈe hakehunˈa maʔalˈim ʔotˈo laʔalijˈat bˈet ʔavtˈinas, umaʃbiʔˈim ʔotˈo ʃelˈo jeʃanˈe davˈaʁ mimˈa ʃelimdˈu ʔotˈo.",
-    "seed": 3
+    "ipa": "beʔˈeʁev jˈom hakipuʁˈim, ziknˈe hakehunˈa maʔalˈim ʔotˈo laʔalijˈat bˈet ʔavtinˈas, umaʃbiʔˈim ʔotˈo ʃelˈo jeʃanˈe davˈaʁ mimˈa ʃelimdˈu ʔotˈo.",
+    "seed": 2
    }
   ],
   "listen": "ʔavtˈinas,"
@@ -4608,8 +4608,8 @@
    },
    {
     "text": "אָז מְבִיאִים גֶּחָלִים מֵהַמַּעֲרָכָה הַשְּׁנִיָּה בְּמַחְתָּה, וְאֶת הַקְּטֹרֶת מִבֵּית אַבְטִינָס, וּמַקְטִירִים עַל מִזְבַּח הַזָּהָב.",
-    "ipa": "ʔˈaz meviʔˈim ɡeχalˈim mehamaʔaʁaχˈa haʃnijˈa bemaχtˈa, veʔˈet haktˈoʁet mibˈet ʔavtˈinas, umaktiʁˈim ʔˈal mizbˈaχ hazahˈav.",
-    "seed": 3
+    "ipa": "ʔˈaz meviʔˈim ɡeχalˈim mehamaʔaʁaχˈa haʃnijˈa bemaχtˈa, veʔˈet haktˈoʁet mibˈet ʔavtinˈas, umaktiʁˈim ʔˈal mizbˈaχ hazahˈav.",
+    "seed": 2
    }
   ],
   "listen": "vehalevijˈim, ʔavtˈinas,"
@@ -7649,8 +7649,8 @@
   "units": [
    {
     "text": "הִכָּנְסוּ לְבֵית אַבְטִינָס.",
-    "ipa": "hikansˈu levˈet ʔavtˈinas.",
-    "seed": 1
+    "ipa": "hikansˈu levˈet ʔavtinˈas.",
+    "seed": 3
    },
    {
     "text": "שָׁם מְכִינִים אֶת הַקְּטֹרֶת.",
@@ -7730,8 +7730,8 @@
   "units": [
    {
     "text": "מִשְׁפַּחַת אַבְטִינָס הָיְתָה בְּקִיאָה בַּהֲכָנַת הַקְּטֹרֶת, וְלֹא לִמְּדָה אֶת הַסּוֹד לַאֲחֵרִים.",
-    "ipa": "miʃpˈaχat ʔavtˈinas hajtˈa bkiʔˈa bahaχanˈat haktˈoʁet, velˈo limdˈa ʔˈet hasˈod laʔaχeʁˈim.",
-    "seed": 1
+    "ipa": "miʃpˈaχat ʔavtinˈas hajtˈa bkiʔˈa bahaχanˈat haktˈoʁet, velˈo limdˈa ʔˈet hasˈod laʔaχeʁˈim.",
+    "seed": 2
    },
    {
     "text": "הֵם חָשְׁשׁוּ שֶׁאָדָם לֹא הָגוּן יִלְמַד אוֹתוֹ, וְיַעֲבֹד בּוֹ עֲבוֹדָה זָרָה.",
@@ -7793,7 +7793,7 @@
    {
     "text": "בִּזְמַן הַשְּׁחִיקָה אוֹמְרִים הָדֵק הֵיטֵב, הֵיטֵב הָדֵק, כִּי הַקּוֹל יָפֶה לַבְּשָׂמִים.",
     "ipa": "bizmˈan haʃχikˈa ʔomʁˈim hadˈek hejtˈev, hejtˈev hadˈek, kˈi hakˈol jafˈe labsamˈim.",
-    "seed": 1
+    "seed": 4
    }
   ]
  },
@@ -8000,20 +8000,6 @@
    {
     "text": "עַכְשָׁו מְעַט כִּפַּת הַיַּרְדֵּן, מִן הַכְּלִי הַקָּטָן.",
     "ipa": "ʔaχʃˈav meʔˈat kipˈat hajaʁdˈen, mˈin haklˈi hakatˈan.",
-    "seed": 1
-   }
-  ]
- },
- "d8753336b6b0d676": {
-  "key": "d8753336b6b0d676",
-  "n": 474,
-  "text": "בגדים לבנים פשוטים",
-  "voice": "elazar",
-  "reviewed": null,
-  "units": [
-   {
-    "text": "בְּגָדִים לְבָנִים פְּשׁוּטִים.",
-    "ipa": "bɡadˈim levanˈim pʃutˈim.",
     "seed": 1
    }
   ]
@@ -8513,39 +8499,6 @@
    }
   ]
  },
- "d90b4f9bca8504a6": {
-  "key": "d90b4f9bca8504a6",
-  "n": 501,
-  "text": "וְשָׁחַקְתָּ מִמֶּנָּה הָדֵק וְנָתַתָּה מִמֶּנָּה לִפְנֵי הָעֵדֻת בְּאֹהֶל מוֹעֵד אֲשֶׁר אִוָּעֵד לְךָ שָׁמָּה קֹדֶשׁ קׇדָשִׁים תִּהְיֶה לָכֶם",
-  "voice": "adam",
-  "reviewed": null,
-  "units": [
-   {
-    "text": "וְשָׁחַקְתָּ מִמֶּנָּה הָדֵק, וְנָתַתָּה מִמֶּנָּה לִפְנֵי הָעֵדֻת, בְּאֹהֶל מוֹעֵד, אֲשֶׁר אִוָּעֵד לְךָ שָׁמָּה.",
-    "ipa": "veʃaχaktˈa mimˈena hadˈek, venatatˈa mimˈena lifnˈej haʔedˈut, beʔˈohel moʔˈed, ʔaʃˈeʁ ʔivaʔˈed leχˈa ʃˈama.",
-    "seed": 1
-   },
-   {
-    "text": "קֹדֶשׁ קׇדָשִׁים תִּהְיֶה לָכֶם.",
-    "ipa": "kˈodeʃ kodaʃˈim tihjˈe laχˈem.",
-    "seed": 1
-   }
-  ]
- },
- "f58e7d02a78ff6c4": {
-  "key": "f58e7d02a78ff6c4",
-  "n": 502,
-  "text": "הַצֳּרִי, וְהַצִּיפּוֹרֶן, וְהַחֶלְבְּנָה, וְהַלְּבוֹנָה – מִשְׁקַל שִׁבְעִים שֶׁל שִׁבְעִים מָנָה",
-  "voice": "adam",
-  "reviewed": null,
-  "units": [
-   {
-    "text": "הַצֳּרִי, וְהַצִּפֹּרֶן, וְהַחֶלְבְּנָה, וְהַלְּבוֹנָה, מִשְׁקַל שִׁבְעִים, שֶׁל שִׁבְעִים מָנָה.",
-    "ipa": "hatsoʁˈi, vehatsipˈoʁen, vehaχelbenˈa, vehalevonˈa, miʃkˈal ʃivʔˈim, ʃˈel ʃivʔˈim manˈe.",
-    "seed": 1
-   }
-  ]
- },
  "737825e8b00c9579": {
   "key": "737825e8b00c9579",
   "n": 503,
@@ -8613,6 +8566,39 @@
    {
     "text": "וְעַכְשָׁו שׁוֹרִים אוֹתָהּ בְּיֵין קַפְרִיסִין, עֶשְׂרִים וְאֶחָד קַבִּין, כְּדֵי שֶׁתִּהְיֶה עַזָּה, כְּלוֹמַר שֶׁיִּהְיֶה לָהּ רֵיחַ חָזָק.",
     "ipa": "veʔaχʃˈav ʃoʁˈim ʔotˈa bejˈejn kafʁisˈin, ʔesʁˈim veʔeχˈad kabˈin, kedˈej ʃetihjˈe ʔazˈa, klomˈaʁ ʃejihjˈe lˈa ʁˈeaχ χazˈak.",
+    "seed": 1
+   }
+  ]
+ },
+ "0bd4b8da9aefb57c": {
+  "key": "0bd4b8da9aefb57c",
+  "n": 501,
+  "text": "וְשָׁחַקְתָּ מִמֶּנָּה הָדֵק וְנָתַתָּה מִמֶּנָּה לִפְנֵי הָעֵדֻת בְּאֹהֶל מוֹעֵד אֲשֶׁר אִוָּעֵד לְךָ שָׁמָּה קֹדֶשׁ קָדָשִׁים תִּהְיֶה לָכֶם",
+  "voice": "adam",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "וְשָׁחַקְתָּ מִמֶּנָּה הָדֵק, וְנָתַתָּה מִמֶּנָּה לִפְנֵי הָעֵדֻת, בְּאֹהֶל מוֹעֵד, אֲשֶׁר אִוָּעֵד לְךָ שָׁמָּה.",
+    "ipa": "veʃaχaktˈa mimˈena hadˈek, venatatˈa mimˈena lifnˈej haʔedˈut, beʔˈohel moʔˈed, ʔaʃˈeʁ ʔivaʔˈed leχˈa ʃˈama.",
+    "seed": 1
+   },
+   {
+    "text": "קֹדֶשׁ קָדָשִׁים תִּהְיֶה לָכֶם.",
+    "ipa": "kˈodeʃ kadaʃˈim tihjˈe laχˈem.",
+    "seed": 1
+   }
+  ]
+ },
+ "42c3261dfbf1d3c4": {
+  "key": "42c3261dfbf1d3c4",
+  "n": 502,
+  "text": "הַצֳּרִי וְהַצִּפּוֹרֶן הַחֶלְבְּנָה וְהַלְּבוֹנָה מִשְׁקַל שִׁבְעִים שִׁבְעִים מָנֶה",
+  "voice": "adam",
+  "reviewed": null,
+  "units": [
+   {
+    "text": "הַצֳּרִי, וְהַצִּפֹּרֶן, הַחֶלְבְּנָה, וְהַלְּבוֹנָה, מִשְׁקַל שִׁבְעִים, שִׁבְעִים מָנֶה.",
+    "ipa": "hatsoʁˈi, vehatsipˈoʁen, haχelbenˈa, vehalevonˈa, miʃkˈal ʃivʔˈim, ʃivʔˈim manˈe.",
     "seed": 1
    }
   ]
