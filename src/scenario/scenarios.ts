@@ -101,6 +101,9 @@ const PESACH_SUN: Record<string, SunAt> = {
   'p-bechirah': [55, 200], 'p-tamid': [48, 215], 'p-kat': [40, 228], 'p-shechita': [36, 234], 'p-hafshatah': [30, 240], 'p-yetziah': [18, 250],
 };
 
+/** Beit Avtinas makes the ketoret (avtinas.ts), on the morning of an ordinary day. */
+export const AVTINAS = ['av-megillah', 'av-tziporen', 'av-mishkal', 'av-shechikah', 'av-iruv', 'av-siyum'];
+
 export const SCENARIOS: Scenario[] = [
   {
     id: 'weekday',
@@ -190,6 +193,27 @@ export const SCENARIOS: Scenario[] = [
     doneSub: L(
       'בלילה, בירושלים, צולים את הפסח שלם על האש, ואוכלים אותו עם החבורה, עם מצות ומרורים: "ואכלו את הבשר בלילה הזה, צלי אש ומצות, על מרורים יאכלוהו".',
       'At night, in Yerushalayim, the Pesach is roasted whole over the fire and eaten with the chaburah, with matzot and maror: "They shall eat the meat on this night, roasted over fire, with matzot; with bitter herbs they shall eat it".',
+    ),
+  },
+  {
+    id: 'avtinas',
+    icon: '🌿',
+    title: L('בית אבטינס מכינים את הקטורת', 'Beit Avtinas makes the ketoret'),
+    who: L('בן למשפחת אבטינס', 'One of the Avtinas family'),
+    blurb: L(
+      'מכינים את הקטורת לשנה שלמה: שוקלים אחד עשר סממנים במאזניים לפי מגילת הסממנים, שוחקים אותם במכתשת הנחושת, מערבים, ומגלים איך העשן עולה ישר כמו מקל.',
+      'Make the ketoret for a whole year: weigh eleven spices in the balance by the megillah of the spices, grind them in the bronze mortar, mix them, and see how the smoke goes up straight as a stick.',
+    ),
+    length: L('כרבע שעה', 'About a quarter of an hour'),
+    role: 'kohen',
+    steps: () => [...AVTINAS],
+    startAt: 'beit-avtinas',
+    day: () => weekdayPick(),
+    sun: () => [42, 140],
+    done: L('🌿 הקטורת מוכנה לשנה שלמה', '🌿 The ketoret is ready for a whole year'),
+    doneSub: L(
+      'שקלתם אחד עשר סממנים, שלוש מאות שישים ושמונה מנה, ושחקתם ועירבתם אותם. בכל יום יעלה מהם מנה על מזבח הזהב, חצי בבוקר וחצי בין הערביים.',
+      'You weighed eleven spices, three hundred and sixty-eight maneh, and ground and mixed them. Every day a maneh of them will go up on the golden Mizbeach, half in the morning and half in the afternoon.',
     ),
   },
 ];

@@ -14,9 +14,12 @@ const NECK = 2.95;
 const UNDER_EYE = 0.42;
 
 /** A Kohen, a Yisrael (or Levi) in his own clothes, or the Kohen Gadol in the garments he has on now. */
-export type OwnDress = 'kohen' | 'yisrael' | KgGarb;
+/** 'plain': white clothes without an avnet, of one who works in the Mikdash and isn't at the avodah (scenario/avtinas.ts). */
+export type OwnDress = 'kohen' | 'yisrael' | 'plain' | KgGarb;
+/** The white clothes of Beit Avtinas, on him and on the others there. */
+export const PLAIN = { cloth: 0xefe9dc, sash: 0xb7a888, size: 1 };
 /** The cloth of the sleeves. The me'il has none (Rambam Klei HaMikdash 9:3): in gold the ketonet's white sleeves show. */
-const SLEEVE: Record<OwnDress, number> = { kohen: 0xf4f0e6, gold: 0xf4f0e6, white: 0xf4f0e6, chol: 0x5a4a3c, yisrael: 0xb8a98c };
+const SLEEVE: Record<OwnDress, number> = { kohen: 0xf4f0e6, gold: 0xf4f0e6, white: 0xf4f0e6, chol: 0x5a4a3c, yisrael: 0xb8a98c, plain: 0xefe9dc };
 
 /**
  * The player's own body, the same people as those round him: a Kohen in his white garments, the Kohen
@@ -39,8 +42,8 @@ export class PlayerBody {
   dress(as: OwnDress): void {
     let p = this.bodies.get(as);
     if (!p) {
-      const kg = as !== 'kohen' && as !== 'yisrael';
-      p = kg ? new Person('kohen', 778, false, 'kohen-elder') : new Person(as, 4, false, as === 'kohen' ? 'kohen-young' : 'yisrael-man');
+      const kg = as !== 'kohen' && as !== 'yisrael' && as !== 'plain';
+      p = kg ? new Person('kohen', 778, false, 'kohen-elder') : as === 'plain' ? new Person('levi', 4, false, 'kohen-young', PLAIN) : new Person(as as 'kohen' | 'yisrael', 4, false, as === 'kohen' ? 'kohen-young' : 'yisrael-man');
       if (kg && p.available) {
         this.root.add(p.root);
         dressKohenGadol(p, as, this.root, true);
@@ -53,7 +56,7 @@ export class PlayerBody {
     this.p?.root.removeFromParent();
     this.p = p;
     if (p.available) this.root.add(p.root);
-    wearOwn(skinColor(as === 'kohen' ? 'kohen-young' : as === 'yisrael' ? 'yisrael-man' : 'kohen-elder'), SLEEVE[as]);
+    wearOwn(skinColor(as === 'kohen' || as === 'plain' ? 'kohen-young' : as === 'yisrael' ? 'yisrael-man' : 'kohen-elder'), SLEEVE[as]);
   }
 
   /** The places his hands are to be now. */

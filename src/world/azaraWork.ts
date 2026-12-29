@@ -135,7 +135,10 @@ export function workThing(kind: 'broom' | 'cloth' | 'bowl' | 'jug' | 'logs' | 'p
     // a handle the hand closes round, and the heavy end
     const handle = new Mesh(new CylinderGeometry(0.042, 0.05, 1, 10), wood);
     handle.position.y = 0.25;
-    const end = new Mesh(new CylinderGeometry(0.07, 0.14, 0.55, 12), wood);
+    // (of metal, like the mortar: a vessel of wood is no kli sharet, Rambam, Beit HaBechirah 1:18)
+    const bronze = new MeshStandardMaterial({ color: 0xb6834a, metalness: 1, roughness: 0.34 });
+    handle.material = bronze;
+    const end = new Mesh(new CylinderGeometry(0.07, 0.14, 0.55, 12), bronze);
     end.position.y = -0.475;
     g.add(handle, end);
   }

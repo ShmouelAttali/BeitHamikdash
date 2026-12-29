@@ -30,6 +30,7 @@ const FEELS = {
   // a scrape: uneven little touches
   ash: { touches: [t(0, 50, 0.3), t(80, 60, 0.45), t(170, 60, 0.3)] },
   coals: { touches: [t(0, 50, 0.5), t(80, 40, 0.7), t(150, 60, 0.4)] },
+  mortar: { touches: [t(0, 60, 0.9)], both: true },
   crunch: { touches: [t(0, 25, 0.6), t(60, 30, 0.5)] },
   pour: { touches: [t(0, 350, 0.15)] },
   salt: { touches: [t(0, 25, 0.25), t(70, 25, 0.25), t(140, 25, 0.25)] },

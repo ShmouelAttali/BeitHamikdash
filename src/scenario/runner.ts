@@ -88,6 +88,8 @@ export interface StepDef {
   garments?: Label;
   /** The garments the Kohen Gadol has on when this step begins (default: the golden ones); see Ctx.wear. */
   garb?: KgGarb;
+  /** He wears plain white clothes, not the garments of the avodah. */
+  plain?: boolean;
 }
 
 /** What a run is called on the step card and the "done" card (the scenario being played). */
@@ -568,7 +570,7 @@ export class ScenarioRunner {
           this.life.interactions.register(it);
           undo.push(() => this.life.interactions.unregister(object, it));
         }
-        this.ctx.sub({ hint: { he: '', en: '' }, where: o.where, choices });
+        this.ctx.sub({ hint: o.hint ?? { he: '', en: '' }, where: o.where, choices });
         const off = () => {
           for (const f of undo.splice(0)) f();
         };
@@ -649,7 +651,7 @@ export interface Ctx {
    * The player decides: all of `choices` can be done, and the id of the one picked comes back.
    * `also` is asked every frame, and what it gives (if not null) is taken as the pick.
    */
-  choose(choices: Choice[], o?: { where?: Spot; also?: () => string | null }): Promise<string>;
+  choose(choices: Choice[], o?: { where?: Spot; hint?: Label | (() => Label); also?: () => string | null }): Promise<string>;
   /** An invisible box to press E on (removed at the end of the step). */
   spot(x: number, y: number, z: number, size?: [number, number, number]): Mesh;
   /** Hold a model in the hands until the end of the step (or drop()). */

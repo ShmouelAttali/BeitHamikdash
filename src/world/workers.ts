@@ -1,4 +1,6 @@
 import { Box3, Group, Object3D, Vector3 } from 'three';
+import { fistPlace } from '../scenario/hands';
+import { HOLD, pestleAt, pestleModel } from './avtinas';
 import { workThing } from './azaraWork';
 import type { Layout } from './temple';
 import { Crowd, Person, addPerson, bowers, seat, type Dress, type Labour, type Place } from './people';
@@ -112,6 +114,9 @@ interface Carry {
   face: [number, number];
 }
 
+/** Where the workers aren't now: in a room where a scenario has people of its own (scenario/avtinas.ts). */
+export const workersAway: { in: Box3 | null } = { in: null };
+
 export interface Workers {
   group: Group;
   update(dt: number, eye: Vector3): void;
@@ -133,7 +138,7 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
   let seed = 300;
 
   for (const a of anchors) {
-    const w = a.userData.worker as { kind: string; yaw: number; dress: Dress; path?: [number, number][]; dipAt?: number; bows?: boolean; carry?: Carry; on?: { ahead: number; up: number } };
+    const w = a.userData.worker as { kind: string; yaw: number; dress: Dress; path?: [number, number][]; dipAt?: number; bows?: boolean; carry?: Carry; on?: { ahead: number; up: number }; mortar?: Vector3 };
     const p = new Person(w.dress, seed++, true);
     if (!p.available) continue;
     const at = a.getWorldPosition(new Vector3());
@@ -147,7 +152,8 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
       const spec = WORK[w.kind];
       if (spec) p.work(spec.motion, spec.period * (0.9 + (seed % 5) * 0.05));
     }
-    if (w.kind === 'pound') {
+    if (w.kind === 'pound' && w.mortar) b.tick = pounding(p, w.mortar, 1.1 + (seed % 5) * 0.05, group);
+    else if (w.kind === 'pound') {
       // the pestle, held upright in his hands
       group.add((p.held = workThing('pestle')));
     }
@@ -284,7 +290,7 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
     update(dt, eye) {
       for (const b of busy) {
         // only those near enough to see move and are drawn
-        const near = b.person.root.position.distanceToSquared(eye) < 90 * 90;
+        const near = b.person.root.position.distanceToSquared(eye) < 90 * 90 && !workersAway.in?.containsPoint(b.at);
         b.person.root.visible = near;
         if (b.person.held) b.person.held.visible = near;
         if (b.person.heldBoth) b.person.heldBoth.visible = near && !b.handsEmpty;
@@ -347,6 +353,33 @@ const before = (at: Vector3, yaw: number) => {
     out.set(at.x + Math.cos(a) * ahead + Math.sin(a) * right, at.y + up, at.z - Math.sin(a) * ahead + Math.cos(a) * right);
 };
 const DOWN = new Vector3(0, -1, 0);
+
+/** Pounding in a mortar: both hands round the pestle, slowly up and quickly down; the pestle lives in `into`. */
+export function pounding(p: Person, mortar: Vector3, period: number, into: Object3D, onHit?: () => void): (dt: number) => void {
+  const pestle = pestleModel();
+  into.add(pestle);
+  const from = p.root.position.clone().sub(mortar).setY(0).normalize();
+  let t = 0;
+  return (dt) => {
+    pestle.visible = p.root.visible;
+    if (p.isProne) {
+      p.put(1, null);
+      p.put(-1, null);
+      return;
+    }
+    const was = t % period;
+    t += dt;
+    const k = (t % period) / period;
+    if (k * period < was) onHit?.();
+    const up = k < 0.72 ? Math.sin((k / 0.72) * (Math.PI / 2)) : 1 - ((k - 0.72) / 0.28) ** 2;
+    pestleAt(pestle, mortar, from, up);
+    pestle.updateMatrixWorld(true);
+    const stick = new Vector3(0, 1, 0).transformDirection(pestle.matrixWorld);
+    for (const [side, h] of [[1, HOLD.right], [-1, HOLD.left]] as const)
+      p.put(side, fistPlace(side, pestle.localToWorld(new Vector3(0, h, 0)), stick, new Vector3(0.8, 0.1, -side * 0.5).transformDirection(pestle.matrixWorld)));
+    p.root.rotation.z = -0.1 - 0.05 * (1 - up);
+  };
+}
 
 /** Wiping a table: the cloth lies on the marble under his right palm and goes round, and he leans on the left one. */
 function wiping(p: Person, at: Vector3, yaw: number, on: { ahead: number; up: number }, group: Group): (dt: number) => void {

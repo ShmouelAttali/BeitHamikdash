@@ -354,12 +354,12 @@ const build = async () => {
   const bodyShown = () => {
     const r = tamid.runner.state;
     const id = r && !r.finished ? r.role.id : 'kohen';
-    body.dress(id === 'yisrael' || id === 'levi' ? 'yisrael' : id === 'kohenGadol' ? r!.garb : 'kohen');
+    body.dress(id === 'yisrael' || id === 'levi' ? 'yisrael' : id === 'kohenGadol' ? r!.garb : r?.step.plain ? 'plain' : 'kohen');
     // (in VR the controllers show the hands, unless these have something to do)
     return !xr.presenting || body.busy;
   };
   const explorer = new Explorer(stage.camera, player, temple.layout, { ...vessels.items, ...lishkot.items, ...temple.gates, ...site.gates }, temple.points, stage.renderer.domElement, touch);
-  explorer.blocked = () => !!life.interactions.current || !!tamid.runner.state?.contest; // e.g. the trumpets on their stand by the Mizbeach
+  explorer.blocked = () => !!life.interactions.current || !!tamid.runner.state?.contest || (tamid.runner.active && !!tamid.runner.state?.step.id.startsWith('av-')); // e.g. the trumpets on their stand by the Mizbeach; and the room of Beit Avtinas, while you work in it
   explorer.occluders = life.interactions.occluders; // no cards through walls
   Object.assign(window, { explorer });
   const start = temple.points[new URLSearchParams(location.search).get('at') ?? ''] ?? sandboxSpawn ?? site.spawn;

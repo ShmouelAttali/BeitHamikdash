@@ -1125,7 +1125,7 @@ export class Person {
     this.gait = gaitOf(seed);
     const rnd = seeded(seed * 7919 + 13);
     const choice = looksFor(dress);
-    const okLook = look && [...choice, ...looksFor('woman')].includes(look);
+    const okLook = look && [...choice, ...looksFor('woman'), ...looksFor('kohen')].includes(look);
     this.look = okLook ? look! : choice[Math.floor(rnd() * choice.length)];
     const full = this.look === 'kohen' ? 'kohen' : (this.look as ModelName);
     const light = lodOf(this.look);

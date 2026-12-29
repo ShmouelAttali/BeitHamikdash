@@ -50,6 +50,21 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 - `Beast` (yom-kippur.ts) is shared and walks a lamb too.
 - ASSUMPTIONS: where this chaburah slaughters and where the rows stand, which pillars' hooks are taken, the meeting place by the Chulda gates.
 
+## Beit Avtinas makes the ketoret (scenario 5)
+
+One of the Avtinas family makes the ketoret of the whole year, in `avtinas.ts`, by Keritot 6a-b and the Rambam (Klei HaMikdash 2:1-9); the room is `src/world/avtinas.ts`. `AVTINAS` in scenarios.ts lists the 6 steps:
+
+- `av-megillah`: the elder shows the megillah of the spices (Yoma 38a).
+- `av-tziporen`: the tziporen is rubbed with borit karshina and soaked in wine of Kafrisin (Rambam 2:5).
+- `av-mishkal`: the weighing. Stones go on the west pan and off it (E), and a basin is poured on the other pan only when the stones are its weight; the elder says when they are too light or too heavy. The eleven add up to 368 maneh.
+- `av-shechikah`: you grind the tzori and the kinamon, each by itself; "hadek heitev, heitev hadek" (Keritot 6b).
+- `av-iruv`: all is mixed, with salt of Sedom, kippat haYarden and maaleh ashan; honey is refused (Vayikra 2:11; Keritot 6a).
+- `av-siyum`: 365 maneh for the days of the year and three for Yom Kippur; the smoke in the Heichal goes straight up.
+
+`show(stage)` puts the room as it is after so many steps (each step's `result`), and `null` as it is when nobody plays, with the two workers of the chamber (`workersAway` in workers.ts hides them meanwhile). A step has `plain: true`: he wears plain white clothes. What is carried is always in your hands (`handle`, `pour`), and you step up to it (`stand`), since the arms reach only so far. The cards of the room don't open during these steps (`explorer.blocked`, main.ts).
+
+ASSUMPTIONS: how the work was shared out (you weigh all of it and grind two spices, the family grinds the others), that the weighing comes after the soaking, how long the tziporen soaked, the plain clothes, the shape of the balance and its stones and which stones there were, and the names along the ledge. The kilograms by the weights (`today`, world/avtinas.ts) are a sense of the size only: a maneh of a hundred dinar, about 425 grams by the Rambam's dinar; other opinions differ. The mor follows the Rambam (1:3); others say it is a plant. The plant of the smoke isn't named: it was the family's secret.
+
 ## People to talk to
 
 - `talk.ts`: the speech bubble. `ctx.talk(line)` says a line (read aloud, goes on by itself or at a click / Enter), `ctx.ask(line, answers)` asks and waits for a button (or 1, 2, 3; Esc picks the last). While it asks, the mouse is let go (`.talk.ask` in free-cursor.ts). `line.by` is the `Person` (or several) before you who says it: his mouth moves with the loudness of the recording (`Voice.level`), or with about as many syllables when it isn't read aloud. Give it on every line said by someone who stands there; leave it out for what the player says and for narration.
