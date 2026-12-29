@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 150 of 491 lines.
-- **Not heard yet:** 341. These were only checked by transcribing them.
+- **Approved by ear:** 149 of 491 lines.
+- **Not heard yet:** 342. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -345,6 +345,7 @@ change gets a new key, so it counts as not heard again.
 | 476 | `e38d1589ffcf1dad` | elazar | הביטו בקערה הגדולה כדי לשפוך לתוכה את כל הסממנים |  |
 | 477 | `f7ce050a1bd9a088` | elazar | ועכשיו כלי הזהב הקטן. הביטו בו |  |
 | 478 | `364547962ef8632c` | elazar | עכשיו מערבבים היטב. הביטו בקערה |  |
+| 491 | `424486d26191de14` | jonathan-old | שוחקים כל סממן לבדו, דק מאוד. ובזמן השחיקה אומרים, הדק היטב, היטב הדק. הקול יפה לבשמים. |  |
 | 499 | `078e16043a1f583f` | adam | קַח לְךָ סַמִּים נָטָף וּשְׁחֵלֶת וְחֶלְבְּנָה סַמִּים וּלְבֹנָה זַכָּה |  |
 | 500 | `5c04849b3c0320c3` | adam | וְעָשִׂיתָ אֹתָהּ קְטֹרֶת רֹקַח מַעֲשֵׂה רוֹקֵחַ מְמֻלָּח טָהוֹר קֹדֶשׁ |  |
 | 501 | `0bd4b8da9aefb57c` | adam | וְשָׁחַקְתָּ מִמֶּנָּה הָדֵק וְנָתַתָּה מִמֶּנָּה לִפְנֵי הָעֵדֻת בְּאֹהֶל מוֹעֵד אֲשֶׁר אִוָּעֵד לְךָ שָׁמָּה קֹדֶשׁ קָדָשִׁים תִּהְיֶה לָכֶם |  |

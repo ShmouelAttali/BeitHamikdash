@@ -7792,8 +7792,8 @@
    },
    {
     "text": "בִּזְמַן הַשְּׁחִיקָה אוֹמְרִים הָדֵק הֵיטֵב, הֵיטֵב הָדֵק, כִּי הַקּוֹל יָפֶה לַבְּשָׂמִים.",
-    "ipa": "bizmˈan haʃχikˈa ʔomʁˈim hadˈek hejtˈev, hejtˈev hadˈek, kˈi hakˈol jafˈe labsamˈim.",
-    "seed": 4
+    "ipa": "bizmˈan haʃχikˈa ʔomʁˈim hadˈek hejtˈev, hejtˈev hadˈek, kˈi hakˈol jafˈe labesamˈim.",
+    "seed": 6
    }
   ]
  },
@@ -8309,7 +8309,7 @@
   "n": 491,
   "text": "שוחקים כל סממן לבדו, דק מאוד. ובזמן השחיקה אומרים, הדק היטב, היטב הדק. הקול יפה לבשמים.",
   "voice": "jonathan-old",
-  "reviewed": "2026-12-29",
+  "reviewed": null,
   "units": [
    {
     "text": "שׁוֹחֲקִים כׇּל סַמְמָן לְבַדּוֹ, דַּק מְאוֹד.",
@@ -8323,8 +8323,8 @@
    },
    {
     "text": "הַקּוֹל יָפֶה לַבְּשָׂמִים.",
-    "ipa": "hakˈol jafˈe labsamˈim.",
-    "seed": 1
+    "ipa": "hakˈol jafˈe labesamˈim.",
+    "seed": 4
    }
   ]
  },
@@ -8597,9 +8597,9 @@
   "reviewed": null,
   "units": [
    {
-    "text": "הַצֳּרִי, וְהַצִּפֹּרֶן, הַחֶלְבְּנָה, וְהַלְּבוֹנָה, מִשְׁקַל שִׁבְעִים, שִׁבְעִים מָנֶה.",
-    "ipa": "hatsoʁˈi, vehatsipˈoʁen, haχelbenˈa, vehalevonˈa, miʃkˈal ʃivʔˈim, ʃivʔˈim manˈe.",
-    "seed": 1
+    "text": "הַצֳּרִי, וְהַצִּפֹּרֶן, הַחֶלְבְּנָה, וְהַלְּבוֹנָה, מִשְׁקַל שִׁבְעִים שִׁבְעִים מָנֶה.",
+    "ipa": "hatsoʁˈi, vehatsipˈoʁen, haχelbenˈa, vehalevonˈa, miʃkˈal ʃivʔˈim ʃivʔˈim manˈe.",
+    "seed": 4
    }
   ]
  }
