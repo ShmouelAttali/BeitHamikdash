@@ -32,12 +32,12 @@ SOUNDS = Path(__file__).parent.parent / 'public' / 'sounds'
 OWN = Path(__file__).with_name('voices')
 # (word, how long it is in the long cry and in the short one, the breath after it) in seconds; a length of 0: as it is said
 WORDS = [
-    ('baʁˈuuuuuuuuχ', 3.7, 1.1, 0.12),
+    ('baʁˈuuuuuuuuχ', 3.2, 1.1, 0.12),
     ('ʃˈem', 0, 0, 0.12),
-    ('kvˈoooooooood', 4.1, 1.1, 0.05),
-    ('malχutˈoooooooo', 4.2, 1.5, 0.3),
-    ('leʔolˈaaaaaaaam', 4.1, 1.3, 0.05),
-    ('vaʔˈeeeeeeeed!', 3.9, 1.5, 0),
+    ('kvˈoooooooood', 3.55, 1.1, 0.05),
+    ('malχutˈoooooooo', 3.6, 1.5, 0.3),
+    ('leʔolˈaaaaaaaam', 3.5, 1.3, 0.05),
+    ('vaʔˈeeeeeeeed!', 3.35, 1.5, 0),
 ]
 SHEM = 0.75  # about how long that short word is
 # voice, size of the throat (over 1: smaller), height of the voice, seed
