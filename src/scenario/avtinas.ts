@@ -56,13 +56,15 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   const at = (x: number, z: number, y = 0) => new Vector3(R.at.x + x, R.at.y + y, R.at.z + z);
   const spot = (x: number, z: number, yaw: number) => ({ ...S(R.at.x + x, R.at.z + z, yaw, y0), exact: true });
   const inside = spot(0, -5.9, 158);
-  const byScale = spot(-3.6, 1.7, 0);
+  // you weigh from the north, your face to the south: there the megillah stands before you
   const pans = R.scale.pans;
+  const scroll = R.scroll.model.position;
+  const byScale = spot((pans.left.x + pans.right.x) / 2, pans.left.z - 1.36, 180);
   /** By the pan of the stones, and by the pan of the spices. */
-  const byStones = spot(pans.west.x, pans.west.z + 1.12, 0);
-  const bySpice = spot(pans.east.x - 0.34, pans.east.z + 1.12, 0);
+  const byStones = spot(pans.left.x, pans.left.z - 1.12, 180);
+  const bySpice = spot(pans.right.x + 0.34, pans.right.z - 1.12, 180);
   /** Between that pan and the stand beside it. */
-  const byStand = spot(pans.east.x + 1.15, pans.east.z + 1.28, 0);
+  const byStand = spot(pans.right.x - 1.15, pans.right.z - 1.28, 180);
   /** How far from the middle you stand at the tables along the east wall. */
   const EAST = HALF.x - 2.22;
   const byTable = spot(EAST - 0.03, -1.2, 270);
@@ -146,7 +148,6 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     weigh.held = false;
     R.scale.tilt((weigh.tilt = 0));
     R.scale.tip(0);
-    R.scroll.model.rotation.y = n < 1 ? R.scroll.toDoor : R.scroll.toScale;
     for (const v of [R.store.year, R.store.kippur]) lidOf(v).rotation.z = stage === null || n >= 6 ? 0 : OPEN;
     lidOf(R.smoke).rotation.z = 0;
     if (n >= 4) {
@@ -796,9 +797,9 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   const mishkal = async (c: Ctx) => {
     const tween = tweens(life, c);
     const on = new Set<number>();
-    const west = R.scale.west.getObjectByName('load')!;
-    const east = R.scale.east.getObjectByName('load')!;
-    c.onEnd(() => east.clear());
+    const stonesOn = R.scale.left.getObjectByName('load')!;
+    const spiceOn = R.scale.right.getObjectByName('load')!;
+    c.onEnd(() => spiceOn.clear());
     const sum = () => [...on].reduce((a, i) => a + R.stones[i].maneh, 0);
     /** Your two hands tip the pan toward the stand, and what was weighed runs over its edge into the bowl. */
     const tipPan = async (heap: Heap, v: Vessel, s: Spice, pace: number) => {
@@ -809,10 +810,10 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       const rimAt = (a: number) => dish.localToWorld(new Vector3(Math.cos(a) * (r + 0.02), 0.17, Math.sin(a) * (r + 0.02)));
       let k = 0;
       const hold = () => {
-        R.scale.east.updateWorldMatrix(true, true);
+        R.scale.right.updateWorldMatrix(true, true);
         for (const { side, a, h } of hands) {
           const p = rimAt(a);
-          fistAt(h, side, p, new Vector3(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(side), new Vector3(-Math.cos(a), 0.25, -Math.sin(a)));
+          fistAt(h, side, p, new Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(side), new Vector3(Math.cos(a), 0.25, Math.sin(a)));
           if (k < 1) h.position.lerpVectors(before(1.7, 0.3).addScaledVector(rightOf(facing()), 0.35 * side), h.position, ease(k));
         }
       };
@@ -886,8 +887,8 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
         const s = R.stones[i];
         const r = 0.098 * Math.cbrt(s.maneh) + 0.02;
         /** Before the pan, between its chains. */
-        const door = () => pans.west.clone().setY(slot().y - R.at.y + 0.22).add(R.at).add(new Vector3(SLOTS[i][0] * 0.4, 0, 0.95));
-        const slot = () => west.localToWorld(new Vector3(SLOTS[i][0], 0, SLOTS[i][1]));
+        const door = () => pans.left.clone().setY(slot().y - R.at.y + 0.22).add(R.at).add(new Vector3(-SLOTS[i][0] * 0.4, 0, -0.95));
+        const slot = () => stonesOn.localToWorld(new Vector3(SLOTS[i][0], 0, SLOTS[i][1]));
         const onBench = homes.get(s.model)!.parent.localToWorld(s.home.clone());
         const byBench = { x: onBench.x + 1.2, z: onBench.z };
         if (on.has(i)) {
@@ -908,7 +909,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           await h.to(door(), 260);
           await h.to(slot().add(new Vector3(0, 0.2, 0)), 240);
           await h.to(slot().add(new Vector3(0, 0.01, 0)), 160);
-          west.add(s.model);
+          stonesOn.add(s.model);
           s.model.position.set(SLOTS[i][0], 0.01, SLOTS[i][1]);
           s.model.quaternion.copy(homes.get(s.model)!.turn);
           on.add(i);
@@ -937,9 +938,9 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       const heap = new Heap(s, 0.62 * Math.cbrt(s.maneh / 70), i + 31);
       heap.clean(true);
       heap.amount(0);
-      east.add(heap);
-      const pan = () => east.getWorldPosition(new Vector3());
-      const onPan = () => pan().add(new Vector3(-0.12, 0.05 + 0.24 * Math.cbrt(weigh.spice / 70), 0.05));
+      spiceOn.add(heap);
+      const pan = () => spiceOn.getWorldPosition(new Vector3());
+      const onPan = () => pan().add(new Vector3(0.12, 0.05 + 0.24 * Math.cbrt(weigh.spice / 70), -0.05));
       const SCOOPS = s.maneh === 70 ? (weighed.size ? [30, 27, 13] : [24, 22, 16, 8]) : s.maneh > 9 ? [s.maneh - 5, 5] : s.maneh === 9 ? [6, 3] : [3];
       const bringing = L(`מוסיפים ${s.he} מן הערימה הגדולה אל הכף, עד שהמאזניים מתיישרים`, `${s.en} is added from the great heap onto the pan, until the beam stands level`);
       c.sub({ hint: bringing });
@@ -985,18 +986,18 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       await h.up();
       const stand = at(R.scale.stand.x, R.scale.stand.z, R.scale.stand.y);
       // (a small bowl stands nearer to the pan)
-      stand.x -= (0.5 - v.r) * 0.45;
-      const back = { x: byStand.x + 0.3, z: byStand.z + 0.6 };
+      stand.x += (0.5 - v.r) * 0.45;
+      const back = { x: byStand.x - 0.3, z: byStand.z - 0.6 };
       await walk(c, back, stand, quick);
       await tween(180, (x) => (way.down = 1.42 + 0.5 * x)); // under the pan
       await walk(c, byStand, stand, quick);
       // it comes in from the side, under the edge of the pan
-      const beside = stand.clone().add(new Vector3(0.42, 0.1, 0.12));
+      const beside = stand.clone().add(new Vector3(-0.42, 0.1, -0.12));
       await h.to(beside, 300);
       await h.to(stand.clone().add(new Vector3(0, 0.02, 0)), 200);
       await h.leave();
       // you stand before the edge that it runs over
-      await walk(c, { x: R.at.x + pans.east.x + 0.62, z: R.at.z + pans.east.z + 1.22 }, at(pans.east.x + 0.62, pans.east.z + 0.1, 1.75), quick);
+      await walk(c, { x: R.at.x + pans.right.x - 0.62, z: R.at.z + pans.right.z - 1.22 }, at(pans.right.x - 0.62, pans.right.z - 0.1, 1.75), quick);
       await tipPan(heap, v, s, pace);
       await walk(c, byStand, stand, quick);
       // it goes out low, under the pan that has come up, and is raised when you have turned away from it
@@ -1261,13 +1262,9 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           elder(L('ברוכים הבאים. היום מפטמים את הקטורת לשנה שלמה, שלוש מאות שישים ושמונה מנה.', 'Welcome. Today we make the ketoret for a whole year: three hundred and sixty-eight maneh.')),
           elder(L('הנה מגילת הסממנים. אחד עשר סממנים, ולכל אחד המשקל שלו. אסור שיחסר אפילו אחד מהם.', 'Here is the megillah of the spices. Eleven spices, each with its own weight. Not even one of them may be missing.')),
         ]);
-        await c.press(R.scroll.model, L('לקרוא במגילה', 'Read the megillah'), L('המגילה עומדת לפניכם מימין, על עמוד. הביטו בה ולחצו E', 'The megillah stands before you on the right, on a post. Look at it and press E'), { where: spot(-1.75, -4.62, 149), look: at(-2.9, -2.7, 2.75), range: 9 });
+        await c.press(R.scroll.model, L('לקרוא במגילה', 'Read the megillah'), L('המגילה עומדת על עמוד מאחורי המאזניים. הביטו בה ולחצו E', 'The megillah stands on a post behind the balance. Look at it and press E'), { where: spot(scroll.x + 0.3, pans.left.z - 1.5, 180), look: at(scroll.x, scroll.z, 2.75), range: 9 });
         c.chime(0.2, 'take');
         await c.talk(elder(L('ארבעה סממנים של שבעים מנה, ארבעה של שישה עשר, ועוד שלושה קטנים. שמרו את המגילה. אנחנו לא מלמדים אותה לאחרים, כדי שלא תגיע לאדם שאינו הגון.', 'Four spices of seventy maneh, four of sixteen, and three smaller ones. Guard the megillah. We do not teach it to others, so that it does not reach an unworthy person.')));
-        // its stand is turned toward the balance: there it is needed now
-        const [a0, a1] = [R.scroll.toDoor, R.scroll.toScale + (R.scroll.toScale < R.scroll.toDoor ? 2 * Math.PI : 0)];
-        const by = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
-        await tweens(life, c)(900, (x) => (R.scroll.model.rotation.y = a0 + by * ease(x)));
       },
     },
     {
