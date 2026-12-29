@@ -1,7 +1,7 @@
 import type { WebGLRenderer } from 'three';
 
-export type QualityTier = 'low' | 'medium' | 'high' | 'ultra';
-export const TIERS: QualityTier[] = ['low', 'medium', 'high', 'ultra'];
+export type QualityTier = 'low' | 'medium' | 'high';
+export const TIERS: QualityTier[] = ['low', 'medium', 'high'];
 
 export interface QualitySettings {
   maxPixelRatio: number;
@@ -17,7 +17,6 @@ const SETTINGS: Record<QualityTier, QualitySettings> = {
   low: { maxPixelRatio: 0.75, shadowMapSize: 1024, shadows: true, anisotropy: 2, viewDistance: 1500, post: 0 },
   medium: { maxPixelRatio: 1, shadowMapSize: 2048, shadows: true, anisotropy: 4, viewDistance: 2500, post: 0 },
   high: { maxPixelRatio: 1.5, shadowMapSize: 4096, shadows: true, anisotropy: 8, viewDistance: 4000, post: 10 },
-  ultra: { maxPixelRatio: 2, shadowMapSize: 8192, shadows: true, anisotropy: 16, viewDistance: 6000, post: 16 },
 };
 
 export function isTouchDevice(): boolean {
@@ -26,11 +25,11 @@ export function isTouchDevice(): boolean {
 
 /** Pick a starting tier from the device; the adaptive monitor refines it while running. */
 export function detectTier(renderer: WebGLRenderer): QualityTier {
-  const saved = localStorage.getItem('quality') as QualityTier | null;
+  const stored = localStorage.getItem('quality');
+  const saved = (stored === 'ultra' ? 'high' : stored) as QualityTier | null; // (there was a level above it, that looked the same)
   if (saved && TIERS.includes(saved)) return saved;
-  const maxTex = renderer.capabilities.maxTextureSize;
-  if (isTouchDevice()) return maxTex >= 8192 ? 'medium' : 'low';
-  return maxTex >= 16384 ? 'ultra' : 'high';
+  if (isTouchDevice()) return renderer.capabilities.maxTextureSize >= 8192 ? 'medium' : 'low';
+  return 'high';
 }
 
 export function settingsFor(tier: QualityTier): QualitySettings {

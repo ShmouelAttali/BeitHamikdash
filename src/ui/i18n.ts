@@ -16,7 +16,6 @@ const strings = {
   qualityLow: { he: 'נמוכה', en: 'Low' },
   qualityMedium: { he: 'בינונית', en: 'Medium' },
   qualityHigh: { he: 'גבוהה', en: 'High' },
-  qualityUltra: { he: 'מרבית', en: 'Ultra' },
 } as const;
 
 export type StringKey = keyof typeof strings;

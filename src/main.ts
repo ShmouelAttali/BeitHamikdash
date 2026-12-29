@@ -113,8 +113,7 @@ const intro = Intro.wanted() ? new Intro(stage.camera, life.audio, daylight, { t
 if (intro) {
   // The flight is there to be looked at, and drawing fewer pixels hardly makes it faster on a computer (its time goes
   // to the many people and the shadows): it stays sharp, at least one drawn pixel to a pixel of the page.
-  if (tier === 'high' || tier === 'ultra') adaptive.floor = Math.max(0.85, Math.min(1, 1 / devicePixelRatio));
-  stage.limitShadows(4096);
+  if (tier === 'high') adaptive.floor = Math.max(0.85, Math.min(1, 1 / devicePixelRatio));
   hud.showOverlay(false);
   // a click on the loading screen already lets the browser play the music (then no "enter" is needed)
   for (const ev of ['pointerdown', 'click'] as const) document.getElementById('loading')?.addEventListener(ev, () => life.audio.unlock());
@@ -403,7 +402,6 @@ const build = async () => {
     intro.onEnd = () => {
       adaptive.floor = LOWEST;
       peopleKit.swapOnlyReady(false);
-      stage.limitShadows(Infinity);
       if (pillar) pillar.visible = false;
       many?.group.removeFromParent();
       avodah?.end();
