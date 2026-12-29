@@ -63,7 +63,7 @@ One of the Avtinas family makes the ketoret of the whole year, in `avtinas.ts`, 
 
 `show(stage)` puts the room as it is after so many steps (each step's `result`), and `null` as it is when nobody plays, with the two workers of the chamber (`workersAway` in workers.ts hides them meanwhile). A step has `plain: true`: he wears plain white clothes. What is carried is always in your hands (`handle`, `pour`), and you step up to it (`stand`), since the arms reach only so far. The cards of the room don't open during these steps (`explorer.blocked`, main.ts).
 
-ASSUMPTIONS: how the work was shared out (you weigh all of it and grind two spices, the family grinds the others), that the weighing comes after the soaking, how long the tziporen soaked, the plain clothes, the shape of the balance and its stones and which stones there were, and the names along the ledge. The mor follows the Rambam (1:3); others say it is a plant. The plant of the smoke isn't named: it was the family's secret.
+ASSUMPTIONS: how the work was shared out (you weigh all of it and grind two spices, the family grinds the others), that the weighing comes after the soaking, how long the tziporen soaked, the plain clothes, the shape of the balance and its stones and which stones there were, and the names along the ledge. The kilograms by the weights (`today`, world/avtinas.ts) are a sense of the size only: a maneh of a hundred dinar, about 425 grams by the Rambam's dinar; other opinions differ. The mor follows the Rambam (1:3); others say it is a plant. The plant of the smoke isn't named: it was the family's secret.
 
 ## People to talk to
 

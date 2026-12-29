@@ -110,6 +110,16 @@ function fromAbove<T extends BufferGeometry>(g: T, r: number): T {
   for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / (2.05 * r), 0.5 + p.getZ(i) / (2.05 * r));
   return g;
 }
+/**
+ * About how much that is today, for a sense of the size. The maneh is a hundred dinar, by the Rambam's dinar about
+ * 425 grams; other opinions differ.
+ */
+export const today = (maneh: number): { he: string; en: string } => {
+  const kg = maneh * 0.425;
+  if (kg < 1) return { he: `כ-${Math.round(kg * 20) * 50} גרם`, en: `about ${Math.round(kg * 20) * 50} g` };
+  const n = kg < 10 ? Math.round(kg * 10) / 10 : Math.round(kg);
+  return { he: `כ-${n} ק"ג`, en: `about ${n} kg` };
+};
 /** The ketoret when all is mixed: one brown, of all of them. */
 export const mixedPowder = (even: boolean): MeshStandardMaterial => {
   const key = even ? 'ketoret' : 'unmixed';
@@ -510,7 +520,7 @@ export function buildAvtinas(at: Vector3, stone: Material): AvtinasRoom {
     });
     ink.needsUpdate = true;
   };
-  draw(SPICES.map((s) => ({ text: s.he, amount: String(s.maneh), done: false })), 'סממני הקטורת', true);
+  draw(SPICES.map((s) => ({ text: s.he, amount: `${s.maneh} מנה, ${today(s.maneh).he}`, done: false })), 'סממני הקטורת', true);
 
   // ---------- the table along the east wall: borit karshina, wine, a basin to soak in, and what goes in unweighed ----------
   const TABLE = 1.5;

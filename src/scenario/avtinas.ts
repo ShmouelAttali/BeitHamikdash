@@ -4,7 +4,7 @@ import { SmokeColumn } from '../engine/fx/fire';
 import type { Label } from '../engine/interact';
 import { PLAIN } from '../engine/player-body';
 import { lang } from '../ui/i18n';
-import { avtinasRoom, Heap, mixedPowder, OWN_HOLD, pestleAt, pestleModel, SPICES } from '../world/avtinas';
+import { avtinasRoom, Heap, mixedPowder, OWN_HOLD, pestleAt, pestleModel, SPICES, today } from '../world/avtinas';
 import { addPerson, Person, type Look } from '../world/people';
 import { workersAway } from '../world/workers';
 import { liquid } from './blood';
@@ -79,7 +79,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   const weighed = new Set<number>();
   const drawScroll = () => {
     const he = lang() === 'he';
-    R.scroll.draw(SPICES.map((s, i) => ({ text: he ? s.he : s.en, amount: he ? `${s.maneh} מנה` : `${s.maneh} maneh`, done: weighed.has(i) })), he ? 'סממני הקטורת' : 'The spices of the ketoret', he);
+    R.scroll.draw(SPICES.map((s, i) => ({ text: he ? s.he : s.en.replace(/ \(.*/, ''), amount: he ? `${s.maneh} מנה, ${today(s.maneh).he}` : `${s.maneh} maneh, ${today(s.maneh).en.replace('about ', '~')}`, done: weighed.has(i) })), he ? 'סממני הקטורת' : 'The spices of the ketoret', he);
   };
   const full = (v: Group, on: boolean) => {
     const f = v.getObjectByName('inside');
@@ -345,7 +345,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
         id: `s${i}`,
         object: s.model,
         range: 12,
-        label: on.has(i) ? L(`להוריד את המשקולת של ${s.maneh} מנה`, `Take off the ${s.maneh} maneh stone`) : L(`לשים משקולת של ${s.maneh} מנה`, `Put on the ${s.maneh} maneh stone`),
+        label: on.has(i) ? L(`להוריד את המשקולת של ${s.maneh} מנה (${today(s.maneh).he})`, `Take off the ${s.maneh} maneh stone (${today(s.maneh).en})`) : L(`לשים משקולת של ${s.maneh} מנה (${today(s.maneh).he})`, `Put on the ${s.maneh} maneh stone (${today(s.maneh).en})`),
         hit: [0.3, 0.4, 0.3],
       }));
       SPICES.forEach((s, i) => {
@@ -408,7 +408,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       c.chime(0.3, 'place');
       weighed.add(i);
       drawScroll();
-      c.say(L(`⚖️ ${s.he}: ${s.maneh} מנה`, `⚖️ ${s.en}: ${s.maneh} maneh`), 'done');
+      c.say(L(`⚖️ ${s.he}: ${s.maneh} מנה, ${today(s.maneh).he}`, `⚖️ ${s.en}: ${s.maneh} maneh, ${today(s.maneh).en}`), 'done');
       await c.sleep(1100); // it stands level
       // and it is put back into its basin
       c.chime(0.2, 'ash');
@@ -506,10 +506,10 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       id: 'av-tziporen', plain: true,
       title: L('מכינים את הציפורן', 'Preparing the tziporen'),
       about: L(
-        'לפני השחיקה הציפורן צריכה הכנה. שפים אותה בתשעה קבין של בורית כרשינה, כדי שתהיה נאה, ואחר כך שורים אותה בעשרים ואחד קבין של יין קפריסין, כדי שתהיה עזה.',
-        'Before it is ground the tziporen must be prepared. It is rubbed with nine kabin of borit karshina, to make it beautiful, and then soaked in twenty-one kabin of wine of Kafrisin, to make it strong.',
+        'לפני השחיקה הציפורן צריכה הכנה. שפים אותה בתשעה קבין של בורית כרשינה, כדי שתהיה נאה, ואחר כך שורים אותה בעשרים ואחד קבין של יין קפריסין, כדי שתהיה עזה, כלומר שיהיה לה ריח חזק.',
+        'Before it is ground the tziporen must be prepared. It is rubbed with nine kabin of borit karshina, to make it beautiful, and then soaked in twenty-one kabin of wine of Kafrisin, to make its smell strong.',
       ),
-      source: L('כריתות ו ע"א; רמב"ם כלי המקדש ב, ה', 'Keritot 6a; Rambam Klei HaMikdash 2:5'),
+      source: L('כריתות ו ע"א ורש"י שם; רמב"ם כלי המקדש ב, ה', 'Keritot 6a and Rashi there; Rambam Klei HaMikdash 2:5'),
       garments: L('בגדים לבנים פשוטים', 'Plain white clothes'),
       result: () => show(2),
       serve: async (c) => {
@@ -550,7 +550,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           gone(g);
         }
         c.say(L('✨ הציפורן נקייה ונאה', '✨ The tziporen is clean and beautiful'), 'done');
-        await c.talk(elder(L('ועכשיו שורים אותה ביין קפריסין, עשרים ואחד קבין, כדי שתהיה עזה.', 'And now it is soaked in wine of Kafrisin, twenty-one kabin, to make it strong.')));
+        await c.talk(elder(L('ועכשיו שורים אותה ביין קפריסין, עשרים ואחד קבין, כדי שתהיה עזה, כלומר שיהיה לה ריח חזק.', 'And now it is soaked in wine of Kafrisin, twenty-one kabin, to make its smell strong.')));
         await c.press(R.jug, L('לשפוך את היין', 'Pour the wine'), L('קחו את כד היין, ולחצו E כדי לשפוך אותו על הציפורן', 'Take the jug of wine, and press E to pour it on the tziporen'), { where: byTable, hit: [0.6, 0.9, 0.6] });
         await stand(c, byTable, basin);
         await handle(c, R.jug, 0.2, basin.clone().add(new Vector3(-0.1, 0.45, -0.3)), async (tween) => {
@@ -583,6 +583,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
         await c.go(byScale, L('עמדו מול המאזניים', 'Stand before the balance'), 1.6);
         await c.talk(elder(L('עכשיו שוקלים. שימו משקולות על כף אחת, לפי מה שכתוב במגילה, ושפכו מן הסממן על הכף השנייה, עד שהמאזניים עומדים ישר.', 'Now we weigh. Put stones on one pan, by what is written in the megillah, and pour of the spice onto the other pan, until the beam stands level.')));
         await mishkal(c);
+        c.say(L(`⚖️ הכול יחד: 368 מנה, ${today(368).he}`, `⚖️ All together: 368 maneh, ${today(368).en}`), 'done');
         await c.talk(elder(L('שלוש מאות שישים ושמונה מנה. לא פחות, ולא יותר.', 'Three hundred and sixty-eight maneh. No less, and no more.')));
       },
     },
@@ -745,10 +746,10 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           c.chime(0.3, 'place');
         };
         await c.go(byStore, L('לכו אל כלי הכסף והזהב שליד הדלת. בהם שומרים את הקטורת', 'Go to the silver and golden vessels by the door. The ketoret is kept in them'), 1.7);
-        await c.press(R.store.year, L('למלא 365 מנה', 'Fill in 365 maneh'), L('הביטו בכלי הכסף הגדול ולחצו E', 'Look at the great silver vessel and press E'), { where: byStore });
+        await c.press(R.store.year, L(`למלא 365 מנה (${today(365).he})`, `Fill in 365 maneh (${today(365).en})`), L('הביטו בכלי הכסף הגדול ולחצו E', 'Look at the great silver vessel and press E'), { where: byStore });
         await pourIn(R.store.year, 0.6, 0.12);
         await c.talk(elder(L('שלוש מאות שישים וחמישה מנה לימות השנה, מנה לכל יום. חצי בבוקר, וחצי בין הערביים.', 'Three hundred and sixty-five maneh for the days of the year, a maneh for each day. Half in the morning, and half in the afternoon.')));
-        await c.press(R.store.kippur, L('למלא 3 מנים', 'Fill in 3 maneh'), L('ועכשיו כלי הזהב הקטן. הביטו בו ולחצו E', 'And now the small golden vessel. Look at it and press E'), { where: byStore });
+        await c.press(R.store.kippur, L(`למלא 3 מנים (${today(3).he})`, `Fill in 3 maneh (${today(3).en})`), L('ועכשיו כלי הזהב הקטן. הביטו בו ולחצו E', 'And now the small golden vessel. Look at it and press E'), { where: byStore });
         await pourIn(R.store.kippur, 0.26, 0);
         await c.talk(elder(L('ושלושה מנים לכהן הגדול, ליום הכיפורים. בערב יום הכיפורים שוחקים אותם שוב, כדי שהקטורת תהיה דקה מן הדקה.', 'And three maneh for the Kohen Gadol, for Yom Kippur. On the eve of Yom Kippur they are ground again, so that the ketoret is the finest of the fine.')));
         // and in the Heichal: straight up from the golden Mizbeach
