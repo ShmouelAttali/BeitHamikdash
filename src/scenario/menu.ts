@@ -8,9 +8,10 @@ import weekdayArt from '../assets/scenarios/weekday.jpg';
 import shabbatArt from '../assets/scenarios/shabbat.jpg';
 import ykArt from '../assets/scenarios/yom-kippur.jpg';
 import pesachArt from '../assets/scenarios/pesach.jpg';
+import avtinasArt from '../assets/scenarios/avtinas.jpg';
 
 /** Each card's picture, rendered from the game itself. */
-const ART: Record<string, string> = { weekday: weekdayArt, shabbat: shabbatArt, 'yom-kippur': ykArt, pesach: pesachArt };
+const ART: Record<string, string> = { weekday: weekdayArt, shabbat: shabbatArt, 'yom-kippur': ykArt, pesach: pesachArt, avtinas: avtinasArt };
 /** Sunday to Friday, for the weekday card's choice of day (its Shir shel Yom). */
 const DAYS = [
   { he: 'א', en: 'Sun' }, { he: 'ב', en: 'Mon' }, { he: 'ג', en: 'Tue' }, { he: 'ד', en: 'Wed' }, { he: 'ה', en: 'Thu' }, { he: 'ו', en: 'Fri' },

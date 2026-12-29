@@ -1,8 +1,9 @@
 import { waterMaterial } from './water';
 import {
   Box3, BoxGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, type BufferGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
-  Object3D, SphereGeometry, TorusGeometry, Vector2, Vector3, type Material,
+  Object3D, TorusGeometry, Vector2, Vector3, type Material,
 } from 'three';
+import { buildAvtinas } from './avtinas';
 import { closedStair, STAIR } from './closed-stair';
 import { column } from './furniture';
 import { dressedStone } from './mouldings';
@@ -239,26 +240,14 @@ export function buildLishkot(L: Layout): Lishkot {
     // Beit Avtinas: where the ketoret was prepared (Yoma 3:11). It was an upper room beside an
     // Azara gate where young kohanim kept guard (Rambam 8:5); here on the ground so it can be visited.
     const r = room('beit-avtinas', ...at(LK.avtinas), 14, 'south');
-    const mortar = new LatheGeometry([[0, 0], [0.8, 0], [0.9, 0.9], [0.75, 0.9], [0.65, 0.2], [0, 0.2]].map(([a, c]) => new Vector2(a, c)), 24);
-    r.g.add(mesh(mortar, stone, r.cx, fl, r.cz));
+    const marble = new MeshStandardMaterial({ map: floorP?.map, normalMap: floorP?.normalMap, color: 0xf0e8d8, roughness: 0.5 });
+    const a = buildAvtinas(new Vector3(r.cx, fl, r.cz), marble);
+    r.g.add(a.group);
     // "hadek heitev, heitev hadek": he pounds and says it, for the voice is good for the spices
     // (Keritot 6b). His pestle is in his hand (workers.ts).
-    worker(r.g, 'pound', r.cx + 1.25, fl, r.cz, 180);
-    // another measures the spices out of the bowls
-    worker(r.g, 'scoop', r.cx - 3, fl, r.cz - 2.1, 90);
-    // a table with a fine sieve and a heap of ground ketoret on it
-    r.g.add(mesh(new BoxGeometry(3, 1.1, 1.4), wood, r.cx + 4.5, fl + 0.55, r.cz + 2.5));
-    r.g.add(mesh(new CylinderGeometry(0.6, 0.6, 0.18, 24, 1, true), wood, r.cx + 4, fl + 1.2, r.cz + 2.5));
-    r.g.add(mesh(new CylinderGeometry(0.58, 0.58, 0.02, 24), new MeshStandardMaterial({ color: 0xd8c8a0, roughness: 1 }), r.cx + 4, fl + 1.2, r.cz + 2.5));
-    r.g.add(mesh(new SphereGeometry(0.4, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), new MeshStandardMaterial({ color: 0x8a5a32, roughness: 1 }), r.cx + 5.3, fl + 1.1, r.cz + 2.5));
-    // eleven spices in bowls (Keritot 6a)
-    const colours = [0x7b3f1d, 0xc99b4a, 0x5e2b16, 0xe0c08a, 0x9b5b2a, 0x3c2a1a, 0xb8803a, 0xd9b06a, 0x6b3a22, 0xa8723b, 0xefe3c4];
-    colours.forEach((c, i) => {
-      const x = r.cx - 5 + (i % 6) * 2;
-      const z = r.cz + (i < 6 ? -3.5 : 3.5);
-      r.g.add(mesh(new CylinderGeometry(0.5, 0.35, 0.4, 16), clay, x, fl + 0.2, z));
-      r.g.add(mesh(new SphereGeometry(0.42, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new MeshStandardMaterial({ color: c, roughness: 1 }), x, fl + 0.35, z));
-    });
+    worker(r.g, 'pound', r.cx + a.mortar.at.x - 1.2, fl, r.cz + a.mortar.at.z, 0, 'levi').userData.worker.mortar = new Vector3(r.cx + a.mortar.at.x, fl, r.cz + a.mortar.at.z);
+    // another takes of the spices to weigh them
+    worker(r.g, 'scoop', r.cx + 0.6, fl, r.cz + 4.1, -90, 'levi');
   }
 
   // ---------- South side (Rambam 5:17) ----------

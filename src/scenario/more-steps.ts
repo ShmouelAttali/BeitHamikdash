@@ -23,6 +23,7 @@ import type { Helpers } from './helpers';
 import type { Sources } from './sources';
 import { addPerson, Person } from '../world/people';
 import { yomKippur } from './yom-kippur';
+import { avtinas } from './avtinas';
 import { pesach } from './pesach';
 
 /**
@@ -1327,19 +1328,23 @@ export function moreSteps(k: MoreKit): { steps: StepDef[]; reset: () => void; up
   const yk = yomKippur({ k, step, onFire, twoThatAreFour, holdMizrak, onKarnot, innerKarnot, karnot, parochetAt, westPool, mikveh: toImmerse });
   // ---------- erev Pesach (pesach.ts) ----------
   const ps = pesach({ k, step });
+  // ---------- Beit Avtinas makes the ketoret (avtinas.ts) ----------
+  const av = avtinas({ k });
 
   return {
-    steps: [...bein, ...shabbat, ...korbanot, ...life2, ...day.steps, ...yk.steps, ...ps.steps],
+    steps: [...bein, ...shabbat, ...korbanot, ...life2, ...day.steps, ...yk.steps, ...ps.steps, ...av.steps],
     reset: () => {
       reset();
       day.reset();
       yk.reset();
       ps.reset();
+      av.reset();
     },
     update: (dt: number) => {
       day.update(dt);
       yk.update(dt);
       ps.update(dt);
+      av.update(dt);
     },
   };
 }

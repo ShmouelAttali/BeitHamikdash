@@ -11,6 +11,7 @@ import type { Cloth } from '../engine/fx/cloth';
 import { cinema, type Shot } from '../engine/cinema';
 import type { Label } from '../engine/interact';
 import { kafModel, kuzModel, machtaModel, stand } from '../engine/tool-models';
+import { avtinasRoom } from '../world/avtinas';
 import { bowDown, festivalCrowd, hush, listenAt } from '../world/crowds';
 import { lambModel, ramModel } from '../world/animals';
 import { hasModel, model, walkCycle } from '../world/models';
@@ -338,7 +339,9 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const pt = (n: string) => k.w.points[n];
   const avt = box('item:beit-avtinas');
   const avtC = avt ? avt.getCenter(new Vector3()) : new Vector3(Lo.xYisrael - 132, y0, Lo.ZS - 6);
-  const oathSpot = S(avtC.x + 5, avtC.z, 90, floorAt(avtC.x + 5, avtC.z));
+  const avtMid = avtinasRoom()?.at ?? avtC;
+  // between the door and the balance
+  const oathSpot = S(avtMid.x + 2.5, avtMid.z - 3.4, 90, floorAt(avtMid.x + 2.5, avtMid.z - 3.4));
   const eitz = box('item:lishkat-haeitz');
   const eitzC = eitz ? eitz.getCenter(new Vector3()) : new Vector3(Lo.xYisrael - 94, y0, Lo.ZN + 6);
   const eitzSpot = S(eitzC.x + 2, eitzC.z + 1, 0, floorAt(eitzC.x + 2, eitzC.z + 1));

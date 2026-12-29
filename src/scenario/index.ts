@@ -75,7 +75,9 @@ export function setupScenarios(
     // (on erev Pesach the chaburah stands with you at the start and the end: pesach.ts)
     // (at Birkat Kohanim the Kohen Gadol and the three with him pass where he would stand)
     // (in the contest nobody shows the way)
-    (id) => !!runner.state?.contest || id === 'lm-korbanot' || id === 'birkat' || id === 'p-bechirah' || id === 'p-yetziah',
+    (id) => !!runner.state?.contest || id === 'lm-korbanot' || id === 'birkat' || id === 'p-bechirah' || id === 'p-yetziah' ||
+      // (in Beit Avtinas the elder of the house teaches you)
+      id.startsWith('av-'),
     (x, z) => x < world.layout.hallEast + 6 && Math.abs(z - world.layout.C) < 36,
     () => voice.speaking,
     (text) => o.say(text[lang()], 'note'),

@@ -7,7 +7,7 @@
 import { biquad, normalize, pluck, rng } from './synth';
 
 export const ACTION_SOUNDS = [
-  'take', 'place', 'wood', 'ash', 'coals', 'pour', 'splash', 'blood', 'salt', 'whoosh', 'sizzle', 'flame', 'crunch', 'step', 'complete',
+  'take', 'place', 'wood', 'ash', 'coals', 'pour', 'splash', 'blood', 'salt', 'whoosh', 'sizzle', 'flame', 'crunch', 'mortar', 'step', 'complete',
 ] as const;
 export type ActionSound = (typeof ACTION_SOUNDS)[number];
 
@@ -130,6 +130,12 @@ export function actionSound(ctx: BaseAudioContext, kind: ActionSound): AudioBuff
       return buffer(ctx, 0.6, (d, sr, r) => {
         for (const at of [0, 0.28]) for (let i = 0; i < 14; i++) grain(d, sr, r, at + r() * 0.12, { len: 0.008 + r() * 0.01, freq: 1200 + r() * 2500, q: 1.5, amp: 0.4 + r() * 0.6, attack: 0.0005 });
       }, 23, 0.5);
+    case 'mortar': // a heavy pestle on spices in a mortar of metal: a thud, the crush, and a short dull ring of the rim
+      return buffer(ctx, 0.6, (d, sr, r) => {
+        grain(d, sr, r, 0.004, { len: 0.14, freq: 170, type: 'lp', amp: 2.2 });
+        for (let i = 0; i < 22; i++) grain(d, sr, r, 0.01 + r() * 0.09, { len: 0.006 + r() * 0.01, freq: 1300 + r() * 2200, q: 1.4, amp: 0.3 + r() * 0.4, attack: 0.0004 });
+        for (const [f, a] of [[640, 0.5], [1530, 0.22]] as const) grain(d, sr, r, 0.006, { len: 0.42, freq: f, q: 26, amp: a * 3 });
+      }, 25, 0.6);
     case 'step': // a step of the avodah done: a light wooden "tok-tok"
       return buffer(ctx, 0.4, (d, sr, r) => {
         grain(d, sr, r, 0.005, { len: 0.06, freq: 950, q: 7, amp: 1 });
