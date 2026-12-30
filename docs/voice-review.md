@@ -4,8 +4,8 @@ Written by `scripts/build_voice_he.py`; do not edit by hand. The mark of each li
 `scripts/voice-he.json` (the day the user heard that recording and approved it). A line whose words
 change gets a new key, so it counts as not heard again.
 
-- **Approved by ear:** 188 of 491 lines.
-- **Not heard yet:** 303. These were only checked by transcribing them.
+- **Approved by ear:** 184 of 493 lines.
+- **Not heard yet:** 309. These were only checked by transcribing them.
 
 ## Not heard yet
 
@@ -314,3 +314,9 @@ change gets a new key, so it counts as not heard again.
 | 449 | `db075e15ce23192b` | elazar | ממצים את דם הראש ואחר כך את דם הגוף על קיר המזבח, מעל החוט |  |
 | 450 | `852100ae34ee01cd` | elazar | זרקו מכאן את הראש ואת הגוף אל האש שבראש המזבח. הביטו באש |  |
 | 451 | `23f04cf2a20a98d9` | ethan | עמדו כהנים לעבודתכם! |  |
+| 517 | `7d51052018069bb0` | jonathan-old | קודם מנקים את הציפורן בבורית, שתהיה יפה. |  |
+| 518 | `8610572bed026be8` | jonathan-old | ועכשיו משרים אותה ביין, כדי לחזק את הריח. |  |
+| 519 | `43043755ac4a7901` | jonathan-old | עוד לא. כף האבנים עדיין כבדה יותר. |  |
+| 520 | `4c1b970715b16b19` | elazar | כל מה שנשקל עובר אל הכלי שלו |  |
+| 521 | `201ce790e98cf2df` | elazar | המאזניים ישרים. הביטו במאזניים כדי לסיים |  |
+| 522 | `7c3d5e78cddccfa4` | elazar | המגילה עומדת מימין לדלת, על עמוד. הביטו בה |  |

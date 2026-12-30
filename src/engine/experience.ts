@@ -313,6 +313,14 @@ export class Experience {
     this.player.standing = on;
   }
 
+  /** How far down he is bent, to reach a thing that stands low (0: upright). */
+  set stoop(down: number) {
+    this.player.stoop = down;
+  }
+  get stoop(): number {
+    return this.player.stoop;
+  }
+
   /** Put the player at (x, z), looking the way he does (a scene that needs him in one exact place). */
   stand(x: number, z: number): void {
     const g = this.gaze;

@@ -11,10 +11,11 @@ import { bowl, Heap, mixedPowder, powder, SPICES, today, unmixed, Vessel, type S
  *
  *  - Along the south wall, on two levels: above, cedar bins with a store of each spice as it came; below, under each
  *    bin, a bronze bowl for what was weighed out of it. They are as large as their weights (70 maneh .. 3).
- *  - In the middle the balance (one weighs at its north, his face to the south), with its stones by the west wall; the mortar, and beside it the great basin into
+ *  - In the middle the balance, with its stones by the west wall; the mortar, and beside it the great basin into
  *    which each spice goes when it is ground.
- *  - The megillah stands south of the balance with its writing to the north, and is never moved: one who comes in sees
- *    it over the balance, and so does he who weighs.
+ *  - The megillah stands at the right of him who comes in, between the door and the bench of the stones, and is never
+ *    moved: he who weighs sees it too.
+ *  - Each spice of the store is in a crate of its own, which is taken down to the floor beside the balance (`floor`).
  *  - Every vessel in which the ketoret is made is of metal: ketoret made in a vessel of chol is unfit (Rambam 2:6), and
  *    klei sharet are made of metal only (Beit HaBechirah 1:18). The mortar is of bronze ("there was a mortar in the
  *    Mikdash, of bronze, from the days of Moshe": Arachin 10b).
@@ -63,20 +64,21 @@ export interface AvtinasRoom {
   /** What was weighed of each, on the ledge before its bin. */
   vessels: Vessel[];
   scale: {
-    /** 0 level; positive: the pan of the stones is down. */
+    /** 0 level; positive: the west pan (the stones') is down. */
     tilt(a: number): void;
-    /** The pan of the stones, at the left of him who weighs (east), and that of the spices, at his right. */
-    left: Group;
-    right: Group;
-    /** The pan of the spices is tipped by `a` toward the stand beside it (west; its own +X). */
+    west: Group;
+    east: Group;
+    /** The pan of the spices is tipped by `a` toward the stand beside it (+X). */
     tip(a: number): void;
     /** The dish of that pan, and how wide it is. */
     dish: Group;
     r: number;
     /** The top of the stand, for the bowl that what was weighed runs into. */
     stand: Vector3;
+    /** The clear place on the floor beside the pan of the spices, for the crate that one weighs from. */
+    floor: Vector3;
     /** Where the two pans hang, over the floor. */
-    pans: { left: Vector3; right: Vector3 };
+    pans: { west: Vector3; east: Vector3 };
   };
   stones: { maneh: number; model: Group; home: Vector3 }[];
   scroll: { draw(lines: { text: string; amount: string; done: boolean }[], title: string, rtl: boolean): void; model: Object3D };
@@ -305,19 +307,42 @@ export function buildAvtinas(at: Vector3, stone: Material, wood: Material): Avti
     g.computeVertexNormals();
     put(new Mesh(g, wood), Math.max(0.04 - HX, Math.min(HX - 0.04, -HX + i * W1)), BIN.front - 0.5, (BIN.z0 + BIN.z1) / 2);
   }
+  // what the crates stand on
+  put(new Mesh(block(HX * 2, 0.06, BIN.z1 - BIN.z0, 2), wood), 0, BIN.front - 0.34, (BIN.z0 + BIN.z1) / 2);
   const names: { x: number; text: string }[] = [];
   SPICES.forEach((s, i) => {
     const cx = -HX + (i + 0.5) * W1;
     const zc = (BIN.z0 + BIN.z1) / 2;
     const box = decor(new Group());
     put(box, cx, BIN.front + 0.1, zc, small);
-    const heap = new Heap(s, 0.5, i + 1, { w: W1 - 0.08, d: BIN.z1 - BIN.z0 - 0.08, rise: 0.42 });
-    box.add(heap);
+    const heap = new Heap(s, 0.5, i + 1, { w: W1 - 0.2, d: BIN.z1 - BIN.z0 - 0.2, rise: 0.36 });
+    // the crate it is kept in: higher at the back, as the boards round it
+    const [cw, cd] = [W1 - 0.1, BIN.z1 - BIN.z0 - 0.1];
+    const side = block(0.05, 1, cd, 2);
+    const sp = side.attributes.position;
+    for (let v = 0; v < sp.count; v++) sp.setY(v, sp.getY(v) < 0 ? -0.4 : sp.getZ(v) < 0 ? 0.1 : 0.52);
+    side.computeVertexNormals();
+    for (const e of [-1, 1]) {
+      const m = new Mesh(side, wood);
+      m.position.x = e * (cw / 2 - 0.025);
+      box.add(m);
+    }
+    const board = (h: number, y: number, z: number) => {
+      const m = new Mesh(block(cw - 0.1, h, 0.05, 2), wood);
+      m.position.set(0, y + h / 2, z);
+      box.add(m);
+    };
+    board(0.5, -0.4, 0.025 - cd / 2);
+    board(0.92, -0.4, cd / 2 - 0.025);
+    const under = new Mesh(block(cw - 0.1, 0.05, cd - 0.1, 2), wood);
+    under.position.y = -0.375;
+    box.add(under, heap);
+    decor(box);
     // its scoop stands in it, the handle toward you
     const scoop = scoopModel(bronze, LARGE);
-    scoop.position.set(cx + 0.34, BIN.front + 0.12, zc + 0.1);
+    scoop.position.set(0.34, 0.02, 0.1);
     scoop.rotation.set(-0.75, 0.12 * (i % 3) - 0.1, 0, 'YXZ');
-    small.add(scoop);
+    box.add(scoop);
     bins.push({ box, heap, scoop, at: new Vector3(cx, BIN.front + 0.12, zc - 0.1) });
     const v = decor(new Vessel(s, 0.5 * Math.cbrt(s.maneh / 70), bronze, i + 41));
     put(v, cx, LEDGE, EDGE + 0.53, small);
@@ -353,11 +378,8 @@ export function buildAvtinas(at: Vector3, stone: Material, wood: Material): Avti
   const POST = 4.1;
   const ARM = 1.8;
   const DROP = 2.3;
-  const [BX, SZ] = [-2.6, 0.2];
-  // measured as he who weighs sees it: +X to his right (west), +Z toward him (north)
-  const balance = put(new Group(), BX, 0, SZ);
-  balance.rotation.y = Math.PI;
-  put(new Mesh(lathe([[0, 0], [0.62, 0], [0.62, 0.12], [0.3, 0.24], [0.12, 0.5], [0.085, 1], [0.08, POST - 0.3], [0.13, POST - 0.2], [0.05, POST + 0.12], [0, POST + 0.16]]), bronze), 0, 0, 0, balance);
+  const [BX, SZ] = [-3.6, 0.2];
+  put(new Mesh(lathe([[0, 0], [0.62, 0], [0.62, 0.12], [0.3, 0.24], [0.12, 0.5], [0.085, 1], [0.08, POST - 0.3], [0.13, POST - 0.2], [0.05, POST + 0.12], [0, POST + 0.16]]), bronze), BX, 0, SZ);
   const beam = new Group();
   const arm = new Mesh(new CylinderGeometry(0.05, 0.05, ARM * 2, 12), bronze);
   arm.rotation.z = Math.PI / 2;
@@ -372,10 +394,11 @@ export function buildAvtinas(at: Vector3, stone: Material, wood: Material): Avti
     beam.add(ring);
   }
   decor(beam);
-  put(beam, 0, POST, 0.14, balance);
+  put(beam, BX, POST, SZ + 0.14);
   const PAN = 0.8;
+  const FLOOR = new Vector3(BX + ARM + 0.93, 0.42, 1.98);
   // (wide and nearly flat, it would throw the light of the door into your eyes)
-  const dull = (bronze as MeshStandardMaterial).clone();
+  const dull = bronze.clone();
   dull.roughness = 0.62;
   const pan = () => {
     const g = new Group();
@@ -410,15 +433,15 @@ export function buildAvtinas(at: Vector3, stone: Material, wood: Material): Avti
     tip(0);
     return { g: decor(g), dish, tip };
   };
-  const [left, right] = [pan(), pan()];
-  put(left.g, -ARM, POST, 0.14, balance);
-  put(right.g, ARM, POST, 0.14, balance);
+  const [west, east] = [pan(), pan()];
+  put(west.g, BX - ARM, POST, SZ + 0.14);
+  put(east.g, BX + ARM, POST, SZ + 0.14);
   // a stand beside the pan of the spices, for the bowl that what was weighed runs into
   const STAND = 1.02;
-  put(new Mesh(lathe([[0, 0], [0.32, 0], [0.32, 0.1], [0.15, 0.2], [0.13, 0.8], [0.36, 0.94], [0.36, STAND], [0, STAND]]), stone), ARM + 1, 0, 0.14, balance);
+  put(new Mesh(lathe([[0, 0], [0.32, 0], [0.32, 0.1], [0.15, 0.2], [0.13, 0.8], [0.36, 0.94], [0.36, STAND], [0, STAND]]), stone), BX + ARM + 1, 0, SZ + 0.14);
   const tilt = (a: number) => {
     beam.rotation.z = a;
-    for (const [p, s] of [[left.g, -1], [right.g, 1]] as const) p.position.set(s * ARM * Math.cos(a), POST + s * ARM * Math.sin(a), 0.14);
+    for (const [p, s] of [[west.g, -1], [east.g, 1]] as const) p.position.set(BX + s * ARM * Math.cos(a), POST + s * ARM * Math.sin(a), SZ + 0.14);
   };
 
   // ---------- the stones, on a bench along the west wall ----------
@@ -441,7 +464,7 @@ export function buildAvtinas(at: Vector3, stone: Material, wood: Material): Avti
     k.fillText(LETTER[m], 64, 70);
     const t = new CanvasTexture(c);
     t.colorSpace = SRGBColorSpace;
-    const mat = new MeshStandardMaterial({ map: t, transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
+    const mat = new MeshStandardMaterial({ map: t, alphaTest: 0.5, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
     letter.set(m, mat);
     return mat;
   };
@@ -455,12 +478,23 @@ export function buildAvtinas(at: Vector3, stone: Material, wood: Material): Avti
     const g = new Group();
     // a dome with a flat top, as the stone weights of Yerushalayim were cut; its letter on the top and before
     g.add(new Mesh(lathe([[0, 0], [r * 0.72, 0], [r, r * 0.5], [r * 0.93, r * 0.95], [r * 0.62, r * 1.25], [0, r * 1.25]], 28), lime));
-    const top = new Mesh(new PlaneGeometry(r * 1.1, r * 1.1), face(m));
+    const top = new Mesh(new PlaneGeometry(r * 0.86, r * 0.86), face(m));
     top.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
     top.position.y = r * 1.25 + 0.004;
-    const front = new Mesh(new PlaneGeometry(r * 0.95, r * 0.95), face(m));
-    front.rotation.set(0, Math.PI / 2, 0);
-    front.position.set(r * 1.02, r * 0.62, 0);
+    // the one before it is bent on the round of the stone
+    const bent = new PlaneGeometry(r * 0.8, r * 0.8, 10, 10);
+    const line: [number, number][] = [[0, 0.72], [0.5, 1], [0.95, 0.93], [1.25, 0.62]];
+    const bp = bent.attributes.position;
+    for (let v = 0; v < bp.count; v++) {
+      const y = bp.getY(v) / r + 0.6;
+      const k = line.findIndex((p) => p[0] >= y);
+      const [a, b] = [line[k - 1], line[k]];
+      const wide = r * (a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]));
+      bp.setXYZ(v, bp.getX(v), y * r, Math.sqrt(wide ** 2 - bp.getX(v) ** 2) + 0.004);
+    }
+    bent.computeVertexNormals();
+    const front = new Mesh(bent, face(m));
+    front.rotation.y = Math.PI / 2;
     g.add(top, front);
     decor(g);
     top.castShadow = front.castShadow = false;
@@ -489,7 +523,7 @@ export function buildAvtinas(at: Vector3, stone: Material, wood: Material): Avti
   const ink = new CanvasTexture(canvas);
   ink.colorSpace = SRGBColorSpace;
   ink.anisotropy = 8;
-  const sheet = new Mesh(new PlaneGeometry(1.6, 1.25), new MeshStandardMaterial({ map: ink, roughness: 0.95, emissive: 0xffffff, emissiveMap: ink, emissiveIntensity: 0.16 }));
+  const sheet = new Mesh(new PlaneGeometry(1.6, 1.25), new MeshStandardMaterial({ map: ink, roughness: 0.95, emissive: 0xffffff, emissiveMap: ink, emissiveIntensity: 0.12 }));
   board.add(back, sheet);
   for (const s of [-1, 1]) {
     const roll = new Mesh(new CylinderGeometry(0.055, 0.055, 1.5, 14), new MeshStandardMaterial({ color: 0xe0cfa4, roughness: 0.95 }));
@@ -497,10 +531,10 @@ export function buildAvtinas(at: Vector3, stone: Material, wood: Material): Avti
     board.add(roll);
   }
   stand.add(board);
-  // over the balance from the door, and from him who weighs
-  const [MX, MZ] = [-4, 3.2];
+  const [MX, MZ] = [-7.35, -4.25];
   put(decor(stand), MX, 0, MZ, group);
-  stand.rotation.y = Math.PI;
+  // toward him who comes in, and him who weighs
+  stand.rotation.y = Math.atan2(0.94, 0.3);
   const draw: AvtinasRoom['scroll']['draw'] = (lines, title, rtl) => {
     const k = canvas.getContext('2d')!;
     const [W, H] = [canvas.width, canvas.height];
@@ -611,22 +645,22 @@ export function buildAvtinas(at: Vector3, stone: Material, wood: Material): Avti
   mix.paddle.rotation.z = -0.32;
 
   // ---------- the finished ketoret, by the door ----------
-  put(new Mesh(new BoxGeometry(1.5, 0.35, 2.9), stone), HX - 0.8, 0.175, -5.6);
+  put(new Mesh(new BoxGeometry(2.1, 0.35, 2.9), stone), HX - 1.05, 0.175, -5.6);
   const jar = (r: number, h: number, metal: Material, z: number) => {
     const g = new Group();
     g.add(new Mesh(lathe([[0, 0], [r * 0.7, 0], [r * 0.74, h * 0.05], [r, h * 0.45], [r * 0.95, h * 0.8], [r * 0.8, h], [r * 0.76, h], [r * 0.9, h * 0.78], [0, h * 0.7]]), metal));
     const cover = hinged(new Mesh(lathe([[r * 0.84, h], [r * 0.84, h * 1.03], [r * 0.4, h * 1.12], [r * 0.08, h * 1.16], [r * 0.12, h * 1.24], [0, h * 1.27]]), metal), r * 0.84, h);
     g.add(cover);
-    return put(decor(g), HX - 0.8, 0.35, z, small);
+    return put(decor(g), HX - 1.42, 0.35, z, small); // (its lid opens toward the wall)
   };
   const store = { year: jar(0.66, 1.35, silver, -5), kippur: jar(0.3, 0.6, gold, -6.45) };
 
   built = {
-    group, small, at: at.clone(), bins, vessels, scale: { tilt, left: left.g, right: right.g, tip: right.tip, dish: right.dish, r: PAN, stand: new Vector3(BX - ARM - 1, STAND, SZ - 0.14), pans: { left: new Vector3(BX + ARM, POST - DROP, SZ - 0.14), right: new Vector3(BX - ARM, POST - DROP, SZ - 0.14) } }, stones, scroll: { draw, model: stand }, borit, jug, soak, salt, kippah, smoke,
+    group, small, at: at.clone(), bins, vessels, scale: { tilt, west: west.g, east: east.g, tip: east.tip, dish: east.dish, r: PAN, floor: FLOOR.clone(), stand: new Vector3(BX + ARM + 1, STAND, SZ + 0.14), pans: { west: new Vector3(BX - ARM, POST - DROP, SZ + 0.14), east: new Vector3(BX + ARM, POST - DROP, SZ + 0.14) } }, stones, scroll: { draw, model: stand }, borit, jug, soak, salt, kippah, smoke,
     mortar, mortarFill, mix, bowl: carry, store,
     solid: {
-      round: [[mortar.at.x, mortar.at.z, 0.9], [mix.at.x, mix.at.z, 1.04], [BX, SZ, 0.62], [BX + ARM, SZ - 0.14, PAN + 0.04], [BX - ARM, SZ - 0.14, PAN + 0.6], [BX - ARM - 1, SZ - 0.14, 0.4], [0.45 - HX, 3.45, 0.4], [0.45 - HX, 4.35, 0.4]],
-      box: [[-9, 9, EDGE, 9], [-9, 1.04 - HX, BZ - BL / 2, BZ + BL / 2], [HX - 1.75, 9, -3.3, 1], [HX - 1.4, 9, 2.2, 4.96], [HX - 1.55, 9, -7.1, -4.1], [-8.3, -7.1, -5.8, -4.6], [MX - 1.8, MX + 1.8, MZ - 0.45, MZ + 0.45]],
+      round: [[mortar.at.x, mortar.at.z, 0.9], [mix.at.x, mix.at.z, 1.04], [BX, SZ, 0.62], [BX - ARM, SZ + 0.14, PAN + 0.04], [BX + ARM, SZ + 0.14, PAN + 0.3], [BX + ARM + 1, SZ + 0.14, 0.4], [0.45 - HX, 3.45, 0.4], [0.45 - HX, 4.35, 0.4], [MX, MZ, 1.15], [-6, -6.75, 0.55]],
+      box: [[-9, 9, EDGE, 9], [-9, 1.04 - HX, BZ - BL / 2, BZ + BL / 2], [HX - 1.75, 9, -3.3, 1], [HX - 1.4, 9, 2.2, 4.96], [HX - 2.1, 9, -7.1, -4.1]],
     },
   };
   return built;

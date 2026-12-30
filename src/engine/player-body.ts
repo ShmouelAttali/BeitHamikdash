@@ -82,7 +82,7 @@ export class PlayerBody {
   }
 
   /** The last thing in the frame, when the camera and what the hands hold are in their places. */
-  update(dt: number, feet: Vector3, camera: Camera): void {
+  update(dt: number, feet: Vector3, camera: Camera, stoop = 0): void {
     const p = this.p;
     if (!p?.available) return;
     const want = this.wanted();
@@ -97,7 +97,7 @@ export class PlayerBody {
     } else this.dir.set(Math.cos(p.root.rotation.y), 0, -Math.sin(p.root.rotation.y));
     const at = new Vector3();
     if (cinema.own) camera.getWorldPosition(at).y -= EYE_HEIGHT; // kneeling: what is under the floor isn't seen
-    else at.copy(feet);
+    else at.copy(feet).y -= stoop; // bent to a thing that stands low
     // bent toward what he does, the neck staying under the eye
     const bend = cinema.own ? 0.28 + Math.max(0, down) * 0.35 : Math.max(0, down) * 0.4 * this.lean;
     const back = BACK + (BACK_BUSY - BACK) * (cinema.own ? 1 : this.lean);

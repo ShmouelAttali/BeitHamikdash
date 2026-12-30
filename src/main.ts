@@ -506,7 +506,7 @@ const build = async () => {
     // the pair on the stand is the one the two Kohanim blow: in the day's story it lies there only when it is yours to take
     if (trumpetStand) trumpetStand.visible = !tamid.runner.state || !!tamid.runner.state.step.tools?.includes('chatzotzrah');
     body.root.visible = bodyShown() && !intro?.active && (!cinema.active || cinema.own);
-    if (body.root.visible) body.update(dt, player.position, stage.camera);
+    if (body.root.visible) body.update(dt, player.position, stage.camera, player.stoop);
     beforeWalls.update(life.eye, stage.camera.getWorldDirection(facing), !xr.presenting && life.tools.hands.children.length > 0, [life.tools.hands, body.root]);
     passing?.update(dt, life.eye, {
       moment: momentOf(tamid.playing, tamid.runner.state?.step.id),
