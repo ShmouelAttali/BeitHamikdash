@@ -393,7 +393,10 @@ const build = async () => {
     if (many) stage.scene.add(many.group);
     if (crowds) {
       // many in Ezrat Nashim as well (a slow device keeps its weekday few), and the Levi'im at the song on the Duchan
-      if (stage.tier !== 'low') stage.scene.add((nashim = buildIntroNashim(temple.layout, crowds.nashim.places)).group);
+      if (stage.tier !== 'low') {
+        stage.scene.add((nashim = buildIntroNashim(temple.layout, crowds.nashim.places)).group);
+        crowds.stroll(false);
+      }
       crowds.gather(true, true);
       crowds.play(true, true);
       // the full rows stand in their places too
@@ -409,6 +412,7 @@ const build = async () => {
       avodah?.end();
       avodah = null;
       nashim?.group.removeFromParent();
+      crowds?.stroll(true);
       crowds?.play(false);
       if (crowds) crowds.maamad.group.visible = !crowds.full;
     };
@@ -493,6 +497,7 @@ const build = async () => {
         cam.updateMatrixWorld();
         view.setFromProjectionMatrix(viewMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
         nashim.group.visible = view.intersectsBox(nashimBox);
+        if (nashim.group.visible) nashim.update(peopleKit.motionClock.time.value);
       }
     }
     updateModelAnimations(dt);
