@@ -45,6 +45,8 @@ const YOURS = [0, 10];
 const POUNDS = 7;
 /** How much lower the scoop of the tziporen lies while its bin is empty. */
 const SUNK = 0.34;
+/** How far a hand on a scoop's handle is turned from straight across it. */
+const GRIP = -0.75;
 
 export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => void; update: (dt: number) => void } {
   const { k } = o;
@@ -55,16 +57,15 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   const R = found;
   const at = (x: number, z: number, y = 0) => new Vector3(R.at.x + x, R.at.y + y, R.at.z + z);
   const spot = (x: number, z: number, yaw: number) => ({ ...S(R.at.x + x, R.at.z + z, yaw, y0), exact: true });
-  const inside = spot(0, -5.9, 158);
-  // you weigh from the north, your face to the south: there the megillah stands before you
-  const pans = R.scale.pans;
+  const inside = spot(-1.6, -5.4, 118);
   const scroll = R.scroll.model.position;
-  const byScale = spot((pans.left.x + pans.right.x) / 2, pans.left.z - 1.36, 180);
+  const byScale = spot(-3.6, 1.7, 0);
+  const pans = R.scale.pans;
   /** By the pan of the stones, and by the pan of the spices. */
-  const byStones = spot(pans.left.x, pans.left.z - 1.12, 180);
-  const bySpice = spot(pans.right.x + 0.34, pans.right.z - 1.12, 180);
+  const byStones = spot(pans.west.x, pans.west.z + 1.12, 0);
+  const bySpice = spot(pans.east.x - 0.34, pans.east.z + 1.12, 0);
   /** Between that pan and the stand beside it. */
-  const byStand = spot(pans.right.x - 1.15, pans.right.z - 1.28, 180);
+  const byStand = spot(pans.east.x + 1.15, pans.east.z + 1.28, 0);
   /** How far from the middle you stand at the tables along the east wall. */
   const EAST = HALF.x - 2.22;
   const byTable = spot(EAST - 0.03, -1.2, 270);
@@ -78,7 +79,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
 
   // ---------- how far the work has come ----------
   const homes = new Map<Object3D, { parent: Object3D; at: Vector3; turn: Quaternion }>();
-  for (const v of [R.borit, R.jug, R.soak, R.salt, R.kippah, R.smoke, R.bowl, R.mix.scoop, R.mix.paddle, ...R.vessels, ...R.bins.map((b) => b.scoop), ...R.stones.map((s) => s.model)]) homes.set(v, { parent: v.parent!, at: v.position.clone(), turn: v.quaternion.clone() });
+  for (const v of [R.borit, R.jug, R.soak, R.salt, R.kippah, R.smoke, R.bowl, R.mix.scoop, R.mix.paddle, ...R.vessels, ...R.bins.map((b) => b.box), ...R.bins.map((b) => b.scoop), ...R.stones.map((s) => s.model)]) homes.set(v, { parent: v.parent!, at: v.position.clone(), turn: v.quaternion.clone() });
   const home = (v: Object3D) => {
     const h = homes.get(v)!;
     h.parent.add(v);
@@ -218,6 +219,8 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     t.removeFromParent();
     things.delete(t);
   };
+  /** What you carry goes with you once your eyes are in their place for this frame; before that it would shake. */
+  const carrying = new Set<() => void>();
   type XZ = { x: number; z: number };
   /** Level, the way you look; and your right. */
   const facing = () => {
@@ -252,10 +255,13 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   const CELL = 0.22;
   const [WX, WZ] = [HALF.x - 0.3, HALF.z - 0.3];
   const [NX, NZ] = [Math.round((WX * 2) / CELL), Math.round((WZ * 2) / CELL)];
+  /** A crate of the store stands on the floor by the balance. */
+  let crate = false;
   const free = (x: number, z: number, wide = 0.27) =>
     Math.abs(x) < WX && Math.abs(z) < WZ &&
     !R.solid.round.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < (r + wide) ** 2) &&
     !R.solid.box.some(([x0, x1, z0, z1]) => x > x0 - wide && x < x1 + wide && z > z0 - wide && z < z1 + wide) &&
+    !(crate && Math.abs(x - R.scale.floor.x) < 0.56 + wide && Math.abs(z - R.scale.floor.z) < 0.8 + wide) &&
     !extra.some((p) => Math.hypot(p.root.position.x - R.at.x - x, p.root.position.z - R.at.z - z) < 0.75 + wide);
   const clearWay = (a: XZ, b: XZ) => {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.12);
@@ -355,33 +361,42 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       const e = ease(t);
       const [y, q] = [yaw0 + by * e, pitch0 + (pitch1 - pitch0) * e];
       life.look(new Vector3(life.feet.x, life.eye.y, life.feet.z).add(new Vector3(Math.sin(y) * Math.cos(q), Math.sin(q), Math.cos(y) * Math.cos(q)).multiplyScalar(5)));
+      for (const f of carrying) f();
     });
     free0();
   };
 
-  /** Two hands at the two sides of a thing `r` wide, `up` above its foot; you look toward -Z. */
-  const underneath = (r: number, up: number) => {
+  /** Two hands at the two sides of a thing `r` wide with upright sides, `up` above its foot; you look toward -Z. */
+  const beside = (r: number, up: number, near = 0.06) => {
     const g = new Group();
     for (const s of [1, -1] as const) {
       const h = ownHand(s, 'open');
-      palmAt(h, new Vector3(s * r * 0.9, up, 0.06), new Vector3(-0.3 * s, 0.05, -1), new Vector3(-s, 0.55, 0));
-      if (s < 0) {
-        const near = ownHand(-1, 'open');
-        palmAt(near, new Vector3(-0.02, up * 0.75, r * 0.86), new Vector3(0.9, 0.1, -0.25), new Vector3(0, 0.5, -1));
-        h.userData.near = { at: near.position.clone(), turn: near.quaternion.clone() };
-      }
+      palmAt(h, new Vector3(s * r * 0.97, up, near), new Vector3(-0.12 * s, 0.05, -1), new Vector3(-s, 0.4, 0));
       g.add(h);
     }
     return g;
   };
-  /** By its handle at its back, and the other hand on its side: the jug, tipped to your left. */
+  /** Where a bowl that is tipped is borne from below, on the slope of its side: how far from its middle (of its width), how high (of its height). */
+  const SLOPE = { r: 0.74, h: 0.3 };
+  /** Two hands at the sides of a bowl `r` wide and `h` high, under its rim: nothing of them, nor of the sleeves, comes into it. */
+  const underneath = (r: number, h: number) => {
+    const g = new Group();
+    for (const s of [1, -1] as const) {
+      const hand = ownHand(s, 'open');
+      palmAt(hand, new Vector3(s * Math.max(0.12, r * 0.95), h * 0.44, 0.05), new Vector3(0.08 * s, 0, -1), new Vector3(-s, 0.5, 0));
+      if (s < 0) hand.userData.under = { r: Math.max(0.1, r * SLOPE.r), y: h * SLOPE.h, slope: h / r };
+      g.add(hand);
+    }
+    return g;
+  };
+  /** By its handle at its back, and the other hand under it: the jug, tipped to your left. */
   const byJug = () => {
     const g = new Group();
     const h = ownHand(1, 'grip');
     fistAt(h, 1, new Vector3(0.34, 0.5, 0), UP, new Vector3(-0.7, 0.1, -0.7));
     h.round = true;
     const l = ownHand(-1, 'open');
-    palmAt(l, new Vector3(-0.02, 0.24, 0.24), new Vector3(0.75, -0.1, -0.35), new Vector3(0.05, 0.25, -1));
+    l.userData.under = { r: 0.17, y: 0.1, slope: 0.8, always: true };
     g.add(h, l);
     return g;
   };
@@ -402,15 +417,23 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     leave(): Promise<void>;
     /** It is moved by hand now. */
     free(): void;
-    /** Your left hand comes from its side (0) to the side near you (1), out of the way of what is poured. */
+    /** Your left hand comes from its side (0) under it (1): it bears it from below, and the right one tips it. */
     round: number;
   }
-  const take = async (c: Ctx, thing: Object3D, r: number, up: number, o: { hands?: Group; pace?: number; down?: number } = {}): Promise<Held> => {
+  const _spin = new Quaternion();
+  const take = async (c: Ctx, thing: Object3D, r: number, high: number, o: { hands?: Group; pace?: number; down?: number; ahead?: number; turns?: boolean } = {}): Promise<Held> => {
     const tween = tweens(life, c);
     const pace = o.pace ?? 1;
-    const hands = o.hands ?? underneath(r, up);
-    const places = hands.children.map((h) => ({ h, at: h.position.clone(), turn: h.quaternion.clone(), near: h.userData.near as { at: Vector3; turn: Quaternion } | undefined }));
+    const hands = o.hands ?? underneath(r, high);
+    const places = hands.children.map((h) => ({ h, at: h.position.clone(), turn: h.quaternion.clone(), under: h.userData.under as { r: number; y: number; slope: number; always?: boolean } | undefined }));
     const place = new Vector3();
+    const below = new Object3D();
+    /** It turns with you (a crate; a round thing need not). */
+    let yaw0: number | null = null;
+    const yawNow = () => {
+      const g = facing();
+      return Math.atan2(-g.x, -g.z);
+    };
     add(hands);
     const free0 = still(c);
     let reached = 0; // the hands: 0 by your body .. 1 on it
@@ -419,30 +442,45 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     const held = { thing, tilt, round: 0 } as Held;
     const was = thing.quaternion.clone();
     const turn = new Quaternion();
-    const follow = life.addUpdatable({
-      update: () => {
-        if (carried) thing.position.copy(before(o.down));
-        if (thing.parent === life.scene) thing.quaternion.copy(tilt).multiply(was);
-        const g = facing();
-        thing.getWorldPosition(hands.position);
-        hands.quaternion.copy(tilt).multiply(turn.setFromAxisAngle(UP, Math.atan2(-g.x, -g.z)));
-        // while they are on their way they come from below, by your sides
-        const k = ease(reached);
-        for (const { h, at, turn: t0, near } of places) {
-          place.copy(at);
-          if (near) {
-            place.lerp(near.at, held.round).setLength(at.length() + (near.at.length() - at.length()) * held.round);
-            h.quaternion.slerpQuaternions(t0, near.turn, held.round);
-          }
-          h.position.copy(place);
-          if (k >= 1) continue;
-          const me = hands.worldToLocal(before(1.75, 0.35));
-          me.x += Math.sign(at.x || 1) * 0.35;
-          hands.updateMatrixWorld();
-          h.position.lerpVectors(me, place, k);
+    const hold = () => {
+      if (carried) thing.position.copy(before(o.down ?? 1.12, o.ahead ?? 0.68));
+      turn.setFromAxisAngle(UP, yawNow());
+      if (thing.parent === life.scene) {
+        thing.quaternion.copy(tilt);
+        if (o.turns && yaw0 !== null) thing.quaternion.multiply(_spin.setFromAxisAngle(UP, yawNow() - yaw0));
+        thing.quaternion.multiply(was);
+      }
+      thing.getWorldPosition(hands.position);
+      hands.quaternion.copy(tilt).multiply(turn);
+      // while they are on their way they come from below, by your sides
+      const k = ease(reached);
+      for (const { h, at, turn: t0, under } of places) {
+        place.copy(at);
+        h.quaternion.copy(t0);
+        const x = under ? (under.always ? 1 : held.round) : 0;
+        if (under && x > 0) {
+          // its palm is upward, against the slope that is lowest now, a little toward you from the lip
+          const [a, b] = [Math.cos(0.95), Math.sin(0.95)];
+          const level = hands.quaternion.clone().invert().multiply(turn);
+          const palm = new Vector3(a * under.slope, 1, -b * under.slope).normalize().addScaledVector(UP.clone().applyQuaternion(level), 0.8);
+          palmAt(below, new Vector3(-a * under.r, under.y, b * under.r), new Vector3(0.45, 0, -1).applyQuaternion(level), palm);
+          place.lerp(below.position, x);
+          h.quaternion.slerp(below.quaternion, x);
         }
-      },
-    });
+        h.position.copy(place);
+        if (k >= 1) continue;
+        const me = hands.worldToLocal(before(1.75, 0.35));
+        me.x += Math.sign(at.x || (h as { side?: number }).side || 1) * 0.35;
+        hands.updateMatrixWorld();
+        h.position.lerpVectors(me, place, k);
+      }
+    };
+    carrying.add(hold);
+    const stop = life.addUpdatable({ update: hold });
+    const follow = () => {
+      carrying.delete(hold);
+      stop();
+    };
     const drop = () => {
       free0();
       follow();
@@ -453,6 +491,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     c.chime(0.2, 'take');
     life.scene.attach(thing);
     was.copy(thing.quaternion);
+    yaw0 = yawNow();
     Object.assign(held, {
       free: () => void (carried = false),
       to: (p: Vector3, ms: number, arc = 0) => {
@@ -463,7 +502,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       up: async (ms = 340) => {
         const from = thing.position.clone();
         carried = false;
-        await tween(ms * pace, (x) => void thing.position.lerpVectors(from, before(o.down), ease(x)));
+        await tween(ms * pace, (x) => void thing.position.lerpVectors(from, before(o.down ?? 1.12, o.ahead ?? 0.68), ease(x)));
         carried = true;
       },
       put: async () => {
@@ -558,17 +597,28 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
    * its place.
    */
   interface Scooping {
-    dig(from: Vector3, o?: { took?: () => void; full?: number }): Promise<void>;
+    dig(from: Vector3, o?: { took?: () => void; full?: number; steep?: number }): Promise<void>;
     /** It goes with you as you walk. */
     hold(): Promise<void>;
     /** What is in it runs out over `to`, till `keep` of it is left. */
     pour(to: Vector3 | (() => Vector3), o: { clear?: number; keep?: number; ms?: number; wide?: number; gave: (x: number) => void }): Promise<void>;
     back(): Promise<void>;
+    /** Your feet are free while you hold it, or stay where they are while you work with it. */
+    walkFree(on: boolean): void;
   }
+  /** As one holds a ladle: the palm to the left, the thumb along the handle toward the pan, your arm coming down to it from behind. */
+  const scoopGrip = (hand: Object3D) => {
+    const p = new Vector3(0, 0.175, SCOOP.hold);
+    fistAt(hand, 1, p, new Vector3(0, -0.12, -1), new Vector3(-0.35, -1, 0));
+    const palm = new Vector3(0, -1, 0).applyQuaternion(hand.quaternion);
+    const q = new Quaternion().setFromAxisAngle(palm, GRIP);
+    hand.quaternion.premultiply(q);
+    hand.position.sub(p).applyQuaternion(q).add(p);
+  };
   const takeScoop = async (c: Ctx, sc: Object3D, spice: Spice, o: { ground?: boolean; pace?: number; big?: number } = {}): Promise<Scooping> => {
     const tween = tweens(life, c);
     const pace = o.pace ?? 1;
-    const free0 = still(c);
+    let free0 = still(c);
     const r = SCOOP.r * (o.big ?? 1);
     const load = new Heap(spice, r * 0.86, 77);
     load.position.y = 0.045 * (o.big ?? 1);
@@ -584,8 +634,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     const rest = { at: h0.parent.localToWorld(h0.at.clone()), turn: sc.getWorldQuaternion(new Quaternion()) };
     // your hand goes to the handle
     const hand = ownHand(1, 'grip');
-    fistAt(hand, 1, new Vector3(0, 0.175, SCOOP.hold), new Vector3(0, -0.12, -1), new Vector3(-0.75, 0.55, -0.1));
-    hand.round = true;
+    scoopGrip(hand);
     sc.add(hand);
     sc.updateWorldMatrix(true, true);
     const goal = hand.position.clone();
@@ -599,13 +648,16 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
         .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll));
     };
     const along = () => before(0.92, 0.98).addScaledVector(rightOf(facing()), 0.03);
-    const follow = life.addUpdatable({ update: () => {
+    const hold = () => {
       if (!carried) return;
       sc.position.copy(along());
       sc.quaternion.copy(aim(sc.position, -0.05, 0));
-    } });
+    };
+    carrying.add(hold);
+    const follow = life.addUpdatable({ update: hold });
     const end = () => {
       follow();
+      carrying.delete(hold);
       hand.removeFromParent();
       load.removeFromParent();
       home(sc);
@@ -630,9 +682,14 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     };
     const up = (p: Vector3, y: number) => p.clone().setY(p.y + y);
     return {
+      walkFree: (on) => {
+        free0();
+        if (!on) free0 = still(c);
+      },
       dig: async (from, d = {}) => {
-        await move([up(from, 0.18), -0.75, 0], 260);
-        await move([up(from, -0.07), -0.45, 0], 170);
+        const steep = d.steep ?? 0;
+        await move([up(from, 0.18), -0.75 - steep, 0], 260);
+        await move([up(from, -0.07), -0.45 - steep, 0], 170);
         c.chime(0.16, 'ash');
         full = d.full ?? 1;
         fill(full);
@@ -717,7 +774,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     const edge = left.clone().multiplyScalar(r).addScaledVector(UP, high);
     const set = (a: number) => {
       h.tilt.setFromAxisAngle(front, -a);
-      return over.clone().setY(o.rim + 0.07 + high * Math.max(0.12, Math.cos(a))).sub(edge.clone().applyQuaternion(h.tilt));
+      return over.clone().setY(o.rim + 0.13 + high * Math.max(0.12, Math.cos(a))).sub(edge.clone().applyQuaternion(h.tilt));
     };
     h.free();
     const from = h.thing.position.clone();
@@ -743,6 +800,13 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       h.round = 1 - ease(x);
     });
   };
+  /** You bend `down` to a thing that stands low, or stand up again (0). */
+  const bend = async (c: Ctx, down: number, ms = 420): Promise<void> => {
+    const from = life.stoop;
+    if (from === down) return;
+    if (!from) c.onEnd(() => (life.stoop = 0));
+    await tweens(life, c)(ms, (x) => (life.stoop = from + (down - from) * ease(x)));
+  };
   /** What is left of the powder in a small vessel, as it runs over its lip at `side`. */
   const sink = (v: Group, r: number, x: number, side?: Vector3) => {
     const f = v.getObjectByName('inside');
@@ -758,7 +822,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     const from = v.getWorldPosition(new Vector3());
     await walk(c, { x: R.at.x + EAST, z: from.z + 0.12 }, from);
     const lid = v.getObjectByName('lid');
-    const h = await take(c, v, r, r * 0.55);
+    const h = await take(c, v, r, r * 0.9);
     await h.up();
     const top = at(R.mix.at.x, R.mix.at.z + 0.2, R.mix.bed.top + 0.1);
     await walk(c, byMix, top);
@@ -797,9 +861,12 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   const mishkal = async (c: Ctx) => {
     const tween = tweens(life, c);
     const on = new Set<number>();
-    const stonesOn = R.scale.left.getObjectByName('load')!;
-    const spiceOn = R.scale.right.getObjectByName('load')!;
-    c.onEnd(() => spiceOn.clear());
+    const west = R.scale.west.getObjectByName('load')!;
+    const east = R.scale.east.getObjectByName('load')!;
+    c.onEnd(() => {
+      east.clear();
+      crate = false;
+    });
     const sum = () => [...on].reduce((a, i) => a + R.stones[i].maneh, 0);
     /** Your two hands tip the pan toward the stand, and what was weighed runs over its edge into the bowl. */
     const tipPan = async (heap: Heap, v: Vessel, s: Spice, pace: number) => {
@@ -810,10 +877,10 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       const rimAt = (a: number) => dish.localToWorld(new Vector3(Math.cos(a) * (r + 0.02), 0.17, Math.sin(a) * (r + 0.02)));
       let k = 0;
       const hold = () => {
-        R.scale.right.updateWorldMatrix(true, true);
+        R.scale.east.updateWorldMatrix(true, true);
         for (const { side, a, h } of hands) {
           const p = rimAt(a);
-          fistAt(h, side, p, new Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(side), new Vector3(Math.cos(a), 0.25, Math.sin(a)));
+          fistAt(h, side, p, new Vector3(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(side), new Vector3(-Math.cos(a), 0.25, -Math.sin(a)));
           if (k < 1) h.position.lerpVectors(before(1.7, 0.3).addScaledVector(rightOf(facing()), 0.35 * side), h.position, ease(k));
         }
       };
@@ -887,13 +954,13 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
         const s = R.stones[i];
         const r = 0.098 * Math.cbrt(s.maneh) + 0.02;
         /** Before the pan, between its chains. */
-        const door = () => pans.left.clone().setY(slot().y - R.at.y + 0.22).add(R.at).add(new Vector3(-SLOTS[i][0] * 0.4, 0, -0.95));
-        const slot = () => stonesOn.localToWorld(new Vector3(SLOTS[i][0], 0, SLOTS[i][1]));
+        const door = () => pans.west.clone().setY(slot().y - R.at.y + 0.22).add(R.at).add(new Vector3(SLOTS[i][0] * 0.4, 0, 0.95));
+        const slot = () => west.localToWorld(new Vector3(SLOTS[i][0], 0, SLOTS[i][1]));
         const onBench = homes.get(s.model)!.parent.localToWorld(s.home.clone());
         const byBench = { x: onBench.x + 1.2, z: onBench.z };
         if (on.has(i)) {
           await walk(c, byStones, slot());
-          const h = await take(c, s.model, r, r * 0.6, { pace: 0.8 });
+          const h = await take(c, s.model, r, r * 0.6, { hands: beside(r, r * 0.6), pace: 0.8 });
           on.delete(i);
           weigh.stones = sum();
           await h.to(slot().add(new Vector3(0, 0.2, 0)), 160);
@@ -903,13 +970,13 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           await h.put();
         } else {
           await walk(c, byBench, onBench);
-          const h = await take(c, s.model, r, r * 0.6, { pace: 0.8 });
+          const h = await take(c, s.model, r, r * 0.6, { hands: beside(r, r * 0.6), pace: 0.8 });
           await h.up();
           await walk(c, byStones, slot());
           await h.to(door(), 260);
           await h.to(slot().add(new Vector3(0, 0.2, 0)), 240);
           await h.to(slot().add(new Vector3(0, 0.01, 0)), 160);
-          stonesOn.add(s.model);
+          west.add(s.model);
           s.model.position.set(SLOTS[i][0], 0.01, SLOTS[i][1]);
           s.model.quaternion.copy(homes.get(s.model)!.turn);
           on.add(i);
@@ -933,80 +1000,119 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       const quick = 5.6 / pace;
       const v = R.vessels[i];
       const place = v.getWorldPosition(new Vector3());
-      const store = R.bins[i].box.getWorldPosition(new Vector3()).add(new Vector3(0.1, 0.12, -0.2));
-      // scoop after scoop from the great heap onto the other pan: it goes down, and the stones come up
+      const box = R.bins[i].box;
+      const slot = box.getWorldPosition(new Vector3());
+      // the whole crate comes down from the store and stands on the floor beside the balance
+      const floor = at(R.scale.floor.x, R.scale.floor.z, R.scale.floor.y);
+      const byFloor = { x: floor.x - 1.32, z: floor.z };
+      c.sub({ hint: L(`מורידים את הארגז של ה${s.he} מן המדף אל הרצפה, ליד המאזניים`, `The crate of the ${s.en} is taken down from the shelf to the floor, beside the balance`) });
+      const inHands = () => ({ hands: beside(0.74, -0.18, 0.36), pace, down: 1.2, ahead: 0.94, turns: true });
+      const byBin = { x: slot.x, z: R.at.z + HALF.z - 2.24 };
+      await walk(c, byBin, slot, quick);
+      {
+        const b = await take(c, box, 0.74, 0.5, inHands());
+        await b.to(slot.clone().add(new Vector3(0, 1, 0)), 420);
+        await b.up(420);
+        await walk(c, byFloor, floor, 4.6 / pace);
+        await Promise.all([bend(c, 1.15, 700), b.to(floor, 760)]);
+        await b.leave();
+        crate = true;
+        await bend(c, 0);
+      }
       const heap = new Heap(s, 0.62 * Math.cbrt(s.maneh / 70), i + 31);
       heap.clean(true);
       heap.amount(0);
-      spiceOn.add(heap);
-      const pan = () => spiceOn.getWorldPosition(new Vector3());
-      const onPan = () => pan().add(new Vector3(0.12, 0.05 + 0.24 * Math.cbrt(weigh.spice / 70), -0.05));
+      east.add(heap);
+      const pan = () => east.getWorldPosition(new Vector3());
+      const onPan = () => pan().add(new Vector3(-0.12, 0.05 + 0.24 * Math.cbrt(weigh.spice / 70), 0.05));
+      /** Of the spice itself, before its scoop. */
+      const from = () => box.localToWorld(new Vector3(0.05, 0.08, -0.12));
       const SCOOPS = s.maneh === 70 ? (weighed.size ? [30, 27, 13] : [24, 22, 16, 8]) : s.maneh > 9 ? [s.maneh - 5, 5] : s.maneh === 9 ? [6, 3] : [3];
-      const bringing = L(`מוסיפים ${s.he} מן הערימה הגדולה אל הכף, עד שהמאזניים מתיישרים`, `${s.en} is added from the great heap onto the pan, until the beam stands level`);
-      c.sub({ hint: bringing });
-      await walk(c, byLedge(i), store, quick);
-      const sc = await takeScoop(c, R.bins[i].scoop, s, { pace, big: LARGE });
-      let first = true;
-      for (const [n, m] of SCOOPS.entries()) {
+      let sc: Scooping | null = null;
+      let n = 0;
+      // scoop after scoop onto the other pan, from where you stand: it goes down, and the stones come up. Between them you are free to walk
+      for (;;) {
+        const level = n >= SCOOPS.length;
+        if (!n) await walk(c, life.feet.clone(), from(), quick);
+        sc?.walkFree(true);
+        const did = await c.choose([
+          { id: 'add', object: box, range: 9, enabled: () => !level, label: n ? L(`להוסיף עוד ${s.he}`, `Add more ${s.en}`) : L(`לשים ${s.he} על הכף`, `Put ${s.en} on the pan`), hit: [1.3, 0.9, 1.1] },
+          { id: 'fin', object: R.scale.east, range: 9, enabled: () => n > 0, label: L('לסיים את השקילה', 'Finish the weighing'), hit: [1.8, 1.2, 1.8] },
+        ], { where: bySpice, hint: level
+          ? L('המאזניים ישרים. הביטו במאזניים, ולחצו E כדי לסיים', 'The beam stands level. Look at the balance, and press E to finish')
+          : L(`הביטו בארגז שעל הרצפה, ולחצו E כדי להוסיף ${s.he}, עד שהמאזניים יתיישרו`, `Look at the crate on the floor, and press E to add ${s.en}, until the beam stands level`) });
+        if (did === 'fin') {
+          if (level) break;
+          await c.talk(elder(L('עוד לא. כף האבנים עדיין כבדה יותר.', 'Not yet. The pan of the stones is still heavier.')));
+          continue;
+        }
+        sc?.walkFree(false);
+        await walk(c, bySpice, from(), quick);
+        await bend(c, 0.7, 300);
+        sc ??= await takeScoop(c, R.bins[i].scoop, s, { pace, big: LARGE });
         const last = n === SCOOPS.length - 1;
-        if (!first) await walk(c, byLedge(i), store, quick);
-        first = false;
-        await sc.dig(store);
-        await sc.hold();
+        await sc.dig(from(), { steep: 0.4 });
+        await Promise.all([bend(c, 0, 380), sc.hold()]);
         await walk(c, bySpice, onPan(), quick);
         const had = weigh.spice;
         // the last one runs slowly, till the beam stands level; what is left in the scoop goes back
         await sc.pour(onPan, { clear: 0.32, keep: last ? 0.45 : 0, ms: last ? 1300 : 520, wide: 0.16, gave: (x) => {
-          weigh.spice = had + m * x;
+          weigh.spice = had + SCOOPS[n] * x;
           heap.amount(weigh.spice / s.maneh);
         } });
-        weigh.spice = had + m;
+        weigh.spice = had + SCOOPS[n];
+        n++;
         await sc.hold();
-        if (!last) {
-          await c.sleep(350 * pace);
-          if (!weighed.size) {
-            // the first spice: you see for yourself how far it still is, and bring more
-            await c.press(R.bins[i].box, L(`להוסיף עוד ${s.he}`, `Add more ${s.en}`), L(`כף האבנים עדיין כבדה יותר. הביאו עוד ${s.he} מן הערימה הגדולה, עד שהמאזניים יתיישרו. לחצו E`, `The pan of the stones is still heavier. Bring more ${s.en} from the great heap, until the beam stands level. Press E`), { where: bySpice, hit: [1.4, 0.9, 1], range: 15 });
-            c.sub({ hint: bringing });
-          }
+        if (last) {
+          c.chime(0.3, 'place');
+          c.say(L(`⚖️ ${s.he}: ${s.maneh} מנה, ${today(s.maneh).he}`, `⚖️ ${s.en}: ${s.maneh} maneh, ${today(s.maneh).en}`), 'done');
         }
       }
       weigh.spice = s.maneh;
       weighed.add(i);
       drawScroll();
-      c.chime(0.3, 'place');
-      c.say(L(`⚖️ ${s.he}: ${s.maneh} מנה, ${today(s.maneh).he}`, `⚖️ ${s.en}: ${s.maneh} maneh, ${today(s.maneh).en}`), 'done');
-      c.sub({ hint: L('המאזניים ישרים. עכשיו כל מה שנשקל עובר אל הכלי שלו', 'The beam stands level. Now all that was weighed goes into its own bowl') });
-      await c.sleep(800); // it stands level
-      await walk(c, byLedge(i), store, quick);
-      await sc.back();
+      c.sub({ hint: L('כל מה שנשקל עובר אל הכלי שלו', 'All that was weighed goes into its own bowl') });
+      sc!.walkFree(false);
+      await walk(c, bySpice, from(), quick);
+      await bend(c, 0.7, 300);
+      await sc!.back();
+      await bend(c, 0, 300);
+      // the crate goes back to its place
+      await walk(c, byFloor, floor, quick);
+      {
+        await bend(c, 1.15);
+        const b = await take(c, box, 0.74, 0.5, inHands());
+        crate = false;
+        await Promise.all([bend(c, 0, 600 * pace), b.up(600)]);
+        await walk(c, byBin, slot, 4.6 / pace);
+        await b.to(slot.clone().add(new Vector3(0, 1, 0)), 420);
+        await b.put();
+      }
       // only now all of it goes into its bowl, which stands beside the pan
-      const way = { pace, down: 1.42 };
-      const h = await take(c, v, v.r, v.h * 0.72, way);
+      const h = await take(c, v, v.r, v.h, { pace });
       await h.up();
       const stand = at(R.scale.stand.x, R.scale.stand.z, R.scale.stand.y);
       // (a small bowl stands nearer to the pan)
-      stand.x += (0.5 - v.r) * 0.45;
-      const back = { x: byStand.x - 0.3, z: byStand.z - 0.6 };
-      await walk(c, back, stand, quick);
-      await tween(180, (x) => (way.down = 1.42 + 0.5 * x)); // under the pan
+      stand.x -= (0.5 - v.r) * 0.45;
       await walk(c, byStand, stand, quick);
       // it comes in from the side, under the edge of the pan
-      const beside = stand.clone().add(new Vector3(-0.42, 0.1, -0.12));
-      await h.to(beside, 300);
+      const byIt = stand.clone().add(new Vector3(0.42, 0.1, 0.12));
+      const over = byIt.clone().add(new Vector3(0.1, 1, 0.1));
+      await h.to(over, 260);
+      await Promise.all([bend(c, 0.8, 380 * pace), h.to(byIt, 380)]);
       await h.to(stand.clone().add(new Vector3(0, 0.02, 0)), 200);
       await h.leave();
+      await bend(c, 0.35, 260);
       // you stand before the edge that it runs over
-      await walk(c, { x: R.at.x + pans.right.x - 0.62, z: R.at.z + pans.right.z - 1.22 }, at(pans.right.x - 0.62, pans.right.z - 0.1, 1.75), quick);
+      await walk(c, { x: R.at.x + pans.east.x + 0.62, z: R.at.z + pans.east.z + 1.22 }, at(pans.east.x + 0.62, pans.east.z + 0.1, 1.75), quick);
       await tipPan(heap, v, s, pace);
       await walk(c, byStand, stand, quick);
-      // it goes out low, under the pan that has come up, and is raised when you have turned away from it
-      const low = { pace, down: 1.92 };
-      const g = await take(c, v, v.r, v.h * 0.72, low);
-      await g.to(beside, 220);
-      await g.up();
-      await walk(c, back, place, quick);
-      await tween(180, (x) => (low.down = 1.92 - 0.5 * x));
+      // out from under the pan, and up
+      await bend(c, 0.8, 260);
+      const g = await take(c, v, v.r, v.h, { pace });
+      await g.to(byIt, 220);
+      await Promise.all([bend(c, 0, 380 * pace), g.to(over, 380)]);
+      await g.up(260);
       await walk(c, byLedge(i), place, quick);
       await g.put();
     }
@@ -1037,7 +1143,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     const spotOf = v.getWorldPosition(new Vector3());
     await c.press(v, L(`לקחת את ה${s.he}`, `Take the ${s.en}`), L(`קחו מן המדף את הכלי של ה${s.he} השקול, ולחצו E`, `Take the bowl of weighed ${s.en} from the ledge, and press E`), { where: byLedge(i), hit: [1.05, 0.7, 0.9], range: 14 });
     await walk(c, byLedge(i), spotOf);
-    const h = await take(c, v, v.r, v.h * 0.72);
+    const h = await take(c, v, v.r, v.h);
     await h.up();
     await walk(c, byMortar, work);
     const heap = add(new Heap(s, 0.6, i + 90));
@@ -1262,7 +1368,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           elder(L('ברוכים הבאים. היום מפטמים את הקטורת לשנה שלמה, שלוש מאות שישים ושמונה מנה.', 'Welcome. Today we make the ketoret for a whole year: three hundred and sixty-eight maneh.')),
           elder(L('הנה מגילת הסממנים. אחד עשר סממנים, ולכל אחד המשקל שלו. אסור שיחסר אפילו אחד מהם.', 'Here is the megillah of the spices. Eleven spices, each with its own weight. Not even one of them may be missing.')),
         ]);
-        await c.press(R.scroll.model, L('לקרוא במגילה', 'Read the megillah'), L('המגילה עומדת על עמוד מאחורי המאזניים. הביטו בה ולחצו E', 'The megillah stands on a post behind the balance. Look at it and press E'), { where: spot(scroll.x + 0.3, pans.left.z - 1.5, 180), look: at(scroll.x, scroll.z, 2.75), range: 9 });
+        await c.press(R.scroll.model, L('לקרוא במגילה', 'Read the megillah'), L('המגילה עומדת מימין לדלת, על עמוד. הביטו בה ולחצו E', 'The megillah stands to the right of the door, on a post. Look at it and press E'), { where: spot(scroll.x + 2.9, scroll.z + 0.5, 80), look: at(scroll.x, scroll.z, 2.75), range: 9 });
         c.chime(0.2, 'take');
         await c.talk(elder(L('ארבעה סממנים של שבעים מנה, ארבעה של שישה עשר, ועוד שלושה קטנים. שמרו את המגילה. אנחנו לא מלמדים אותה לאחרים, כדי שלא תגיע לאדם שאינו הגון.', 'Four spices of seventy maneh, four of sixteen, and three smaller ones. Guard the megillah. We do not teach it to others, so that it does not reach an unworthy person.')));
       },
@@ -1282,12 +1388,12 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
         const basin = R.soak.getWorldPosition(new Vector3()).add(new Vector3(0, 0.34, 0));
         const stay = () => walk(c, byTable, basin);
         await c.go(byTable, L('לכו אל השולחן שליד הקיר המזרחי. שם הציפורן', 'Go to the table by the east wall. The tziporen is there'), 1.8);
-        await c.talk(elder(L('מתחילים בציפורן. שפים אותה בבורית כרשינה, תשעה קבין, כדי שתהיה נאה.', 'We begin with the tziporen. It is rubbed with borit karshina, nine kabin, to make it beautiful.')));
+        await c.talk(elder(L('קודם מנקים את הציפורן בבורית, שתהיה יפה.', 'First we clean the tziporen with borit, to make it beautiful.')));
         await c.press(R.borit, L('לשפוך את הבורית', 'Pour the borit karshina'), L('קחו את הבורית שמשמאל, ולחצו E כדי לשפוך אותה על הציפורן', 'Take the borit karshina, on the left, and press E to pour it on the tziporen'), { where: byTable, hit: [0.7, 0.6, 0.7] });
         {
           const from = R.borit.getWorldPosition(new Vector3());
           await walk(c, { x: byTable.x, z: from.z }, from);
-          const h = await take(c, R.borit, 0.3, 0.16, { down: 1.15 });
+          const h = await take(c, R.borit, 0.3, 0.26, { down: 1.15 });
           await h.up();
           await stay();
           const { dust, heap } = R.soak;
@@ -1338,7 +1444,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           gone(g);
         }
         c.say(L('✨ הציפורן נקייה ונאה', '✨ The tziporen is clean and beautiful'), 'done');
-        await c.talk(elder(L('ועכשיו שורים אותה ביין קפריסין, עשרים ואחד קבין, כדי שתהיה עזה, כלומר שיהיה לה ריח חזק.', 'And now it is soaked in wine of Kafrisin, twenty-one kabin, to make its smell strong.')));
+        await c.talk(elder(L('ועכשיו משרים אותה ביין, כדי לחזק את הריח.', 'And now we soak it in wine, to strengthen its smell.')));
         await c.press(R.jug, L('לשפוך את היין', 'Pour the wine'), L('קחו את כד היין, ולחצו E כדי לשפוך אותו על הציפורן', 'Take the jug of wine, and press E to pour it on the tziporen'), { where: byTable, hit: [0.6, 0.9, 0.6] });
         {
           const from = R.jug.getWorldPosition(new Vector3());
@@ -1384,11 +1490,11 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
         await c.press(R.soak, L('לקחת את הציפורן', 'Take the tziporen'), L('הציפורן מוכנה. קחו אותה אל מקומה במאגר הסממנים, ולחצו E', 'The tziporen is ready. Take it to its place in the store of the spices, and press E'), { where: byTable });
         {
           await stay();
-          const h = await take(c, R.soak, R.soak.r, R.soak.h * 0.72, { down: 1.15 });
+          const h = await take(c, R.soak, R.soak.r, R.soak.h, { down: 1.15 });
           await h.up();
           const bin = R.bins[1];
-          const top = bin.box.getWorldPosition(new Vector3()).add(new Vector3(0, 0.1, -0.22));
-          await walk(c, byLedge(1), top);
+          const top = bin.box.getWorldPosition(new Vector3()).add(new Vector3(0, 0.1, -0.4));
+          await walk(c, { x: R.at.x + ledgeAt[1], z: R.at.z + HALF.z - 2.05 }, top); // (leaning over the ledge)
           bin.heap.clean(true);
           await pourOut(c, h, R.soak.r, R.soak.h, top, { spice: SPICES[1] }, { rim: R.at.y + 2.42, ms: 1300, wide: 0.24, fill: (x, side) => {
             R.soak.pour(1 - x, side);
@@ -1523,12 +1629,13 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           const load = left > 0 ? 1 : 0.55;
           const spot0 = { x: R.at.x + EAST, z: from.z };
           await walk(c, spot0, from);
-          const held = await take(c, b, 0.42, 0.22);
+          const held = await take(c, b, 0.42, 0.3);
           await held.up();
           await walk(c, byMix, mid);
           const tween = tweens(life, c);
           const away = mid.clone().sub(life.eye).setY(0).normalize();
-          // it digs in, and comes up full
+          // you bend to the basin; it digs in, and comes up full
+          await Promise.all([bend(c, 1.05, 460), held.up(460)]);
           const dig = reach(at(R.mix.at.x, R.mix.at.z + 0.35, R.mix.bed.top + 0.1));
           const start = b.position.clone();
           await held.to(dig.clone().add(new Vector3(0, 0.12, 0)), 360);
@@ -1542,9 +1649,9 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
             R.mix.bed.put(SPICES, full0 + (left - full0) * x);
           });
           await held.to(start, 260);
-          await held.up(160);
+          await Promise.all([bend(c, 0), held.up(420)]);
           const mouth = jar.localToWorld(new Vector3(0, h, 0));
-          await walk(c, { x: R.at.x + EAST - 0.05, z: mouth.z }, mouth);
+          await walk(c, { x: mouth.x - 1.42, z: mouth.z }, mouth);
           await pourOut(c, held, 0.42, 0.3, mouth.clone().add(new Vector3(-r * 0.6, -0.12, 0)), { color: 0x7a4a2a }, { rim: mouth.y, ms: 1400, wide: r * 0.35, half: Math.min(0.13, r * 0.3), fill: (x, side) => {
             const k = Math.cbrt(1 - x);
             b.load.scale.setScalar(Math.max(0.01, load * k));
