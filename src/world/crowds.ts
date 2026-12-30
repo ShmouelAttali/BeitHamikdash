@@ -51,6 +51,8 @@ export interface Crowds {
    * walks about, and the middle of the court is clear. null: over.
    */
   listen(at: { x: number; z: number } | null): void;
+  /** The few who walk across Ezrat Nashim are there, or not (the opening has its own). */
+  stroll(on: boolean): void;
   /** Not a word is said now. */
   hushed: boolean;
   /** Are the courts full now? */
@@ -377,6 +379,9 @@ export function buildCrowds(L: Layout, ground: (x: number, z: number) => number,
     bowFor(seconds) {
       this.bow(true);
       bowing = seconds;
+    },
+    stroll(on) {
+      for (const w of walkers) w.root.visible = on;
     },
     hushed: false,
     listen(at) {

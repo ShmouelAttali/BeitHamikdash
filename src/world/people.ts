@@ -54,7 +54,7 @@ import { hasModel, model, MODELS, modelClips, peopleClip, walkCycle, type ModelN
 
 export type Dress = 'kohen' | 'levi' | 'yisrael';
 /** 'play': each with his own instrument (Place.plays). */
-export type Pose = 'stand' | 'bow' | 'sit' | 'sleep' | 'hand' | 'play' | Instrument;
+export type Pose = 'stand' | 'walk' | 'bow' | 'sit' | 'sleep' | 'hand' | 'play' | Instrument;
 
 /** Muted dyes: undyed wool, linen, madder, walnut, indigo, olive, grey. */
 const CLOTH: Record<Exclude<Dress, 'kohen'>, number[]> = {
@@ -142,7 +142,7 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
       );
     if (motion) vatShader(s, motion, true);
   };
-  m.customProgramCacheKey = () => `dress-${own ? 'own' : dress}-${patchy}-${instanced}-${motion ? motion.id : 0}`;
+  m.customProgramCacheKey = () => `dress-${own ? 'own' : dress}-${patchy}-${instanced}-${motion ? motion.id : 0}${motion?.turns ? '-turns' : ''}`;
   return m;
 }
 
@@ -179,6 +179,7 @@ function linenWaist(m: MeshStandardMaterial): void {
 const MOTIONS: Partial<Record<Pose, string[]>> = {
   stand: ['Idle_Loop', 'Idle_Talking_Loop', 'Idle_FoldArms_Loop'],
   sit: ['Sitting_Idle_Loop', 'Sitting_Talking_Loop'],
+  walk: ['Walk_Loop', 'Walk_Formal_Loop'],
 };
 export const VAT_FPS = 12;
 const VAT_W = 2048;
@@ -197,8 +198,12 @@ interface Motion {
   once?: boolean;
   /** Playing an instrument: over its first clip (resting) another, at the time x and as much as y (0..1). */
   act?: { row: number; frames: number; at: { value: Vector2 } };
+  /** Those who talk together take turns at it (Place.turn), over their quiet standing. */
+  turns?: boolean;
 }
 const vatTime = { value: 0 };
+/** How long one takes to begin or end his turn to talk (s). */
+const TURN_FADE = 0.6;
 /** When the crowds started to bow down (x, game seconds) or to stand up again (y); -1 = not. */
 const bowAt = { value: new Vector3(-1, -1, 0) };
 /** Crowds getting up from bowing, and when they are up. */
@@ -264,6 +269,7 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
       `#include <common>
       uniform sampler2D uVatPos; uniform sampler2D uVatNor; uniform float uVatTime; uniform vec3 uBowAt; uniform vec2 uAct;
       attribute float aVid; attribute vec3 aAnim; // first row, frames, phase (s)
+      ${m.turns ? 'attribute vec4 aTurn; // talking: first row, frames, how many take turns + where in the round he is, seconds of a round (0: he never talks)' : ''}
       ${from ? 'uniform sampler2D uFromPos; uniform sampler2D uFromNor; attribute vec4 aFrom; // the same of what he did before, and how far he turns (radians)' : ''}
       // whole-number maths: a float mod() can come out as the divisor itself on some phones, which
       // read one frame past the clip (empty) and shrank people into their feet for a moment
@@ -307,6 +313,27 @@ function vatShader(s: { uniforms: Record<string, { value: unknown }>; vertexShad
       vatP = mix(vatP, mix(vatAt(uVatPos, ac0), vatAt(uVatPos, ac1), fract(acF)), acW);
       ${normals ? 'vatNo = mix(vatNo, mix(vatAt(uVatNor, ac0), vatAt(uVatNor, ac1), fract(acF)), acW);' : ''}
       ${normals ? head((v, was) => `mix(${was}, mix(vatOf(uVatPos, ac0, ${v}), vatOf(uVatPos, ac1, ${v}), fract(acF)), acW)`) : ''}`
+          : ''
+      }
+      ${
+        m.turns
+          ? `// his turn to talk
+      if (aTurn.w > 0.0) {
+        float tuN = floor(aTurn.z);
+        float tuX = fract(uVatTime / aTurn.w + fract(aTurn.z)) * aTurn.w; // seconds since his turn began
+        float tuL = aTurn.w / tuN;
+        float tuW = smoothstep(0.0, ${TURN_FADE.toFixed(1)}, tuX) * (1.0 - smoothstep(tuL - ${TURN_FADE.toFixed(1)}, tuL, tuX));
+        if (tuW > 0.0) {
+          int tuC = max(1, int(aTurn.y + 0.5));
+          float tuF = (uVatTime + aAnim.z) * ${VAT_FPS}.0;
+          int tuI = int(floor(tuF)) % tuC;
+          int tu0 = int(aTurn.x + 0.5) + tuI;
+          int tu1 = int(aTurn.x + 0.5) + (tuI + 1) % tuC;
+          vatP = mix(vatP, mix(vatAt(uVatPos, tu0), vatAt(uVatPos, tu1), fract(tuF)), tuW);
+          ${normals ? 'vatNo = mix(vatNo, mix(vatAt(uVatNor, tu0), vatAt(uVatNor, tu1), fract(tuF)), tuW);' : ''}
+          ${normals ? head((v, was) => `mix(${was}, mix(vatOf(uVatPos, tu0, ${v}), vatOf(uVatPos, tu1, ${v}), fract(tuF)), tuW)`) : ''}
+        }
+      }`
           : ''
       }
       ${
@@ -437,6 +464,7 @@ function standPose(r: Rig): void {
  */
 export const POSE_TUNING: Record<Pose, Record<string, [number, number, number]>> = {
   stand: {},
+  walk: {},
   // hishtachava'ah: a motion (prostration.ts); this only for a model without the bones for it,
   // baked standing with the arms up over the head, then laid face down
   bow: { LeftArm: [2.9, 0, 0], RightArm: [2.9, 0, 0] },
@@ -774,6 +802,16 @@ export interface Place {
   look?: Look;
   /** The instrument he has in the 'play' pose. */
   plays?: Instrument;
+  /**
+   * He talks with others by turns: the `k`th of `of`, in a round of `round` seconds (see talksNow); null: he is quiet.
+   * If anyone in a crowd has it, nobody there talks but by his turn.
+   */
+  turn?: { k: number; of: number; round: number; from: number } | null;
+}
+
+/** Which of those who take turns talks at `now` (motionClock.time). */
+export function talksNow(t: { of: number; round: number; from: number }, now: number): number {
+  return Math.floor((now / t.round + t.from) * t.of) % t.of;
 }
 
 /** A deterministic random for repeatable crowds. */
@@ -848,6 +886,7 @@ export class Crowd {
       alike.set(l, k + 1);
       return (seed * 29 + k) % FACES;
     });
+    const turns = places.some((p) => p.turn);
     const mats = new Map<string, MeshStandardMaterial>();
     const matFor = (look: Look, d: Dress, mo: Motion | null, geo: BufferGeometry, pose: Pose) => {
       const k = `${look}:${d}:${mo?.id ?? pose}`;
@@ -855,7 +894,7 @@ export class Crowd {
       if (!base) return null;
       let mat = mats.get(k);
       if (!mat) {
-        mat = dressMaterial(base, d, true, 0xffffff, 0xffffff, mo, look);
+        mat = dressMaterial(base, d, true, 0xffffff, 0xffffff, mo && turns && pose === 'stand' ? { ...mo, turns } : mo, look);
         giveFaces(mat, geo, look as ModelName, mo ? null : headOf.get(geo)!);
         mats.set(k, mat);
       }
@@ -877,11 +916,21 @@ export class Crowd {
           const r2 = ((pi * 40503 + 17) % 997) / 997;
           const talkers = m.clips.filter((c) => c.talk);
           const quiet = m.clips.filter((c) => !c.talk);
-          const pool = talkers.length && r < 0.35 ? talkers : quiet.length ? quiet : m.clips;
+          const pool = talkers.length && r < 0.35 && !turns ? talkers : quiet.length ? quiet : m.clips;
           const c = pool[Math.floor(r2 * pool.length) % pool.length];
           return [c.row, c.frames, m.once ? r2 * BOW_SPREAD : r2 * 37];
         };
         idx.forEach((pi, i) => anim.set(pick(pi, motion), i * 3));
+        if (turns && pose === 'stand') {
+          const turn = new Float32Array(idx.length * 4);
+          const talk = motion.clips.find((c) => c.talk);
+          idx.forEach((pi, i) => {
+            const t = places[pi].turn;
+            // (his turn begins when the round comes to k / of)
+            if (t && talk) turn.set([talk.row, talk.frames, t.of + ((t.from - t.k / t.of + 2) % 1) * 0.9999, t.round], i * 4);
+          });
+          mesh.geometry.setAttribute('aTurn', new InstancedBufferAttribute(turn, 4));
+        }
         if (motion.from) {
           const from = new Float32Array(idx.length * 4);
           idx.forEach((pi, i) => {
@@ -989,6 +1038,15 @@ export class Crowd {
     for (const { mesh, i, pose } of this.slots[pi]) {
       const yaw = pose === 'bow' ? (bowYaw(pi) * Math.PI) / 180 : (this.turned.get(pi) ?? (p.yaw * Math.PI) / 180);
       mesh.setMatrixAt(i, _m4.compose(_v.set(p.x, p.y, p.z), _q.setFromAxisAngle(UP, yaw), _n.set(s, s, s)));
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** Stand (or walk) him elsewhere, turned by `yaw` radians; only how he is drawn, for one who isn't near you. */
+  move(pi: number, x: number, z: number, yaw: number): void {
+    const s = this.scales[pi];
+    for (const { mesh, i } of this.slots[pi]) {
+      mesh.setMatrixAt(i, _m4.compose(_v.set(x, this.places[pi].y, z), _q.setFromAxisAngle(UP, yaw), _n.set(s, s, s)));
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
