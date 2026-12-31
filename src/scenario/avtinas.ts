@@ -1291,8 +1291,8 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
         boy = after(boy, () => crateIn(c, y, i));
         bro = after(bro, () => bowlIn(c, b, v));
         c.sub({ hint: L(`הצעיר מביא את הארגז של ה${s.he}, ואחיכם מביא את הכלי שלו`, `The youngest brings the crate of the ${s.en}, and your brother brings its bowl`) });
-        // you see them at it
-        await walk(c, bySpice, at(floor.x - R.at.x + 0.9, HALF.z - 1.6, 1.7), quick);
+        // you see the crate taken down, and them at it
+        await walk(c, bySpice, at(homes.get(R.bins[i].box)!.at.x - R.at.x, HALF.z - 1.3, 1.9), quick);
         await Promise.all([boy, empty]);
       }
       const heap = new Heap(s, 0.62 * Math.cbrt(s.maneh / 70), i + 31);

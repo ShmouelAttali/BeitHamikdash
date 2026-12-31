@@ -99,6 +99,7 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
   if (own && !motion) return m;
   const patchy = look === 'yisrael-man'; // (his beard is darker than any of his linen, and stays as it is)
   const uCloth = { value: new Color(cloth) };
+  const whole = !instanced && !!look?.startsWith('kohen'); // a Kohen's body in a plain sash, seen from near
   const uSash = { value: new Color(sash) };
   m.userData.dye = { uCloth, uSash };
   m.onBeforeCompile = (s) => {
@@ -112,12 +113,12 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec3 vCloth; varying vec3 vSash;
+        varying vec3 vCloth; varying vec3 vSash;${whole ? ' varying vec2 vRest;' : ''}
         ${instanced ? 'attribute vec3 aCloth; attribute vec3 aSash;' : 'uniform vec3 uCloth; uniform vec3 uSash;'}`,
       )
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${instanced ? 'vCloth = aCloth; vSash = aSash;' : 'vCloth = uCloth; vSash = uSash;'}`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${instanced ? 'vCloth = aCloth; vSash = aSash;' : `vCloth = uCloth; vSash = uSash;${whole ? ' vRest = vec2(abs(position.x), position.y);' : ''}`}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCloth; varying vec3 vSash;')
+      .replace('#include <common>', `#include <common>\nvarying vec3 vCloth; varying vec3 vSash;${whole ? ' varying vec2 vRest;' : ''}`)
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -138,11 +139,15 @@ function dressMaterial(base: MeshStandardMaterial, dress: Dress, instanced: bool
           vec3 robe = vCloth * clamp(lum * 1.35, 0.0, 1.2);
           diffuseColor.rgb = mix(c, robe, white);
           diffuseColor.rgb = mix(diffuseColor.rgb, vSash * (0.6 + lum), dyed * (1.0 - white));
+          ${!whole ? '' : `// the end of the avnet over the Kohen's shoulder: who wears a plain sash has his robe there
+          // (beside the neck there is no skin at that height)
+          float over = smoothstep(0.42, 0.46, vRest.y) * (1.0 - smoothstep(0.72, 0.76, vRest.y)) * max(dyed, smoothstep(0.1, 0.13, vRest.x) * (1.0 - white));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vCloth * 0.93, over);`}
         }`,
       );
     if (motion) vatShader(s, motion, true);
   };
-  m.customProgramCacheKey = () => `dress-${own ? 'own' : dress}-${patchy}-${instanced}-${motion ? motion.id : 0}${motion?.turns ? '-turns' : ''}`;
+  m.customProgramCacheKey = () => `dress-${own ? 'own' : dress}-${patchy}-${whole}-${instanced}-${motion ? motion.id : 0}${motion?.turns ? '-turns' : ''}`;
   return m;
 }
 
