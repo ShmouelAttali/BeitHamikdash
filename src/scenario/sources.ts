@@ -1,4 +1,5 @@
-import { avtinasRoom } from '../world/avtinas';
+import { avtinasRoom, type AvtinasRoom } from '../world/avtinas';
+import { ease } from './own-scene';
 import { Box3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import type { Experience } from '../engine/experience';
 
@@ -7,7 +8,8 @@ import type { Experience } from '../engine/experience';
  * from its own place in the Mikdash.
  *
  * - The kaf with its bazach of ketoret: from Beit Avtinas, where the ketoret was made
- *   (Shekalim 5:1; Yoma 3:11). It used to wait on a table in the Heichal.
+ *   (Shekalim 5:1; Yoma 3:11). It waits there empty, by the silver jar of the year's ketoret, and he
+ *   who takes it fills it from the jar (`dip`). It used to wait on a table in the Heichal.
  * - The kuz of oil for the Menorah: filled in Lishkat Beit HaShemaniyah, where the oil was kept
  *   (Middot 2:5). After tending the first five lamps the Kohen leaves it on the step before the
  *   Menorah (Tamid 3:9), and takes it from there for the last two (Tamid 6:1).
@@ -39,6 +41,68 @@ export interface Sources {
   logs(): Group;
 }
 
+/** How long he fills the kaf (ms). */
+const DIP = 2400;
+/** With the kaf in his hand he turns to the silver jar, dips it in the ketoret and lifts it out full. */
+function dip(life: Experience, R: AvtinasRoom, kaf: Object3D, spice: Object3D, held: () => boolean): () => void {
+  const jar = R.store.year;
+  const mouth = jar.getWorldPosition(new Vector3());
+  mouth.y += jar.top;
+  const from = { x: life.feet.x, z: life.feet.z };
+  const to = { x: R.at.x + R.kafAt.x + 0.1, z: R.at.z + jar.position.z + 0.1 };
+  spice.visible = false;
+  // from the headset, or from far, it is only filled
+  if (life.inHeadset || Math.hypot(from.x - to.x, from.z - to.z) > 6) {
+    spice.visible = true;
+    return () => undefined;
+  }
+  const rest = kaf.position.clone();
+  const g = life.gaze;
+  const [yaw0, pitch0] = [Math.atan2(-g.x, -g.z), Math.asin(g.y)];
+  let t = 0;
+  let over = false;
+  life.standStill(true);
+  const end = () => {
+    if (over) return;
+    over = true;
+    stop();
+    life.over.set(0, 0, 0);
+    life.stoop = 0;
+    life.standStill(false);
+    kaf.position.copy(rest);
+  };
+  const part = (a: number, b: number) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))));
+  const stop = life.addUpdatable({
+    update: (dt) => {
+      if (!held()) return end();
+      t = Math.min(1, t + (dt * 1000) / DIP);
+      const go = part(0, 0.35);
+      const lean = part(0.15, 0.42) - part(0.68, 0.95);
+      const x = from.x + (to.x - from.x) * go;
+      const z = from.z + (to.z - from.z) * go;
+      const way = mouth.clone().sub(new Vector3(to.x, 0, to.z)).setY(0).normalize();
+      life.over.copy(way).multiplyScalar(0.28 * lean);
+      life.stoop = 0.35 * lean;
+      const eye = life.eye;
+      const flat = Math.hypot(mouth.x - to.x, mouth.z - to.z) - 0.28 * lean;
+      const yaw1 = Math.atan2(-(mouth.x - to.x), -(mouth.z - to.z));
+      const by = Math.atan2(Math.sin(yaw1 - yaw0), Math.cos(yaw1 - yaw0));
+      const down = Math.max(-0.68, Math.atan2(mouth.y - eye.y, flat)); // (steeper, he would see down his own collar)
+      life.step(x, z);
+      const [y, q] = [yaw0 + by * go, pitch0 + (down - pitch0) * go];
+      life.look(life.eye.add(new Vector3(-Math.sin(y) * Math.cos(q), Math.sin(q), -Math.cos(y) * Math.cos(q)).multiplyScalar(5)));
+      // over the jar, down into it, and up
+      const goal = mouth.clone().addScaledVector(way, -0.2);
+      goal.y += 0.42 - 0.44 * (part(0.36, 0.5) - part(0.56, 0.7));
+      life.tools.hands.updateWorldMatrix(true, false);
+      kaf.position.copy(rest).lerp(life.tools.hands.worldToLocal(goal), lean);
+      if (t > 0.53) spice.visible = true;
+      if (t >= 1) end();
+    },
+  });
+  return end;
+}
+
 export function setupSources(life: Experience, o: { find: (n: string) => Object3D | null; ground: (x: number, z: number) => number; props: Group; woodAt: { x: number; z: number } }): Sources {
   const tools = life.tools;
   const gold = new MeshStandardMaterial({ color: 0xd8b04a, metalness: 1, roughness: 0.3 });
@@ -54,10 +118,10 @@ export function setupSources(life: Experience, o: { find: (n: string) => Object3
   const avtinas = box(o.find('item:beit-avtinas'));
   if (kaf && avtinas && !avtinas.isEmpty()) {
     const c = avtinas.getCenter(new Vector3());
-    // a small gold table inside, by the north wall, to the right of the door as one comes in
+    // a small gold table inside, beside the jars of the finished ketoret
     const room = avtinasRoom();
-    const x = room ? room.at.x - 6 : c.x + 1;
-    const z = room ? room.at.z - 6.75 : avtinas.min.z - 0.6;
+    const x = room ? room.at.x + room.kafAt.x : c.x + 1;
+    const z = room ? room.at.z + room.kafAt.z : avtinas.min.z - 0.6;
     const y = floorAt(x, z, avtinas.min.y);
     const table = new Group();
     table.name = 'kaf-table-avtinas';
@@ -74,6 +138,23 @@ export function setupSources(life: Experience, o: { find: (n: string) => Object3
     o.props.add(home);
     kaf.home = home;
     if (tools.held !== kaf) home.add(kaf.model);
+    const spice = kaf.model.getObjectByName('ketoret');
+    if (room && spice) {
+      spice.visible = false;
+      const { onTake, onPutBack } = kaf;
+      let stop: (() => void) | null = null;
+      kaf.onTake = () => {
+        onTake?.();
+        stop?.();
+        stop = dip(life, room, kaf.model, spice, () => tools.held === kaf);
+      };
+      kaf.onPutBack = () => {
+        onPutBack?.();
+        stop?.();
+        stop = null;
+        spice.visible = false;
+      };
+    }
     // the old table in the Heichal stays empty
     const old = o.find('kaf-table');
     if (old) old.visible = false;

@@ -1,5 +1,5 @@
 import {
-  LinearFilter, LinearMipmapLinearFilter, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, Euler, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
+  LinearFilter, LinearMipmapLinearFilter, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DataTexture, DoubleSide, Euler, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
   Quaternion, RepeatWrapping, SphereGeometry, SRGBColorSpace, TubeGeometry, CatmullRomCurve3, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -461,8 +461,10 @@ const poured = (seed: number): BufferGeometry => {
 export class Heap extends Group {
   private body: Mesh;
   private whole?: BufferGeometry;
-  /** The inside of the bowl it lies in: no piece sticks out over it. */
+  /** The inside of the bowl it lies in, how wide: it makes them lie flatter. */
   private lip = 0;
+  /** How wide the vessel is inside at the height `y` (both in the vessel's own measures): nothing goes through its side. */
+  private within: ((y: number) => number) | null = null;
   private bits: InstancedMesh;
   private piece: Piece;
   private most: number;
@@ -535,15 +537,17 @@ export class Heap extends Group {
       const wild = (1 - p.flat) * 3 + 0.35;
       const size = p.size * (this.lip ? Math.min(1, 0.55 + 0.9 * this.lip) : 1) * (0.7 + 0.55 * this.rnd(i, 23.14)) * (1 - 0.65 * crush);
       _q.setFromUnitVectors(Y, _up).multiply(_t.setFromEuler(_e.set((this.rnd(i, 39.42) - 0.5) * wild * 1.6, this.rnd(i, 5.31) * 6.283, (this.rnd(i, 61.7) - 0.5) * wild * 1.2, 'YXZ')));
-      if (this.lip) {
-        // (its far end, from the middle of the bowl)
-        _up.set(1, 0, 0).applyQuaternion(_q).multiplyScalar(size * 0.52);
-        for (const e of [1, -1]) {
-          const [x, z] = [_at.x + e * _up.x, _at.z + e * _up.z];
+      if (this.within) {
+        // both its ends stay inside the vessel, at the height where each of them is
+        _up.set(1, 0, 0).applyQuaternion(_q).multiplyScalar(size * 0.54);
+        const { x: px, y: py, z: pz } = this.position;
+        for (let turn = 0; turn < 3; turn++) for (const e of [1, -1]) {
+          const [x, z] = [_at.x + e * _up.x + px, _at.z + e * _up.z + pz];
           const far = Math.hypot(x, z);
-          if (far > this.lip) {
-            _at.x -= x * (1 - this.lip / far);
-            _at.z -= z * (1 - this.lip / far);
+          const wide = Math.max(0.01, this.within(_at.y + e * _up.y + py - size * 0.12) - size * 0.14);
+          if (far > wide) {
+            _at.x -= x * (1 - wide / far);
+            _at.z -= z * (1 - wide / far);
           }
         }
       }
@@ -553,10 +557,15 @@ export class Heap extends Group {
     }
     this.bits.instanceMatrix.needsUpdate = true;
   }
-  /** It lies in a bowl so wide inside. */
-  inBowl(lip: number): void {
+  /** It lies in a vessel (its parent), `lip` wide at the top and `within(y)` at each height. */
+  inVessel(lip: number, within: (y: number) => number): void {
     this.lip = lip;
+    this.within = within;
     this.lay();
+  }
+  /** It has moved in its vessel. */
+  settle(): void {
+    if (this.visible) this.lay();
   }
   /** How much of it there is, 0..1, and how wide and high it then lies (else the same heap, smaller). */
   amount(k: number, R = this.r * Math.cbrt(Math.max(0.001, k)), H = this.high * Math.cbrt(Math.max(0.001, k))): void {
@@ -622,7 +631,7 @@ export class Vessel extends Group {
     b.userData.collision = 'none';
     b.castShadow = b.receiveShadow = true;
     this.heap = new Heap(spice, r * 0.95, seed);
-    this.heap.inBowl(r * 0.97);
+    this.heap.inVessel(r * 0.97, (y) => r * (y >= this.h ? 0.965 : inside(Math.max(0, y / this.h)) * 0.985));
     this.add(b, this.heap);
     this.fill(1);
   }
@@ -639,5 +648,115 @@ export class Vessel extends Group {
     const all = inside(this.high) * this.r * 0.93;
     this.heap.position.set(0, this.h * this.high, 0).addScaledVector(side, all * (1 - f));
     this.heap.amount(k, Math.max(0.01, all * f), this.r * this.mound * f);
+  }
+}
+
+/** Cloth of coarse goat hair, woven. */
+let weave: MeshStandardMaterial | null = null;
+const sacking = (): MeshStandardMaterial => {
+  if (weave) return weave;
+  const N = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const k = c.getContext('2d')!;
+  const img = k.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const [u, v] = [Math.floor(x / 4), Math.floor(y / 4)];
+    const over = (u + v) % 2;
+    const [a, b] = over ? [x % 4, y % 4] : [y % 4, x % 4];
+    const thread = 0.72 + 0.28 * Math.sin(((a + 0.5) / 4) * Math.PI) - 0.12 * Math.abs(b - 1.5) / 1.5;
+    const own = 0.86 + 0.28 * rand((over ? u : v + 40) * 3.1, over ? 2.3 : 5.9);
+    const i = (y * N + x) * 4;
+    img.data[i] = 214 * thread * own;
+    img.data[i + 1] = 184 * thread * own;
+    img.data[i + 2] = 140 * thread * own;
+    img.data[i + 3] = 255;
+  }
+  k.putImageData(img, 0, 0);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.anisotropy = 4;
+  return (weave = new MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, roughness: 1, side: DoubleSide }));
+};
+
+/**
+ * An open sack, its mouth rolled down, with a spice in it. `r` at its belly and `h` high when it is full: as large as
+ * its weight (70 maneh, about 30 kg, are some 60 litres). As it empties it sinks together.
+ */
+export class Sack extends Group {
+  readonly heap: Heap;
+  private cloth: Mesh;
+  private k = -1;
+  private static U = 44;
+  private static V = 26;
+  /** How wide its mouth is. */
+  readonly mouth: number;
+  constructor(readonly spice: Spice, readonly r: number, readonly h: number, private seed = 1) {
+    super();
+    this.mouth = r * 0.74;
+    this.cloth = new Mesh(new PlaneGeometry(1, 1, Sack.U, Sack.V), sacking());
+    this.heap = new Heap(spice, r * 0.8, seed);
+    this.heap.inVessel(this.mouth, (y) => (y > this.high ? this.mouth * 0.93 : this.mouth * 0.87));
+    this.add(this.cloth, this.heap);
+    this.traverse((x) => {
+      x.userData.collision = 'none';
+      x.castShadow = x.receiveShadow = true;
+    });
+    this.fill(1);
+  }
+  /** How high it stands now. */
+  get high(): number {
+    return this.h * (0.34 + 0.66 * Math.max(0, this.k));
+  }
+  /** How full it is, 0..1; `side`: it is being poured out, and what is left has run together there. */
+  fill(k: number, side?: Vector3): void {
+    if (k === this.k && !side) return;
+    this.k = k;
+    const { U, V } = Sack;
+    const H = this.high;
+    const slack = 1 - k;
+    const p = this.cloth.geometry.attributes.position as BufferAttribute;
+    const uv = this.cloth.geometry.attributes.uv as BufferAttribute;
+    const cuff = Math.min(0.13, this.h * 0.14);
+    for (let j = 0; j <= V; j++) {
+      const v = j / V;
+      for (let i = 0; i <= U; i++) {
+        const a = (i / U) * Math.PI * 2;
+        const q = j * (U + 1) + i;
+        let R: number;
+        let y: number;
+        if (v < 0.12) {
+          // its bottom
+          R = this.r * 0.8 * (v / 0.12);
+          y = 0.015;
+        } else if (v < 0.8) {
+          const t = (v - 0.12) / 0.68;
+          R = this.r * (0.8 + 0.23 * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.86) - 0.06 * t ** 3);
+          y = 0.015 + (H - 0.015) * t;
+          // folds: more of them as it sinks together
+          R *= 1 + (0.012 + 0.05 * slack) * Math.sin(t * 21 + 1.5 * Math.sin(a * 2 + this.seed)) * Math.sin(t * Math.PI) + (0.012 + 0.03 * slack) * Math.sin(a * 5 + this.seed + t * 3) * t;
+          if (t > 0.94) R = this.r * 0.77 + (R - this.r * 0.77) * (1 - (t - 0.94) / 0.06);
+        } else {
+          // the rolled mouth: over, down outside, and in under itself
+          const b = ((v - 0.8) / 0.2) * Math.PI * 1.7;
+          const [w, up] = [0.035 + 0.02 * this.r, cuff * 0.42];
+          R = this.r * 0.77 + w * (1 - Math.cos(b)) * 0.9;
+          y = H + up * Math.sin(b) - (b > Math.PI * 0.5 ? cuff * 0.35 * Math.min(1, (b - Math.PI * 0.5) / 2) : 0) + 0.008 * Math.sin(a * 6 + this.seed);
+        }
+        p.setXYZ(q, Math.cos(a) * R, y, Math.sin(a) * R);
+        uv.setXY(q, (i / U) * Math.round(9 * this.r / 0.42), v * 3.4);
+      }
+    }
+    p.needsUpdate = uv.needsUpdate = true;
+    this.cloth.geometry.computeVertexNormals();
+    this.cloth.geometry.computeBoundingSphere();
+    this.cloth.geometry.boundingBox = null;
+    const left = Math.cbrt(Math.max(0, k));
+    this.heap.position.set(0, H - 0.05 - 0.16 * slack, 0);
+    if (side) this.heap.position.addScaledVector(side, this.mouth * 0.9 * (1 - left));
+    const wide = this.mouth * 0.9 * (side ? left : 1);
+    this.heap.amount(k, Math.max(0.01, wide), this.r * 0.2 * left);
+    this.heap.settle();
   }
 }

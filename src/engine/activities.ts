@@ -196,7 +196,6 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
           stop();
           cloud.removeFromParent();
           onAltar.visible = altarCoals = false;
-          spice.visible = true;
           busy = false;
         }, 45000);
       },

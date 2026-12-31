@@ -348,8 +348,8 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
   const avt = box('item:beit-avtinas');
   const avtC = avt ? avt.getCenter(new Vector3()) : new Vector3(Lo.xYisrael - 132, y0, Lo.ZS - 6);
   const avtMid = avtinasRoom()?.at ?? avtC;
-  // east of the balance, by the door
-  const oathSpot = S(avtMid.x + 3, avtMid.z - 5, 90, floorAt(avtMid.x + 3, avtMid.z - 5));
+  // before him who comes in; the elders stand toward the jars
+  const oathSpot = S(avtMid.x + 1.1, avtMid.z - 4.9, 90, floorAt(avtMid.x + 1.1, avtMid.z - 4.9));
   const eitz = box('item:lishkat-haeitz');
   const eitzC = eitz ? eitz.getCenter(new Vector3()) : new Vector3(Lo.xYisrael - 94, y0, Lo.ZN + 6);
   const eitzSpot = S(eitzC.x + 2, eitzC.z + 1, 0, floorAt(eitzC.x + 2, eitzC.z + 1));
@@ -1265,8 +1265,11 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
       serve: async (c) => {
         startSmoke(false);
         leftMachta.visible = leftKaf.visible = onCoals.visible = false;
-        // a Kohen stands ready by Beit Avtinas with the kaf and a vessel of the finest ketoret
-        const av = pt('beit-avtinas') ?? { x: avtC.x, z: avtC.z - 8 };
+        // a Kohen stands ready in Beit Avtinas by the golden jar of today's ketoret, with the kaf and a vessel full of it
+        const inside = avtinasRoom();
+        const av = inside ? { x: avtMid.x + inside.store.kippur.position.x - 1.35, z: avtMid.z + inside.store.kippur.position.z - 0.1 } : pt('beit-avtinas') ?? { x: avtC.x, z: avtC.z - 8 };
+        inside?.store.kippur.level(0.12); // (all but a little of the three maneh is in his vessel)
+        c.onEnd(() => inside?.store.kippur.level(1));
         const bringer = person('kohen', av.x, av.z, 90, 470);
         bringer.speed = 6;
         const ketoret = new KetoretBringer(life, bringer);
@@ -1284,7 +1287,12 @@ export function yomKippur(y: YkKit): { steps: StepDef[]; reset: () => void; upda
         c.chime(0.25, 'crunch');
         // he sets out while you come down, and waits south of the Kiyor; then he comes round it on the east
         const east = rovad.x + 8;
-        const near = bringer.walkTo(east, Lo.C + 22);
+        const out = async () => {
+          if (!inside) return;
+          await bringer.walkTo(avtMid.x, avtMid.z - 6);
+          await bringer.walkTo(avtMid.x, avtMid.z - 11);
+        };
+        const near = out().then(() => bringer.walkTo(east, Lo.C + 22));
         const s = c.spot(rovadX, rovad.y, rovad.z, [2, 1, 2]);
         await c.press(s, L('להניח את המחתה על הרובד', 'Put the machta down on the rovad'), L('רדו מהמזבח והניחו את המחתה על הרובד הרביעי שבעזרה, שורת האבנים הרביעית ממדרגות האולם', 'Go down from the Mizbeach and put the machta down on the fourth rovad in the Azara, the fourth row of stones from the Ulam\'s steps'), { where: rovad, range: 6 });
         c.drop();

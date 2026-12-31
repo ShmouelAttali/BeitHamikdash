@@ -9,8 +9,8 @@ export interface Speaker {
 
 /**
  * Talking with the people in the Mikdash: a speech bubble at the bottom of the screen with
- * who is speaking and what they say, read aloud. A line goes on by itself after a while (or
- * at a click, Enter or Space). A question shows its answers as buttons (or keys 1, 2, 3);
+ * who is speaking and what they say, read aloud. A line goes on by itself after a while, or the moment
+ * the player wants to go on: at a click anywhere, E, Enter or Space (`skip`). A question shows its answers as buttons (or keys 1, 2, 3);
  * while it waits the mouse is let go so they can be clicked (src/ui/free-cursor.ts), and Esc
  * picks the last answer ("not now").
  */
@@ -71,9 +71,22 @@ export class Talk {
         buttons[n - 1].click();
       } else if (!buttons.length && (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter')) {
         e.preventDefault();
-        this.finish(null);
+        if (!e.repeat) this.skip();
       }
     });
+  }
+
+  /** What is still to happen in the middle of this line. */
+  private during: (() => void) | null = null;
+  /** The player goes on: the line ends now, voice and all. False when nobody speaks, or an answer is awaited. */
+  skip(): boolean {
+    if (this.el.hidden || !this.done || this.el.classList.contains('ask')) return false;
+    const { during } = this;
+    this.during = null;
+    this.stopSpeaking();
+    during?.();
+    this.finish(null);
+    return true;
   }
 
   get open(): boolean {
@@ -134,14 +147,14 @@ export class Talk {
       // Esc (free-cursor clicks .close): the last answer, "not now"
       this.el.querySelector<HTMLButtonElement>('.close')?.addEventListener('click', () => this.finish(null));
       if (!answers.length) {
-        this.el.addEventListener('click', () => this.finish(null), { once: true });
+        this.el.onclick = () => this.skip();
         // long enough to read it: about 14 letters a second, at least 3 seconds
         // (time in the pause menu or a hidden tab doesn't count)
         let left = line.prompt ? (text.length / 11) * 1000 + 300 : Math.max(3000, (text.length / 11) * 1000 + 1500);
         const wait = line.during ? 25 : line.prompt ? 50 : 200;
         let last = performance.now();
         let gone = 0;
-        let during = line.during;
+        this.during = line.during?.run ?? null;
         const next = () => {
           const now = performance.now();
           if (!isFrozen()) {
@@ -149,9 +162,9 @@ export class Talk {
             gone += (now - last) / 1000;
           }
           last = now;
-          if (during && (heard ? (this.voiceTime(said) ?? Infinity) : gone) >= Number(t(during.at))) {
-            const { run } = during;
-            during = undefined;
+          if (this.during && line.during && (heard ? (this.voiceTime(said) ?? Infinity) : gone) >= Number(t(line.during.at))) {
+            const run = this.during;
+            this.during = null;
             run();
           }
           if (line.prompt && heard ? heard() === null : left <= 0) this.finish(null);
@@ -182,6 +195,8 @@ export class Talk {
     clearTimeout(this.timer);
     const d = this.done;
     this.done = null;
+    this.during = null;
+    this.el.onclick = null;
     if (!d) return;
     this.el.hidden = true;
     d(id);
