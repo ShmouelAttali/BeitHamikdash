@@ -317,6 +317,10 @@ export class Experience {
   set stoop(down: number) {
     this.player.stoop = down;
   }
+  /** How far his head and shoulders are over the thing he reaches to (controls.ts). */
+  get over(): Vector3 {
+    return this.player.over;
+  }
   get stoop(): number {
     return this.player.stoop;
   }

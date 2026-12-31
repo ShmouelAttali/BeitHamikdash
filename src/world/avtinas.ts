@@ -86,7 +86,7 @@ export interface AvtinasRoom {
   borit: Group;
   jug: Group;
   /** `dust`: the borit karshina that was poured on it. */
-  soak: Vessel & { wine: Mesh; dust: Mesh };
+  soak: Vessel & { wine: Mesh; dust: Dust };
   salt: Group;
   kippah: Group;
   smoke: Group;
@@ -222,6 +222,62 @@ export class Bed extends Group {
     }
     p.needsUpdate = uv.needsUpdate = true;
     this.geo.computeVertexNormals();
+  }
+}
+/** Borit strewn on what lies in a round vessel: thick or thin or gone from place to place, so that what is under it shows through. */
+export class Dust extends Mesh {
+  static R = 20;
+  static S = 52;
+  private thick: Float32Array;
+  private way: Float32Array;
+  private last = 1;
+  constructor(private wide: number, private low: number, private rise: number, mat: Material) {
+    const { R, S } = Dust;
+    const g = new PlaneGeometry(1, 1, S, R);
+    const ix = g.index!; // (laid out as a disc it is seen from above)
+    for (let i = 0; i < ix.count; i += 3) {
+      const q = ix.getX(i);
+      ix.setX(i, ix.getX(i + 1));
+      ix.setX(i + 1, q);
+    }
+    super(g, mat);
+    this.thick = new Float32Array((R + 1) * (S + 1));
+    this.way = this.thick.slice();
+    this.each((q, x, z) => (this.way[q] = 0.5 * Math.sin(x * 23 + 4 * Math.sin(z * 17)) + 0.5 * Math.sin(z * 29 + 3 * Math.sin(x * 21) + 1)));
+    this.draw();
+  }
+  private each(f: (q: number, x: number, z: number, far: number) => void): void {
+    const { R, S } = Dust;
+    for (let i = 0; i <= R; i++) for (let j = 0; j <= S; j++) {
+      const a = (j / S) * Math.PI * 2;
+      f(i * (S + 1) + j, Math.cos(a) * (i / R) * this.wide, Math.sin(a) * (i / R) * this.wide, i / R);
+    }
+  }
+  /** `x` (0..1) of it is poured, falling at (px, pz): it spreads from there. */
+  pour(x: number, px: number, pz: number): void {
+    this.last = 1;
+    this.each((q, vx, vz) => (this.thick[q] = Math.max(0, Math.min(1, 2.2 * (1.5 * Math.sqrt(x) - Math.hypot(vx - px, vz - pz) / this.wide) + 0.35 * this.way[q] - 0.1))));
+    this.draw();
+  }
+  /** A palm goes over it at `p` for `dt`. */
+  rub(p: Vector3, dt: number): void {
+    this.each((q, x, z) => (this.thick[q] *= Math.exp(-dt * 5.5 * (1 + 0.6 * this.way[q]) * Math.exp(-(((x - p.x) ** 2 + (z - p.z) ** 2) / 0.022)))));
+    this.draw();
+  }
+  /** What is left of it falls among them, 1 .. 0. */
+  fade(k: number): void {
+    this.last = k;
+  }
+  private draw(): void {
+    const p = this.geometry.attributes.position as BufferAttribute;
+    const uv = this.geometry.attributes.uv as BufferAttribute;
+    this.each((q, x, z, far) => {
+      const t = this.thick[q] - (1 - this.last);
+      p.setXYZ(q, x, this.low + this.rise * Math.sqrt(1 - far * far) - 0.05 + 0.13 * t + 0.016 * this.way[q] * t, z);
+      uv.setXY(q, 0.5 + x, 0.5 + z);
+    });
+    p.needsUpdate = uv.needsUpdate = true;
+    this.geometry.computeVertexNormals();
   }
 }
 /**
@@ -617,10 +673,9 @@ export function buildAvtinas(at: Vector3, stone: Material, wood: Material): Avti
     put(new Mesh(lathe([[0, 0], [0.18, 0], [0.36, 0.45], [0.37, 0.85], [0.16, 1.2], [0.14, 1.35], [0.2, 1.42], [0.13, 1.4], [0, 1.38]], 28), bronze), jx, 0, jz);
   }
   const soak: AvtinasRoom['soak'] = Object.assign(new Vessel(SPICES[1], 0.62, bronze, 3, 0.62, 0.5, 0.13), {
-    dust: new Mesh(mound(0.42, 0.15, 5), powder([BORIT, 0xc1bb9e, 0xd2ccb2], 1, 0.12)),
+    dust: new Dust(0.49, 0.62 * 0.62 * 0.5, 0.62 * 0.13, powder([BORIT, 0xc1bb9e, 0xd2ccb2], 1, 0.12)),
     wine: new Mesh(new CylinderGeometry(0.575, 0.5, 0.02, 40), new MeshStandardMaterial({ color: 0x6e0e20, roughness: 0.1, transparent: true, opacity: 0.8 })),
   });
-  soak.dust.position.y = soak.h * 0.8;
   soak.add(soak.wine, soak.dust);
   soak.heap.visible = soak.wine.visible = soak.dust.visible = false;
   put(decor(soak), 7.3, TABLE, -1.2, small);
