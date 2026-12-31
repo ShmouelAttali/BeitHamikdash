@@ -13,7 +13,7 @@ import { bowl, Heap, mixedPowder, powder, Sack, SPICES, today, unmixed, Vessel, 
  *    about 30 kg, are a sack of some 60 litres that two carry; all of it, 156 kg, fills the great basin.
  *  - By the west wall the trough in which the tziporen is rubbed and soaked, with the borit and the wine beside it, near
  *    its own sack; and the megillah, seen by him who comes in and by him who weighs.
- *  - In the middle the balance: he who weighs stands between the bench of the stones and their pan. What was weighed
+ *  - In the middle the balance: he who weighs stands before it, by the bench of the stones, and sees both pans. What was weighed
  *    waits in bowls on the table behind it.
  *  - East of it the mortar, close by the great basin into which it is poured out; then the vessels of the finished
  *    ketoret, by the door.
@@ -435,28 +435,30 @@ export function buildAvtinas(at: Vector3, stone: Material): AvtinasRoom {
   // ---------- what was weighed, in bowls on the table behind the balance: the large ones toward it, the others behind them, higher ----------
   const TABLE = 1.5;
   const vessels: Vessel[] = [];
-  put(new Mesh(block(5.4, 0.16, 2), stone), -0.1, TABLE - 0.08, -2.1);
-  put(new Mesh(block(5.4, 0.22, 0.62), stone), -0.1, TABLE + 0.11, -2.79);
-  for (const e of [-1, 1]) put(new Mesh(block(0.26, TABLE - 0.16, 1.6), stone), -0.1 + e * 2.2, (TABLE - 0.16) / 2, -2.1);
+  put(new Mesh(block(5.4, 0.16, 2), stone), -0.1, TABLE - 0.08, -2.5);
+  put(new Mesh(block(5.4, 0.22, 0.62), stone), -0.1, TABLE + 0.11, -3.19);
+  for (const e of [-1, 1]) put(new Mesh(block(0.26, TABLE - 0.16, 1.6), stone), -0.1 + e * 2.2, (TABLE - 0.16) / 2, -2.5);
   let bx = -2.62;
   SPICES.forEach((s, i) => {
     const r = 0.62 * Math.cbrt(s.maneh / 70);
     const v = decor(new Vessel(s, r, bronze, i + 41, 0.95));
-    if (i < 4) put(v, -2.08 + 1.32 * i, TABLE, -1.73, small);
+    if (i < 4) put(v, -2.08 + 1.32 * i, TABLE, -2.13, small);
     else {
       bx += r + 0.025;
-      put(v, bx, TABLE + 0.22, -2.78, small);
+      put(v, bx, TABLE + 0.22, -3.18, small);
       bx += r + 0.025;
     }
     vessels.push(v);
   });
 
-  // ---------- the balance ----------
+  // ---------- the balance: he who weighs stands west of it, and sees both pans beside each other ----------
   const POST = 4.1;
-  const ARM = 1.8;
+  const ARM = 1.5;
   const DROP = 2.3;
-  const [BX, SZ] = [-1.8, 2.06];
-  put(new Mesh(lathe([[0, 0], [0.62, 0], [0.62, 0.12], [0.3, 0.24], [0.12, 0.5], [0.085, 1], [0.08, POST - 0.3], [0.13, POST - 0.2], [0.05, POST + 0.12], [0, POST + 0.16]]), bronze), BX, 0, SZ);
+  const [BX, SZ] = [-1.4, 2.45];
+  /** The beam goes from north (the pan of the stones, near their bench) to south (the pan of the spices, near the sacks), before the post. */
+  const FX = BX - 0.14;
+  put(new Mesh(lathe([[0, 0], [0.46, 0], [0.46, 0.12], [0.26, 0.24], [0.12, 0.5], [0.085, 1], [0.08, POST - 0.3], [0.13, POST - 0.2], [0.05, POST + 0.12], [0, POST + 0.16]]), bronze), BX, 0, SZ);
   const beam = new Group();
   const arm = new Mesh(new CylinderGeometry(0.05, 0.05, ARM * 2, 12), bronze);
   arm.rotation.z = Math.PI / 2;
@@ -471,7 +473,8 @@ export function buildAvtinas(at: Vector3, stone: Material): AvtinasRoom {
     beam.add(ring);
   }
   decor(beam);
-  put(beam, BX, POST, SZ + 0.14);
+  beam.rotation.y = -Math.PI / 2;
+  put(beam, FX, POST, SZ);
   const PAN = 0.8;
   // (wide and nearly flat, it would throw the light of the door into your eyes)
   const dull = bronze.clone();
@@ -510,15 +513,16 @@ export function buildAvtinas(at: Vector3, stone: Material): AvtinasRoom {
     return { g: decor(g), dish, tip };
   };
   const [west, east] = [pan(), pan()];
-  put(west.g, BX - ARM, POST, SZ + 0.14);
-  put(east.g, BX + ARM, POST, SZ + 0.14);
+  put(west.g, FX, POST, SZ - ARM);
+  put(east.g, FX, POST, SZ + ARM);
   // a stand beside the pan of the spices, for the bowl that what was weighed runs into
   const STAND = 0.8;
-  const SX = BX + ARM + 1.12;
-  put(new Mesh(lathe([[0, 0], [0.32, 0], [0.32, 0.1], [0.15, 0.2], [0.13, STAND - 0.22], [0.36, STAND - 0.08], [0.36, STAND], [0, STAND]]), stone), SX, 0, SZ + 0.14);
+  const SX = FX + 1.2;
+  const SZ1 = SZ + ARM;
+  put(new Mesh(lathe([[0, 0], [0.32, 0], [0.32, 0.1], [0.15, 0.2], [0.13, STAND - 0.22], [0.36, STAND - 0.08], [0.36, STAND], [0, STAND]]), stone), SX, 0, SZ1);
   const tilt = (a: number) => {
     beam.rotation.z = a;
-    for (const [p, s] of [[west.g, -1], [east.g, 1]] as const) p.position.set(BX + s * ARM * Math.cos(a), POST + s * ARM * Math.sin(a), SZ + 0.14);
+    for (const [p, s] of [[west.g, -1], [east.g, 1]] as const) p.position.set(FX, POST + s * ARM * Math.sin(a), SZ + s * ARM * Math.cos(a));
   };
 
   // ---------- the stones, on a bench behind him who weighs ----------
@@ -778,15 +782,15 @@ export function buildAvtinas(at: Vector3, stone: Material): AvtinasRoom {
   // nobody walks onto the podium, among the jars
   unseen(new BoxGeometry(2.3, 0.9, 4), HX - 1.15, 0.45, -5.45);
 
-  const [PW, PE] = [new Vector3(BX - ARM, POST - DROP, SZ + 0.14), new Vector3(BX + ARM, POST - DROP, SZ + 0.14)];
+  const [PW, PE] = [new Vector3(FX, POST - DROP, SZ - ARM), new Vector3(FX, POST - DROP, SZ + ARM)];
   built = {
     group, small, at: at.clone(), sacks, vessels,
-    scale: { tilt, west: west.g, east: east.g, tip: east.tip, dish: east.dish, r: PAN, stand: new Vector3(SX, STAND, SZ + 0.14), pans: { west: PW, east: PE } },
+    scale: { tilt, west: west.g, east: east.g, tip: east.tip, dish: east.dish, r: PAN, stand: new Vector3(SX, STAND, SZ1), pans: { west: PW, east: PE } },
     stones, scroll: { draw, model: stand }, borit, jugs, trough, salt, kippah, smoke, mortar, mortarFill, mix, bowl: carry, store,
     kafAt: new Vector3(5.3, 0, -6.9),
     solid: {
-      round: [[mortar.at.x, mortar.at.z, 0.9], [mix.at.x, mix.at.z, 1.56], [BX, SZ, 0.62], [PW.x, PW.z, PAN + 0.04], [PE.x, PE.z, PAN + 0.04], [SX, SZ + 0.14, 0.38], [MX, MZ, 1.15], [5.3, -6.9, 0.5]],
-      box: [[-9, 9, HZ - 1.2, 9], [BC - BL / 2, BC + BL / 2, BZ - BD / 2, BZ + BD / 2], [-2.8, 2.6, -3.1, -1.1], [-9, -6.15, 1.37, 2.07], [-7.2, -6.1, 2.6, 4.8], [HX - 1.3, 9, -2.4, 0.4], [HX - 0.95, 9, -3.4, -2.4], [HX - 2.3, 9, -7.5, -3.45]],
+      round: [[mortar.at.x, mortar.at.z, 0.9], [mix.at.x, mix.at.z, 1.56], [BX, SZ, 0.46], [PW.x, PW.z, PAN + 0.2], [PE.x, PE.z, PAN + 0.04], [SX, SZ1, 0.38], [MX, MZ, 1.15], [5.3, -6.9, 0.5]],
+      box: [[-9, 9, HZ - 1.2, 9], [BC - BL / 2, BC + BL / 2, BZ - BD / 2, BZ + BD / 2], [-2.8, 2.6, -3.5, -1.5], [-9, -6.15, 1.37, 2.07], [-7.2, -6.1, 2.6, 4.8], [HX - 1.3, 9, -2.4, 0.4], [HX - 0.95, 9, -3.4, -2.4], [HX - 2.3, 9, -7.5, -3.45]],
     },
   };
   return built;

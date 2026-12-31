@@ -178,6 +178,11 @@ export class AudioEngine {
     this.buffers.set(name, await this.ctx.decodeAudioData(data));
   }
 
+  /** A sound made elsewhere, under a name. */
+  setBuffer(name: string, b: AudioBuffer): void {
+    this.buffers.set(name, b);
+  }
+
   /** Let a recording go, to free its memory. */
   forget(name: string): void {
     this.buffers.delete(name);

@@ -14,6 +14,7 @@ import { fistAt, fistPlace, ownHand, PALM, palmAt } from './hands';
 import type { MoreKit } from './more-steps';
 import { ease, ownScene, tweens, type Tween } from './own-scene';
 import { besideCard } from './pesach-tamid';
+import { Workshop, fallOf, type Hit } from '../engine/audio/workshop';
 import type { Choice, Ctx, StepDef } from './runner';
 import type { Line } from './talk';
 
@@ -38,7 +39,7 @@ import type { Line } from './talk';
  */
 const UP = new Vector3(0, 1, 0);
 /** Where each stone lies on the pan. */
-const SLOTS: [number, number][] = [[-0.3, -0.08], [0.41, -0.02], [0.05, 0.46], [0.1, -0.5], [0.44, -0.46], [0.46, 0.41], [-0.32, 0.48]];
+const SLOTS: [number, number][] = [[-0.32, -0.06], [0.39, -0.04], [0.02, 0.47], [0.03, -0.53], [0.37, -0.47], [0.4, 0.395], [-0.34, 0.52]];
 /** The two you grind yourself, with your brother. */
 const YOURS = [0, 1];
 /** How many times you pound each; he pounds once after each of yours. */
@@ -64,8 +65,12 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   const inside = spot(-2.6, -5.2, 118);
   const scroll = R.scroll.model.position;
   const pans = R.scale.pans;
-  /** Between the bench of the stones and their pan: from here you see both pans. */
-  const byStones = spot(pans.west.x - 1.42, pans.west.z - 0.3, 270);
+  /** Before the balance, beside the bench of the stones: both pans are in front of you, and the beam between them. */
+  const byStones = spot(pans.west.x - 3.45, 2.3, 270);
+  /** What you look at from there: the card on the screen's left side leaves both pans free. */
+  const beamAt = at(pans.west.x, 1.6, 2.45);
+  /** Here you set the stones on their pan. */
+  const byPan1 = { x: R.at.x + pans.west.x - 1.6, z: R.at.z + pans.west.z + 0.12 };
   /** By the trough, on its east side. */
   const byTrough = spot(R.trough.position.x + 1.12, R.trough.position.z - 0.35, 90);
   const byMortar = spot(R.mortar.at.x, R.mortar.at.z + 1.42, 0);
@@ -73,6 +78,24 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   const byMix = spot(R.mix.at.x - 1.42, R.mix.at.z - 1.42, 225);
   /** Before the small vessels on the table by the basin. */
   const EAST = HALF.x - 1.95;
+
+  // ---------- what is heard ----------
+  const ws = new Workshop(life.audio);
+  /** A thing is taken up (`up`), or set down where it stands now. Small stones sound higher, and softer. */
+  const sounds = (thing: Object3D, up: boolean, soft = 1) => {
+    const stone = R.stones.find((s) => s.model === thing);
+    if (stone) {
+      const k = Math.cbrt(stone.maneh / 50);
+      const onPan = thing.parent === R.scale.west.getObjectByName('load');
+      const hit: Hit = onPan ? (up ? 'stone-up' : 'stone-pan') : 'stone-stone';
+      return ws.hit(hit, thing, soft * (up ? 0.2 : onPan ? 0.75 : 0.5) * (0.45 + 0.55 * k), 1.45 - 0.45 * k);
+    }
+    if ((R.sacks as Object3D[]).includes(thing)) return ws.hit(up ? 'sack-up' : 'sack-down', thing, soft * 0.5);
+    if (R.jugs.includes(thing as (typeof R.jugs)[number])) return ws.hit(up ? 'bowl-up' : 'jug-down', thing, soft * (up ? 0.2 : 0.4), up ? 0.8 : 1);
+    if (thing === R.store.year.lid || thing === R.store.kippur.lid) return ws.hit(up ? 'bowl-up' : 'lid', thing, soft * (up ? 0.25 : 0.5), thing === R.store.year.lid ? 0.85 : 1.7);
+    const small = thing === R.salt || thing === R.kippah || thing === R.smoke;
+    ws.hit(up ? 'bowl-up' : 'bowl-down', thing, soft * (up ? 0.18 : 0.36) * (small ? 0.7 : 1), small ? 1.7 : 1);
+  };
 
   // ---------- how far the work has come ----------
   const homes = new Map<Object3D, { parent: Object3D; at: Vector3; turn: Quaternion }>();
@@ -147,6 +170,8 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     R.mix.bed.blend(stage === null || n >= 5 ? 1 : 0);
     weigh.stones = weigh.spice = 0;
     weigh.held = false;
+    weigh.speed = 0;
+    weigh.calm = false;
     R.scale.tilt((weigh.tilt = 0));
     R.scale.tip(0);
     // when nobody plays here they stand open, and one takes of them (scenario/sources.ts)
@@ -158,7 +183,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     drawScroll();
   };
   /** What lies in the two pans, in maneh. The beam goes down to the heavier. `held`: hands are on the pan. */
-  const weigh = { stones: 0, spice: 0, tilt: 0, held: false };
+  const weigh = { stones: 0, spice: 0, tilt: 0, speed: 0, held: false, /** Hands are at a pan: it hardly swings. */ calm: false };
   /** The more there is on one side over the other, the lower it goes; one maneh is seen too. */
   const leaning = () => {
     const d = weigh.stones - weigh.spice;
@@ -259,6 +284,8 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   const [NX, NZ] = [Math.round((WX * 2) / CELL), Math.round((WZ * 2) / CELL)];
   /** Whose way is looked for (null: yours). */
   let going: Person | null = null;
+  /** The way is looked for round people too. */
+  let crowd = true;
   const solidFree = (x: number, z: number, wide: number) =>
     Math.abs(x) < WX && Math.abs(z) < WZ &&
     !R.solid.round.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < (r + wide) ** 2) &&
@@ -266,7 +293,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   const free = (x: number, z: number, wide = 0.27) =>
     solidFree(x, z, wide) &&
     !(going && Math.hypot(life.feet.x - R.at.x - x, life.feet.z - R.at.z - z) < 0.55 + wide) &&
-    !extra.some((p) => p !== going && !p.goingTo && Math.hypot(p.root.position.x - R.at.x - x, p.root.position.z - R.at.z - z) < 0.75 + wide);
+    !(crowd && extra.some((p) => p !== going && !p.goingTo && Math.hypot(p.root.position.x - R.at.x - x, p.root.position.z - R.at.z - z) < 0.75 + wide));
   const clearWay = (a: XZ, b: XZ, wide = 0.2) => {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.12);
     for (let i = 1; i < n; i++) if (!free(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, wide)) return false;
@@ -275,7 +302,15 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   /** In the room's own measures. The ends may be nearer to a table than one walks past it. */
   const route = (from: XZ, to: XZ): XZ[] => {
     // those of the family go farther from the tables: their arms swing beside them
-    const near = routeBy(from, to, 0.27) ?? [to];
+    let near = routeBy(from, to, 0.27);
+    if (!near) {
+      // someone stands in the only way: he will move aside, the mortar and the tables won't
+      const was = going;
+      crowd = false;
+      near = routeBy(from, to, 0.27) ?? [to];
+      crowd = true;
+      going = was;
+    }
     const long = (way: XZ[]) => way.reduce((sum, q, i) => sum + Math.hypot(q.x - (way[i - 1] ?? from).x, q.z - (way[i - 1] ?? from).z), 0);
     const most = long(near) * 1.25 + 0.6; // (but not all round the room for it)
     for (const wide of !going ? [] : loaded.has(going) ? [0.85, 0.7, 0.55, 0.4] : [0.6, 0.5, 0.4]) {
@@ -552,7 +587,8 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       });
       await tween(90, () => undefined);
     }
-    c.chime(0.2, 'take');
+    sounds(thing, true);
+    c.feel('take');
     life.scene.attach(thing);
     was.copy(thing.quaternion);
     yaw0 = yawNow();
@@ -598,7 +634,8 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       },
       leave: async () => {
         carried = false;
-        c.chime(0.25, 'place');
+        sounds(thing, false);
+        c.feel('place');
         const lean = leaning1(null);
         await tween(330 * pace, (x) => {
           reached = 1 - Math.min(1, x * 1.4);
@@ -640,6 +677,13 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     const SLIDE = 170;
     const FALL = 270;
     const all = SLIDE + FALL;
+    // it is heard from when the first of it comes down till the last: a wide stream lower and louder than a thin one
+    {
+      const down = (typeof to === 'function' ? to() : to).clone();
+      const much = Math.min(1, wide / 0.25);
+      ws.pour(fallOf(what.spice?.id), down, all - 40, ms - all + 60, (what.spice ? 0.26 : 0.2) + 0.24 * much, 1.12 - 0.2 * much);
+      if (what.spice) window.setTimeout(() => ws.hit('patter', down, 0.14 + 0.2 * much), all - 40);
+    }
     /** Powder runs in one stream, thicker in its middle. */
     const mid = () => (whole ? Math.random() * 2 - 1 : (Math.random() + Math.random() + Math.random()) / 1.5 - 1);
     const bits = Array.from({ length: n }, (_, i) => ({ t: (i / n) * (ms - all), a: Math.random() * 6.28, r: Math.sqrt(Math.random()) * wide, w: mid(), up: Math.random(), q: new Quaternion().random(), spin: new Vector3().randomDirection(), size: whole ? whole.size * (0.7 + 0.5 * Math.random()) : 0.6 + 1.1 * Math.random() ** 2, at: null as Vector3 | null }));
@@ -719,7 +763,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       h.thing.position.lerpVectors(from, first, ease(x)).y += 0.1 * Math.sin(Math.PI * x);
     });
     await tween(300 * pace, (x) => void h.thing.position.copy(set(0.95 * ease(x))));
-    c.chime(0.22, 'ash');
+    c.feel('ash');
     const ms = (o.ms ?? 900) * pace;
     void run({
       inside: () => left.clone().multiplyScalar(r * 0.45).addScaledVector(UP, high * 0.72).applyQuaternion(h.tilt).add(h.thing.position),
@@ -789,6 +833,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   };
 
   const begin = (stage: number) => {
+    life.audio.whenReady(() => void ws.prepare());
     family();
     show(stage);
   };
@@ -853,11 +898,11 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     }
   };
   /** One of them walks there (in the room's own measures), round what stands in the way, and turns to `look`; `via`: he goes by there. */
-  const send = async (c: Ctx, p: Person, to: XZ, look: XZ, via?: XZ, speed = 4.6 * tempo ** 0.6) => {
+  const send = async (c: Ctx, p: Person, to: XZ, look: XZ, via?: XZ | XZ[], speed = 4.6 * tempo ** 0.6) => {
     walking.add(p);
     going = p;
     const from0 = { x: p.root.position.x - R.at.x, z: p.root.position.z - R.at.z };
-    const way = via ? [...route(from0, via), ...route(via, to)] : route(from0, to);
+    const way = [...(via ? [via].flat() : []), to].flatMap((q, i, all) => route(i ? all[i - 1] : from0, q));
     going = null;
     p.speed = speed;
     for (const q of way) {
@@ -907,7 +952,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
   }
   interface Size { h: number; m: number; /** How high it is lifted before it goes aside, over what stands beside it. */ clear?: number; /** Where his palms are on it: to each side, and up. */ grip: [number, number] }
   /** Tables that vessels stand on in a row: over them what is carried is held high (x0, x1, z0, z1, how high its foot is). */
-  const ROWS = [[-2.8, 2.6, -3.1, -1.1, 2.34], [-8.45, -6.15, 1.37, 2.07, 2.02]];
+  const ROWS = [[-2.8, 2.6, -3.5, -1.5, 2.34], [-8.45, -6.15, 1.37, 2.07, 2.02]];
   /** Those who carry something: they go wide of everything. */
   const loaded = new Set<Person>();
   const bear = (c: Ctx, p: Person, thing: Object3D, size: Size): Bearing => {
@@ -983,7 +1028,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     b.ahead = away;
     b.up = w.y - R.at.y;
     b.held = true;
-    c.chime(0.1, 'take', false);
+    sounds(thing, true, 0.8);
     const near = 0.5 + Math.max(size.m, size.grip[0]);
     if (o.under) {
       // (something hangs over it: it comes out toward him first)
@@ -1013,7 +1058,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     await change(c, b, { up: w.y - R.at.y }, 100 + 200 * clear);
     if (!to) home(b.thing);
     b.held = false;
-    c.chime(0.1, 'place', false);
+    sounds(b.thing, false, 0.8);
     await change(c, b, { lean: 0 }, 220);
     b.stop();
   };
@@ -1214,37 +1259,48 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       return Math.max(0.004, hollow(d + wide(i) * 0.72) + 0.02, hollow(d + wide(i)) - 0.45 * wide(i));
     };
     const slot = (i: number) => west.localToWorld(new Vector3(SLOTS[i][0], onDish(i), SLOTS[i][1]));
-    const near = (i: number) => ({ x: Math.min(byStones.x, Math.max(byStones.x - 0.75, bench(i, false).x + 0.5)), z: R.at.z + 1.56 });
+    const near = (i: number) => ({ x: Math.min(R.at.x - 3.5, Math.max(R.at.x - 5.77, bench(i, false).x + 0.4)), z: R.at.z + 1.56 });
     /** A stone from one place to another in your hands. */
-    const move = async (i: number, from: 'home' | 'ready' | 'pan', to: 'home' | 'ready' | 'pan', pace: number) => {
+    const move = async (i: number, from: 'home' | 'ready' | 'pan', to: 'home' | 'ready' | 'pan', pace: number, last = true) => {
       const m = R.stones[i].model;
       const r = wide(i);
       const seen = (p: typeof from) => (p === 'pan' ? slot(i) : bench(i, p === 'ready'));
-      const by = (p: typeof from) => (p === 'pan' ? { x: byStones.x, z: byStones.z } : near(i));
+      const by = (p: typeof from) => (p === 'pan' ? byPan1 : near(i));
       /** Before the pan, between its chains. */
-      const high = () => ([...on].some((a) => a !== i) ? 0.52 : 0.24);
-      const door = () => slot(i).add(new Vector3(-0.75, high(), 0.1));
+      const high = () => (i && [...on].some((a) => a !== i) ? 0.52 : 0.24);
+      /** Over the pan, so far to its side as the stone passes between the chains. */
+      const lane = () => {
+        const far = Math.max(0.01, 0.36 - r);
+        return west.localToWorld(new Vector3(SLOTS[i][0], onDish(i) + high(), Math.max(-far, Math.min(far, SLOTS[i][1]))));
+      };
+      const door = () => lane().setX(pans.west.x + R.at.x - 1.02);
       await walk(c, by(from), seen(from), 5.6 / pace);
       const h = await take(c, m, r, r * 0.6, { hands: beside(r, r * 0.6), pace: 0.72 * pace });
       if (from === 'pan') {
         on.delete(i);
+        weigh.calm = true;
         weigh.stones = of(on);
-        await h.to(slot(i).add(new Vector3(0, high(), 0)), 190);
+        await h.to(lane(), 190);
         await h.to(door(), 240);
       }
       ready.delete(i);
       await h.up(260);
       await walk(c, by(to), seen(to), 5.6 / pace);
+      weigh.calm = to === 'pan';
       if (to === 'pan') {
+        await c.until(() => Math.abs(weigh.speed) < 0.03);
         await h.to(door(), 300);
-        await h.to(slot(i).add(new Vector3(0, high(), 0)), 260);
+        await h.to(lane(), 260);
         await Promise.all([h.turnBack(170), h.to(slot(i), 190)]);
         west.add(m);
         m.position.set(SLOTS[i][0], onDish(i), SLOTS[i][1]);
         m.quaternion.copy(homes.get(m)!.turn);
         on.add(i);
         weigh.stones = of(on); // the pan goes down by what is on it
+        weigh.calm = false;
+        // you step back, and see it go down before you
         await h.leave();
+        if (last) await walk(c, byStones, beamAt);
       } else if (to === 'ready') {
         await Promise.all([h.turnBack(330), h.to(bench(i, true), 380, 0.42)]);
         ready.add(i);
@@ -1262,7 +1318,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     };
     const byStand = { x: R.scale.stand.x + 1.42, z: R.scale.stand.z - 0.1 };
     /** He waits here with the next bowl till the stand is free. */
-    const waits = { x: byStand.x + 1.7, z: 0.8 };
+    const waits = { x: 5.2, z: 0.4 };
     const stand = at(R.scale.stand.x, R.scale.stand.z, R.scale.stand.y);
     const bearer = new Map<number, Person>();
     let turns = 0;
@@ -1273,8 +1329,9 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       await freeOf(p);
       const { place, by } = bowlOf(i);
       await send(c, p, by, place);
-      const b = await lift(c, p, v, { ...bowlSize(v.r, v.h), clear: overRow(i) });
-      await send(c, p, waits, R.scale.stand);
+      const b = await lift(c, p, v, { ...bowlSize(v.r, v.h), clear: overRow(i) }, { up: i < 4 ? 1.75 : 2.1 });
+      // (behind the table those who come with a bowl go farther from it than those who bring one back, and east of them)
+      await send(c, p, waits, R.scale.stand, i < 4 ? undefined : [{ x: Math.min(3.6, place.x + 1), z: -5.2 }, { x: 4.9, z: -4.9 }, { x: 5.2, z: -2.2 }]);
       await free1;
       await send(c, p, byStand, R.scale.stand);
       await setDown(c, p, b, stand);
@@ -1287,17 +1344,19 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       let off: () => void = () => undefined;
       const gone1 = new Promise<void>((done) => (off = done));
       const all = (async () => {
-        const b = await lift(c, p, v, bowlSize(v.r, v.h), { under: true });
+        const b = await lift(c, p, v, bowlSize(v.r, v.h), { under: true, up: i < 4 ? 1.75 : 2.1 });
         quiet(c.until(() => p.root.position.z - R.at.z < 0.4).then(() => off()));
         // (wide of him who tips the pan)
-        await send(c, p, by, place, by.z > -1 ? { x: 2.4, z: 0.05 } : undefined);
+        await send(c, p, by, place, by.z > -1.5 ? { x: 1.2, z: 0.05 } : { x: 3.15, z: -1 });
         await setDown(c, p, b, undefined, overRow(i));
+        // (behind the table there is room for one: he leaves it to the next)
+        if (i >= 4) await send(c, p, { x: p === folk.one ? 2.2 : 3.6, z: -6.4 }, { x: 0, z: 0 });
       })();
       quiet(all);
       hands.set(p, all);
       return gone1;
     };
-    const byPan = { x: 0.3, z: 0.76 };
+    const byPan = { x: pans.east.x + 0.95, z: pans.east.z - 1.3 };
     /** The elder tips the pan, and what was weighed runs over its edge into the bowl. */
     const elderTips = async (heap: Heap, i: number) => {
       const p = folk.elder!;
@@ -1325,7 +1384,6 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       await tween(320, (x) => R.scale.tip(0.36 * ease(x)));
       const ms = s.maneh === 70 ? 1050 : 700;
       const wideAll = heap.r;
-      c.chime(0.2, 'ash', false);
       quiet(run({
         inside: () => dish.localToWorld(new Vector3(r * 0.35, 0.16, 0)),
         lip: () => dish.localToWorld(new Vector3(r + 0.03, 0.19, 0)),
@@ -1343,6 +1401,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       heap.removeFromParent();
       await tween(300, (x) => R.scale.tip(0.6 * (1 - ease(x))));
       weigh.held = false;
+      weigh.calm = true; // (his hands let it up slowly)
       await tween(320, (x) => {
         lean = 0.35 * (1 - x);
         near = ease(x);
@@ -1360,6 +1419,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     };
     /** It runs out of the sack till the beam stands level. */
     const runOut = async (i: number, tip: Tip, way: Vector3, ms: number) => {
+      weigh.calm = false;
       const s = SPICES[i];
       const sack = R.sacks[i];
       const size = sackSize(sack);
@@ -1396,6 +1456,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       const t = both(c, [p, q], sack, size, X.clone().multiplyScalar(side), GAP, NORTH);
       await alter(c, t, { lean: 0.62 }, 380);
       t.held = true;
+      sounds(sack, true);
       await alter(c, t, { off: t.off.clone().setY(t.off.y + 0.2) }, 240);
       await alter(c, t, { off: new Vector3(0, 0.95, 0), lean: 0.12 }, 420);
       await wait;
@@ -1422,6 +1483,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           const to = h.parent.localToWorld(h.at.clone());
           await alter(c, t, { off: to.clone().sub(t.feet), lean: 0.55 }, 420);
           home(sack);
+          sounds(sack, false);
           sack.fill(0.07);
           t.held = false;
           await alter(c, t, { lean: 0 }, 220);
@@ -1435,13 +1497,15 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       const size = sackSize(sack);
       const x = homes.get(sack)!.at.x;
       await send(c, p, { x, z: LANE }, { x, z: LANE + 1 });
-      const b = await lift(c, p, sack, size, { up: 1.35 });
+      const b = await lift(c, p, sack, size, { up: 1.75 });
       // he waits with it till the way to the pan is free
-      await send(c, p, { x: x + (x > 0 ? -0.3 : 0.3), z: LANE - 0.45 }, { x: 0, z: 3 });
+      await send(c, p, { x: x + (x > 0 ? -0.3 : 0.3), z: LANE }, { x: 0, z: 3 });
       await wait;
+      // (over the edge of the pan, which hangs high while it is empty)
+      b.walks = 2.25;
       await send(c, p, { x: pans.east.x, z: pans.east.z + 1.72 }, pans.east);
       b.walks = false;
-      await change(c, b, { up: 1.85 }, 260);
+      await change(c, b, { up: 2.25 }, 160);
       const follow = life.addUpdatable({ update: () => void lipOf(b.tip) });
       c.onEnd(follow);
       lipOf(b.tip);
@@ -1460,10 +1524,12 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
             b.tip.a = a * (1 - ease(k));
           });
           follow();
-          b.walks = 1.35;
+          b.walks = 1.75;
           await send(c, p, { x, z: LANE }, { x, z: LANE + 1 });
           await setDown(c, p, b);
           sack.fill(0.07);
+          // (out of the way of the other, who brings his)
+          await send(c, p, { x: x < -4 ? (p === folk.young ? -3.9 : -4.9) : Math.max(2.1, x), z: LANE - 1.15 }, { x: 0, z: 3 });
         },
       };
     };
@@ -1499,7 +1565,6 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       const heap = await pour;
       weighed.add(i);
       drawScroll();
-      c.chime(0.3, 'place');
       c.say(L(`⚖️ ${s.he}: ${s.maneh} מנה, ${today(s.maneh).he}`, `⚖️ ${s.en}: ${s.maneh} maneh, ${today(s.maneh).en}`), 'done');
       const back = got.back();
       quiet(back);
@@ -1512,7 +1577,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       quiet(bowls);
     };
 
-    void send(c, folk.elder!, byPan, pans.east).then(() => walking.delete(folk.elder!)).catch(() => undefined);
+    void send(c, folk.elder!, byPan, pans.east, { x: 0.5, z: 0 }).then(() => walking.delete(folk.elder!)).catch(() => undefined);
     let wrong = 0;
     const hint = (): Label => {
       const next = SPICES.find((x, i) => !weighed.has(i) && !(inUse && x.maneh === of(on)))!;
@@ -1545,7 +1610,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           if (ready.has(i)) continue;
           await move(i, 'pan', 'home', 0.5);
         }
-        for (const i of [...ready]) await move(i, 'ready', 'pan', 0.5);
+        for (const [n, i, all] of [...ready].map((i, n, all) => [n, i, all.length] as const)) await move(i, 'ready', 'pan', 0.5, n === all - 1);
         continue;
       }
       const i = Number(id.slice(1));
@@ -1558,7 +1623,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
         // (what is still missing may be a stone that is on the pan now)
         const missing = next ? next.maneh - of(ready) : -1;
         const all = missing === 0 || [...on].some((a) => R.stones[a].maneh === missing) || (missing > 0 && missing === of(on));
-        if (inUse && next && missing >= 0 && all) await walk(c, byStones, at(pans.east.x, pans.east.z, 2.3));
+        if (inUse && next && missing >= 0 && all) await walk(c, byStones, beamAt);
         continue;
       }
       const s = SPICES[i];
@@ -1573,7 +1638,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       wrong = 0;
       // they bring it and pour, and you say when
       c.sub({ hint: s.maneh === 70 ? L(`השניים מביאים את השק של ה${s.he}, כ-30 ק"ג, ושופכים על הכף. כשהמאזניים עומדים ישר, עצרו אותם`, `The two bring the sack of ${s.en}, about 30 kg, and pour onto the pan. When the beam stands level, stop them`) : L(`השק של ה${s.he} בדרך. כשהמאזניים עומדים ישר, עצרו את השפיכה`, `The sack of ${s.en} is on its way. When the beam stands level, stop the pouring`) });
-      quiet(walk(c, byStones, at(pans.east.x, pans.east.z, 2.4)));
+      quiet(walk(c, byStones, beamAt));
       await weighOne(i, async (s) => {
         for (;;) {
           await c.choose([{ id: 'dai', label: L('די, המאזניים ישרים', 'Enough, the beam is level') }], { where: byStones, hint: L('הביטו במאזניים. כשהם עומדים ישר, לחצו E: "די!"', 'Look at the balance. When it stands level, press E: "Enough!"') });
@@ -1650,7 +1715,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     };
     const hit = async (ms = 330) => {
       await tween(110, (x) => (his = 1 - x * x));
-      life.audio.play('mortar', 0.36);
+      ws.hit('pestle', R.mortar.model, 0.5);
       await tween(ms, (x) => (his = ease(x)));
     };
     const byPourer = { x: R.mortar.at.x - 1.62, z: R.mortar.at.z - 0.2 };
@@ -1707,7 +1772,8 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       const t = both(c, [bro, two], model, size, NORTH.clone(), gap, X);
       await alter(c, t, { lean: 0.95 }, 480);
       t.held = true;
-      c.chime(0.3, 'place');
+      ws.hit('mortar-up', model, 0.4);
+      c.feel('take');
       await alter(c, t, { off: t.off.clone().setY(t.off.y + 0.35), lean: 0.75 }, 480);
       const feet = t.feet.clone().add(new Vector3(0.62, 0, 0));
       t.walks = true;
@@ -1716,7 +1782,6 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       t.tip.lip = at(R.mix.at.x - 1.02, R.mix.at.z, R.mix.rim + 0.32);
       await alter(c, t, { k: 1, a: 1.15 }, 620);
       const to = () => at(R.mix.at.x - 0.55, R.mix.at.z, R.mix.bed.top + 0.04);
-      c.chime(0.3, 'ash');
       const ms = 1500;
       const all = ms + LANDS;
       quiet(run(spout(model, size, X), to, { color: SPICES[done[done.length - 1]].color }, ms + 330, 0.3));
@@ -1736,14 +1801,15 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       await alter(c, t, { off: new Vector3(0, 0, 0), lean: 0.95 }, 320);
       home(model);
       t.held = false;
-      c.chime(0.3, 'place');
+      ws.hit('mortar-down', model, 0.6);
+      c.feel('place');
       await alter(c, t, { lean: 0 }, 320);
       t.stop();
       gone(heap);
     };
 
     let carried: Promise<unknown> = Promise.resolve();
-    quiet(send(c, folk.elder!, { x: 1.4, z: 5.4 }, R.mortar.at, { x: 2.0, z: 0.8 }).then(() => walking.delete(folk.elder!)));
+    quiet(send(c, folk.elder!, { x: 1.4, z: 5.4 }, R.mortar.at).then(() => walking.delete(folk.elder!)));
     rest(c, folk.young!, { x: -0.6, z: 5.2 }, { x: 3.7, z: 3 });
     for (const [n, i] of YOURS.entries()) {
       const s = SPICES[i];
@@ -1817,7 +1883,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           });
         }
         await tween(110, (x) => ((up = 1 - x * x), place()));
-        life.audio.play('mortar', 0.5);
+        ws.hit('pestle', R.mortar.model, 0.62);
         c.feel('place');
         await Promise.all([finer(300), tween(330, (x) => ((up = ease(x)), place()))]);
         await Promise.all([hit(), tween(110, () => undefined).then(() => finer(300))]);
@@ -1857,7 +1923,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
         const t = (x * ms) / 310;
         if (Math.floor(t) > beat) {
           beat = Math.floor(t);
-          life.audio.play('mortar', 0.28);
+          ws.hit('pestle', R.mortar.model, 0.36, 1.06);
         }
         his = Math.abs(Math.sin(Math.PI * t));
         R.vessels[i].fill(Math.max(0, 1 - x * 2.5));
@@ -2024,6 +2090,8 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
     await tween(60, () => others.forEach((o) => (o.s.stir = 1)));
     const LONG = 9.5;
     let first: Promise<void> | null = null;
+    const heard = ws.on('stir', mid, 0.5);
+    c.onEnd(heard.end);
     let last = 0;
     let next = 0;
     await tween(LONG * 1000, (x) => {
@@ -2040,11 +2108,13 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       const local = [mine(t), ...others.map((o) => o.s.foot)].map((p) => ({ x: p.x - mid.x, z: p.z - mid.z }));
       bed.stir(local, -0.35 * w * dt, dt);
       bed.blend(Math.max(0, Math.min(1, (x - 0.14) / 0.76)));
+      heard.set(w / 2.7);
       if (time > next && w > 1) {
         next += 0.8;
-        c.chime(0.2, 'ash');
+        c.feel('ash');
       }
     });
+    heard.end();
     bed.blend(1);
     quiet(others[1].end());
     await go(carried, 520, 0.3);
@@ -2132,6 +2202,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           tip = 1.9 * ease(clamp(f / 0.12)) * (1 - ease(clamp((f - 0.3) / 0.12)));
           if (!poured && f > 0.06) {
             poured = true;
+            ws.hit('scoop', at(R.mix.at.x, R.mix.at.z, 1), 0.22);
             const way = new Vector3(0.93, 0, -0.36);
             quiet(run({ inside: () => b.position.clone().addScaledVector(UP, 0.12), lip: () => b.position.clone().addScaledVector(way, 0.36).addScaledVector(UP, 0.05), along: new Vector3(0.36, 0, 0.93), half: 0.12 }, () => jar.getWorldPosition(new Vector3()).setY(R.at.y + jar.position.y + jar.top), { color: 0x7a4a2a }, 520, 0.22));
           }
@@ -2237,7 +2308,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           elder(L('הנה מגילת הסממנים. אחד עשר סממנים, ולכל אחד המשקל שלו. אסור שיחסר אפילו אחד מהם.', 'Here is the megillah of the spices. Eleven spices, each with its own weight. Not even one of them may be missing.')),
         ]);
         await c.press(R.scroll.model, L('לקרוא במגילה', 'Read the megillah'), L('המגילה עומדת מימין לדלת, על עמוד. הביטו בה ולחצו E', 'The megillah stands to the right of the door, on a post. Look at it and press E'), { where: spot(scroll.x + 2.9, scroll.z + 0.5, 80), look: at(scroll.x, scroll.z, 2.75), range: 9 });
-        c.chime(0.2, 'take');
+        ws.hit('parchment', R.scroll.model, 0.3);
         await c.talk(elder(L('ארבעה סממנים של שבעים מנה, ארבעה של שישה עשר, ועוד שלושה קטנים. שמרו את המגילה. אנחנו לא מלמדים אותה לאחרים, כדי שלא תגיע לאדם שאינו הגון.', 'Four spices of seventy maneh, four of sixteen, and three smaller ones. Guard the megillah. We do not teach it to others, so that it does not reach an unworthy person.')));
       },
     },
@@ -2318,11 +2389,15 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
           await ownScene(life, c, mine.clone().addScaledVector(toMe, 0.66).addScaledVector(UP, 1.2), mine.clone().addScaledVector(toMe, 0.02), async (tween) => {
             let next = 0;
             let was = 0;
+            const heard = ws.on('rub', mine, 0.42);
+            c.onEnd(heard.end);
             await tween(4600, (x) => {
               const t = x * 4.6;
+              // (stronger as the palms go, softer where they turn)
+              heard.set(Math.min(1, x * 8, (1 - x) * 8) * (0.4 + 0.6 * Math.abs(Math.cos(t * 1.9))));
               if (t > next) {
                 next += 0.85;
-                c.chime(0.2, 'ash');
+                c.feel('ash');
               }
               at0 = t;
               bent = Math.min(1, x * 6);
@@ -2337,6 +2412,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
               if (x > 0.45) trough.heap.clean(true);
               trough.heap.dust(0.75 * left);
             });
+            heard.end();
           });
           off();
           gone(g);
@@ -2376,7 +2452,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
             b.tip.a = 1.5 * ease(x);
             lip();
           });
-          c.chime(0.2, 'pour');
+          c.onEnd(ws.pour('wine', face, 200, 1500, 0.3, 0.94));
           quiet(liquid(life, b.tip.lip.clone(), face.clone().add(new Vector3(0.18, 0.05, 0.35)), { color: 0x64101f, ms: 220, arc: 0.03, width: 0.03, hold: 1500, drops: 3, splash: 6, normal: UP.clone(), opacity: 0.94 }));
           await tween(1700, (x) => {
             poured(n, x);
@@ -2419,7 +2495,8 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
             h.thing.position.lerpVectors(start, first, ease(x));
           });
           await tween(400, (x) => void h.thing.position.copy(held(0.35 + 1.27 * ease(x))));
-          c.chime(0.3, 'pour');
+          c.onEnd(ws.pour('wine', mine, 200, 2000, 0.42));
+          c.feel('pour');
           const fill = tween(2300, (x) => {
             poured(0, x);
             h.thing.position.copy(held(1.62 + 0.3 * x));
@@ -2456,7 +2533,7 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       result: () => show(3),
       serve: async (c) => {
         begin(2);
-        await c.go(byStones, L('עמדו בין ספסל המשקולות למאזניים', 'Stand between the bench of the stones and the balance'), 1.6);
+        await c.go(byStones, L('עמדו מול המאזניים, ליד ספסל המשקולות', 'Stand before the balance, by the bench of the stones'), 1.6);
         await c.talk(elder(L('עכשיו שוקלים. שימו משקולות על כף אחת, לפי מה שכתוב במגילה, ושפכו מן הסממן על הכף השנייה, עד שהמאזניים עומדים ישר.', 'Now we weigh. Put stones on one pan, by what is written in the megillah, and pour of the spice onto the other pan, until the beam stands level.')));
         await mishkal(c);
         c.say(L(`⚖️ הכול יחד: 368 מנה, ${today(368).he}`, `⚖️ All together: 368 maneh, ${today(368).en}`), 'done');
@@ -2592,7 +2669,8 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
             tipped(held, away, 0.75 * Math.sin(Math.PI * x));
             b.position.copy(digAt()).y += 0.1 - 0.16 * Math.sin((Math.PI * x) / 2);
           });
-          c.chime(0.24, 'ash');
+          ws.hit('scoop', b, 0.4);
+          c.feel('ash');
           b.load.visible = true;
           b.load.position.setX(0).setZ(0);
           const low = b.position.clone();
@@ -2714,7 +2792,15 @@ export function avtinas(o: { k: MoreKit }): { steps: StepDef[]; reset: () => voi
       turnToYou(dt);
       apart(dt);
       const goal = weigh.held ? weigh.tilt : leaning();
-      if (Math.abs(goal - weigh.tilt) > 0.0004) R.scale.tilt((weigh.tilt += (goal - weigh.tilt) * Math.min(1, dt * 5)));
+      if (Math.abs(goal - weigh.tilt) > 0.0004 || Math.abs(weigh.speed) > 0.001) {
+        // it swings a little past its place, and comes to rest there
+        const n = Math.max(1, Math.ceil(dt / 0.02));
+        for (let i = 0; i < n; i++) {
+          weigh.speed += ((goal - weigh.tilt) * 15 - weigh.speed * (weigh.calm ? 9 : 2.5)) * (dt / n);
+          weigh.tilt += weigh.speed * (dt / n);
+        }
+        R.scale.tilt(weigh.tilt);
+      }
     },
   };
 }
