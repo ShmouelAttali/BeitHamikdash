@@ -1,6 +1,7 @@
 import {
   ACESFilmicToneMapping,
   Color,
+  CubeTexture,
   DirectionalLight,
   Fog,
   HemisphereLight,
@@ -22,6 +23,7 @@ import {
 } from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { hazeSky, updateHaze } from './haze';
+import './room-reflections'; // (its part of the shaders, before any is compiled)
 import { PostEffects } from './post';
 import { settingsFor, type QualitySettings, type QualityTier } from './quality';
 
@@ -43,7 +45,11 @@ const METAL_REFLECTIONS = 2.2;
   if (!ShaderChunk.lights_fragment_maps.includes(plain)) console.warn('metal reflections: the three.js shader has changed');
   ShaderChunk.lights_fragment_maps = ShaderChunk.lights_fragment_maps.replace(
     plain,
-    `vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * mix( 1.0, ${METAL_REFLECTIONS.toFixed(1)}, metalnessFactor );`,
+    `vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * mix( 1.0, ${METAL_REFLECTIONS.toFixed(1)}, metalnessFactor );
+    #ifdef ROOM_REFLECTIONS
+      // inside a room it is what the room really sends (room-reflections.ts)
+      iblRadiance /= mix( 1.0, mix( 1.0, ${METAL_REFLECTIONS.toFixed(1)}, metalnessFactor ), roomShare );
+    #endif`,
   );
 }
 const ENV_SKY_TURBIDITY = 10;
@@ -112,6 +118,7 @@ export class Stage {
     this.camera = new PerspectiveCamera(FOV, 1, 0.1, this.quality.viewDistance);
 
     this.sky = new Sky();
+    this.sky.name = 'sky';
     this.sky.scale.setScalar(20000);
     const u = this.sky.material.uniforms;
     u.turbidity.value = 4;
@@ -211,6 +218,19 @@ export class Stage {
     this.envTarget?.dispose();
     this.envTarget = rt;
     this.scene.environment = rt.texture;
+  }
+
+  /** Whether the drawn sky has the sun in it. Returns how it was. */
+  showSunDisc(on: boolean): boolean {
+    const u = this.sky.material.uniforms.showSunDisc;
+    const was = !!u.value;
+    u.value = on ? 1 : 0;
+    return was;
+  }
+
+  /** The picture of a room all round, made ready for rough and smooth surfaces to mirror. */
+  blurred(cube: CubeTexture, into: WebGLRenderTarget | null): WebGLRenderTarget {
+    return this.pmrem.fromCubemap(cube, into as never);
   }
 
   applyQuality(tier: QualityTier): void {

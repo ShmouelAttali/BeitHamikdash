@@ -24,6 +24,7 @@ import { Experience } from './engine/experience';
 import { blockHearthLight } from './engine/fx/fire';
 import { Daylight } from './engine/daylight';
 import { LightShafts } from './engine/fx/shafts';
+import { RoomReflections } from './engine/room-reflections';
 import { Hud } from './ui/hud';
 import { addInteractPrompt, addRescueUi, addSoundButton } from './ui/sound-ui';
 import { addShirPanel } from './ui/shir-ui';
@@ -441,6 +442,19 @@ const build = async () => {
   const soon = intro ? stage.scene.children.filter((o) => /^(people|trumpeters|workers|intro-avodah)/.test(o.name)) : [];
   await stage.warmUp((f) => loadProgress('ready', f), soon).catch((e) => console.warn('warm-up', e));
   hand?.removeFromParent();
+  // the gold in the Heichal mirrors the hall itself: its walls, the light in the gate and the lamps
+  const gateOfHeichal = life.doors.filter((d) => d.pair === 'heichal');
+  const lampsOf = life.flames.byParent;
+  const parochet = vessels.items.parochet;
+  const roomLight = new RoomReflections(stage, temple.layout, [temple.group, heichalIn.group, life.flames, ...(parochet ? [parochet] : []), ...stage.scene.children.filter((o) => o.name === 'sky')], {
+    sun: () => [daylight.elevation, daylight.azimuth],
+    state: () => {
+      let s = gateOfHeichal.map((d) => d.openness.toFixed(2)).join();
+      for (const lamps of lampsOf.values()) s += `/${lamps.filter((f) => f.lit).length}`;
+      return s;
+    },
+  });
+  roomLight.prepare();
   hud.setReady();
   // The opening plays with music: browsers allow sound only after a tap, so unless one came
   // already, the loading screen ends with an "enter" button and the flight starts on that tap.
@@ -450,11 +464,10 @@ const build = async () => {
 
   const eyes = new Eyes(stage, temple.layout);
   // the morning's light in the air of the Heichal
-  const gateOfHeichal = life.doors.filter((d) => d.pair === 'heichal');
   const shafts = new LightShafts(stage, temple.layout, () => gateOfHeichal.every((d) => d.isOpen));
   stage.scene.add(shafts);
   void stage.compile(); // so going in doesn't wait for its shader
-  Object.assign(window, { shafts });
+  Object.assign(window, { shafts, roomLight });
   const trumpetStand = stage.scene.getObjectByName('anchor:tool-chatzotzrah');
   const timer = new Timer();
   let frames = 0;
@@ -464,7 +477,8 @@ const build = async () => {
   stage.renderer.setAnimationLoop((now) => {
     if (intro?.active && !xr.presenting && !pace.due(now)) return; // the flight at an even pace
     timer.update(xr.presenting ? undefined : now); // the screen's own time: the steps are then as even as its pictures
-    const dt = timer.getDelta();
+    // (the screen's time of the first frame can lie before the timer's start: never backwards)
+    const dt = Math.max(0, timer.getDelta());
     if (pause.mode() === 'pause') {
       // the game stands still behind the pause menu
       stage.render();
@@ -527,6 +541,7 @@ const build = async () => {
     if (!intro?.active && !cinema.active && !xr.presenting) explorer.update();
     if (xr.presenting) xr.update(fpsNow);
     stage.followSun(intro?.active ? intro.focus : player.position);
+    if (!intro?.active) roomLight.update(dt, life.eye);
     stage.render();
     if (!xr.presenting) {
       adaptive.tooSlow = intro?.active && pace.slowed ? 1 / 27 : TOO_SLOW; // 30 a second is then what it should be
