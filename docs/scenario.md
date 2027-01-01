@@ -52,7 +52,7 @@ A Yisrael with his chaburah, in `pesach.ts`, by Mishnah Pesachim 5 and the Ramba
 
 ## Beit Avtinas makes the ketoret (scenario 5)
 
-One of the Avtinas family makes the ketoret of the whole year, in `avtinas.ts`, by Keritot 6a-b and the Rambam (Klei HaMikdash 2:1-9); the room is `src/world/avtinas.ts` and the spices, each as whole pieces, `src/world/spices.ts`. Along the south wall the spices stand on two levels: above, the bins of the store with plenty of each; below, on the ledge, a bowl for the weighed amount of each. `AVTINAS` in scenarios.ts lists the 6 steps:
+One of the Avtinas family makes the ketoret of the whole year, in `avtinas.ts`, by Keritot 6a-b and the Rambam (Klei HaMikdash 2:1-9); the room is `src/world/avtinas.ts` and the spices, each as whole pieces, `src/world/spices.ts`. Along the south wall the spices stand on two levels: above, the bins of the store with plenty of each; below, on the ledge, a bowl for the weighed amount of each. The resins are broken lumps (`shard`) with light in their thin edges and dust on them (`resin`: a shader, not glass); in a bowl no piece sticks out over the rim (`Heap.inBowl`); ground, each lies as a poured cone (`poured`); in the great basin the powders lie in heaps on each other (`unmixed`: a picture and its height), which sink away as they are mixed (`Bed.blend`). `AVTINAS` in scenarios.ts lists the 6 steps:
 
 - `av-megillah`: the elder shows the megillah of the spices (Yoma 38a), on a stand to the right of him who comes in, between the door and the bench of the stones. It is never moved: he turns to it as he comes in, and he who weighs sees it too.
 - `av-tziporen`: the tziporen is rubbed with borit karshina and soaked in wine of Kafrisin (Rambam 2:5), then carried to its bin in the store.

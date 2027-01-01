@@ -133,8 +133,11 @@ export class Bed extends Group {
   private dents: Float32Array;
   private swirl: Float32Array;
   private n = 0;
-  static R = 18;
-  static S = 56;
+  private piles = unmixed([SPICES[0]]);
+  /** How far it is mixed: the heaps in it sink away. */
+  private evened = 0;
+  static R = 26;
+  static S = 84;
   constructor() {
     super();
     const { R, S } = Bed;
@@ -148,7 +151,7 @@ export class Bed extends Group {
     }
     this.dents = new Float32Array((R + 1) * (S + 1));
     this.swirl = new Float32Array(R + 1);
-    this.rough = new Mesh(this.geo, unmixed([SPICES[0]]));
+    this.rough = new Mesh(this.geo, this.piles.mat);
     this.even = new Mesh(this.geo, mixedPowder().clone());
     (this.even.material as MeshStandardMaterial).transparent = true;
     (this.even.material as MeshStandardMaterial).polygonOffset = true;
@@ -170,7 +173,7 @@ export class Bed extends Group {
   put(what: Spice[], n: number): void {
     this.visible = n > 0.002;
     this.n = n;
-    if (what.length) this.rough.material = unmixed(what);
+    if (what.length) this.rough.material = (this.piles = unmixed(what)).mat;
     this.draw();
   }
   blend(k: number): void {
@@ -179,6 +182,8 @@ export class Bed extends Group {
     this.rough.visible = k < 1;
     m.opacity = k;
     m.transparent = k < 1;
+    this.evened = k;
+    this.draw();
   }
   smooth(): void {
     this.dents.fill(0);
@@ -215,9 +220,11 @@ export class Bed extends Group {
         const a = (j / S) * Math.PI * 2;
         const q = i * (S + 1) + j;
         const mound = 0.16 * this.n ** 0.4 * (1 - f * f) + 0.012 * Math.sin(a * 5 + f * 9) * f * (1 - f);
-        p.setXYZ(q, Math.cos(a) * f * wide, y + mound + this.dents[q] * (1 - f ** 6), Math.sin(a) * f * wide);
         const b = a - this.swirl[i];
-        uv.setXY(q, 0.5 + 0.48 * f * Math.cos(b), 0.5 + 0.48 * f * Math.sin(b));
+        const [u, v] = [0.5 + 0.48 * f * Math.cos(b), 0.5 + 0.48 * f * Math.sin(b)];
+        const heap = 0.3 * Math.cbrt(this.n) * (1 - this.evened) * (this.piles.high(u, v) - 0.5) * (1 - f ** 8);
+        p.setXYZ(q, Math.cos(a) * f * wide, y + mound + heap + this.dents[q] * (1 - f ** 6), Math.sin(a) * f * wide);
+        uv.setXY(q, u, v);
       }
     }
     p.needsUpdate = uv.needsUpdate = true;
