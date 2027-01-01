@@ -290,7 +290,8 @@ export function clonePbr(set: PbrSet): PbrSet {
 /**
  * Whole field stones, uncut and undressed, laid in lime and whitewashed (Middot 3:4: the
  * stones of the Mizbeach were whole, untouched by iron, and plastered twice a year).
- * Rounded, irregular stones show through the whitewash as soft bumps with shallow joints.
+ * The whitewash lies thick and smooth over them: the rounded, irregular stones are only hinted at, as
+ * very low, wide swellings, with no joint that could look like a crack or a notch.
  */
 export const fieldstoneTexture = once((size = 1024, cells = 9): PbrSet => {
   const r = rng(907);
@@ -305,6 +306,7 @@ export const fieldstoneTexture = once((size = 1024, cells = 9): PbrSet => {
   const lime = fbm(size, 929, 5, 8);
   const height = new Float32Array(size * size);
   const shade = new Float32Array(size * size);
+  const joints = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const k = y * size + x;
@@ -327,20 +329,20 @@ export const fieldstoneTexture = once((size = 1024, cells = 9): PbrSet => {
         } else if (d < d2) d2 = d;
       }
       const edge = (Math.sqrt(d2) - Math.sqrt(d1)) * cells; // 0 at a joint
-      // a rounded stone: rises smoothly from the joint and is flat-ish on top
-      const t = Math.min(1, edge / 0.6);
+      // a rounded stone under the lime: rises slowly from the joint and is flat-ish on top
+      const t = Math.min(1, edge / 0.9);
       const dome = t * t * (3 - 2 * t);
-      height[k] = dome * 0.8 + lime[k] * 0.3;
+      height[k] = dome * 0.16 + lime[k] * 0.1;
+      joints[k] = 1 - dome;
       shade[k] = tone[best];
     }
   }
   const map = canvasOf(size, (img) => {
     for (let i = 0; i < size * size; i++) {
-      const joint = 1 - Math.min(1, height[i] / 0.5);
-      const v = 0.88 + lime[i] * 0.12 + (shade[i] - 0.5) * 0.06 - joint * joint * 0.1;
-      img.data[i * 4] = 246 * v;
-      img.data[i * 4 + 1] = 241 * v;
-      img.data[i * 4 + 2] = 230 * v;
+      const v = 0.88 + lime[i] * 0.12 + (shade[i] - 0.5) * 0.03 - joints[i] * joints[i] * 0.02;
+      img.data[i * 4] = 250 * v;
+      img.data[i * 4 + 1] = 240 * v;
+      img.data[i * 4 + 2] = 220 * v;
       img.data[i * 4 + 3] = 255;
     }
   });
