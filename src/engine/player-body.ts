@@ -35,12 +35,15 @@ export class PlayerBody {
   private dir = new Vector3();
   private last = new Vector3();
   private lean = 0;
+  /** In plain clothes, in the workroom, he looks straight down at his work for long (the collar would be seen). */
+  private bends = false;
 
   constructor() {
     this.root.name = 'player-body';
   }
 
   dress(as: OwnDress): void {
+    this.bends = as === 'plain';
     let p = this.bodies.get(as);
     if (!p) {
       const kg = as !== 'kohen' && as !== 'yisrael' && as !== 'plain';
@@ -82,7 +85,7 @@ export class PlayerBody {
   }
 
   /** The last thing in the frame, when the camera and what the hands hold are in their places. */
-  update(dt: number, feet: Vector3, camera: Camera, stoop = 0): void {
+  update(dt: number, feet: Vector3, camera: Camera, stoop = 0, over?: Vector3): void {
     const p = this.p;
     if (!p?.available) return;
     const want = this.wanted();
@@ -97,13 +100,18 @@ export class PlayerBody {
     } else this.dir.set(Math.cos(p.root.rotation.y), 0, -Math.sin(p.root.rotation.y));
     const at = new Vector3();
     if (cinema.own) camera.getWorldPosition(at).y -= EYE_HEIGHT; // kneeling: what is under the floor isn't seen
-    else at.copy(feet).y -= stoop; // bent to a thing that stands low
+    else {
+      at.copy(feet).y -= stoop; // bent to a thing that stands low
+      if (over) at.add(over);
+    }
     // bent toward what he does, the neck staying under the eye
     const bend = cinema.own ? 0.28 + Math.max(0, down) * 0.35 : Math.max(0, down) * 0.4 * this.lean;
-    const back = BACK + (BACK_BUSY - BACK) * (cinema.own ? 1 : this.lean);
+    // (looking straight down he draws his neck back and down, out of his own sight)
+    const steep = this.bends ? Math.max(0, Math.min(1, (down - 0.6) / 0.3)) : 0;
+    const back = BACK + (BACK_BUSY + 0.14 * steep - BACK) * (cinema.own ? 1 : this.lean);
     const neck = cinema.own ? EYE_HEIGHT - UNDER_EYE : NECK;
     at.addScaledVector(this.dir, -back - Math.sin(bend) * NECK);
-    at.y += neck - Math.cos(bend) * NECK;
+    at.y += neck - 0.2 * steep - Math.cos(bend) * NECK;
     const moved = at.distanceTo(this.last);
     this.last.copy(at);
     if (moved > 0.0005 && moved < Math.max(0.6, dt * 12) && !cinema.own) p.glide(at);

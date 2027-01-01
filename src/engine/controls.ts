@@ -74,6 +74,8 @@ export class PlayerController {
   private eyeY = 0;
   /** How far down he is bent now, to reach a thing that stands low (a scene sets it; not in VR). */
   stoop = 0;
+  /** How far his head and shoulders are over a thing he reaches to, his feet staying where they are (level; not in VR). */
+  readonly over = new Vector3();
   private strideAcc = 0; // how much of the current step is done, 0..1
   private bobPhase = 0;
   private running = false;
@@ -352,7 +354,7 @@ export class PlayerController {
     if (this.auto) {
       this.stepAuto(dt);
       this.eyeY += (this.position.y + EYE_HEIGHT - this.eyeY) * (1 - Math.exp(-dt * 9));
-      this.camera.position.set(this.position.x, this.eyeY - this.stoop, this.position.z);
+      this.camera.position.set(this.position.x, this.eyeY - this.stoop, this.position.z).add(this.over);
       this.euler.set(this.pitch, this.yaw, 0);
       this.camera.quaternion.setFromEuler(this.euler);
       return;
@@ -414,7 +416,7 @@ export class PlayerController {
     if (this.turn.x || this.turn.y) this.look(this.turn.x * dt, this.turn.y * dt);
     const bob = this.advance(dt, wantX, wantZ, 0, 0);
 
-    this.camera.position.set(this.position.x, this.eyeY + bob - this.stoop, this.position.z);
+    this.camera.position.set(this.position.x, this.eyeY + bob - this.stoop, this.position.z).add(this.over);
     this.euler.set(this.pitch, this.yaw, 0);
     this.camera.quaternion.setFromEuler(this.euler);
   }
