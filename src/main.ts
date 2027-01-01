@@ -44,6 +44,7 @@ import { setTrumpeters, Trumpeters, trumpetersBlow } from './world/trumpeters';
 import { buildWorkers } from './world/workers';
 import { buildAzaraWork } from './world/azaraWork';
 import { buildLishkot } from './world/lishkot';
+import { roomsAt } from './engine/roomLight';
 import { buildHeichalInterior, makeIndoor } from './world/heichalInterior';
 import { shadeUlam } from './world/ulamShade';
 import { loadPhotos } from './world/photoTextures';
@@ -503,6 +504,7 @@ const build = async () => {
     updateModelAnimations(dt);
     afterPeopleAnimation(dt);
     daylight.update(dt);
+    roomsAt(stage.daytime);
     eyes.update(dt, life.eye);
     shafts.update(dt, life.eye);
     waterTime.value += dt;
