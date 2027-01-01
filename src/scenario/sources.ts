@@ -1,6 +1,7 @@
 import { avtinasRoom } from '../world/avtinas';
 import { Box3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import type { Experience } from '../engine/experience';
+import { oneLog } from '../world/woodStore';
 
 /**
  * Where things come from. Nothing in the avodah appears ready by itself: each thing is fetched
@@ -107,30 +108,23 @@ export function setupSources(life: Experience, o: { find: (n: string) => Object3
   };
 
   // ---------- the wood ----------
-  const bark = new MeshStandardMaterial({ color: 0x6b4a2e, roughness: 1 });
-  const cut = new MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.9 });
-  const log = (len: number, r: number) => {
-    const m = new Mesh(new CylinderGeometry(r, r * 1.05, len, 9), [bark, cut, cut]);
-    m.rotation.z = Math.PI / 2;
-    m.castShadow = true;
-    return m;
-  };
+  const log = (len: number, r: number) => oneLog(len, r * 2.1);
   const woodStack = new Group();
   woodStack.name = 'wood-stack';
   for (let layer = 0; layer < 4; layer++) {
     for (let i = 0; i < 5 - (layer % 2); i++) {
       const l = log(2.4, 0.16);
       l.position.set(0, 0.17 + layer * 0.3, (i - 2 + (layer % 2) * 0.5) * 0.34);
-      l.rotation.x = (i * 0.37) % 0.12;
+      l.rotation.x = i * 2.1 + layer; // (each turned about itself, so they differ)
       woodStack.add(l);
     }
   }
   // the checked logs wait just inside the door of Lishkat Dir HaEtzim (its door is in the south
   // wall, toward the middle of Ezrat Nashim), south of the big pile the Kohanim are sorting
-  const dir = box(o.find('item:lishkat-dir-haeitzim'));
-  const woodFromDir = !!dir && !dir.isEmpty();
-  const wood = woodFromDir ? { x: dir!.getCenter(new Vector3()).x - 3, z: dir!.max.z + 5 } : o.woodAt;
-  const wy = floorAt(wood.x, wood.z, woodFromDir ? dir!.min.y : 0);
+  const dir = o.find('anchor:wood-ready')?.getWorldPosition(new Vector3());
+  const woodFromDir = !!dir;
+  const wood = dir ?? o.woodAt;
+  const wy = floorAt(wood.x, wood.z, dir?.y ?? 0);
   woodStack.position.set(wood.x, wy, wood.z);
   woodStack.traverse((x) => (x.userData.collision = 'none'));
   o.props.add(woodStack);
