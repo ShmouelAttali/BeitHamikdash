@@ -6,6 +6,11 @@ const ENV_EVERY = 0.25;
 /** At night: the exposure, and the strength of the light from the sky. */
 const NIGHT_EXPOSURE = 1.6;
 const NIGHT_ENV = 0.3;
+/**
+ * While the sun is low the courtyards lie in the shade of their walls, and what lights them is the bright sky and the
+ * pale stone all round. Added to the light from the sky then; it has no side, so it doesn't burn the walls to the east.
+ */
+const LOW_SUN_FILL = 1.5;
 
 /**
  * Time of day: moves the sun (and with it the sky, the light, the fog and the
@@ -97,8 +102,10 @@ export class Daylight {
     s.sun.color.copy(b.sunColor).lerp(new Color(0xff9a52), warm * 0.8);
     s.exposure = MathUtils.lerp(NIGHT_EXPOSURE, b.exposure, day);
     s.daytime = day;
+    s.risen = MathUtils.smoothstep(e, -5, 3);
     if (this.hemi) {
-      this.hemi.intensity = b.hemi * day + 1.1 * (1 - day); // moonlight and torches
+      const fill = MathUtils.smoothstep(e, -3, 3) * (1 - MathUtils.smoothstep(e, 8, 32));
+      this.hemi.intensity = b.hemi * day + 1.1 * (1 - day) + LOW_SUN_FILL * fill; // (at night: moonlight and torches)
       this.hemi.color.copy(new Color(0x8a9ccc)).lerp(b.hemiSky, day);
       this.hemi.groundColor.copy(new Color(0x5a4a38)).lerp(b.hemiGround, day);
     }

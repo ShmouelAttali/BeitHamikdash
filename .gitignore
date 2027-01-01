@@ -4,3 +4,4 @@ dist/
 *.log
 scripts/.meshy/
 __pycache__/
+scripts/.look/
