@@ -340,9 +340,9 @@ export const fieldstoneTexture = once((size = 1024, cells = 9): PbrSet => {
   const map = canvasOf(size, (img) => {
     for (let i = 0; i < size * size; i++) {
       const v = 0.88 + lime[i] * 0.12 + (shade[i] - 0.5) * 0.03 - joints[i] * joints[i] * 0.02;
-      img.data[i * 4] = 246 * v;
-      img.data[i * 4 + 1] = 241 * v;
-      img.data[i * 4 + 2] = 230 * v;
+      img.data[i * 4] = 250 * v;
+      img.data[i * 4 + 1] = 240 * v;
+      img.data[i * 4 + 2] = 220 * v;
       img.data[i * 4 + 3] = 255;
     }
   });
