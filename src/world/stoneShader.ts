@@ -11,6 +11,8 @@ import type { MeshStandardMaterial } from 'three';
  *   courses, which are laid out alike, change places at random.
  * - `courses: <n>`: a drawn texture of n equal courses. Every course is slid sideways.
  * - left out: the texture stays as it is (paving).
+ * - `slabs`: the paving photo (marble_01, four rows of slabs). Its joints are known too, and each slab gets
+ *   its own shade, a little lighter or darker and warmer or greyer than its neighbours.
  *
  * All of them get weathering: broad, soft patches of lighter and darker, warmer and greyer
  * stone, and faint streaks where rain ran down (`streaks`).
@@ -21,6 +23,8 @@ export interface StoneOptions {
   patches?: number;
   /** how strong the rain streaks are, 0..1 (walls only) */
   streaks?: number;
+  /** how different the slabs of the paving photo are from each other, 0..1 */
+  slabs?: number;
 }
 
 /** Where the photo's courses end, in pixels down from its top, and where the stones in each begin. */
@@ -33,6 +37,17 @@ const PHOTO = {
     [313, 475, 1028, 1145, 1699, 1810, 9999],
     [16, 155, 382, 725, 861, 1397, 1532],
     [343, 473, 1041, 1158, 1726, 1841, 9999],
+  ],
+};
+
+/** The paving photo: where its rows of slabs end, from its top (the last row goes on into the next tile), and where the slabs in each begin. */
+const PAVING = {
+  ends: [0.2075, 0.4453, 0.6821, 0.9966],
+  joints: [
+    [0.0195, 0.3413, 0.6475, 9],
+    [0.0605, 0.4644, 0.6934, 9],
+    [0.3066, 0.5908, 0.9146, 9],
+    [0.0654, 0.3135, 0.5659, 0.8169],
   ],
 };
 
@@ -76,6 +91,23 @@ const PHOTO_UV = /* glsl */ `
   }
 `;
 
+const SLAB_ID = /* glsl */ `
+  const vec4 slabJoints[4] = vec4[4](${PAVING.joints.map((j) => `vec4(${j.map((n) => n.toFixed(4)).join(', ')})`).join(', ')});
+  // a number of its own for the slab at a point of the paving
+  vec2 slabAt(vec2 p) {
+    float y = 1.0 - p.y; // down the photo
+    float tile = floor(y);
+    y -= tile;
+    int c = y < ${PAVING.ends[0].toFixed(4)} ? 0 : y < ${PAVING.ends[1].toFixed(4)} ? 1 : y < ${PAVING.ends[2].toFixed(4)} ? 2 : y < ${PAVING.ends[3].toFixed(4)} ? 3 : 4;
+    if (c == 4) { c = 0; tile += 1.0; }
+    float cell = floor(p.x);
+    float k = dot(step(slabJoints[c], vec4(p.x - cell)), vec4(1.0));
+    // left of the first joint: still the last slab of the tile before
+    if (k < 0.5) { cell -= 1.0; k = c == 3 ? 4.0 : 3.0; }
+    return vec2(cell * 5.0 + k + 900.0, tile * 4.0 + float(c) + 500.0);
+  }
+`;
+
 const rowsUv = (rows: number) => /* glsl */ `
   vec2 stoneUv(vec2 p, out float id) {
     float course = floor(p.y * ${rows.toFixed(1)}) + 500.0;
@@ -88,7 +120,7 @@ const f = (n: number) => n.toFixed(4);
 
 /** Give a stone material the shader above. Call it once, on a material of its own. */
 export function weatherStone(mat: MeshStandardMaterial, o: StoneOptions): void {
-  const { courses, patches = 0.5, streaks = 0 } = o;
+  const { courses, patches = 0.5, streaks = 0, slabs = 0 } = o;
   const moved = courses !== undefined;
   // the differences between stones fade out where a stone is smaller than a pixel or so
   const tint = courses === 'photo' ? 0.16 : 0.05;
@@ -101,7 +133,7 @@ export function weatherStone(mat: MeshStandardMaterial, o: StoneOptions): void {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvStonePos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     let frag = sh.fragmentShader.replace(
       '#include <common>',
-      `#include <common>\n${COMMON}${courses === 'photo' ? PHOTO_UV : moved ? rowsUv(courses as number) : ''}`,
+      `#include <common>\n${COMMON}${courses === 'photo' ? PHOTO_UV : moved ? rowsUv(courses as number) : ''}${slabs > 0 ? SLAB_ID : ''}`,
     );
     frag = frag.replace(
       '#include <map_fragment>',
@@ -115,6 +147,15 @@ export function weatherStone(mat: MeshStandardMaterial, o: StoneOptions): void {
         float stoneNear = 1.0 - smoothstep(0.03, 0.15, length(stoneDx) + length(stoneDy));
         diffuseColor.rgb *= 1.0 + (stoneId - 0.5) * ${f(tint * 2)} * stoneNear;
       ` : '#include <map_fragment>'}
+      ${slabs > 0 ? `{
+        vec2 slab = slabAt(vMapUv);
+        vec2 slabPx = fwidth(vMapUv);
+        // (where a slab is smaller than a pixel or so they all become alike)
+        float slabNear = 1.0 - smoothstep(0.06, 0.25, max(slabPx.x, slabPx.y));
+        float light = stoneHash(slab) - 0.5;
+        float hue = stoneHash(slab + 57.0) - 0.5;
+        diffuseColor.rgb *= 1.0 + slabNear * ${f(slabs)} * (light * vec3(0.7) + hue * vec3(0.12, 0.0, -0.16));
+      }` : ''}
       {
         // a slanted cut through the world, so walls facing any way and floors all get patches
         vec2 q = vec2(vStonePos.x + vStonePos.y * 0.37, vStonePos.z + vStonePos.y * 0.93);
@@ -149,7 +190,7 @@ export function weatherStone(mat: MeshStandardMaterial, o: StoneOptions): void {
     }
     sh.fragmentShader = frag;
   };
-  const key = `stone-${courses ?? 'flat'}-${patches}-${streaks}`;
+  const key = `stone-${courses ?? 'flat'}-${patches}-${streaks}-${slabs}`;
   mat.customProgramCacheKey = () => key;
   mat.userData.stone = key;
 }

@@ -134,7 +134,8 @@ export function buildTemple(): Temple {
   const floorPhoto = photo('marble_01');
   const floor = floorPhoto ? pbrMat(floorPhoto, { roughness: 1 }) : pbrMat(pavingTexture());
   const FLOOR_TILE = floorPhoto?.size ?? 14;
-  weatherStone(floor, { patches: 0.3 });
+  if (floorPhoto) floor.color.setRGB(1.27, 1.15, 1.08); // the photo is a little green and dark: warmer and lighter
+  weatherStone(floor, { patches: 0.3, slabs: floorPhoto ? 0.45 : 0 });
   const enPhoto = photo('rock_tile_floor');
   const enFloor = enPhoto ? pbrMat(enPhoto) : floor;
   const EN_TILE = enPhoto?.size ?? FLOOR_TILE;
