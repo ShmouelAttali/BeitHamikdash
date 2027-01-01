@@ -64,7 +64,7 @@ All sounds are generated in code for now (no downloads), and each can be
 replaced by a recording with `life.audio.loadSample(name, url)` (`fire`,
 `gate`, `door`, `chime`).
 
-- Ambience: songbirds, doves (no wind), and the people (`src/world/murmur.ts`): every voice comes from the mouth of
+- Ambience: songbirds (no wind), a purring turtle-dove where one is really there and you are near it (`src/world/dove-voice.ts`; `public/sounds/dove/`, a real one, freesound.org/s/543501, CC0), and the people (`src/world/murmur.ts`): every voice comes from the mouth of
   one certain person, stronger the nearer you are. Pairs in Ezrat Nashim talk, line and answer; men on their
   own and the Ma'amad say Tehillim. Only the nearest few are heard, never the same words or the same voice from two places at once
   (`public/sounds/murmur/`, made by `scripts/build_murmurs.py`, fetched when needed). They hush
