@@ -31,6 +31,7 @@ import {
 import { changeFace, FACES, giveFace, giveFaces, headToFigure, measureFace, skinTint } from './personFace';
 import { PersonHands } from './personHands';
 import { skinned, skinSource, type SkinSource } from './skinning';
+import { weaveLinen } from './linen';
 import { giveMouth, lipsOnHead, type Mouth } from './personMouth';
 import type { HandPose } from '../scenario/hands';
 import { BOW_SECONDS, BOW_TURN, prostrationPose } from './prostration';
@@ -1506,6 +1507,7 @@ export class Person {
       if (own && !name.endsWith('-lod')) {
         const mouth = giveMouth(mat, own, m, name);
         if (mouth) this.mouths.set(name, mouth);
+        if (this.dress === 'kohen') weaveLinen(mat);
       }
       m.scale.multiplyScalar(this.size);
       this.bodies.set(name, m);
