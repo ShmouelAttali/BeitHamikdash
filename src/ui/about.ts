@@ -50,6 +50,11 @@ const CREDITS: Credit[] = [
     license: { he: 'CC0', en: 'CC0' },
   },
   {
+    what: { he: 'קול התור', en: 'The turtle-dove\u2019s voice' },
+    who: { he: 'naturenotesuk, Freesound', en: 'naturenotesuk, Freesound' },
+    license: { he: 'CC0', en: 'CC0' },
+  },
+  {
     what: { he: 'מרקמי אבן, קרקע ועץ', en: 'Stone, ground and wood textures' },
     who: { he: 'Poly Haven: Rob Tuytel, Charlotte Baglioni, Rico Cilliers', en: 'Poly Haven: Rob Tuytel, Charlotte Baglioni, Rico Cilliers' },
     license: { he: 'CC0', en: 'CC0' },

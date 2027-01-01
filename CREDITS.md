@@ -20,6 +20,12 @@ The same list is shown in the simulator, in the pause menu under "אודות / �
 | --- | --- | --- |
 | People's motions (`public/models/people-motions.json`) | [Universal Animation Library 1 and 2](https://quaternius.com) by Quaternius | CC0 1.0 |
 
+## Sounds · צלילים
+
+| What | Source | License |
+| --- | --- | --- |
+| The turtle-dove (`public/sounds/dove/`) | [Turtle Dove](https://freesound.org/people/naturenotesuk/sounds/543501/) by naturenotesuk, on Freesound | CC0 1.0 |
+
 ## Textures · מרקמים
 
 | What | Source | License |
