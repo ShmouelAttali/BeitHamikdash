@@ -84,13 +84,11 @@ export function setupSources(life: Experience, o: { find: (n: string) => Object3
   const byMenorah = kuz?.home ?? null;
   let oilHome: Object3D | null = null;
   let oilSpot: { x: number; z: number } | null = null;
-  const shemen = box(o.find('item:lishkat-beit-shemaniyah'));
-  if (kuz && shemen && !shemen.isEmpty()) {
-    const c = shemen.getCenter(new Vector3());
-    // on a stone block by the jars, on the side toward the Azara
-    const x = shemen.max.x + 1.5;
-    const z = c.z;
-    const y = floorAt(x, z, shemen.min.y);
+  const oilBlock = o.find('anchor:oil-block')?.getWorldPosition(new Vector3());
+  if (kuz && oilBlock) {
+    // on a stone block inside the door, by the table of the measures (world/oilStore.ts)
+    const { x, z } = oilBlock;
+    const y = floorAt(x, z, oilBlock.y);
     const block = new Mesh(new CylinderGeometry(0.55, 0.6, 1.1, 16), stone);
     block.position.set(x, y + 0.55, z);
     o.props.add(block);
