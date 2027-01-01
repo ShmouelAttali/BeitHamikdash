@@ -1,4 +1,5 @@
 import { waterMaterial } from './water';
+import { buildWoodStore } from './woodStore';
 import {
   Box3, BoxGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, type BufferGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
   Object3D, TorusGeometry, Vector2, Vector3, type Material,
@@ -47,8 +48,6 @@ export function buildLishkot(L: Layout): Lishkot {
   weatherStone(stone, { courses: wallPhoto ? 'photo' : 6, streaks: 0.14 });
   const cedarP = photo('japanese_cedar_planks');
   const wood = new MeshStandardMaterial({ color: cedarP ? 0xc9a27e : 0x8a5a36, map: cedarP?.map, normalMap: cedarP?.normalMap, roughness: 0.8 });
-  const logP = photo('rough_wood');
-  const logs = new MeshStandardMaterial({ map: logP?.map, normalMap: logP?.normalMap, color: logP ? 0xffffff : 0x6b4a2e });
   const bronze = new MeshStandardMaterial({ color: 0xb6834a, metalness: 1, roughness: 0.35, envMapIntensity: 2 });
   const clay = new MeshStandardMaterial({ color: 0xb5643c, roughness: 0.85 });
   const white = new MeshStandardMaterial({ color: 0xf5f2ea, roughness: 0.9 });
@@ -621,45 +620,15 @@ export function buildLishkot(L: Layout): Lishkot {
       worker(g, 'offer', p.x + 1.5, y, p.z + 3.2, 110, 'yisrael');
     }
     {
-      // north-east: kohanim with blemishes checked the wood for worms
+      // north-east: the wood for the Mizbeach, which Kohanim with blemishes, who could not serve, checked: a log
+      // with a worm in it was unfit (Middot 2:5)
       const p = c(false, true);
       const g = item('lishkat-dir-haeitzim');
-      for (let row = 0; row < 3; row++) {
-        for (let layer = 0; layer < 4; layer++) {
-          for (let i = 0; i < 8; i++) {
-            const lx = p.x - 8 + row * 8;
-            const ly = y + 0.25 + layer * 0.45;
-            const lz = p.z - 6 + i * 0.5 + (layer % 2) * 0.25;
-            const split = modelBox('firewood', 4, 0.47, 0.47); // the generated split log, lying along X
-            if (split) {
-              split.position.set(lx, ly - 0.235, lz);
-              g.add(split);
-              continue;
-            }
-            const lg = mesh(new CylinderGeometry(0.22, 0.25, 4, 8), logs, lx, ly, lz);
-            lg.rotation.x = Math.PI / 2;
-            lg.rotation.z = Math.PI / 2;
-            g.add(lg);
-          }
-        }
-      }
-    }
-    // Kohanim with blemishes, who could not serve, sort the wood: a log with a worm in it was
-    // unfit for the Mizbeach (Middot 2:5)
-    {
-      const p = c(false, true);
-      const g = items['lishkat-dir-haeitzim'];
+      const store = buildWoodStore(new Vector3(p.x, y, p.z), ch / 2);
+      g.add(store.group);
+      b.colliders.push(...store.colliders);
       worker(g, 'sort', p.x - 4, y, p.z + 0.5, 90);
-      worker(g, 'sort', p.x + 4.2, y, p.z + 0.8, 80);
-      // the wormy logs, put aside
-      const wormy = new Group();
-      wormy.name = 'wormy-logs';
-      g.add(wormy);
-      for (let i = 0; i < 5; i++) {
-        const lg = mesh(new CylinderGeometry(0.2, 0.23, 3, 8), logs, p.x + 9 + (i % 2) * 0.3, y + 0.22 + Math.floor(i / 2) * 0.4, p.z + 4 + (i % 3) * 0.5);
-        lg.rotation.z = Math.PI / 2;
-        wormy.add(lg);
-      }
+      worker(g, 'sort', p.x + 4.2, y, p.z + 0.8, 90);
     }
     {
       // north-west: the metzora'im immersed here before bringing their korbanot
