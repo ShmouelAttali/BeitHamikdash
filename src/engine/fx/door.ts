@@ -89,6 +89,11 @@ export class HingedDoor {
     return this.t !== this.target;
   }
 
+  /** 0 = shut, 1 = wide open. */
+  get openness(): number {
+    return this.t;
+  }
+
   open(): void {
     this.set(true);
   }

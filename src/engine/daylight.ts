@@ -66,6 +66,11 @@ export class Daylight {
     return this.elev;
   }
 
+  /** The side the sun stands on now, in degrees from north toward east. */
+  get azimuth(): number {
+    return this.az;
+  }
+
   update(dt: number): void {
     if (this.t >= 1) return;
     this.t = Math.min(1, this.t + dt / this.dur);
