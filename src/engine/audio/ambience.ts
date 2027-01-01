@@ -1,7 +1,7 @@
 import type { AudioEngine } from './engine';
 
 /**
- * The background sound of Har HaBayit: birds and doves, and the way out for the voices of the people
+ * The background sound of Har HaBayit: songbirds, and the way out for the voices of the people
  * (world/murmur.ts). No wind: any steady noise under the voices soon becomes tiring.
  */
 export class Ambience {
@@ -24,7 +24,6 @@ export class Ambience {
     this.running = true;
     this.audio.whenReady(() => {
       this.scheduleBirds();
-      this.scheduleDoves();
     });
   }
 
@@ -72,42 +71,6 @@ export class Ambience {
       t += d + 0.03 + Math.random() * 0.08;
     }
     window.setTimeout(() => g.disconnect(), (t - c.currentTime + 0.5) * 1000);
-  }
-
-  /** Doves (turtle-doves and young pigeons were brought as korbanot): a soft "coo-COO-coo". */
-  private scheduleDoves(): void {
-    const coo = () => {
-      const c = this.audio.ctx;
-      const pan = c.createStereoPanner();
-      pan.pan.value = Math.random() * 1.6 - 0.8;
-      const g = c.createGain();
-      g.gain.value = 0.07;
-      const lp = c.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 900;
-      lp.connect(pan).connect(g).connect(this.birdsGain);
-      let t = c.currentTime + 0.05;
-      const f = 440 + Math.random() * 80;
-      const pattern: [number, number, number][] = [[0.28, 0.7, 1], [0.5, 1, 0.92], [0.3, 0.6, 0.85], [0.3, 0.6, 0.85]];
-      for (const [d, a, p] of pattern) {
-        const o = c.createOscillator();
-        o.type = 'triangle';
-        const e = c.createGain();
-        o.frequency.setValueAtTime(f * p * 0.95, t);
-        o.frequency.linearRampToValueAtTime(f * p, t + d * 0.3);
-        o.frequency.linearRampToValueAtTime(f * p * 0.9, t + d);
-        e.gain.setValueAtTime(0, t);
-        e.gain.linearRampToValueAtTime(a, t + 0.06);
-        e.gain.setTargetAtTime(0, t + d * 0.7, 0.05);
-        o.connect(e).connect(lp);
-        o.start(t);
-        o.stop(t + d + 0.3);
-        t += d + 0.12;
-      }
-      window.setTimeout(() => g.disconnect(), (t - c.currentTime + 1) * 1000);
-      this.timers.push(window.setTimeout(coo, 12000 + Math.random() * 20000));
-    };
-    this.timers.push(window.setTimeout(coo, 6000));
   }
 
   stop(): void {
