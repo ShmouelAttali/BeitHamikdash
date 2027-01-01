@@ -661,7 +661,7 @@ export function buildTamid(life: Experience, w: TamidWorld): Tamid {
   let cloud: { stop: () => void; obj: Object3D } | null = null;
   const ketoretCloud = () => {
     if (cloud || !ketoretAnchor) return;
-    const c = smokeParticles(0.8, 0.8, 30, false);
+    const c = smokeParticles(0.8, 0.8, 30, 'cloud');
     c.material.uniforms.uC0.value.setRGB(0.95, 0.94, 0.9);
     c.material.uniforms.uC1.value.setRGB(0.98, 0.97, 0.95);
     c.material.uniforms.uC2.value.setRGB(1, 1, 1);

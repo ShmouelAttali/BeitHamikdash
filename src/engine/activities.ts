@@ -180,7 +180,7 @@ export function setupActivities(life: Experience, world: ActivityWorld): Guide {
         busy = true;
         spice.visible = false;
         // A thick white cloud that rises and spreads under the ceiling, then thins out.
-        const cloud = smokeParticles(0.8, 0.8, 30, false);
+        const cloud = smokeParticles(0.8, 0.8, 30, 'cloud');
         cloud.material.uniforms.uC0.value.setRGB(0.95, 0.94, 0.9);
         cloud.material.uniforms.uC1.value.setRGB(0.98, 0.97, 0.95);
         cloud.material.uniforms.uC2.value.setRGB(1, 1, 1);

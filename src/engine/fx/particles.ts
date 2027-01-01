@@ -213,8 +213,12 @@ export function emberParticles(width: number, depth: number, height: number): Gp
 /**
  * The smoke of the Mizbeach rose straight up like a pillar; the wind did not
  * scatter it (Pirkei Avot 5:5). So: a tall, steady column with almost no drift.
+ * `thin`: a delicate wisp (ketoret); 'cloud': the thick cloud of ketoret that fills the Heichal; otherwise
+ * the smoke of wood, which the sky is seen through and which melts away at its top.
  */
-export function smokeParticles(width: number, depth: number, height: number, thin = false): GpuParticles {
+export function smokeParticles(width: number, depth: number, height: number, kind: boolean | 'cloud' = false): GpuParticles {
+  const thin = kind === true;
+  const wood = kind === false;
   const life = thin ? 9 : 14;
   return new GpuParticles({
     count: thin ? 120 : 220,
@@ -222,15 +226,15 @@ export function smokeParticles(width: number, depth: number, height: number, thi
     life,
     rise: (height / life) * 1.25,
     accel: -((height / life) * 0.5) / life,
-    converge: 1.6,
+    converge: wood ? 3 : 1.6, // (evenly to all sides: it never leans)
     turbulence: thin ? 0.25 : 0.8,
-    size: thin ? [0.25, 2.2] : [Math.max(1.5, width * 1.2), Math.max(6, width * 4)],
+    size: thin ? [0.25, 2.2] : [Math.max(1.5, width * 1.2), wood ? Math.max(width * 3, height * 0.14) : Math.max(6, width * 4)],
     colors: thin
       ? [new Color(0.9, 0.88, 0.85), new Color(0.95, 0.94, 0.92), new Color(1, 1, 1)]
-      : [new Color(0.42, 0.4, 0.38), new Color(0.72, 0.7, 0.68), new Color(0.86, 0.85, 0.84)],
-    opacity: thin ? [0.35, 0.15, 0.0] : [0.32, 0.22, 0.0],
+      : [new Color(0.42, 0.39, 0.36), new Color(0.7, 0.66, 0.61), new Color(0.84, 0.81, 0.77)],
+    opacity: thin ? [0.35, 0.15, 0.0] : wood ? [0.34, 0.11, 0.0] : [0.32, 0.22, 0.0],
     intensity: thin ? 1.6 : 1.3,
     additive: false,
-    wisp: 0.2,
+    wisp: wood ? 0.7 : 0.2,
   });
 }
