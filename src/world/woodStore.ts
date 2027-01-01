@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh,
+  Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh,
   MeshStandardMaterial, Object3D, Quaternion, SRGBColorSpace, Vector3, type Material,
 } from 'three';
 import { photo } from './photoTextures';
@@ -314,6 +314,35 @@ export function buildWoodStore(at: Vector3, half: number): { group: Group; colli
   }
   chip.receiveShadow = true;
   group.add(chip);
+
+  // long strips of bark that came off: heaps in the two corners beside the door and low ones where they work. They lie off
+  // the ways (from the door to the stacks, between the trestles, and round the free stacks), and nothing is stopped by them.
+  const strip = new CylinderGeometry(0.5, 0.5, 1, 5, 1, true, -0.7, 1.4);
+  strip.rotateZ(Math.PI / 2); // along x, its hollow side down
+  strip.computeBoundingBox();
+  strip.translate(0, -strip.boundingBox!.max.y, 0);
+  const heaps: [x: number, z: number, wide: number, high: number, count: number][] = [
+    [-11.4, 15.3, 3.3, 0.55, 680], [12.6, 15.6, 3.1, 0.5, 620], [-6.9, -2.9, 1.7, 0.26, 150], [1.5, -2.9, 1.5, 0.24, 130], [9.9, -2.4, 1.5, 0.24, 130], [-15.6, 2.4, 1.4, 0.22, 110],
+  ];
+  const rind = new MeshStandardMaterial({ map: plank?.map, normalMap: plank?.normalMap, color: 0x8a6a4e, roughness: 1, side: DoubleSide });
+  if (plank) rind.color.setRGB(2.5, 2.25, 1.95);
+  const strips = new InstancedMesh(strip, rind, heaps.reduce((n, h) => n + h[4], 0));
+  let at0 = 0;
+  for (const [hx, hz, wide, high, count] of heaps) {
+    for (let i = 0; i < count; i++) {
+      const a = r() * 6.28;
+      const d = Math.pow(r(), 0.62);
+      const k = between(0.35, 1.5) * (wide > 2 ? 1 : 0.75);
+      const w = between(0.1, 0.34);
+      strips.setMatrixAt(at0, new Matrix4().compose(
+        new Vector3(at.x + hx + Math.cos(a) * d * wide, at.y + 0.07 + (1 - d) * high * Math.sqrt(r()), at.z + hz + Math.sin(a) * d * wide * 0.85),
+        turn.setFromEuler(new Euler(between(-0.35, 0.35), r() * 6.28, between(-0.16, 0.16) * (1 - d * 0.7), 'YXZ')), new Vector3(k, w * 0.8, w),
+      ));
+      strips.setColorAt(at0++, tone.setHex([0xb08a6a, 0x8a6a50, 0xd0a67c, 0x9a8878][i % 4]).multiplyScalar(between(1, 1.9)));
+    }
+  }
+  strips.castShadow = strips.receiveShadow = true;
+  group.add(strips);
 
   const lay = (to: Group, from: typeof lots, mats: [Material, Material], shade = true) => from.forEach((all, k) => {
     if (!all.length) return;
