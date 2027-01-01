@@ -1798,6 +1798,11 @@ export class Person {
     this.face((Math.atan2(-(z - this.root.position.z), x - this.root.position.x) * 180) / Math.PI);
   }
 
+  /** Where he is on his way to (null: he stands). */
+  get goingTo(): { x: number; z: number } | null {
+    return this.target;
+  }
+
   /** Walk in a straight line to (x, z); resolves on arrival. */
   walkTo(x: number, z: number): Promise<void> {
     this.resolve?.();

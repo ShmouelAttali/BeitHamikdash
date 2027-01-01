@@ -105,6 +105,8 @@ interface Busy {
   resume?: () => void;
   /** He heard the magrefah, and left his work. */
   away?: boolean;
+  /** What he works with that isn't in his hands' keeping (the pestle in the mortar): seen only while he is. */
+  own?: Object3D[];
 }
 
 /** Carrying things from where he stands to `to`, over and over; `face`: which way he turns at each end. */
@@ -152,6 +154,7 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
       const spec = WORK[w.kind];
       if (spec) p.work(spec.motion, spec.period * (0.9 + (seed % 5) * 0.05));
     }
+    const had = group.children.length;
     if (w.kind === 'pound' && w.mortar) b.tick = pounding(p, w.mortar, 1.1 + (seed % 5) * 0.05, group);
     else if (w.kind === 'pound') {
       // the pestle, held upright in his hands
@@ -189,6 +192,7 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
         else if (spec) p.work(spec.motion, period);
       };
     }
+    b.own = group.children.slice(had).filter((o) => o !== p.held && o !== p.heldBoth);
     busy.push(b);
   }
 
@@ -302,6 +306,7 @@ export function buildWorkers(roots: Object3D[], ground: (x: number, z: number) =
         b.person.root.visible = near;
         if (b.person.held) b.person.held.visible = near;
         if (b.person.heldBoth) b.person.heldBoth.visible = near && !b.handsEmpty;
+        for (const o of b.own ?? []) o.visible = near;
         if (near && !b.away) b.tick?.(dt);
       }
     },

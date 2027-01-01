@@ -8,6 +8,7 @@ import { Cloth, type ClothOptions } from './fx/cloth';
 import { HingedDoor, type DoorOptions } from './fx/door';
 import { FireEffect, SmokeColumn, type FireOptions } from './fx/fire';
 import { FlameField, type FlameHandle } from './fx/flames';
+import { cinema } from './cinema';
 import { castNear } from './rays';
 import { Interactions, type Label } from './interact';
 import { Tools } from './tools';
@@ -110,14 +111,18 @@ export class Experience {
     addEventListener(
       'keydown',
       (e) => {
-        if (e.code === 'KeyE' && this.player.enabled && this.interactions.use()) e.stopImmediatePropagation();
+        if (e.code !== 'KeyE' || !(this.player.enabled || cinema.active)) return;
+        const past = !e.repeat && this.goOn();
+        if ((this.player.enabled && this.interactions.use()) || past) e.stopImmediatePropagation();
       },
       true,
     );
     document.addEventListener(
       'mousedown',
       (e) => {
-        if (e.button === 0 && document.pointerLockElement && this.player.enabled && this.interactions.use()) e.stopPropagation();
+        if (e.button !== 0 || !document.pointerLockElement || !(this.player.enabled || cinema.active)) return;
+        const past = this.goOn();
+        if ((this.player.enabled && this.interactions.use()) || past) e.stopPropagation();
       },
       true,
     );
@@ -131,6 +136,9 @@ export class Experience {
       haptics.play('place');
     };
   }
+
+  /** Someone speaks and the player wants to go on (scenario/talk.ts): true if that ended a line. */
+  goOn: () => boolean = () => false;
 
   /** Call from the Start click: browsers only allow sound after a user gesture. */
   start(): void {
@@ -323,6 +331,11 @@ export class Experience {
   }
   get stoop(): number {
     return this.player.stoop;
+  }
+
+  /** The headset looks and its controllers hold (then no scene may turn the view). */
+  get inHeadset(): boolean {
+    return !!this.tools.anchor;
   }
 
   /** Put the player at (x, z), looking the way he does (a scene that needs him in one exact place). */

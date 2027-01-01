@@ -277,8 +277,8 @@ export class XRMode {
   }
 
   private use(): void {
-    if (!this.player.enabled) return;
-    this.life.interactions.use();
+    this.life.goOn();
+    if (this.player.enabled) this.life.interactions.use();
   }
 
   /** The headset's pose inside the rig (metres), from this frame if the browser gave it. */
