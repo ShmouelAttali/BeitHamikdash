@@ -12,6 +12,7 @@ import { model, modelBox } from './models';
 import { Builder } from './builder';
 import { BIG_LISHKOT as BIG, EZRAT_NASHIM as EN, LEVELS, LISHKOT as LK } from './measurements';
 import { photo } from './photoTextures';
+import { buildSaltStore } from './saltStore';
 import type { Layout } from './temple';
 import { weatherStone } from './stoneShader';
 import { ashlarTexture, clonePbr } from './textures';
@@ -309,14 +310,13 @@ export function buildLishkot(L: Layout): Lishkot {
   }
   {
     // Lishkat HaMelach: salt for every korban (Vayikra 2:13)
-    const r = room('lishkat-hamelach', ...at(LK.melach), LK.depth, 'south');
-    for (let i = 0; i < 4; i++) {
-      const heap = mesh(new CylinderGeometry(0.1, 1.6, 1.8, 20), salt, r.cx - 4.5 + i * 3, fl + 0.9, r.cz);
-      r.g.add(heap);
-    }
+    const [x0, x1] = at(LK.melach);
+    const r = room('lishkat-hamelach', x0, x1, LK.depth, 'south');
+    const store = buildSaltStore(r.cx, fl + 0.04, r.cz, x1 - x0 - 2, r.inZ1 - r.inZ0);
+    r.g.add(store.group);
+    b.colliders.push(...store.colliders);
     // salt was taken from here for every korban; a basket being filled
-    r.g.add(mesh(new CylinderGeometry(0.45, 0.35, 0.6, 16, 1, true), new MeshStandardMaterial({ color: 0xa88a52, roughness: 1, side: DoubleSide }), r.cx - 2.2, fl + 0.3, r.cz - 2.4));
-    worker(r.g, 'scoop', r.cx - 3, fl, r.cz - 2.2, -90);
+    worker(r.g, 'scoop', r.cx - 3, fl, r.cz - 2.4, -90);
   }
 
   // ---------- Beit HaNitzotz (Rambam 8:5; Middot 1:5) ----------
