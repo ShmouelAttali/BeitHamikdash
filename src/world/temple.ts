@@ -1,9 +1,8 @@
-import { Box3, CylinderGeometry, Group, Object3D, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, SphereGeometry, Vector3, type Material } from 'three';
+import { Box3, ConeGeometry, CylinderGeometry, Group, Object3D, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BoxGeometry, SphereGeometry, Vector3, type Material } from 'three';
 import { closedStair, STAIR } from './closed-stair';
 import { Builder } from './builder';
 import { NIKANOR_WICKETS, AZARA, BIG_LISHKOT, CHEIL, DUCHAN, EZRAT_NASHIM as EN, HEICHAL as H, LEVELS as L, LISHKOT, PLACEMENT } from './measurements';
 import { ashlarTexture, clonePbr, kiyorTexture, marbleTexture, pavingTexture, templeCoursesTexture, type PbrSet } from './textures';
-import { ExtrudeGeometry, Shape } from 'three';
 import { weatherStone } from './stoneShader';
 import { photo } from './photoTextures';
 import { BAND, COPING, CORNICE, DEEP_COPING, dressedStone, gateFrame, trim, trimRing, type Profile } from './mouldings';
@@ -691,47 +690,60 @@ export function buildTemple(): Temple {
   stepsTop.position.set(xUlamFront + 1, L.ezratKohanim + 12 * L.stepRise, C);
   b.group.add(stepsTop);
 
-  // the roof's parapet (ma'akeh) and the kaleh orev on it (Rambam 4:3)
+  // the roof's parapet (ma'akeh) and the kaleh orev on it (Middot 4:6; Rambam 4:3)
   {
     const pTop = top + H.parapet;
     const edges: [number, number, number, number][] = [
       [xUlamFront - 1, xUlamFront, C - fw, C + fw],
       [ulamBack, xUlamFront, C - fw, C - fw + 1],
       [ulamBack, xUlamFront, C + fw - 1, C + fw],
-      [ulamBack, ulamBack + 1, C - fw, C - bw],
-      [ulamBack, ulamBack + 1, C + bw, C + fw],
+      [ulamBack, ulamBack + 1, C - fw, C - bw + 1],
+      [ulamBack, ulamBack + 1, C + bw - 1, C + fw],
       [west, ulamBack, C - bw, C - bw + 1],
       [west, ulamBack, C + bw - 1, C + bw],
       [west, west + 1, C - bw, C + bw],
     ];
-    // the kaleh orev: "a plate of iron like a sword, an amah high" all around on the parapet,
-    // so birds could not perch (Rambam 4:3). A thin blade with a sharp edge, one per side.
-    const blade = new ExtrudeGeometry(new Shape().moveTo(-0.09, 0).lineTo(0.09, 0).lineTo(0.012, H.kalehOrev).lineTo(-0.012, H.kalehOrev).closePath(), {
-      depth: 1, bevelEnabled: false,
-    });
-    const iron = new MeshStandardMaterial({ color: 0x3d3c3a, metalness: 0.85, roughness: 0.4 });
-    const orev = new InstancedMesh(blade, iron, edges.length);
-    const mtx2 = new Matrix4();
-    const rot = new Matrix4();
+    // The kaleh orev, so birds could not perch: iron, an amah high, sharp, all around on the
+    // parapet. The Rambam and Bartenura: a plate like a sword. Rashi (Arachin 6a): iron plates set
+    // with nails an amah high; Tiferet Yisrael: these covered the parapet's top too (and the roof,
+    // which we leave bare); Josephus (War 5:224) saw sharp spikes. We follow the nails, on the
+    // parapet as the Rambam places it.
+    // ASSUMPTION: two staggered rows, an amah and a half apart along each, and the
+    // nails' thickness (stout enough to be made out from the Azara).
+    const iron = new MeshStandardMaterial({ color: 0x6a6660, metalness: 0.6, roughness: 0.42, flatShading: true });
     const coping = 0.3; // ASSUMPTION: a moulded coping along the parapet's top, overhanging a little
+    const plateH = 0.08;
+    const plates = new InstancedMesh(new BoxGeometry(1, 1, 1), iron, edges.length);
+    const m4 = new Matrix4();
     edges.forEach(([x0, x1, z0, z1], i) => {
       b.box(x0, x1, top, pTop - 0.45, z0, z1, hstone, HTILE);
       const alongX = x1 - x0 > z1 - z0;
       const ox = alongX ? 0 : coping;
       const oz = alongX ? coping : 0;
       b.box(x0 - ox, x1 + ox, pTop - 0.45, pTop, z0 - oz, z1 + oz, hstone, HTILE);
-      // the blade runs along the middle of the parapet; the unit extrusion runs along +z
-      if (alongX) {
-        rot.makeRotationY(Math.PI / 2);
-        mtx2.makeTranslation(x0, pTop, (z0 + z1) / 2).multiply(rot).multiply(new Matrix4().makeScale(1, 1, x1 - x0));
-      } else {
-        mtx2.makeTranslation((x0 + x1) / 2, pTop, z0).multiply(new Matrix4().makeScale(1, 1, z1 - z0));
-      }
-      orev.setMatrixAt(i, mtx2);
+      m4.makeScale(x1 - x0 + 2 * ox, plateH, z1 - z0 + 2 * oz).setPosition((x0 + x1) / 2, pTop + plateH / 2, (z0 + z1) / 2);
+      plates.setMatrixAt(i, m4);
     });
-    orev.castShadow = true;
-    orev.name = 'kaleh-orev';
-    b.group.add(orev);
+    // a row goes round the roof at `d` in from the walls' faces; the outer one stands by the
+    // coping's lip, or the parapet would hide it from the Azara below
+    const spots: [number, number][] = [];
+    [-0.04, 0.78].forEach((d, row) => {
+      const half: [number, number][] = [[xUlamFront - d, fw - d], [ulamBack + d, fw - d], [ulamBack + d, bw - d], [west + d, bw - d]];
+      const ring = [...half.map(([x, z]) => [x, C + z]), ...half.reverse().map(([x, z]) => [x, C - z])];
+      ring.forEach(([x0, z0], i) => {
+        const [x1, z1] = ring[(i + 1) % ring.length];
+        const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.5));
+        for (let k = row / 2; k < n; k++) spots.push([x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n]);
+      });
+    });
+    const nailH = H.kalehOrev - plateH; // the points end an amah above the parapet
+    const nail = new ConeGeometry(0.36, nailH, 4).rotateY(Math.PI / 4).translate(0, nailH / 2, 0);
+    const nails = new InstancedMesh(nail, iron, spots.length);
+    spots.forEach(([x, z], i) => nails.setMatrixAt(i, m4.makeTranslation(x, pTop + plateH, z)));
+    plates.castShadow = nails.castShadow = true;
+    plates.name = 'kaleh-orev-plates';
+    nails.name = 'kaleh-orev';
+    b.group.add(plates, nails);
   }
   // the kiyor, a carved border 1 amah high at the top of each storey: above the hall (40) and
   // above the upper storey (45 + 40) (Middot 4:6; Rambam 4:3). On the sides and the back; the
