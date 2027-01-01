@@ -3,12 +3,13 @@ import {
   Box3, BoxGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, type BufferGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
   Object3D, TorusGeometry, Vector2, Vector3, type Material,
 } from 'three';
+import { buildOilStore } from './oilStore';
 import { buildAvtinas } from './avtinas';
 import { closedStair, STAIR } from './closed-stair';
 import { column } from './furniture';
 import { dressedStone } from './mouldings';
 import { lambModel } from './animals';
-import { model, modelBox } from './models';
+import { modelBox } from './models';
 import { Builder } from './builder';
 import { BIG_LISHKOT as BIG, EZRAT_NASHIM as EN, LEVELS, LISHKOT as LK } from './measurements';
 import { photo } from './photoTextures';
@@ -675,18 +676,10 @@ export function buildLishkot(L: Layout): Lishkot {
       // south-west: Lishkat Beit Shemaniyah, the oil and wine (Abba Shaul)
       const p = c(true, false);
       const g = item('lishkat-beit-shemaniyah');
-      const jar = new LatheGeometry([[0, 0], [0.25, 0.05], [0.55, 0.6], [0.5, 1.2], [0.2, 1.5], [0.18, 1.75], [0.24, 1.8]].map(([a, d]) => new Vector2(a, d)), 20);
-      for (let i = 0; i < 18; i++) {
-        const x = p.x - 6 + (i % 6) * 2.4;
-        const z = p.z - 3 + Math.floor(i / 6) * 3;
-        const m = model('jar'); // the generated clay jar, if it loaded
-        if (m) {
-          m.position.set(x, y, z);
-          m.rotation.y = i * 1.7;
-          g.add(m);
-        } else g.add(mesh(jar, clay, x, y, z));
-      }
-      worker(g, 'scoop', p.x - 3.6, y, p.z + 4.6, 90);
+      const store = buildOilStore(new Vector3(p.x, y, p.z), ch / 2);
+      g.add(store.group);
+      b.colliders.push(...store.colliders);
+      worker(g, 'scoop', p.x + 0.4, y, p.z + ch / 2 - 5.8, -90); // drawing from a jar in the back row
     }
   }
 
