@@ -12,6 +12,7 @@ import { model, modelBox } from './models';
 import { Builder } from './builder';
 import { BIG_LISHKOT as BIG, EZRAT_NASHIM as EN, LEVELS, LISHKOT as LK } from './measurements';
 import { photo } from './photoTextures';
+import { lightRooms, type Room } from '../engine/roomLight';
 import type { Layout } from './temple';
 import { weatherStone } from './stoneShader';
 import { ashlarTexture, clonePbr } from './textures';
@@ -35,10 +36,26 @@ export interface Lishkot {
 
 type Side = 'north' | 'south';
 
+/**
+ * The light in each room (engine/roomLight.ts): how bright by the door, the share of it left far inside, and its colour.
+ * Not in Beit Avtinas and Beit HaMoked, which have their fires. ASSUMPTION: all of them.
+ */
+const LIGHT: Record<string, { bright: number; deep: number; tint: [number, number, number] }> = {
+  'lishkat-hamelach': { bright: 1.15, deep: 0.66, tint: [1.07, 0.96, 0.87] }, // white salt gives the light back
+  'lishkat-haparvah': { bright: 1, deep: 0.55, tint: [1.12, 0.94, 0.78] }, // brown hides
+  'lishkat-hamedichin': { bright: 1.05, deep: 0.55, tint: [1.02, 0.97, 0.91] }, // wet stone
+  'lishkat-hagolah': { bright: 1.05, deep: 0.5, tint: [1, 0.98, 0.94] }, // water
+  'lishkat-haeitz': { bright: 1, deep: 0.55, tint: [1.12, 0.94, 0.79] }, // a room to live in
+  'lishkat-hagazit': { bright: 1.15, deep: 0.62, tint: [1.07, 0.96, 0.87] }, // large, with two doors
+  'lishkat-pinchas': { bright: 1.15, deep: 0.7, tint: [1.06, 0.97, 0.89] }, // small, and white linen
+  'lishkat-chavitin': { bright: 1.05, deep: 0.65, tint: [1.14, 0.93, 0.75] }, // the glow of the hearth
+};
+
 export function buildLishkot(L: Layout): Lishkot {
   const b = new Builder('lishkot');
   const items: Record<string, Object3D> = {};
   const points: Lishkot['points'] = {};
+  const lit: Room[] = [];
 
   const wallPhoto = photo('sandstone_courses');
   const ws = wallPhoto ?? { ...clonePbr(ashlarTexture(512)), size: 24 };
@@ -107,6 +124,7 @@ export function buildLishkot(L: Layout): Lishkot {
     for (let bx = x0 + t + 2; bx < x1 - t - 1; bx += 3) b.box(bx - 0.25, bx + 0.25, top - 0.7, top, inZ0, inZ1, wood, 2, false);
     for (const s of [-1, 1]) b.box(cx + s * 2 - 0.3, cx + s * 2 + 0.3, fl, fl + 7.3, doorZ - 0.15, doorZ + t + 0.15, wood, 2, false);
     b.box(cx - 2.3, cx + 2.3, fl + 7, fl + 7.6, doorZ - 0.15, doorZ + t + 0.15, wood, 2, false);
+    if (LIGHT[id]) lit.push({ from: new Vector3(x0 + t, fl, inZ0), to: new Vector3(x1 - t, top, inZ1), door: new Vector3(cx, fl + 4, doorZ + t / 2), reach: depth * 0.6, row: side === 'north' ? 0 : 1, ...LIGHT[id] });
     points[id] = { x: cx, z: side === 'south' ? z0 - 6 : z1 + 6, yaw: side === 'south' ? 180 : 0 };
     return { g, cx, cz: (inZ0 + inZ1) / 2, inZ0, inZ1 };
   };
@@ -137,6 +155,7 @@ export function buildLishkot(L: Layout): Lishkot {
     b.zone(x0 + 1, x1 - 1, z0 + 1, z1 - 1, fl);
     b.zone(x1 - 1, x1, doorZ - 2, doorZ + 2, fl);
     const g = item('lishkat-hagazit');
+    lit.push({ from: new Vector3(x0 + 1, fl, z0 + 1), to: new Vector3(x1 - 1, top, z1 - 1), door: new Vector3(cx, fl + 6, z1 - 0.5), reach: 16, row: 0, ...LIGHT['lishkat-hagazit'] });
     // "rashei pasifasin": a line of marker stones across the floor where kodesh ends (Rambam 5:10)
     const marker = new MeshStandardMaterial({ color: 0x6d6255, roughness: 0.8 });
     for (let x = x0 + 1.6; x < x1 - 1; x += 1.4) g.add(mesh(new BoxGeometry(0.9, 0.12, 0.5), marker, x, fl + 0.06, wallOut + 0.25));
@@ -379,6 +398,7 @@ export function buildLishkot(L: Layout): Lishkot {
       b.wall(ex - d, ex, y, top, z0, z0 + t, stone, TILE);
       b.wall(ex - d, ex, y, top, z1 - t, z1, stone, TILE);
       b.box(ex - d, ex, top, top + 0.8, z0, z1, stone, TILE, false);
+      lit.push({ from: new Vector3(ex - d + t, y, z0 + t), to: new Vector3(ex, top, z1 - t), door: new Vector3(ex - d + t / 2, y + 4, (z0 + z1) / 2), reach: 6, row: 2, ...LIGHT[id] });
       points[id] = { x: ex - d - 5, z: (z0 + z1) / 2, yaw: -90 };
       return { g: item(id), cx: ex - d / 2, cz: (z0 + z1) / 2 };
     };
@@ -601,6 +621,20 @@ export function buildLishkot(L: Layout): Lishkot {
       x: west ? L.ENW + ch / 2 : L.ENE - ch / 2,
       z: north ? L.ZN + ch / 2 : L.ZS - ch / 2,
     });
+    // their walls, warm from the sunlit stone all round, each court a little different (engine/roomLight.ts; ASSUMPTION)
+    for (const [west, north, tint] of [
+      [false, true, [1.3, 1.14, 0.93]], // the wood
+      [true, false, [1.34, 1.18, 0.98]], // the oil and the wine
+      [false, false, [1.32, 1.12, 0.9]], // the fire under the pot
+      [true, true, [1.2, 1.12, 1]], // the water
+    ] as [boolean, boolean, [number, number, number]][]) {
+      const p = c(west, north);
+      const inner = p.z + (north ? ch / 2 : -ch / 2);
+      lit.push({
+        from: new Vector3(p.x - ch / 2, y, p.z - ch / 2), to: new Vector3(p.x + ch / 2, y + EN.chamberWallHeight - 0.3, p.z + ch / 2),
+        door: new Vector3(p.x, y + 5, inner), bright: 1, deep: 1, reach: 20, tint, row: north ? 3 : 4, open: true,
+      });
+    }
     {
       // south-east: the Nazirites cooked their shelamim and threw their hair under the pot
       const p = c(false, false);
@@ -690,6 +724,7 @@ export function buildLishkot(L: Layout): Lishkot {
     }
   }
 
+  lightRooms(lit);
   return { group: b.group, builder: b, items, points };
 }
 
