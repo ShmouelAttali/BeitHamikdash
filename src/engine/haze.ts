@@ -38,6 +38,12 @@ const ROSE = new Vector3(5.0, 2.4, 2.05);
 const KNEE = [0.35, 1.15];
 /** Share of the green tint removed, which this sky model gets between the blue and the orange of a low sun. */
 const UNGREEN = 0.85;
+/**
+ * The sky model's blue is deep and dark, most of all at a low sun. So by day it is drawn paler and brighter: the
+ * share of grey mixed in, and how many times the light, with the sun high and with the sun low.
+ */
+const PALE = [0.15, 0.4];
+const LIFT = [1.2, 2.8];
 
 interface HazeValues {
   sun: Vector3;
@@ -111,13 +117,16 @@ installFog();
 /** The drawn sky: the haze along its foot, no green band, and no burnt-out half of the sky round the sun. */
 export function hazeSky(sky: ShaderMaterial): void {
   sky.uniforms.haze = haze;
+  sky.uniforms.pale = { value: 0 };
+  sky.uniforms.lift = { value: 1 };
   let f = sky.fragmentShader;
-  f = swap(f, 'uniform float mieDirectionalG;', `uniform float mieDirectionalG;\n${HAZE_GLSL}`);
+  f = swap(f, 'uniform float mieDirectionalG;', `uniform float mieDirectionalG;\nuniform float pale, lift;\n${HAZE_GLSL}`);
   f = swap(
     f,
     'vec3 texColor = ( Lin + L0 ) * 0.04 + sundiscColor + vec3( 0.0, 0.0003, 0.00075 );',
     /* glsl */ `vec3 texColor = ( Lin + L0 ) * 0.04 + vec3( 0.0, 0.0003, 0.00075 );
       texColor.g -= max( 0.0, texColor.g - 0.5 * ( texColor.r + texColor.b ) ) * ${UNGREEN.toFixed(2)};
+      texColor = mix( texColor, vec3( dot( texColor, vec3( 0.2126, 0.7152, 0.0722 ) ) ), pale ) * lift;
       float bright = dot( texColor, vec3( 0.2126, 0.7152, 0.0722 ) );
       float knee = ${KNEE[0].toFixed(2)} * haze.white, top = ${(KNEE[1] - KNEE[0]).toFixed(2)} * haze.white;
       if ( bright > knee ) texColor *= ( knee + top * ( 1.0 - exp( ( knee - bright ) / top ) ) ) / bright;
@@ -160,13 +169,16 @@ const tint = new Vector3();
  * Work out the haze for where the sun is now.
  * @param sunDir toward the sun of the drawn sky
  * @param day 0 at night, 1 in full daylight
+ * @param risen 0 before dawn, 1 once the sun itself is up (the drawn sky has a sun that rises earlier)
  */
-export function updateHaze(sky: ShaderMaterial, sunDir: Vector3, exposure: number, day: number): void {
+export function updateHaze(sky: ShaderMaterial, sunDir: Vector3, exposure: number, day: number, risen: number): void {
   const h = haze.value;
   h.sun.copy(sunDir);
   h.white = 1 / exposure;
   const low = 1 - MathUtils.smoothstep(sunDir.y, 0.08, 0.5);
   h.density = DENSITY + DENSITY_LOW_SUN * low;
+  sky.uniforms.pale.value = MathUtils.lerp(PALE[0], PALE[1], low) * risen;
+  sky.uniforms.lift.value = MathUtils.lerp(1, MathUtils.lerp(LIFT[0], LIFT[1], low), risen);
   const level = Math.hypot(sunDir.x, sunDir.z);
   const up = MathUtils.degToRad(TAKEN_AT);
   const [knee, top] = [KNEE[0] * h.white, (KNEE[1] - KNEE[0]) * h.white];

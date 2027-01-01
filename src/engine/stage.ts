@@ -30,8 +30,8 @@ import { settingsFor, type QualitySettings, type QualityTier } from './quality';
 // The night's own values are in daylight.ts.
 const EXPOSURE = 0.4;
 const SUN = 4.4;
-const HEMI = 0.4;
-const ENV = 0.36;
+const HEMI = 0.55;
+const ENV = 0.42;
 /**
  * Metals (gold doors, silver, bronze) are seen almost only by what they reflect, so they get more
  * of it than the stone gets sky light. It is done here for every material at once: three ignores
@@ -92,6 +92,8 @@ export class Stage {
   exposure = EXPOSURE;
   /** 1 in full daylight, 0 at night (daylight.ts). */
   daytime = 1;
+  /** 0 before dawn, 1 once the sun is up (daylight.ts). */
+  risen = 1;
   /** How much brighter the eyes see now than in the open, used to a dim place (eyes.ts). */
   adaptation = 1;
   /** Colour of the sunlit ground as the environment map sees it (call setSun to rebuild). */
@@ -166,7 +168,7 @@ export class Stage {
     // azimuth measured clockwise from north (-Z) toward east (+X)
     this.sunDir.set(Math.sin(phi) * Math.sin(theta), Math.cos(phi), -Math.sin(phi) * Math.cos(theta));
     this.sky.material.uniforms.sunPosition.value.copy(this.sunDir);
-    updateHaze(this.sky.material, this.sunDir, this.exposure, this.daytime);
+    updateHaze(this.sky.material, this.sunDir, this.exposure, this.daytime, this.risen);
   }
 
   /** What the environment map is made from: a hazier copy of the sky over warm ground (built once, reused). */
