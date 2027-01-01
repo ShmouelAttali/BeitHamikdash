@@ -302,6 +302,9 @@ function build(): { geo: BufferGeometry; mat: MeshStandardMaterial }[] {
   ];
 }
 
+/** The live doves there are, for their voice (dove-voice.ts). */
+export const doves = new Set<Object3D>();
+
 export function doveModel(): Group {
   parts ??= build(); // the shapes and pictures are shared by all the birds
   const g = new Group();
@@ -312,6 +315,9 @@ export function doveModel(): Group {
     g.add(m);
   }
   g.traverse((o) => (o.userData.collision = 'none'));
+  doves.add(g);
+  g.addEventListener('removed', () => doves.delete(g));
+  g.addEventListener('added', () => doves.add(g));
   return g;
 }
 
