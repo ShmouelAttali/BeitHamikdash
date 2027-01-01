@@ -6,12 +6,15 @@ import { doves } from './dove';
  * The turtle-doves that are really there (in the hands of those who bring a bird korban) purr now and
  * then. As with the murmur of the people (murmur.ts) the sound comes from the bird itself: heard only
  * near it, stronger the nearer you are, and with no dove near there is nothing. One at a time.
+ * A real turtle-dove, recorded in Essex by naturenotesuk (freesound.org/s/543501, CC0), cut into phrases and cleaned;
+ * fetched when the first dove is near.
  */
 
 /** How far one is heard (amot), and the level, full up to REF from it. */
 const FAR = 12;
 const REF = 2;
-const VOLUME = 0.3;
+const VOLUME = 0.35;
+const PHRASES = ['dove/0', 'dove/1', 'dove/2'];
 
 const _p = new Vector3();
 
@@ -25,6 +28,8 @@ function seen(o: Object3D, scene: Object3D): boolean {
 }
 
 export class DoveVoices {
+  private asked = false;
+  private last = '';
   private wait = 1;
   private now: { dove: Object3D; sound: PositionalSound; left: number } | null = null;
 
@@ -54,11 +59,19 @@ export class DoveVoices {
       if (far < least) [dove, least] = [d, far];
     }
     if (!dove) return;
-    const name = Math.random() < 0.5 ? 'dove' : 'dove2';
+    if (!this.asked) {
+      this.asked = true;
+      for (const n of PHRASES) void this.audio.loadSample(n, `${import.meta.env.BASE_URL}sounds/${n}.mp3`).catch(() => {});
+    }
+    const ready = PHRASES.filter((n) => n !== this.last && this.audio.buffer(n));
+    if (!ready.length) return;
+    const name = ready[Math.floor(Math.random() * ready.length)];
     const rate = 0.96 + Math.random() * 0.08;
     const buf = this.audio.buffer(name);
     const sound = buf && this.audio.playAt(dove, name, { volume: VOLUME, refDistance: REF, bus: this.out, rate });
-    if (sound) this.now = { dove, sound, left: buf.duration / rate };
+    if (!sound) return;
+    this.last = name;
+    this.now = { dove, sound, left: buf.duration / rate };
   }
 
   private far(d: Object3D, ear: Vector3): number {

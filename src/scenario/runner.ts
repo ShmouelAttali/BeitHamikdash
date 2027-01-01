@@ -596,7 +596,7 @@ export class ScenarioRunner {
     drop: () => this.drop(),
     say: (text, kind = 'note') => this.onSay?.(text, kind),
     role: () => this.state?.role.id ?? 'kohen',
-    chime: (v = 0.3, s: Exclude<ActionSound, 'dove' | 'dove2'> = 'step', felt = true) => {
+    chime: (v = 0.3, s: ActionSound = 'step', felt = true) => {
       this.life.audio.play(s, v);
       // blood is felt as it is thrown (feel), not as it lands
       if (felt && s !== 'step' && s !== 'complete' && s !== 'blood') haptics.play(s);

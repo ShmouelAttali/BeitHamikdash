@@ -7,7 +7,7 @@
 import { biquad, normalize, pluck, rng } from './synth';
 
 export const ACTION_SOUNDS = [
-  'take', 'place', 'wood', 'ash', 'coals', 'pour', 'splash', 'blood', 'salt', 'whoosh', 'sizzle', 'flame', 'crunch', 'mortar', 'step', 'dove', 'dove2', 'complete',
+  'take', 'place', 'wood', 'ash', 'coals', 'pour', 'splash', 'blood', 'salt', 'whoosh', 'sizzle', 'flame', 'crunch', 'mortar', 'step', 'complete',
 ] as const;
 export type ActionSound = (typeof ACTION_SOUNDS)[number];
 
@@ -66,31 +66,6 @@ export function actionSound(ctx: BaseAudioContext, kind: ActionSound): AudioBuff
         shaped(d, sr, r, 0, 0.3, bell(2, 0.25), () => 2600, 0.8, 0.5);
         grain(d, sr, r, 0.12, { len: 0.08, freq: 260, type: 'lp', amp: 1.2 });
       }, 11, 0.55);
-    case 'dove': // a turtle-dove: a throaty purr, "turrr turrr"
-    case 'dove2':
-      return buffer(ctx, 2.3, (d, sr, r) => {
-        const beats = kind === 'dove' ? [[0.02, 0.62, 1], [0.78, 0.42, 0.8], [1.32, 0.75, 1]] : [[0.02, 0.45, 0.8], [0.6, 0.8, 1]];
-        for (const [at, len, amp] of beats) {
-          const n = Math.floor(len * sr);
-          const s0 = Math.floor(at * sr);
-          const f0 = 500 + r() * 25;
-          const breath = new Float32Array(n);
-          for (let i = 0; i < n; i++) breath[i] = r() * 2 - 1;
-          biquad(breath, sr, 'bp', 620, 1.5);
-          let p = 0;
-          let purr = r();
-          let rough = 0;
-          for (let i = 0; i < n && s0 + i < d.length; i++) {
-            const t = i / n;
-            rough += (r() * 2 - 1 - rough) * 0.002;
-            purr += (27 + 60 * rough) / sr; // its throat flutters, never quite evenly
-            const open = Math.max(0, Math.sin(purr * 2 * Math.PI) + 0.25) / 1.25;
-            p += (2 * Math.PI * (f0 * (1 + 0.05 * Math.sin(Math.PI * t) + 0.05 * open) )) / sr;
-            const tone = Math.sin(p) + 0.3 * Math.sin(2 * p) + 0.14 * Math.sin(3 * p);
-            d[s0 + i] += (tone * 0.7 + breath[i] * 1.1) * open ** 1.4 * Math.min(1, t * 7) * Math.min(1, (1 - t) * 5) * amp;
-          }
-        }
-      }, kind === 'dove' ? 41 : 42, 0.6);
     case 'place': // set down: a soft, heavy thud
       return buffer(ctx, 0.45, (d, sr, r) => {
         grain(d, sr, r, 0.01, { len: 0.2, freq: 180, type: 'lp', amp: 2 });
