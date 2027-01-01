@@ -193,7 +193,7 @@ export const HEICHAL = {
    * Height, from the foundation's top (Rambam, Beit HaBechirah 4:3): the hall 40, then 1 kiyor
    * (decorated border), 2 beit dilfa, 1 ceiling, 1 ma'aziva; the upper storey (aliyah) 40 and
    * the same 5 again; so the roof is 90 above the floor. On it a parapet (ma'akeh) of 3 and the
-   * kaleh orev, iron blades 1 amah high so birds would not perch. 6 + 90 + 3 + 1 = 100.
+   * kaleh orev, iron spikes 1 amah high so birds would not perch. 6 + 90 + 3 + 1 = 100.
    */
   roofAboveFloor: 90,
   parapet: 3,

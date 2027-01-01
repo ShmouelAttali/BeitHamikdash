@@ -1,3 +1,4 @@
+import { amongVessels } from '../world/avtinas';
 import type { Camera } from 'three';
 import type { Experience } from '../engine/experience';
 import type { PlayerController } from '../engine/controls';
@@ -60,6 +61,8 @@ export function setupScenarios(
   runner.talk.voiceLevel = (text) => voice.level(text, lang());
   runner.talk.voiceTime = (text) => voice.time(text, lang());
   life.stopReading = () => voice.stop();
+  runner.talk.stopSpeaking = () => voice.stop();
+  life.goOn = () => runner.talk.skip();
   // the music goes quieter while a line is read, and so do the people in the background
   voice.onSpeaking = (on) => {
     life.reading = on;
@@ -79,7 +82,7 @@ export function setupScenarios(
     (id) => !!runner.state?.contest || id === 'lm-korbanot' || id === 'birkat' || id === 'p-bechirah' || id === 'p-yetziah' ||
       // (in Beit Avtinas the elder of the house teaches you)
       id.startsWith('av-'),
-    (x, z) => x < world.layout.hallEast + 6 && Math.abs(z - world.layout.C) < 36,
+    (x, z) => (x < world.layout.hallEast + 6 && Math.abs(z - world.layout.C) < 36) || amongVessels(x, z),
     () => voice.speaking,
     (text) => o.say(text[lang()], 'note'),
   );

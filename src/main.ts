@@ -12,6 +12,7 @@ import { sampleHand } from './world/personHands';
 import { songNear } from './scenario/scenarios';
 import { buildCrowds } from './world/crowds';
 import { Murmurs } from './world/murmur';
+import { DoveVoices } from './world/dove-voice';
 import { isSilent, momentOf, PassingWords } from './world/passing';
 import { mergeStatic } from './engine/merge-static';
 import { PlayerController } from './engine/controls';
@@ -322,7 +323,8 @@ const build = async () => {
   if (workers) stage.scene.add(workers.group);
   const murmurs = crowds ? new Murmurs(life.audio, life.ambience.people, crowds, stage.tier === 'low') : null;
   const passing = crowds ? new PassingWords(life.audio, crowds, (who) => murmurs?.voiceOf(who)) : null;
-  Object.assign(window, { crowds, trumpeters, peopleKit, passing, murmurs });
+  const doveVoices = new DoveVoices(life.audio, life.ambience.people, stage.scene);
+  Object.assign(window, { crowds, trumpeters, peopleKit, passing, murmurs, doveVoices });
   // Things to do: tools, activities, the way into the Kodesh HaKodashim.
   const guide = setupActivities(life, { ground: (x, z) => player.ground(x, z) });
   setupParochetPassage(life, player, guide, temple.layout);
@@ -525,7 +527,7 @@ const build = async () => {
     // the pair on the stand is the one the two Kohanim blow: in the day's story it lies there only when it is yours to take
     if (trumpetStand) trumpetStand.visible = !tamid.runner.state || !!tamid.runner.state.step.tools?.includes('chatzotzrah');
     body.root.visible = bodyShown() && !intro?.active && (!cinema.active || cinema.own);
-    if (body.root.visible) body.update(dt, player.position, stage.camera, player.stoop);
+    if (body.root.visible) body.update(dt, player.position, stage.camera, player.stoop, player.over);
     beforeWalls.update(life.eye, stage.camera.getWorldDirection(facing), !xr.presenting && life.tools.hands.children.length > 0, [life.tools.hands, body.root]);
     passing?.update(dt, life.eye, {
       moment: momentOf(tamid.playing, tamid.runner.state?.step.id),
@@ -538,6 +540,7 @@ const build = async () => {
       noTalk: isSilent(tamid.runner.state?.step.id),
       passing: passing?.now ?? null,
     });
+    doveVoices.update(dt, life.eye);
     if (!intro?.active && !cinema.active && !xr.presenting) explorer.update();
     if (xr.presenting) xr.update(fpsNow);
     stage.followSun(intro?.active ? intro.focus : player.position);

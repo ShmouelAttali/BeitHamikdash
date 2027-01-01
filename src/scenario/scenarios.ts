@@ -204,7 +204,7 @@ export const SCENARIOS: Scenario[] = [
       'מכינים את הקטורת לשנה שלמה: שוקלים אחד עשר סממנים במאזניים לפי מגילת הסממנים, שוחקים אותם במכתשת הנחושת, מערבים, ומגלים איך העשן עולה ישר כמו מקל.',
       'Make the ketoret for a whole year: weigh eleven spices in the balance by the megillah of the spices, grind them in the bronze mortar, mix them, and see how the smoke goes up straight as a stick.',
     ),
-    length: L('כרבע שעה', 'About a quarter of an hour'),
+    length: L('כ־10 דקות', 'About 10 minutes'),
     role: 'kohen',
     steps: () => [...AVTINAS],
     startAt: 'beit-avtinas',
